@@ -1412,36 +1412,45 @@ This software is released under the GNU Affero General Public License Version 3.
 <context>
     <name>ControlLoader</name>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="26"/>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="28"/>
         <source>パラメータ</source>
-        <translation type="vanished">Parameters</translation>
+        <translation>Parameters</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="360"/>
         <source>開始色 (f%1)</source>
-        <translation type="vanished">Start color (f%1)</translation>
+        <translation>Start color (f%1)</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="360"/>
         <source>色を選択</source>
-        <translation type="vanished">Select Color</translation>
+        <translation>Select Color</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="448"/>
         <source>終了色 (f%1)</source>
-        <translation type="vanished">End color (f%1)</translation>
+        <translation>End color (f%1)</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="493"/>
         <source>ファイルを選択</source>
-        <translation type="vanished">Select File</translation>
+        <translation>Select File</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="640"/>
         <source>設定</source>
-        <translation type="vanished">Settings</translation>
+        <translation>Settings</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="732"/>
         <source>フォントを選択</source>
-        <translation type="vanished">Select Font</translation>
+        <translation>Select Font</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="748"/>
         <source>デフォルト</source>
-        <translation type="vanished">Default</translation>
+        <translation>Default</translation>
     </message>
 </context>
 <context>
@@ -1695,124 +1704,157 @@ This software is released under the GNU Affero General Public License Version 3.
 <context>
     <name>ExportDialog</name>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="28"/>
         <source>メディアの書き出し</source>
-        <translation type="vanished">Export Media</translation>
+        <translation>Export Media</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="50"/>
         <source>書き出し中...</source>
-        <translation type="vanished">Exporting...</translation>
+        <translation>Exporting...</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="69"/>
         <source>0 / 0 フレーム</source>
-        <translation type="vanished">0 / 0 frames</translation>
+        <translation>0 / 0 frames</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="76"/>
+        <location filename="../ui/qml/ExportDialog.qml" line="488"/>
         <source>キャンセル</source>
-        <translation type="vanished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="87"/>
         <source>%1 / %2 フレーム</source>
-        <translation type="vanished">%1 / %2 frames</translation>
+        <translation>%1 / %2 frames</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="105"/>
         <source>完了</source>
-        <translation type="vanished">Complete</translation>
+        <translation>Complete</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="105"/>
         <source>エラー</source>
-        <translation type="vanished">Error</translation>
+        <translation>Error</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="128"/>
         <source>保存先ファイルパス...</source>
-        <translation type="vanished">Destination file path...</translation>
+        <translation>Destination file path...</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="132"/>
         <source>参照...</source>
-        <translation type="vanished">Browse...</translation>
+        <translation>Browse...</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="139"/>
         <source>映像</source>
-        <translation type="vanished">Video</translation>
+        <translation>Video</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="149"/>
         <source>解像度:</source>
-        <translation type="vanished">Resolution:</translation>
+        <translation>Resolution:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="159"/>
         <source>FPS:</source>
-        <translation type="vanished">FPS:</translation>
+        <translation>FPS:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="169"/>
+        <location filename="../ui/qml/ExportDialog.qml" line="336"/>
         <source>コーデック:</source>
-        <translation type="vanished">Codec:</translation>
+        <translation>Codec:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="237"/>
         <source>品質モード:</source>
-        <translation type="vanished">Quality mode:</translation>
+        <translation>Quality mode:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="247"/>
         <source>CRF</source>
-        <translation type="vanished">CRF</translation>
+        <translation>CRF</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="253"/>
         <source>ビットレート</source>
-        <translation type="vanished">Bitrate</translation>
+        <translation>Bitrate</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="262"/>
         <source>CRF:</source>
-        <translation type="vanished">CRF:</translation>
+        <translation>CRF:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="287"/>
         <source>高品質</source>
-        <translation type="vanished">High quality</translation>
+        <translation>High quality</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="287"/>
         <source>標準</source>
-        <translation type="vanished">Standard</translation>
+        <translation>Standard</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="287"/>
         <source>低品質</source>
-        <translation type="vanished">Low quality</translation>
+        <translation>Low quality</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="295"/>
+        <location filename="../ui/qml/ExportDialog.qml" line="377"/>
         <source>ビットレート:</source>
-        <translation type="vanished">Bitrate:</translation>
+        <translation>Bitrate:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="312"/>
         <source>%1 Mbps</source>
-        <translation type="vanished">%1 Mbps</translation>
+        <translation>%1 Mbps</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="326"/>
         <source>音声</source>
-        <translation type="vanished">Audio</translation>
+        <translation>Audio</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="403"/>
         <source>範囲</source>
-        <translation type="vanished">Range</translation>
+        <translation>Range</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="413"/>
         <source>タイムライン全体</source>
-        <translation type="vanished">Entire timeline</translation>
+        <translation>Entire timeline</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="418"/>
         <source>開始:</source>
-        <translation type="vanished">Start:</translation>
+        <translation>Start:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="432"/>
         <source>終了:</source>
-        <translation type="vanished">End:</translation>
+        <translation>End:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="466"/>
         <source>(%1 フレーム / %2 秒)</source>
-        <translation type="vanished">(%1 frames / %2 seconds)</translation>
+        <translation>(%1 frames / %2 seconds)</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="493"/>
         <source>書き出し開始</source>
-        <translation type="vanished">Start Export</translation>
+        <translation>Start Export</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="523"/>
         <source>保存先を指定</source>
-        <translation type="vanished">Specify Destination</translation>
+        <translation>Specify Destination</translation>
     </message>
 </context>
 <context>

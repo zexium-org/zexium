@@ -1412,36 +1412,45 @@
 <context>
     <name>ControlLoader</name>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="26"/>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="28"/>
         <source>パラメータ</source>
-        <translation type="vanished">パラメータ</translation>
+        <translation>パラメータ</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="360"/>
         <source>開始色 (f%1)</source>
-        <translation type="vanished">開始色 (f%1)</translation>
+        <translation>開始色 (f%1)</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="360"/>
         <source>色を選択</source>
-        <translation type="vanished">色を選択</translation>
+        <translation>色を選択</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="448"/>
         <source>終了色 (f%1)</source>
-        <translation type="vanished">終了色 (f%1)</translation>
+        <translation>終了色 (f%1)</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="493"/>
         <source>ファイルを選択</source>
-        <translation type="vanished">ファイルを選択</translation>
+        <translation>ファイルを選択</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="640"/>
         <source>設定</source>
-        <translation type="vanished">設定</translation>
+        <translation>設定</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="732"/>
         <source>フォントを選択</source>
-        <translation type="vanished">フォントを選択</translation>
+        <translation>フォントを選択</translation>
     </message>
     <message>
+        <location filename="../ui/qml/common/ControlLoader.qml" line="748"/>
         <source>デフォルト</source>
-        <translation type="vanished">デフォルト</translation>
+        <translation>デフォルト</translation>
     </message>
 </context>
 <context>
@@ -1695,124 +1704,157 @@
 <context>
     <name>ExportDialog</name>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="28"/>
         <source>メディアの書き出し</source>
-        <translation type="vanished">メディアの書き出し</translation>
+        <translation>メディアの書き出し</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="50"/>
         <source>書き出し中...</source>
-        <translation type="vanished">書き出し中...</translation>
+        <translation>書き出し中...</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="69"/>
         <source>0 / 0 フレーム</source>
-        <translation type="vanished">0 / 0 フレーム</translation>
+        <translation>0 / 0 フレーム</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="76"/>
+        <location filename="../ui/qml/ExportDialog.qml" line="488"/>
         <source>キャンセル</source>
-        <translation type="vanished">キャンセル</translation>
+        <translation>キャンセル</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="87"/>
         <source>%1 / %2 フレーム</source>
-        <translation type="vanished">%1 / %2 フレーム</translation>
+        <translation>%1 / %2 フレーム</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="105"/>
         <source>完了</source>
-        <translation type="vanished">完了</translation>
+        <translation>完了</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="105"/>
         <source>エラー</source>
-        <translation type="vanished">エラー</translation>
+        <translation>エラー</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="128"/>
         <source>保存先ファイルパス...</source>
-        <translation type="vanished">保存先ファイルパス...</translation>
+        <translation>保存先ファイルパス...</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="132"/>
         <source>参照...</source>
-        <translation type="vanished">参照...</translation>
+        <translation>参照...</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="139"/>
         <source>映像</source>
-        <translation type="vanished">映像</translation>
+        <translation>映像</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="149"/>
         <source>解像度:</source>
-        <translation type="vanished">解像度:</translation>
+        <translation>解像度:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="159"/>
         <source>FPS:</source>
-        <translation type="vanished">FPS:</translation>
+        <translation>FPS:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="169"/>
+        <location filename="../ui/qml/ExportDialog.qml" line="336"/>
         <source>コーデック:</source>
-        <translation type="vanished">コーデック:</translation>
+        <translation>コーデック:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="237"/>
         <source>品質モード:</source>
-        <translation type="vanished">品質モード:</translation>
+        <translation>品質モード:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="247"/>
         <source>CRF</source>
-        <translation type="vanished">CRF</translation>
+        <translation>CRF</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="253"/>
         <source>ビットレート</source>
-        <translation type="vanished">ビットレート</translation>
+        <translation>ビットレート</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="262"/>
         <source>CRF:</source>
-        <translation type="vanished">CRF:</translation>
+        <translation>CRF:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="287"/>
         <source>高品質</source>
-        <translation type="vanished">高品質</translation>
+        <translation>高品質</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="287"/>
         <source>標準</source>
-        <translation type="vanished">標準</translation>
+        <translation>標準</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="287"/>
         <source>低品質</source>
-        <translation type="vanished">低品質</translation>
+        <translation>低品質</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="295"/>
+        <location filename="../ui/qml/ExportDialog.qml" line="377"/>
         <source>ビットレート:</source>
-        <translation type="vanished">ビットレート:</translation>
+        <translation>ビットレート:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="312"/>
         <source>%1 Mbps</source>
-        <translation type="vanished">%1 Mbps</translation>
+        <translation>%1 Mbps</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="326"/>
         <source>音声</source>
-        <translation type="vanished">音声</translation>
+        <translation>音声</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="403"/>
         <source>範囲</source>
-        <translation type="vanished">範囲</translation>
+        <translation>範囲</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="413"/>
         <source>タイムライン全体</source>
-        <translation type="vanished">タイムライン全体</translation>
+        <translation>タイムライン全体</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="418"/>
         <source>開始:</source>
-        <translation type="vanished">開始:</translation>
+        <translation>開始:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="432"/>
         <source>終了:</source>
-        <translation type="vanished">終了:</translation>
+        <translation>終了:</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="466"/>
         <source>(%1 フレーム / %2 秒)</source>
-        <translation type="vanished">(%1 フレーム / %2 秒)</translation>
+        <translation>(%1 フレーム / %2 秒)</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="493"/>
         <source>書き出し開始</source>
-        <translation type="vanished">書き出し開始</translation>
+        <translation>書き出し開始</translation>
     </message>
     <message>
+        <location filename="../ui/qml/ExportDialog.qml" line="523"/>
         <source>保存先を指定</source>
-        <translation type="vanished">保存先を指定</translation>
+        <translation>保存先を指定</translation>
     </message>
 </context>
 <context>

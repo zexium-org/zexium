@@ -1,6 +1,7 @@
 #include "video_encoder.hpp"
 #include "settings_manager.hpp"
 #include <QDebug>
+#include <span>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -17,6 +18,19 @@ extern "C" {
 namespace AviQtl::Core {
 
 constexpr size_t MAX_QUEUE_SIZE = 16;
+
+namespace {
+
+template <typename Format> std::span<const Format> supportedFormats(const AVCodec *codec, AVCodecConfig kind) {
+    const void *formats = nullptr;
+    int count = 0;
+    if (avcodec_get_supported_config(nullptr, codec, kind, 0, &formats, &count) < 0 || formats == nullptr) {
+        return {};
+    }
+    return {static_cast<const Format *>(formats), static_cast<size_t>(count)};
+}
+
+} // namespace
 
 VideoEncoder::VideoEncoder(QObject *parent) : QObject(parent) {}
 
@@ -168,19 +182,17 @@ auto VideoEncoder::open(const Config &config) -> bool {
         m_encCtx->pix_fmt = (reinterpret_cast<AVHWFramesContext *>(m_encCtx->hw_frames_ctx->data))->format;
     } else {
         m_encCtx->pix_fmt = AV_PIX_FMT_YUV420P;
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        if (codec->pix_fmts != nullptr) {
-            m_encCtx->pix_fmt = codec->pix_fmts[0];
-            for (const enum AVPixelFormat *p = codec->pix_fmts; *p != AV_PIX_FMT_NONE; p++) {
-                const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(*p);
-                if (desc && !(desc->flags & AV_PIX_FMT_FLAG_RGB) && desc->comp[0].depth >= 10) {
-                    m_encCtx->pix_fmt = *p;
+        const auto formats = supportedFormats<AVPixelFormat>(codec, AV_CODEC_CONFIG_PIX_FORMAT);
+        if (!formats.empty()) {
+            m_encCtx->pix_fmt = formats.front();
+            for (const AVPixelFormat format : formats) {
+                const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(format);
+                if (desc != nullptr && (desc->flags & AV_PIX_FMT_FLAG_RGB) == 0 && desc->comp[0].depth >= 10) {
+                    m_encCtx->pix_fmt = format;
                     break;
                 }
             }
         }
-#pragma clang diagnostic pop
     }
 
     if (config.crf >= 0) {
@@ -273,10 +285,8 @@ auto VideoEncoder::addAudioStream(int sampleRate, int channels) -> bool {
         return false;
     }
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    m_audioEncCtx->sample_fmt = (codec->sample_fmts != nullptr) ? codec->sample_fmts[0] : AV_SAMPLE_FMT_FLTP;
-#pragma clang diagnostic pop
+    const auto sampleFormats = supportedFormats<AVSampleFormat>(codec, AV_CODEC_CONFIG_SAMPLE_FORMAT);
+    m_audioEncCtx->sample_fmt = sampleFormats.empty() ? AV_SAMPLE_FMT_FLTP : sampleFormats.front();
     m_audioEncCtx->bit_rate = m_config.audioBitrate;
     m_audioEncCtx->sample_rate = sampleRate;
     av_channel_layout_default(&m_audioEncCtx->ch_layout, channels);

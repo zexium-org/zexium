@@ -9,10 +9,6 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-if(POLICY QTP0004)
-    qt_policy(SET QTP0004 NEW)
-endif()
-
 # --- Dependencies ---
 set(EXTRA_QT_COMPONENTS "")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -24,6 +20,10 @@ find_package(Qt6 REQUIRED COMPONENTS
     Widgets Core5Compat Sql Svg Multimedia Concurrent
     ShaderTools LinguistTools Network Test ${EXTRA_QT_COMPONENTS}
 )
+
+if(COMMAND qt_policy)
+    qt_policy(SET QTP0004 NEW)
+endif()
 
 if(APPLE)
     find_package(Vulkan)
@@ -167,8 +167,8 @@ target_link_libraries(AviQtl_UI PUBLIC AviQtl_Engine AviQtl_Scripting Qt6::Quick
 
 # --- QML Resources & Module ---
 # effects と objects は外部モジュールとして実行時に読み込むため、QMLモジュール（バイナリ埋め込み）から除外
-file(GLOB_RECURSE QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-    "ui/qml/*.qml"
+file(GLOB_RECURSE QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} 
+    "ui/qml/*.qml" 
     "ui/qml/*.js"
 )
 list(FILTER QML_FILES EXCLUDE REGEX "ui/qml/(effects|objects)/.*")
@@ -197,7 +197,7 @@ foreach(DIR "effects" "objects" "common/shaders")
     foreach(SH ${SHADERS})
         get_filename_component(SH_FILE_NAME ${SH} NAME)
         get_filename_component(SH_EXT ${SH} EXT)
-
+        
         set(OUTPUT_QSB "${CMAKE_BINARY_DIR}/${DIR}/${SH_FILE_NAME}.qsb")
         list(APPEND EXTERNAL_QSB_FILES ${OUTPUT_QSB})
 

@@ -14,6 +14,7 @@ local DOC_LINES = { "///", "//!" }
 local DOC_BLOCKS = { "/**", "/*!" }
 
 local FAMILIES = {
+    script = { quotes = { '"', "'", "`" }, line = "//", block_open = "/*", block_close = "*/", regex = true, doc_lines = DOC_LINES, doc_blocks = DOC_BLOCKS },
     c_like = { quotes = { '"', "'" }, line = "//", block_open = "/*", block_close = "*/", doc_lines = DOC_LINES, doc_blocks = DOC_BLOCKS },
     rust   = { quotes = { '"' }, line = "//", block_open = "/*", block_close = "*/", raw = true, doc_lines = DOC_LINES, doc_blocks = DOC_BLOCKS },
     hash   = { quotes = { '"', "'" }, line = "#", shebang = true },
@@ -46,14 +47,14 @@ local EXT_FAMILY = {
     zig = "c_like",
     dart = "c_like",
     groovy = "c_like",
-    js = "c_like",
-    jsx = "c_like",
-    mjs = "c_like",
-    cjs = "c_like",
-    ts = "c_like",
-    tsx = "c_like",
-    mts = "c_like",
-    cts = "c_like",
+    js = "script",
+    jsx = "script",
+    mjs = "script",
+    cjs = "script",
+    ts = "script",
+    tsx = "script",
+    mts = "script",
+    cts = "script",
     css = "c_like",
     scss = "c_like",
     less = "c_like",
@@ -70,7 +71,7 @@ local EXT_FAMILY = {
     shader = "c_like",
     php = "c_like",
     phtml = "c_like",
-    qml = "c_like",
+    qml = "script",
     proto = "c_like",
     graphql = "c_like",
     gql = "c_like",
@@ -175,6 +176,38 @@ local function skip_raw_string(content, len, i)
     return i + 1
 end
 
+local REGEX_PREFIX = "[%(,=:%[!&|%?{};%+%-%*%%<>~%^]"
+
+local function starts_regex(content, i)
+    local following = string_byte(content, i + 1)
+    if following == 47 or following == 42 then return false end
+    local j = i - 1
+    while j >= 1 and string_find(string_sub(content, j, j), "^%s") do j = j - 1 end
+    if j == 0 or string_find(string_sub(content, j, j), REGEX_PREFIX) then return true end
+    return string_sub(content, j - 5, j) == "return"
+end
+
+local function skip_regex(content, len, i)
+    local in_class = false
+    i = i + 1
+    while i <= len do
+        local b = string_byte(content, i)
+        if b == 92 then
+            i = i + 1
+        elseif b == 10 then
+            return i
+        elseif b == 91 then
+            in_class = true
+        elseif b == 93 then
+            in_class = false
+        elseif b == 47 and not in_class then
+            return i + 1
+        end
+        i = i + 1
+    end
+    return i
+end
+
 local function starts_with(content, i, prefix)
     return string_sub(content, i, i + #prefix - 1) == prefix
 end
@@ -244,7 +277,9 @@ local function clean_generic(content, fam)
         end
 
         if not is_quote then
-            if fam.raw and b1 == 114 then
+            if fam.regex and b1 == 47 and starts_regex(content, i) then
+                i = skip_regex(content, len, i)
+            elseif fam.raw and b1 == 114 then
                 i = skip_raw_string(content, len, i)
             elseif fam.block_open and starts_with(content, i, fam.block_open) then
                 local keep = is_doc_block(content, i, fam)

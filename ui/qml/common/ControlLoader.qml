@@ -38,10 +38,10 @@ Loader {
                 s = controlLoader._dialogUrlToPath(s);
 
             s = s.replace(/\\/g, "/");
-            s = s.replace(/^\/{1,2}([A-Za-z])\
+            s = s.replace(/^\/{1,2}([A-Za-z])\//, function(match, drive) {
                 return drive.toUpperCase() + ":/";
             });
-            if (/^[A-Za-z]:\
+            if (/^[A-Za-z]:\//.test(s))
                 return "file:///" + s;
 
         }
@@ -54,15 +54,15 @@ Loader {
     function _dialogUrlToPath(url) {
         var s = url.toString();
         if (Qt.platform.os === "windows") {
-            s = s.replace(/^file:\/\/\
-            s = s.replace(/^\/([A-Za-z])\
+            s = s.replace(/^file:\/\/\//, "");
+            s = s.replace(/^\/([A-Za-z])\//, function(match, drive) {
                 return drive.toUpperCase() + ":/";
             });
-            return s.replace(/^([A-Za-z])\
+            return s.replace(/^([A-Za-z])\//, function(match, drive) {
                 return drive.toUpperCase() + ":/";
             });
         }
-        return s.replace(/^file:\/\
+        return s.replace(/^file:\/\//, "");
     }
 
     function _resolveSwatchColor(val) {
