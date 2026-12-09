@@ -38,10 +38,10 @@ Loader {
                 s = controlLoader._dialogUrlToPath(s);
 
             s = s.replace(/\\/g, "/");
-            s = s.replace(/^\/{1,2}([A-Za-z])\//, function(_, drive) {
+            s = s.replace(/^\/{1,2}([A-Za-z])\
                 return drive.toUpperCase() + ":/";
             });
-            if (/^[A-Za-z]:\//.test(s))
+            if (/^[A-Za-z]:\
                 return "file:///" + s;
 
         }
@@ -54,15 +54,15 @@ Loader {
     function _dialogUrlToPath(url) {
         var s = url.toString();
         if (Qt.platform.os === "windows") {
-            s = s.replace(/^file:\/\/\//, "");
-            s = s.replace(/^\/([A-Za-z])\//, function(_, drive) {
+            s = s.replace(/^file:\/\/\
+            s = s.replace(/^\/([A-Za-z])\
                 return drive.toUpperCase() + ":/";
             });
-            return s.replace(/^([A-Za-z])\//, function(_, drive) {
+            return s.replace(/^([A-Za-z])\
                 return drive.toUpperCase() + ":/";
             });
         }
-        return s.replace(/^file:\/\//, "");
+        return s.replace(/^file:\/\
     }
 
     function _resolveSwatchColor(val) {
@@ -138,7 +138,6 @@ Loader {
         return true;
     }
 
-    // キーフレーム区間探索（共通ロジック）
     function _findKeyframeInterval(kfs, cur, total) {
         var s = 0, e = total;
         if (!kfs || kfs.length === 0)
@@ -180,18 +179,15 @@ Loader {
         case "scene_id":
             return intComponent;
         case "color":
-            // 色
             return colorComponent;
         case "bool":
         case "boolean":
             return boolComponent;
         case "path":
         case "file":
-            // パス・ファイル
             return pathComponent;
         case "string":
         case "text":
-            // 文字列
             return stringComponent;
         case "enum":
             return enumComponent;
@@ -351,7 +347,6 @@ Loader {
                 onAccepted: colorRow._commit(colorRow._endFrame, selectedColor.toString())
             }
 
-            // fillWidth:true + preferredWidth:120 で leftSlider と同幅
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 120
@@ -372,7 +367,6 @@ Loader {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         var c = colorRow._startVal || "#ffffff";
-                        // HexArgb (#aarrggbb) を Qt color 型に安全変換
                         startColorDlg.selectedColor = Qt.color(c);
                         startColorDlg.open();
                     }
@@ -462,7 +456,6 @@ Loader {
                     enabled: colorRow._rightInteractive
                     onClicked: {
                         var c = colorRow._endVal || "#ffffff";
-                        // HexArgb (#aarrggbb) を Qt color 型に安全変換
                         endColorDlg.selectedColor = Qt.color(c);
                         endColorDlg.open();
                     }

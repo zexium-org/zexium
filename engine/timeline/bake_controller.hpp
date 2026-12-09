@@ -8,11 +8,8 @@ class BakeController : public QObject {
   public:
     static BakeController &instance();
 
-    // 指定されたシーンおよびフレームに基づいて、ECSへのベイクを実行する
     void bake(int sceneId, int currentFrame);
 
-    // DocumentModelのstructureChangedシグナルハンドラ
-    // 構造変化があった場合、直近のシーン・フレームで強制的に再ベイクを行う
     void triggerRebake();
 
   private slots:

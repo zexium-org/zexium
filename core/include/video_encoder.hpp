@@ -11,7 +11,6 @@
 #include <thread>
 #include <vector>
 
-// FFmpeg forward declarations to keep header clean
 extern "C" {
 struct AVFormatContext;
 struct AVCodecContext;
@@ -34,8 +33,8 @@ class VideoEncoder : public QObject {
         int fps_num;
         int fps_den;
         int64_t bitrate = 15'000'000;
-        int crf = -1;                                     // -1 = bitrateモード, 0〜51 = CRFモード
-        QString codecName = QStringLiteral("h264_vaapi"); // AMD Radeon 780M on Linux
+        int crf = -1;
+        QString codecName = QStringLiteral("h264_vaapi");
         QString audioCodecName = QStringLiteral("aac");
         int64_t audioBitrate = 192'000;
         QString outputUrl;

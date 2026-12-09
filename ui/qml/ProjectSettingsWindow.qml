@@ -9,7 +9,6 @@ Common.AviQtlWindow {
     width: 450
     height: 200
     title: qsTr("プロジェクト設定")
-    // ウィンドウが表示されたときに現在の値をUIに反映
     onVisibleChanged: {
         if (visible && Workspace.currentTimeline && Workspace.currentTimeline.project) {
             widthField.text = Workspace.currentTimeline.project.width;

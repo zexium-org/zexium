@@ -19,7 +19,6 @@ class AudioPluginChain {
     void clear();
 
     void prepare(double sampleRate, int maxBlockSize);
-    // mix() から呼ばれる：バッファをチェーン内の全プラグインに通す
     void process(float *buf, int frameCount);
 
     int count() const;

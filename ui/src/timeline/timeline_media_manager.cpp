@@ -49,7 +49,7 @@ void TimelineMediaManager::onCurrentFrameChanged() {
         }
 
         if (auto *img = qobject_cast<AviQtl::Core::ImageDecoder *>(it.value())) {
-            img->seek(0); // 描画を強制
+            img->seek(0);
         }
 
         if (auto *aud = qobject_cast<AviQtl::Core::AudioDecoder *>(it.value())) {
@@ -115,13 +115,11 @@ auto TimelineMediaManager::getClipSourceUrl(const ClipData &clip) -> QUrl {
     if (effModel == nullptr) {
         return {};
     }
-    // 音声以外は通常 "path" パラメータにファイルパスが入っている
     QString path = effModel->params().value(clip.type == QStringLiteral("audio") ? QLatin1String("source") : QLatin1String("path")).toString();
     return QUrl::fromLocalFile(path);
 }
 
 void TimelineMediaManager::updateMediaDecoders() {
-    // 巨大な QList<ClipData> のコピー作成を避け、元のデータ構造を直接走査する
     const auto &scenes = m_controller->timeline()->getAllScenes();
     QSet<int> currentClipIds;
     QHash<int, int> clipToScene;
@@ -155,7 +153,6 @@ void TimelineMediaManager::updateMediaDecoders() {
             if (itExisting != m_decoders.end()) {
                 AviQtl::Core::MediaDecoder *existingDecoder = itExisting.value();
                 if (existingDecoder != nullptr) {
-                    // If the source has changed, we must recreate the decoder
                     if (existingDecoder->source() != sourceUrl) {
                         if (qobject_cast<AviQtl::Core::AudioDecoder *>(existingDecoder) != nullptr) {
                             m_audioMixer->unregisterDecoder(clip.id);
@@ -191,7 +188,6 @@ void TimelineMediaManager::updateMediaDecoders() {
             if (decoder != nullptr) {
                 m_decoders.insert(clip.id, decoder);
                 int cid = clip.id;
-                // 画像や動画のデコード準備ができたらUIへ通知する
                 connect(decoder, &AviQtl::Core::MediaDecoder::ready, this, [this, cid]() -> void { emit frameUpdated(cid); });
 
                 if (auto *vid = qobject_cast<AviQtl::Core::VideoDecoder *>(decoder)) {
@@ -234,7 +230,7 @@ void TimelineMediaManager::updateMediaDecoders() {
                         }
                     });
                 }
-                decoder->scheduleStart(); // 非同期起動
+                decoder->scheduleStart();
             }
         }
     }
@@ -245,7 +241,6 @@ void TimelineMediaManager::updateMediaDecoders() {
                 m_audioMixer->unregisterDecoder(it.key());
             }
             if (m_videoFrameStore != nullptr) {
-                // キー形式を ImageDecoder 等と統一 (clipId のみを使用)
                 m_videoFrameStore->invalidateFrame(QString::number(it.key()));
             }
             if (it.value()) {
@@ -308,7 +303,7 @@ auto TimelineMediaManager::sceneIdForClip(int clipId) const -> int {
     return -1;
 }
 
-void TimelineMediaManager::requestVideoFrame(int clipId, int relFrame) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineMediaManager::requestVideoFrame(int clipId, int relFrame) {
     if ((m_controller == nullptr) || (m_controller->timeline() == nullptr)) {
         return;
     }

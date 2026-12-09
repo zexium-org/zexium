@@ -22,22 +22,14 @@ Item {
     property alias view3D: view
     property var groupControls: []
     property var cameraControls: []
-    // [FIX-12] activeCameraControl の評価で破棄済みオブジェクトを触らないよう
-    // isCameraControl フラグを確認してから clipLayer にアクセスする。
-    // QML オブジェクトが破棄されると各プロパティへのアクセスは undefined を返すが、
-    // メソッド呼び出しは SIGSEGV を引き起こすため、フラグ確認が安全弁となる。
     readonly property var activeCameraControl: {
-        var _cc = root.cameraControls; // バインディングトリガー
+        var _cc = root.cameraControls;
         if (!_cc || _cc.length === 0)
             return null;
 
         var best = null;
         for (var i = 0; i < _cc.length; ++i) {
             var cc = _cc[i];
-            // [FIX-13] null / 破棄済みオブジェクトを二重チェック。
-            // isCameraControl が true であることは「生きているオブジェクト」の証明。
-            // 破棄済みオブジェクトは QML エンジンが null を返すか、
-            // プロパティアクセスが undefined になる。
             if (!cc || cc.isCameraControl !== true)
                 continue;
 
@@ -58,26 +50,19 @@ Item {
         return state !== undefined ? state.visible : true;
     }
 
-    // [FIX-14] push() による直接変異を廃止し、新配列への代入でバインディングを
-    // 確実に更新する。push/splice はリアクティブバインディングに通知されない
-    // ケースがあり、cameraControlsChanged() の手動発火に依存するのは脆弱。
     function registerCameraControl(cc) {
         if (!cc || cc.isCameraControl !== true)
             return ;
 
-        // 重複チェック
         for (var i = 0; i < cameraControls.length; ++i) {
             if (cameraControls[i] === cc)
                 return ;
 
         }
-        // [FIX-15] 新配列への代入。QML バインディングエンジンが変更を検知できる。
         cameraControls = cameraControls.concat([cc]);
     }
 
     function unregisterCameraControl(cc) {
-        // [FIX-16] filter() で新配列を生成。splice() のような破壊的変異を避ける。
-        // cc が null でも filter 内で === 比較するだけなので安全。
         var next = cameraControls.filter(function(x) {
             return x !== cc;
         });
@@ -139,8 +124,6 @@ Item {
         property double aspect: projW / projH
         property double currentClipTimeRatio: (Workspace.currentTimeline) ? Math.max(0, Math.min(1, (root.currentFrame - Workspace.currentTimeline.clipStartFrame) / Workspace.currentTimeline.clipDurationFrames)) : 0
 
-        // [FIX-17] activeCameraControl.camera へのアクセス前に camera プロパティの
-        // typeof チェックで安全に fallback する。
         camera: {
             var acc = root.activeCameraControl;
             if (acc && typeof acc.camera !== "undefined" && acc.camera)
@@ -273,7 +256,7 @@ Item {
                 readonly property real pOpacity: tParams.opacity !== undefined ? Number(tParams.opacity) : 1
                 readonly property real baseScale: pScale * 0.01
                 readonly property real aspectX: pAspect >= 0 ? (1 + pAspect) : 1
-                readonly property real aspectY: pAspect < 0 ? (1 - pAspect) : 1 // Note: pAspect<0 の時は 1+|pAspect| ではなく元実装に合わせる
+                readonly property real aspectY: pAspect < 0 ? (1 - pAspect) : 1
                 property var effectiveTransform: {
                     var _gcList = root.groupControls;
                     var activeGroups = [];
@@ -556,10 +539,6 @@ Item {
                     }
                     componentFactory: root.getCachedComponent
                     onPreviousItemChanged: {
-                        // [FIX-18] NodeLoader が旧 item を previousItem に退避した直後に
-                        // unregister を同期的に実行する。これが SIGSEGV の根本修正。
-                        // destroy() より前に unregister を済ませることで、
-                        // cameraControls[] に dangling 参照が残らない。
                         var prev = previousItem;
                         if (prev) {
                             if (prev.isCameraControl && root.unregisterCameraControl)
@@ -607,13 +586,9 @@ Item {
                                 return root.currentFrame;
                             });
 
-                            // [FIX-19] isGroupControl チェックは item が生きていることの確認。
-                            // previousItem の unregister が onPreviousItemChanged で
                             if (item.isGroupControl && root.registerGroupControl)
                                 root.registerGroupControl(item);
 
-                            // [FIX-20] registerCameraControl は内部で重複チェックを行う。
-                            // CameraControlObject 側の _tryRegister() と合わせて
                             if (item.isCameraControl && root.registerCameraControl)
                                 root.registerCameraControl(item);
 

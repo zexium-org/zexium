@@ -126,8 +126,8 @@ class ReorderMultipleEffectsCommand : public QUndoCommand {
   private:
     TimelineService *m_service;
     int m_clipId;
-    QList<int> m_redoPerm; // 旧順序→新順序を適用する置換
-    QList<int> m_undoPerm; // 新順序→旧順序を復元する置換
+    QList<int> m_redoPerm;
+    QList<int> m_undoPerm;
 };
 
 class ReorderAudioPluginCommand : public QUndoCommand {
@@ -202,7 +202,7 @@ class DeleteClipsCommand : public QUndoCommand {
   private:
     TimelineService *m_service;
     QList<int> m_clipIds;
-    QList<ClipData> m_snapshots; // 削除されたクリップの復元用スナップショット
+    QList<ClipData> m_snapshots;
 };
 
 class PasteClipCommand : public QUndoCommand {

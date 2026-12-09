@@ -80,7 +80,6 @@ Item {
 
         readonly property var _rawColor: Workspace.currentTimeline ? Workspace.currentTimeline.getClipTypeColor(modelData.type) : ""
         readonly property color _baseColor: _rawColor !== "" ? _rawColor : Qt.darker(palette.highlight, 1.6)
-        // テキストのコントラスト計算用に現在の実効的な背景色を保持
         readonly property color _displayColor: isSelected ? (_rawColor !== "" ? Qt.lighter(_rawColor, 1.3) : palette.highlight) : _baseColor
 
         anchors.fill: parent
@@ -118,7 +117,6 @@ Item {
                 if (isSelected && clipRect._rawColor === "")
                     return palette.highlightedText;
 
-                // 背景の輝度（Luminance）に基づいて文字色を黒か白に切り替える
                 var luma = (0.299 * clipRect._displayColor.r) + (0.587 * clipRect._displayColor.g) + (0.114 * clipRect._displayColor.b);
                 return luma > 0.6 ? "#000000" : "#ffffff";
             }
@@ -185,7 +183,6 @@ Item {
                     var pMax = peaks[i * 2 + 1];
                     var yTop = cy - (pMax * maxH);
                     var yBottom = cy - (pMin * maxH);
-                    // 振幅が極めて小さい場合でも1pxの線を表示する
                     if (yBottom - yTop < 1)
                         yBottom = yTop + 1;
 
@@ -264,13 +261,6 @@ Item {
 
                 dragActive = false;
                 pressModifiers = mouse.modifiers;
-                // [FIX] REMOVED early selection logic here.
-                // We rely on onReleased for both single-click and Ctrl-click,
-                // to avoid state desync and input branching issues.
-                // If dragging happens without selection, it will select it during drag or drop.
-                // Wait! If dragging without selection, you drag an unselected clip?
-                // The UX fix was exactly for that.
-                // Let's bring it back BUT ONLY IF WE START DRAGGING!
                 var sp = mapToItem(flickableContentItem, mouse.x, mouse.y);
                 pressScenePos = sp;
                 dragStartScenePos = sp;
@@ -347,10 +337,7 @@ Item {
                 var deltaF = timelineViewRoot.activeDragDeltaFrame;
                 var deltaL = timelineViewRoot.activeDragDeltaLayer;
                 dragActive = false;
-                // Emit relative movement FIRST so backend updates
                 clipMoved(modelData.id, deltaL, deltaF, modelData.durationFrames);
-                // Delay dropping the visual multi-drag state so that bindings
-                // don't collapse before C++ model updates are fully propagated.
                 var viewRoot = timelineViewRoot;
                 Qt.callLater(function() {
                     if (viewRoot) {
@@ -377,7 +364,7 @@ Item {
             MouseArea {
                 id: leftResizeArea
 
-                property real startSceneX: 0 // Flickable contentItem 座標
+                property real startSceneX: 0
                 property int startFrame: 0
                 property int startDuration: 0
                 property bool resizing: false
@@ -406,7 +393,6 @@ Item {
 
                     var sp = mapToItem(flickableContentItem, mouse.x, mouse.y);
                     var delta = sp.x - startSceneX;
-                    // 右端（終点）を固定して左端のみ動かす
                     var endFrame = startFrame + startDuration;
                     var rawNewStart = startFrame + delta / clipDelegate.scale;
                     var ignoreSnap = (mouse.modifiers & Qt.ShiftModifier);
@@ -417,7 +403,6 @@ Item {
                         newStart = endFrame - minDur;
                         newDur = minDur;
                     }
-                    // ドラフトプロパティ経由で表示更新（バインディング破壊なし）
                     clipDelegate.resizeDraftStart = newStart;
                     clipDelegate.resizeDraftDuration = newDur;
                 }
@@ -430,9 +415,8 @@ Item {
                         var newStart = clipDelegate.resizeDraftStart >= 0 ? clipDelegate.resizeDraftStart : modelData.startFrame;
                         var deltaStart = newStart - startFrame;
                         var deltaDuration = clipDelegate.resizeDraftDuration - startDuration;
-                        clipResized(modelData.id, deltaStart, deltaDuration, 0); // using params to pass delta
+                        clipResized(modelData.id, deltaStart, deltaDuration, 0);
                     }
-                    // ドラフト解除 → バインディングが自動で正値を返す
                     clipDelegate.resizeDraftStart = -1;
                     clipDelegate.resizeDraftDuration = -1;
                 }
@@ -450,8 +434,8 @@ Item {
             MouseArea {
                 id: rightResizeArea
 
-                property real startSceneX: 0 // Flickable contentItem 座標
-                property int startFrame: 0 // リサイズ開始時の startFrame
+                property real startSceneX: 0
+                property int startFrame: 0
                 property int startDuration: 0
                 property bool resizing: false
 
@@ -479,13 +463,11 @@ Item {
 
                     var sp = mapToItem(flickableContentItem, mouse.x, mouse.y);
                     var delta = sp.x - startSceneX;
-                    // 右端フレームをスナップ
                     var rawEndFrame = startFrame + (startDuration * clipDelegate.scale + delta) / clipDelegate.scale;
                     var ignoreSnap = (mouse.modifiers & Qt.ShiftModifier);
                     var snappedEndFrame = snapFrameFunc(rawEndFrame, ignoreSnap);
                     var minDur = SettingsManager ? SettingsManager.value("minClipDurationFrames", 5) : 5;
                     var newDur = Math.max(minDur, snappedEndFrame - startFrame);
-                    // ドラフトプロパティ経由で表示更新（バインディング破壊なし）
                     clipDelegate.resizeDraftDuration = newDur;
                 }
                 onReleased: {
@@ -497,7 +479,6 @@ Item {
                         var deltaDuration = clipDelegate.resizeDraftDuration - startDuration;
                         clipResized(modelData.id, 0, deltaDuration, 0);
                     }
-                    // ドラフト解除 → バインディングが自動で正値を返す
                     clipDelegate.resizeDraftDuration = -1;
                 }
             }

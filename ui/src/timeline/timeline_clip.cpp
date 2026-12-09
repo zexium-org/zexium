@@ -104,11 +104,9 @@ void TimelineService::insertLayers(int targetLayer, int count, bool above) {
 
     QList<ClipData> sceneClips = clips();
 
-    // レイヤー番号が大きい順にソート（下方向にずらすので、下のものから先に動かせば移動先に既存クリップがいない状態を作れる）
     std::sort(sceneClips.begin(), sceneClips.end(), [](const ClipData &a, const ClipData &b) { return a.layer > b.layer; });
 
     for (const auto &clip : sceneClips) {
-        // 「上に挿入」はターゲットレイヤー自体を含む以降をシフト、「下に挿入」はターゲットより下をシフト
         bool shouldShift = above ? (clip.layer >= targetLayer) : (clip.layer > targetLayer);
 
         if (shouldShift) {
@@ -125,19 +123,15 @@ void TimelineService::shiftLayers(int startLayer, int endLayer, int delta) {
 
     m_undoStack->beginMacro(delta > 0 ? tr("レイヤーをまとめて下へ移動") : tr("レイヤーをまとめて上へ移動"));
 
-    // 現在のシーンのクリップのコピーを取得
-    QList<ClipData> sceneClips = clips(); // 処理中のリスト変更を避けるためコピー
+    QList<ClipData> sceneClips = clips();
 
     if (delta > 0) {
-        // 下方向への移動：下のレイヤーから順に処理
         std::sort(sceneClips.begin(), sceneClips.end(), [](const ClipData &a, const ClipData &b) { return a.layer > b.layer; });
     } else {
-        // 上方向への移動：上のレイヤーから順に処理
         std::sort(sceneClips.begin(), sceneClips.end(), [](const ClipData &a, const ClipData &b) { return a.layer < b.layer; });
     }
 
     for (const auto &clip : sceneClips) {
-        // 指定された範囲内のレイヤーに属するクリップのみを対象とする
         if (clip.layer >= startLayer && clip.layer <= endLayer) {
             int newLayer = std::max(0, clip.layer + delta);
             updateClip(clip.id, newLayer, clip.startFrame, clip.durationFrames);
@@ -305,9 +299,6 @@ void TimelineService::resizeSelectedClips(int deltaStartFrame, int deltaDuration
         pending.push_back(PendingOp{.id = id, .oldLayer = clip->layer, .oldStart = clip->startFrame, .duration = clip->durationFrames, .name = clip->effects.isEmpty() ? clip->type : clip->effects.first()->name()});
     }
 
-    // Resize left side -> deltaStartFrame != 0. If deltaStartFrame > 0, left edge moves right.
-    // Resize right side -> deltaStartFrame == 0, deltaDuration != 0.
-    // In any case, order matters if they push each other.
     if (deltaStartFrame > 0 || deltaDuration > 0) {
         std::ranges::sort(pending, [](const PendingOp &a, const PendingOp &b) -> bool {
             if (a.oldStart != b.oldStart) {
@@ -333,7 +324,7 @@ void TimelineService::resizeSelectedClips(int deltaStartFrame, int deltaDuration
     m_undoStack->endMacro();
 }
 
-auto TimelineService::resolveDragPosition(int clipId, int targetLayer, int proposedStartFrame, const QVariantList &batchIds) -> QPoint { // NOLINT(bugprone-easily-swappable-parameters)
+auto TimelineService::resolveDragPosition(int clipId, int targetLayer, int proposedStartFrame, const QVariantList &batchIds) -> QPoint {
     const auto *movingClip = findClipById(clipId);
     if (movingClip == nullptr) {
         return {proposedStartFrame, targetLayer};
@@ -375,7 +366,6 @@ auto TimelineService::resolveDragPosition(int clipId, int targetLayer, int propo
             tLayer = std::max(tLayer, 0);
             tLayer = std::min(tLayer, 127);
 
-            // ターゲットレイヤーがロックされている場合は、そのクリップの移動を制限
             if (isLayerLocked(tLayer) || isLayerLocked(c->layer)) {
                 tLayer = c->layer;
             }
@@ -416,7 +406,6 @@ void TimelineService::updateClipInternal(int id, int layer, int startFrame, int 
         return;
     }
 
-    // 移動元または移動先がロックされている場合は拒否
     if (isLayerLocked(layer) || isLayerLocked(existingClip->layer)) {
         qWarning() << "updateClipInternal: ロックされたレイヤーへの/からの操作を拒否しました。";
         return;
@@ -426,8 +415,6 @@ void TimelineService::updateClipInternal(int id, int layer, int startFrame, int 
     duration = std::max(duration, 1);
     layer = std::max(layer, 0);
 
-    // [FINAL LOGIC] The ultimate gatekeeper for collision.
-    // All position updates, whether from drag, undo, or other operations, must pass this check.
     int safeStartFrame = findVacantFrame(layer, startFrame, duration, id);
     if (safeStartFrame != startFrame) {
         qWarning() << "updateClipInternal: Collision detected. Position adjusted from" << startFrame << "to" << safeStartFrame;
@@ -448,7 +435,6 @@ void TimelineService::updateClipInternal(int id, int layer, int startFrame, int 
                 if (emitSignal) {
                     emit clipsChanged();
                 }
-                // 選択中のクリップであればSelectionServiceのキャッシュも更新する
                 if (m_selection->selectedClipId() == id) {
                     QVariantMap data = m_selection->selectedClipData();
                     data.insert(QStringLiteral("layer"), layer);
@@ -520,7 +506,6 @@ void TimelineService::applySelectionIds(const QVariantList &ids) {
     int primaryId = -1;
     QVariantMap primaryData;
 
-    // 選択されたクリップのリストを更新
     QVariantList newSelectedIds;
     for (const QVariant &v : std::as_const(ids)) {
         if (!newSelectedIds.contains(v)) {
@@ -529,9 +514,9 @@ void TimelineService::applySelectionIds(const QVariantList &ids) {
     }
 
     if (!newSelectedIds.isEmpty()) {
-        int id = newSelectedIds.first().toInt(); // 最初のクリップをプライマリとする
+        int id = newSelectedIds.first().toInt();
         const auto *clip = findClipById(id);
-        if (clip != nullptr) { // findClipById は nullptr を返す可能性があるのでチェック
+        if (clip != nullptr) {
             primaryId = clip->id;
             for (auto *eff : clip->effects) {
                 QVariantMap params = eff->params();
@@ -547,11 +532,10 @@ void TimelineService::applySelectionIds(const QVariantList &ids) {
         }
     }
 
-    // SelectionService の replaceSelection を呼び出す
     m_selection->replaceSelection(newSelectedIds, primaryId, primaryData);
 }
 
-void TimelineService::selectClipsInRange(int frameA, int frameB, int layerA, int layerB, bool additive) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::selectClipsInRange(int frameA, int frameB, int layerA, int layerB, bool additive) {
     const int minFrame = std::min(frameA, frameB);
     const int maxFrame = std::max(frameA, frameB);
     const int minLayer = std::min(layerA, layerB);
@@ -724,7 +708,7 @@ void TimelineService::copySelectedClips() {
 }
 
 void TimelineService::cutClip(int clipId) {
-    const auto *clip = findClipById(clipId); // findClipById は const なので、ここでコピー
+    const auto *clip = findClipById(clipId);
     if (clip == nullptr) {
         return;
     }
@@ -749,7 +733,7 @@ void TimelineService::cutSelectedClips() {
             copied.append(deepCopyClip(*clip));
         }
     }
-    setClipboard(copied); // クリップボードにコピー
+    setClipboard(copied);
 
     QList<int> intIds;
     for (const QVariant &v : std::as_const(ids)) {
@@ -853,10 +837,9 @@ auto TimelineService::clips(int sceneId) const -> const QList<ClipData> & {
     return empty;
 }
 
-auto TimelineService::findVacantFrame(int layer, int startFrame, int duration, int excludeClipId) const -> int { // NOLINT(bugprone-easily-swappable-parameters)
+auto TimelineService::findVacantFrame(int layer, int startFrame, int duration, int excludeClipId) const -> int {
     QList<const ClipData *> layerClips;
 
-    // バッチ移動中は明示的に指定された集合を使い、そうでない場合は選択情報を使う
     bool isBatchMode = !m_batchExcludes.isEmpty();
     bool isSelected = (m_selection != nullptr) && m_selection->isSelected(excludeClipId);
     QVariantList selectedIds = isSelected ? m_selection->selectedClipIds() : QVariantList();

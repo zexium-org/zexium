@@ -5,18 +5,13 @@ import QtQuick3D
 Node {
     id: base
 
-    // CompositeView 側から渡される「Window配下のItem」。ここに2D系を寄せる
     property Item renderHost: null
     property var owned2D: []
-    // CompositeView から自動注入されるプロパティ
     property int clipId: -1
     property int sceneId: -1
     property int clipStartFrame: 0
     property int clipDurationFrames: 0
-    // NodeLoader.onItemChanged で注入されるレイヤー番号
     property int clipLayer: -1
-    // CompositeView で計算済みの実効2D変換。フレームバッファ用の
-    // キャプチャは View3D の親Node変換を受けないため、ここで再現する。
     property real clipNodeScaleX: 1
     property real clipNodeScaleY: 1
     property real clipNodePosX: 0
@@ -25,7 +20,6 @@ Node {
     property real clipNodeOpacity: 1
     property bool outputModelVisible: true
     property alias fbCaptureItem: _fbCaptureItemImpl
-    // transformエフェクトのモデルを探す
     readonly property var transformModel: {
         for (var i = 0; i < rawEffectModels.length; i++) {
             if (rawEffectModels[i].id === "transform")
@@ -34,7 +28,6 @@ Node {
         }
         return null;
     }
-    // transformLoader.item (Transform.qmlのインスタンス) が存在するか
     readonly property bool hasTransform: transformLoader.status === Loader.Ready && transformLoader.item
     property alias revision: base._tmRev
     property int _tmRev: 0
@@ -57,15 +50,11 @@ Node {
 
         return DefaultMaterial.SourceOver;
     }
-    // カリングモード (Transform.qmlから取得)
     readonly property int cullMode: hasTransform ? transformLoader.item.outputCullMode : DefaultMaterial.NoCulling
-    // 自動計算プロパティ
     property int currentFrame: 0
-    // Will be overridden by CompositeView
     readonly property int relFrame: currentFrame - clipStartFrame
     readonly property real projectFps: (Workspace.currentTimeline && Workspace.currentTimeline.project) ? Workspace.currentTimeline.project.fps : 60
     property var rawEffectModels: []
-    // フィルタ系エフェクト（transform/object以外）
     readonly property var filterModels: {
         var res = [];
         for (var i = 0; i < rawEffectModels.length; i++) {
@@ -76,13 +65,12 @@ Node {
         }
         return res;
     }
-    // 子クラスがオーバーライドするプロパティ
     property Item sourceItem
     property alias renderer: rendererInstance
     property Item displayOutput: rendererInstance.output
 
     function evalParam(effectId, paramName, fallback) {
-        var _ = base._tmRev; // リアクティブ依存
+        var _ = base._tmRev;
         if (base.rawEffectModels) {
             for (var i = 0; i < base.rawEffectModels.length; i++) {
                 if (base.rawEffectModels[i].id === effectId) {
@@ -129,26 +117,20 @@ Node {
             return ;
 
         item.parent = renderHost;
-        // visible を落とすと SceneGraph から外れてテクスチャ更新が止まり得るので触らない。
-        // 表示は CompositeView 側の host opacity と ShaderEffectSource.hideSource に任せる。
         owned2D.push(item);
     }
 
-    // NodeのプロパティをtransformModelにバインド
     position: hasTransform ? transformLoader.item.outputPosition : Qt.vector3d(0, 0, 0)
     eulerRotation: hasTransform ? transformLoader.item.outputRotation : Qt.vector3d(0, 0, 0)
     pivot: hasTransform ? transformLoader.item.outputPivot : Qt.vector3d(0, 0, 0)
-    scale: Qt.vector3d(1, 1, 1) // 下のModelで個別に設定
-    // renderHost が後からセットされても確実に移送する
+    scale: Qt.vector3d(1, 1, 1)
     onRenderHostChanged: {
         adopt2D(sourceItem);
         adopt2D(rendererInstance);
         adopt2D(_fbCaptureItemImpl);
     }
     Component.onCompleted: {
-        // 各オブジェクト(TextObject/RectObject)が set してくる sourceItem を移す
         adopt2D(base.sourceItem);
-        // ObjectRenderer(= ShaderEffectSource/effectsチェーン)も移す
         adopt2D(rendererInstance);
         adopt2D(_fbCaptureItemImpl);
     }
@@ -163,10 +145,8 @@ Node {
         }
         owned2D = [];
     }
-    // sourceItem は常に非表示（renderer.output のみ表示）
     onSourceItemChanged: {
         if (sourceItem) {
-            // キャプチャ安定化のためvisibleは落とさず、不可視化はopacityで行う
             sourceItem.visible = true;
             sourceItem.opacity = 1;
         }
@@ -199,9 +179,8 @@ Node {
         id: transformLoader
 
         source: (root.transformModel && root.transformModel.qmlSource) ? root.transformModel.qmlSource : ""
-        // BaseEffectのプロパティを注入
         onLoaded: {
-            item.source = null; // Transformはsourceを持たない
+            item.source = null;
             item.params = root.transformModel.params;
             item.effectModel = root.transformModel;
             item.frame = root.relFrame;
@@ -262,21 +241,19 @@ Node {
             if (m === "輝度")
                 return 15;
 
-            return 0; // 通常
+            return 0;
         }
         readonly property real fbOpacityValue: 1
 
         width: (Workspace.currentTimeline && Workspace.currentTimeline.project) ? Workspace.currentTimeline.project.width : 1920
         height: (Workspace.currentTimeline && Workspace.currentTimeline.project) ? Workspace.currentTimeline.project.height : 1080
-        visible: true // SceneGraph に残すため true (opacity は renderHost 側で 0)
+        visible: true
 
         Item {
             id: fbTransformItem
 
-            // rendererInstanceのimplicitサイズを参照することで、プロジェクトサイズへの強制リサイズを防ぎます
             width: (rendererInstance && rendererInstance.output && rendererInstance.output.sourceItem ? (rendererInstance.output.sourceItem.implicitWidth || rendererInstance.output.sourceItem.width) : 1) * base.clipNodeScaleX
             height: (rendererInstance && rendererInstance.output && rendererInstance.output.sourceItem ? (rendererInstance.output.sourceItem.implicitHeight || rendererInstance.output.sourceItem.height) : 1) * base.clipNodeScaleY
-            // AviUtl 座標系: 中心(0,0)、Y下プラス → Qt2D: 中心 = parent の center + offset
             x: _fbCaptureItemImpl.width / 2 + base.clipNodePosX - width / 2
             y: _fbCaptureItemImpl.height / 2 - base.clipNodePosY - height / 2
             rotation: -base.clipNodeRotZ
@@ -286,14 +263,13 @@ Node {
                 anchors.fill: parent
                 sourceItem: renderer.finalItem
                 live: true
-                hideSource: true // finalItem (opacity:0 かもしれないが) を隠す
+                hideSource: true
             }
 
         }
 
     }
 
-    // レンダラー自動配置
     Common.ObjectRenderer {
         id: rendererInstance
 
@@ -303,7 +279,6 @@ Node {
     }
 
     sourceItem: Item {
-        // デフォルトはダミー（visible: falseは子側で設定）
         width: 1
         height: 1
     }

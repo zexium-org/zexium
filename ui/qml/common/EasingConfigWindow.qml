@@ -15,8 +15,8 @@ ApplicationWindow {
     property var bezierParams: [0.33, 0, 0.66, 1, 1, 1]
     property double elasticAmplitude: 1
     property double elasticPeriod: 0.3
-    property real previewScale: 1 // 0.25 ～ 4.0
-    property real previewOffsetX: 0 // 論理座標 (0-1空間) での平行移動
+    property real previewScale: 1
+    property real previewOffsetX: 0
     property real previewOffsetY: 0
     property bool isInitializing: false
 
@@ -384,7 +384,6 @@ ApplicationWindow {
             });
             if (!_hasKfAtEnd) {
                 const _endVal = effectModel.evaluatedParam(paramName, _endFrame, _fps);
-                // endFrame 自体は末尾なので interp は使われない（none のまま）
                 Workspace.currentTimeline.setKeyframe(clipId, effectIndex, paramName, _endFrame, _endVal, {
                     "interp": "none"
                 });
@@ -512,7 +511,6 @@ ApplicationWindow {
                 anchors.fill: parent
                 spacing: 6
 
-                // ズームコントロール
                 RowLayout {
                     spacing: 6
 
@@ -571,7 +569,6 @@ ApplicationWindow {
 
                 }
 
-                // プレビューキャンバス本体
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -596,7 +593,6 @@ ApplicationWindow {
                             return height - ((ly - offY) * scale * height + height * (1 - scale) / 2 + height * offY * scale);
                         }
 
-                        // ピクセル → 論理座標（ドラッグ用）
                         function pxToLx(px) {
                             var scale = root.previewScale;
                             return (px - width * (1 - scale) / 2) / (scale * width) + root.previewOffsetX * (1 - 1 / scale);
@@ -614,7 +610,6 @@ ApplicationWindow {
                             ctx.clearRect(0, 0, w, h);
                             ctx.fillStyle = root.palette.window;
                             ctx.fillRect(0, 0, w, h);
-                            // グリッド (論理0-1の格子)
                             ctx.strokeStyle = root.palette.mid;
                             ctx.lineWidth = 0.5;
                             ctx.globalAlpha = 0.3;
@@ -630,19 +625,16 @@ ApplicationWindow {
                                 ctx.stroke();
                             }
                             ctx.globalAlpha = 1;
-                            // 有効領域枠 (0-1 矩形)
                             ctx.strokeStyle = root.palette.mid;
                             ctx.lineWidth = 1;
                             var x0 = lxToPx(0), x1 = lxToPx(1), y0 = lyToPy(0), y1 = lyToPy(1);
                             ctx.strokeRect(x0, y1, x1 - x0, y0 - y1);
-                            // 対角線 (linear 参照)
                             ctx.strokeStyle = root.palette.mid;
                             ctx.lineWidth = 1;
                             ctx.beginPath();
                             ctx.moveTo(x0, y0);
                             ctx.lineTo(x1, y1);
                             ctx.stroke();
-                            // カーブ本体
                             ctx.strokeStyle = root.palette.highlight;
                             ctx.lineWidth = 2;
                             ctx.beginPath();
@@ -655,7 +647,6 @@ ApplicationWindow {
                                 s === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
                             }
                             ctx.stroke();
-                            // custom モード: タンジェントラインとハンドル描画
                             if (root.selectedType === "custom") {
                                 var bz = root.bezierParams;
                                 var prevAX = lxToPx(0), prevAY = lyToPy(0);
@@ -663,7 +654,6 @@ ApplicationWindow {
                                     var c1px = lxToPx(bz[seg]), c1py = lyToPy(bz[seg + 1]);
                                     var c2px = lxToPx(bz[seg + 2]), c2py = lyToPy(bz[seg + 3]);
                                     var enpx = lxToPx(bz[seg + 4]), enpy = lyToPy(bz[seg + 5]);
-                                    // タンジェントライン
                                     ctx.strokeStyle = root.palette.dark;
                                     ctx.lineWidth = 0.8;
                                     ctx.setLineDash([3, 3]);
@@ -676,16 +666,13 @@ ApplicationWindow {
                                     ctx.lineTo(c2px, c2py);
                                     ctx.stroke();
                                     ctx.setLineDash([]);
-                                    // cp1
                                     ctx.fillStyle = root.palette.text;
                                     ctx.beginPath();
                                     ctx.arc(c1px, c1py, 5, 0, 2 * Math.PI);
                                     ctx.fill();
-                                    // cp2
                                     ctx.beginPath();
                                     ctx.arc(c2px, c2py, 5, 0, 2 * Math.PI);
                                     ctx.fill();
-                                    // anchor (中間のみ)
                                     if (seg + 6 < bz.length) {
                                         ctx.fillStyle = root.palette.highlight;
                                         ctx.beginPath();
@@ -696,7 +683,6 @@ ApplicationWindow {
                                     prevAY = enpy;
                                 }
                             }
-                            // 座標軸ラベル
                             ctx.fillStyle = root.palette.mid;
                             ctx.font = "10px sans-serif";
                             ctx.fillText("0", lxToPx(-0.03), lyToPy(-0.04));
@@ -736,19 +722,14 @@ ApplicationWindow {
                     }
 
                     MouseArea {
-                        // cp1
-                        // cp2
-                        // new anchor
-
                         id: dragArea
 
                         property int dragIdx: -1
 
                         function findNearest(mx, my) {
                             var bz = root.bezierParams;
-                            var best = -1, bestD = 12 * 12; // ヒット判定距離 (px)
+                            var best = -1, bestD = 12 * 12;
                             for (var seg = 0; seg < bz.length; seg += 6) {
-                                // cp1, cp2, and endAnchor
                                 var pts = [[bz[seg], bz[seg + 1]], [bz[seg + 2], bz[seg + 3]], [bz[seg + 4], bz[seg + 5]]];
                                 var indices = [seg, seg + 2, seg + 4];
                                 for (var pi = 0; pi < 3; pi++) {
@@ -778,7 +759,6 @@ ApplicationWindow {
                                 return ;
 
                             var p = root.bezierParams.slice();
-                            // 挿入位置を特定 (endX の昇順を維持)
                             var insertIdx = 0;
                             for (var i = 0; i < p.length; i += 6) {
                                 if (lx < p[i + 4]) {
@@ -787,8 +767,6 @@ ApplicationWindow {
                                 }
                                 insertIdx = i + 6;
                             }
-                            // 新しいセグメントを構築
-                            // 前のアンカーを取得
                             var prevX = (insertIdx === 0) ? 0 : p[insertIdx - 2];
                             var prevY = (insertIdx === 0) ? 0 : p[insertIdx - 1];
                             var newSeg = [prevX + (lx - prevX) * 0.33, prevY + (ly - prevY) * 0.33, prevX + (lx - prevX) * 0.66, prevY + (ly - prevY) * 0.66, lx, ly];
@@ -821,17 +799,13 @@ ApplicationWindow {
                             var lx = previewCanvas.pxToLx(mouse.x);
                             var ly = previewCanvas.pyToLy(mouse.y);
                             var p = root.bezierParams.slice();
-                            // 境界条件の処理
                             var isLastAnchor = (dragIdx === p.length - 2);
                             if (isLastAnchor) {
-                                // 終端アンカーは (1,1) 固定
                                 lx = 1;
                                 ly = 1;
                             } else if ((dragIdx + 2) % 6 === 0) {
-                                // 中間アンカーの場合、前後のアンカーを越えないようにする
                                 var prevA = (dragIdx < 6) ? 0 : p[dragIdx - 6];
-                                var nextA = p[dragIdx + 6]; // 次の cp1x ではなく次の anchorX は +6
-                                // 正確には次のアンカーは dragIdx + 6 (cp1) + 4 = dragIdx + 10
+                                var nextA = p[dragIdx + 6];
                                 if (dragIdx + 6 < p.length)
                                     nextA = p[dragIdx + 6];
 
@@ -848,7 +822,6 @@ ApplicationWindow {
                         }
                     }
 
-                    // ズームヒント
                     Label {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
@@ -1025,7 +998,6 @@ ApplicationWindow {
                 }
 
             }
-            // End of Item 1
 
         }
 
@@ -1036,9 +1008,7 @@ ApplicationWindow {
             ColumnLayout {
                 id: easingPanel
 
-                // カテゴリ別グリッド
                 property string filterText: ""
-                // イージングカテゴリ定義
                 property var categories: [{
                     "name": qsTr("基本"),
                     "items": ["none", "linear"]
@@ -1071,7 +1041,6 @@ ApplicationWindow {
                     Item {
                         Layout.fillWidth: true
                     }
-                    // テキスト検索フィルター
 
                     TextField {
                         id: searchField
@@ -1080,10 +1049,8 @@ ApplicationWindow {
                         implicitWidth: 110
                         font.pixelSize: 11
                         selectByMouse: true
-                        // ComboBox は参照用として隠しで保持
                         onTextChanged: easingGrid.filterText = text.toLowerCase().replace(/_/g, "")
                     }
-                    // 隠し ComboBox（既存 API 互換用）
 
                     ComboBox {
                         id: typeCombo
@@ -1156,7 +1123,6 @@ ApplicationWindow {
                                             property string easingName: modelData
                                             property bool isCurrent: root.selectedType === easingName
 
-                                            // ミニプレビューキャンバス付きボタン
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 64
                                             flat: true
@@ -1174,13 +1140,11 @@ ApplicationWindow {
                                                 anchors.margins: 4
                                                 spacing: 1
 
-                                                // ミニプレビュー
                                                 Canvas {
                                                     id: miniCanvas
 
                                                     property string etype: easingButton.easingName
 
-                                                    // ミニプレビュー専用軽量評価
                                                     function miniEval(t, type) {
                                                         return root.evalEasingByType(t, type);
                                                     }
@@ -1194,15 +1158,12 @@ ApplicationWindow {
                                                         ctx.clearRect(0, 0, w, h);
                                                         ctx.fillStyle = easingButton.isCurrent ? root.palette.highlight : root.palette.base;
                                                         ctx.fillRect(0, 0, w, h);
-                                                        // カーブ
                                                         ctx.strokeStyle = easingButton.isCurrent ? root.palette.highlightedText : root.palette.highlight;
                                                         ctx.lineWidth = 1.5;
                                                         ctx.beginPath();
                                                         var steps = 48;
                                                         for (var s = 0; s <= steps; s++) {
                                                             var t = s / steps;
-                                                            // evalEasing を root 経由で呼ぶために一時的に selectedType を使えないため
-                                                            // ミニプレビュー専用のシンプルな評価
                                                             var y = miniEval(t, etype);
                                                             var px = t * w;
                                                             var py = h - Math.max(-0.3, Math.min(1.3, y)) * h;

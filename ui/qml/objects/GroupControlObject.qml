@@ -5,7 +5,6 @@ Common.BaseObject {
     id: root
 
     property bool isGroupControl: true
-    // 【AviUtl完全互換パラメータ】（既存を維持）
     property int layerCount: Math.max(1, Number(evalParam("GroupControl", "layerCount", 1)))
     property real x: Number(evalParam("GroupControl", "x", 0))
     property real y: Number(evalParam("GroupControl", "y", 0))
@@ -16,9 +15,7 @@ Common.BaseObject {
     property real rotationZ: Number(evalParam("GroupControl", "rotationZ", 0))
     property real opacity: Number(evalParam("GroupControl", "opacity", 1))
 
-    // CompositeViewへの登録・解除
     Component.onCompleted: {
-        // renderHost (offscreenRenderHost) の親は CompositeView
         if (renderHost && renderHost.parent && renderHost.parent.registerGroupControl)
             renderHost.parent.registerGroupControl(root);
 

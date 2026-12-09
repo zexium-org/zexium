@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// AviUtl風の中間点対応パラメータコントロール
 RowLayout {
     id: root
 
@@ -99,7 +98,6 @@ RowLayout {
         }
     }
 
-    // 左側スライダー（ボックスに追従）
     Slider {
         id: leftSlider
 
@@ -118,7 +116,6 @@ RowLayout {
         }
     }
 
-    // 左側数値ボックス（親）
     TextField {
         id: leftValueField
 
@@ -147,7 +144,6 @@ RowLayout {
 
     }
 
-    // 中央ボタン
     Button {
         id: paramButton
 
@@ -157,7 +153,6 @@ RowLayout {
         onClicked: root.paramButtonClicked()
     }
 
-    // 右側数値ボックス
     TextField {
         id: rightValueField
 
@@ -187,7 +182,6 @@ RowLayout {
 
     }
 
-    // 右側スライダー（ボックスに追従）
     Slider {
         id: rightSlider
 
@@ -197,13 +191,11 @@ RowLayout {
         to: root.maxValue
         enabled: root.rightInteractive
         opacity: root.rightInteractive ? 1 : 0.45
-        // ボックスの値をバインディング
         value: {
             var val = parseFloat(rightValueField.text);
             return isNaN(val) ? (root.rightLinked ? root.startValue : root.endValue) : val;
         }
         onMoved: {
-            // スライダー操作時はボックスを更新
             var val = decimals === 0 ? Math.round(value) : value;
             rightValueField.text = root.formatValue(val);
             root.endValueModified(val);

@@ -15,7 +15,6 @@ Common.AviQtlWindow {
     minimumWidth: 500
     minimumHeight: 300
 
-    // AviQtl本体のアップデート通知ダイアログ
     MessageDialog {
         id: selfUpdateDialog
 
@@ -27,7 +26,6 @@ Common.AviQtlWindow {
         buttons: MessageDialog.Ok
     }
 
-    // エラー通知用ダイアログ
     MessageDialog {
         id: errorDialog
 
@@ -176,8 +174,6 @@ Common.AviQtlWindow {
         }
 
         RowLayout {
-            // スペーサー
-
             Layout.fillWidth: true
 
             Button {
@@ -220,7 +216,6 @@ Common.AviQtlWindow {
                 if (!PackageManager)
                     return [];
 
-                // packageList プロパティへの依存関係を作成し、同期完了時に再評価を促す
                 var _ = PackageManager.packageList;
                 return PackageManager.searchPackages(root.searchQuery);
             }
@@ -328,7 +323,6 @@ Common.AviQtlWindow {
                         Button {
                             text: hasUpdate ? qsTr("アップデート") : qsTr("インストール")
                             highlighted: true
-                            // 同期前（latestVerが空）の場合はボタンを無効化
                             enabled: !PackageManager.isBusy && (installedVer === "" || hasUpdate) && latestVer !== ""
                             visible: installedVer === "" || hasUpdate
                             onClicked: PackageManager.fetchAssets(modelData.id)

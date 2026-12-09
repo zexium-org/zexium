@@ -37,7 +37,6 @@ void DocumentModel::removeScene(int sceneId) {
 void DocumentModel::updateSceneSettings(const SceneSettings &settings) {
     auto it = std::find_if(m_scenes.begin(), m_scenes.end(), [&settings](const SceneSettings &s) { return s.id == settings.id; });
     if (it != m_scenes.end()) {
-        // クリップは保持し、他の設定のみ更新
         auto savedClips = std::move(it->clips);
         *it = settings;
         it->clips = std::move(savedClips);

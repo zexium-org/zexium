@@ -8,7 +8,7 @@ layout(std140, binding = 0) uniform buf {
     float translationX;
     float translationY;
     float scale;
-    float rotationZ; // ラジアン
+    float rotationZ;
     float cx;
     float cy;
     float opacityValue;

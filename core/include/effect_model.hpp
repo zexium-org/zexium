@@ -12,7 +12,6 @@
 
 namespace AviQtl::UI {
 
-// イージング関数シグネチャ: double function(t, params)
 using EasingFunction = std::function<double(double, const std::vector<double> &, const QVariantMap &)>;
 
 class EffectModel : public QObject {
@@ -63,7 +62,6 @@ class EffectModel : public QObject {
         return out;
     }
 
-    // 3次ベジェ曲線のX座標(時間)からT(パラメータ)を求める - ニュートン法
     static double solveBezierT(double x, double x1, double x2) {
         if (x1 == x2 && x1 == x)
             return x;
@@ -342,10 +340,9 @@ class EffectModel : public QObject {
             }
             QVariantMap out;
             out[QStringLiteral("start")] = start;
-            out[QStringLiteral("points")] = sortPoints(nextPoints); // フレーム位置はユーザー設定値のまま
+            out[QStringLiteral("points")] = sortPoints(nextPoints);
             return out;
         }
-        // レガシーリスト形式（end なし）
         QVariantList legacy = sortPoints(rawTrack.toList()), points;
         QVariantMap start = makePoint(0, legacy.isEmpty() ? fallback : evaluateTrack(legacy, 0, fallback), QStringLiteral("linear"));
         for (const auto &v : std::as_const(legacy)) {
@@ -379,7 +376,6 @@ class EffectModel : public QObject {
             start[QStringLiteral("value")] = it.value();
             start[QStringLiteral("interp")] = QStringLiteral("none");
             track[QStringLiteral("start")] = start;
-            // end は設定しない（任意終了点の哲学）
             track[QStringLiteral("points")] = QVariantList();
             m_keyframeTracks[it.key()] = track;
         }
@@ -422,7 +418,6 @@ class EffectModel : public QObject {
         m_resolvedCache.clear();
         const int oldDuration = m_lastDuration;
         m_lastDuration = durationFrames;
-        // 未初期化トラックを初期化し、旧終端フレームにある中間点を新終端フレームへ追従させる
         for (auto it = m_params.begin(); it != m_params.end(); ++it) {
             const QString &key = it.key();
             auto ktIt = m_keyframeTracks.find(key);
@@ -436,7 +431,6 @@ class EffectModel : public QObject {
                 track[QStringLiteral("points")] = QVariantList();
                 m_keyframeTracks[key] = track;
             } else if (oldDuration > 0 && oldDuration != durationFrames) {
-                // 旧終端フレームにある中間点を新終端フレームへ追従させる
                 QVariantMap track = ktIt.value().toMap();
                 QVariantList points = track[QStringLiteral("points")].toList();
                 bool changed = false;
@@ -476,7 +470,6 @@ class EffectModel : public QObject {
             QVariantList flat = flattenStructuredTrack(track);
             QVariantMap start = track.value(QStringLiteral("start")).toMap();
             QVariantList points = track.value(QStringLiteral("points")).toList();
-            // 前半トラック
             QVariantMap firstTrack;
             QVariantList firstPoints;
             for (const auto &v : std::as_const(points)) {
@@ -488,7 +481,6 @@ class EffectModel : public QObject {
             firstTrack[QStringLiteral("points")] = firstPoints;
             currentTracks[key] = firstTrack;
 
-            // 後半トラック
             QVariantMap secondTrack;
             QVariantMap secondStart;
             secondStart[QStringLiteral("frame")] = 0;
@@ -514,7 +506,6 @@ class EffectModel : public QObject {
         return secondHalfTracks;
     }
 
-    // Must be public to be invokable from QML
     Q_INVOKABLE QStringList availableEasings() const {
         QStringList keys;
         keys << QStringLiteral("none");
@@ -538,14 +529,12 @@ class EffectModel : public QObject {
         if (m_params[key] != val) {
             m_params[key] = val;
 
-            // アニメーショントラックと同期させ、evaluatedParam() 等が常に最新の静値を返すようにする
             auto ktIt = m_keyframeTracks.find(key);
             if (ktIt != m_keyframeTracks.end()) {
                 QVariant trackVar = ktIt.value();
                 if (isStructuredTrack(trackVar)) {
                     QVariantMap trackMap = trackVar.toMap();
                     QVariantMap startPoint = trackMap.value(QStringLiteral("start")).toMap();
-                    // 開始フレーム(0)の値を更新
                     if (startPoint.value(QStringLiteral("frame")).toInt() == 0) {
                         startPoint[QStringLiteral("value")] = val;
                         trackMap[QStringLiteral("start")] = startPoint;
@@ -575,7 +564,7 @@ class EffectModel : public QObject {
             start[QStringLiteral("value")] = value;
             start[QStringLiteral("interp")] = options.value(QStringLiteral("interp"), start.value(QStringLiteral("interp"), QStringLiteral("none")));
 
-            m_params[paramName] = value; // ベース値も同期
+            m_params[paramName] = value;
 
             track[QStringLiteral("start")] = start;
             m_keyframeTracks[paramName] = track;
@@ -663,7 +652,6 @@ class EffectModel : public QObject {
 
     Q_INVOKABLE QVariantMap evaluatedParams(int frame, double fps = 60.0) const {
         QVariantMap out;
-        // 全てのキーを網羅するために m_params から開始 (avoid temporary QList from keys())
         for (auto it = m_params.cbegin(); it != m_params.cend(); ++it) {
             out[it.key()] = evaluatedParam(it.key(), frame, fps);
         }
@@ -687,11 +675,10 @@ class EffectModel : public QObject {
                 rcIt = m_resolvedCache.insert(paramName, sortPoints(raw.toList()));
             }
         }
-        QVariant baseValue = evaluateTrack(rcIt.value(), frame, fallback); // evaluateTrack internally calls easing functions with modeParams
+        QVariant baseValue = evaluateTrack(rcIt.value(), frame, fallback);
 
         QString strVal = m_params.value(paramName).toString();
         if (strVal.startsWith(QStringLiteral("="))) {
-            // "=time*100" -> "time*100"
             std::string expr = strVal.mid(1).toStdString();
             double time = (fps > 0.0) ? frame / fps : 0.0;
             return AviQtl::Scripting::LuaHost::instance().evaluate(expr, time, 0, baseValue.toDouble());
@@ -726,7 +713,7 @@ class EffectModel : public QObject {
     QVariantMap m_params;
     QString m_qmlSource;
     QVariantMap m_uiDefinition;
-    QVariantMap m_keyframeTracks; // パラメータ名 -> QVariantList[{frame,value,interp}]
+    QVariantMap m_keyframeTracks;
 
     mutable int m_lastDuration = -1;
     mutable QHash<QString, QVariantList> m_resolvedCache;

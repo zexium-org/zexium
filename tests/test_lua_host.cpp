@@ -35,19 +35,14 @@ class TestLuaHost : public QObject {
         QCOMPARE(LuaHost::evaluate("(2 + 2) * 3", 0.0, 0, 0.0), 12.0);
     }
 
-    void evaluateFallbackOnSyntaxError() {
-        // Invalid Lua should return the fallback currentValue
-        QCOMPARE(LuaHost::evaluate("this is not valid lua", 0.0, 0, 99.0), 99.0);
-    }
+    void evaluateFallbackOnSyntaxError() { QCOMPARE(LuaHost::evaluate("this is not valid lua", 0.0, 0, 99.0), 99.0); }
 
     void evaluateFallbackOnRuntimeError() {
-        // Division by zero in Lua returns inf, not an error
         double result = LuaHost::evaluate("1 / 0", 0.0, 0, 0.0);
         QVERIFY(std::isinf(result) || result > 1e9);
     }
 
     void evaluateCache() {
-        // Same expression evaluated twice should hit the compiled cache
         double r1 = LuaHost::evaluate("m.cos(0)", 0.0, 0, 0.0);
         double r2 = LuaHost::evaluate("m.cos(0)", 0.0, 0, 0.0);
         QCOMPARE(r1, 1.0);
@@ -56,11 +51,10 @@ class TestLuaHost : public QObject {
 
     void evaluateComplexExpression() {
         double result = LuaHost::evaluate("value + sin(time) * index", 0.0, 2, 10.0);
-        QCOMPARE(result, 10.0); // sin(0) = 0
+        QCOMPARE(result, 10.0);
     }
 
     void evaluateTableLength() {
-        // Lua tables can be manipulated; # returns length for 1-based numeric tables
         double result = LuaHost::evaluate("#{1,2,3}", 0.0, 0, 0.0);
         QCOMPARE(result, 3.0);
     }
@@ -77,11 +71,9 @@ class TestLuaHost : public QObject {
     }
 
     void evaluateStringConversion() {
-        // tonumber converts string to number
         double result = LuaHost::evaluate("tonumber('42')", 0.0, 0, 0.0);
         QCOMPARE(result, 42.0);
 
-        // invalid string should return fallback (0.0 here)
         double fallback = LuaHost::evaluate("tonumber('hello')", 1.0, 2, 0.0);
         QCOMPARE(fallback, 0.0);
     }
@@ -92,14 +84,11 @@ class TestLuaHost : public QObject {
     }
 
     void evaluateZeroDivisionByLua() {
-        // 1/0 in Lua produces +inf; we already tested that
-        // 0/0 in Lua produces -nan(ind)
         double result = LuaHost::evaluate("0 / 0", 0.0, 0, 0.0);
         QVERIFY(std::isnan(result));
     }
 
     void evaluateAllVariablesCombined() {
-        // time=2, index=3, value=10 -> 2*3 + 10 = 16
         double result = LuaHost::evaluate("time * index + value", 2.0, 3, 10.0);
         QCOMPARE(result, 16.0);
     }

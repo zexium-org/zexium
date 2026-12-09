@@ -10,8 +10,6 @@ class TestProjectService : public QObject {
   private slots:
     void defaultValues() {
         ProjectService svc;
-        // Defaults come from SettingsManager, which we already tested.
-        // Just verify getters return consistent values.
         QVERIFY(svc.width() > 0);
         QVERIFY(svc.height() > 0);
         QVERIFY(svc.fps() > 0);

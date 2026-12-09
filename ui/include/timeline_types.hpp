@@ -13,7 +13,7 @@ using ClipID = int;
 struct Keyframe {
     int frame;
     float value;
-    int interpolationType; // 0: 線形
+    int interpolationType;
 };
 
 struct AudioPluginState {
@@ -34,10 +34,9 @@ struct ClipData {
     mutable bool isSceneObject = false;
     mutable bool isSceneIdCached = false;
 
-    // ハイブリッド設計: EffectModelは振る舞いを持つためポインタで保持する
     QList<EffectModel *> effects;
     QList<AudioPluginState> audioPlugins;
-    QVariantMap params; // 各クリップ固有のパラメータ（ファイルパス等）
+    QVariantMap params;
 };
 
 struct SceneData {
@@ -45,7 +44,6 @@ struct SceneData {
     QString name;
     QList<ClipData> clips;
 
-    // レイヤー状態
     QSet<int> lockedLayers;
     QSet<int> hiddenLayers;
 
@@ -54,12 +52,10 @@ struct SceneData {
     double fps = 60.0;
     int totalFrames = 300;
 
-    // ネスト利用のためのメタデータ
     int startFrame = 0;
     int durationFrames = 0;
 
-    // Grid & Snap Settings (Moved from UI/System state to Scene state)
-    QString gridMode = QStringLiteral("Auto"); // QStringLiteral("Auto"), QStringLiteral("BPM"), QStringLiteral("Frame")
+    QString gridMode = QStringLiteral("Auto");
     double gridBpm = 120.0;
     double gridOffset = 0.0;
     int gridInterval = 10;

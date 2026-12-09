@@ -32,7 +32,6 @@ Common.AviQtlWindow {
     transientParent: ownerWindow
     flags: Qt.Dialog | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowCloseButtonHint
 
-    // 進捗オーバーレイ
     Rectangle {
         id: progressOverlay
 
@@ -82,7 +81,6 @@ Common.AviQtlWindow {
 
     }
 
-    // 進捗シグナルの受信
     Connections {
         function onExportProgressChanged(progress, current, total) {
             exportProgressBar.value = progress;
@@ -98,7 +96,6 @@ Common.AviQtlWindow {
         target: Workspace.currentTimeline
     }
 
-    // 完了ポップアップ
     Dialog {
         id: resultPopup
 
@@ -116,13 +113,11 @@ Common.AviQtlWindow {
 
     }
 
-    // メインUI
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 16
         spacing: 12
 
-        // ファイルパス
         RowLayout {
             Layout.fillWidth: true
 
@@ -140,7 +135,6 @@ Common.AviQtlWindow {
 
         }
 
-        // ビデオ設定
         GroupBox {
             title: qsTr("映像")
             Layout.fillWidth: true
@@ -264,7 +258,6 @@ Common.AviQtlWindow {
                     Layout.columnSpan: 1
                 }
 
-                // CRF スライダー
                 Label {
                     text: qsTr("CRF:")
                     visible: crfRadio.checked
@@ -298,7 +291,6 @@ Common.AviQtlWindow {
 
                 }
 
-                // ビットレート入力
                 Label {
                     text: qsTr("ビットレート:")
                     visible: !crfRadio.checked
@@ -330,7 +322,6 @@ Common.AviQtlWindow {
 
         }
 
-        // オーディオ設定
         GroupBox {
             title: qsTr("音声")
             Layout.fillWidth: true
@@ -392,7 +383,7 @@ Common.AviQtlWindow {
                     property int bitrate: [96000, 128000, 192000, 256000, 320000][currentIndex]
 
                     Layout.columnSpan: 3
-                    enabled: audioCodecCombo.currentIndex < 3 // PCM/FLACは無効
+                    enabled: audioCodecCombo.currentIndex < 3
                     model: ["96 kbps", "128 kbps", "192 kbps", "256 kbps", "320 kbps"]
                     Component.onCompleted: {
                         var bitrateList = [96, 128, 192, 256, 320];
@@ -408,7 +399,6 @@ Common.AviQtlWindow {
 
         }
 
-        // 範囲設定
         GroupBox {
             title: qsTr("範囲")
             Layout.fillWidth: true
@@ -487,7 +477,6 @@ Common.AviQtlWindow {
             Layout.fillHeight: true
         }
 
-        // ボタン
         RowLayout {
             Layout.fillWidth: true
 
@@ -536,7 +525,7 @@ Common.AviQtlWindow {
         nameFilters: ["MP4 Video (*.mp4)", "MKV Video (*.mkv)", "All files (*)"]
         onAccepted: {
             var path = selectedFile.toString();
-            filePathField.text = Qt.platform.os === "windows" ? path.replace(/^file:\/{3}/, "") : path.replace(/^file:\/\//, "");
+            filePathField.text = Qt.platform.os === "windows" ? path.replace(/^file:\/{3}/, "") : path.replace(/^file:\/\
         }
     }
 

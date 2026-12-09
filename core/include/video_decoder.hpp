@@ -59,7 +59,6 @@ class VideoDecoder : public AviQtl::Core::MediaDecoder {
 
     VideoFrameStore *mstore = nullptr;
 
-    // MLT風：GOP単位のリングバッファ
     struct GopCacheBlock {
         int keyframeIndex = -1;
         int startFrame = -1;
@@ -76,7 +75,7 @@ class VideoDecoder : public AviQtl::Core::MediaDecoder {
     AVFrame *mframe = nullptr;
     SwsContext *mswsCtx = nullptr;
     AVBufferRef *mhwDeviceCtx = nullptr;
-    int mhwPixFmt = -1; // AV_PIX_FMT_NONE
+    int mhwPixFmt = -1;
 
     int mlastDecodedFrame = -1;
     std::vector<FrameIndexEntry> mindex;

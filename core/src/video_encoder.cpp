@@ -67,7 +67,6 @@ auto VideoEncoder::initHardware(const QString &codecName) -> bool {
     int err = 0;
     AVHWDeviceType type = AV_HWDEVICE_TYPE_NONE;
 
-    // コーデック名から適切なHWデバイスタイプを推論
     if (codecName.contains(QLatin1String("nvenc"))) {
         type = AV_HWDEVICE_TYPE_CUDA;
     } else if (codecName.contains(QLatin1String("vaapi"))) {
@@ -85,7 +84,7 @@ auto VideoEncoder::initHardware(const QString &codecName) -> bool {
     }
 
     if (type == AV_HWDEVICE_TYPE_NONE) {
-        return true; // SWエンコードまたはデバイス不要
+        return true;
     }
 
     err = av_hwdevice_ctx_create(&m_hwDeviceCtx, type, nullptr, nullptr, 0);
@@ -138,13 +137,12 @@ auto VideoEncoder::open(const Config &config) -> bool {
         }
         auto *frames_ctx = reinterpret_cast<AVHWFramesContext *>(hw_frames_ref->data);
 
-        // コーデックに応じたピクセルフォーマット設定
         if (config.codecName.contains(QLatin1String("vaapi"))) {
             frames_ctx->format = AV_PIX_FMT_VAAPI;
             frames_ctx->sw_format = AV_PIX_FMT_NV12;
         } else if (config.codecName.contains(QLatin1String("nvenc"))) {
             frames_ctx->format = AV_PIX_FMT_CUDA;
-            frames_ctx->sw_format = AV_PIX_FMT_NV12; // or YUV420P
+            frames_ctx->sw_format = AV_PIX_FMT_NV12;
         } else if (config.codecName.contains(QLatin1String("qsv"))) {
             frames_ctx->format = AV_PIX_FMT_QSV;
             frames_ctx->sw_format = AV_PIX_FMT_NV12;
@@ -166,16 +164,14 @@ auto VideoEncoder::open(const Config &config) -> bool {
     m_stream->avg_frame_rate = {.num = config.fps_num, .den = config.fps_den};
     m_stream->r_frame_rate = m_stream->avg_frame_rate;
 
-    // ピクセルフォーマットの自動選択
     if (m_encCtx->hw_frames_ctx != nullptr) {
         m_encCtx->pix_fmt = (reinterpret_cast<AVHWFramesContext *>(m_encCtx->hw_frames_ctx->data))->format;
     } else {
-        // SWエンコードのデフォルト: 可能な限り10bit以上の高精度フォーマットを優先選択
         m_encCtx->pix_fmt = AV_PIX_FMT_YUV420P;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
         if (codec->pix_fmts != nullptr) {
-            m_encCtx->pix_fmt = codec->pix_fmts[0]; // 互換性のためデフォルトを最初の候補に
+            m_encCtx->pix_fmt = codec->pix_fmts[0];
             for (const enum AVPixelFormat *p = codec->pix_fmts; *p != AV_PIX_FMT_NONE; p++) {
                 const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(*p);
                 if (desc && !(desc->flags & AV_PIX_FMT_FLAG_RGB) && desc->comp[0].depth >= 10) {
@@ -188,17 +184,14 @@ auto VideoEncoder::open(const Config &config) -> bool {
     }
 
     if (config.crf >= 0) {
-        // CRF モード: libx264/libx265/libaom 系ソフトウェアエンコーダ向け
         av_opt_set_int(m_encCtx->priv_data, "crf", config.crf, 0);
-        // HWエンコーダではフォールバックとして qp を設定
         av_opt_set_int(m_encCtx->priv_data, "qp", config.crf, 0);
     } else {
         m_encCtx->bit_rate = config.bitrate;
         m_encCtx->rc_max_rate = config.bitrate;
-        m_encCtx->rc_buffer_size = static_cast<int>(config.bitrate / 2); // 0.5秒バッファ
+        m_encCtx->rc_buffer_size = static_cast<int>(config.bitrate / 2);
     }
 
-    // グローバルヘッダーが必要なコンテナ(mp4等)の場合
     if ((m_fmtCtx->oformat->flags & AVFMT_GLOBALHEADER) != 0) {
         m_encCtx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
     }
@@ -234,7 +227,7 @@ auto VideoEncoder::open(const Config &config) -> bool {
         return false;
     }
 
-    m_hwFrame = av_frame_alloc(); // For HW upload
+    m_hwFrame = av_frame_alloc();
     if (m_hwFrame == nullptr) {
         qWarning() << "Failed to allocate hardware frame";
         cleanup();
@@ -243,7 +236,6 @@ auto VideoEncoder::open(const Config &config) -> bool {
 
     qDebug() << "VideoEncoder opened using codec:" << config.codecName;
 
-    // エンコードスレッド開始
     m_stopEncoding = false;
     m_errorOccurred = false;
     {
@@ -263,7 +255,7 @@ auto VideoEncoder::addAudioStream(int sampleRate, int channels) -> bool {
 
     const AVCodec *codec = avcodec_find_encoder_by_name(m_config.audioCodecName.toStdString().c_str());
     if (codec == nullptr) {
-        codec = avcodec_find_encoder(AV_CODEC_ID_AAC); // フォールバック
+        codec = avcodec_find_encoder(AV_CODEC_ID_AAC);
     }
 
     if (codec == nullptr) {
@@ -304,7 +296,6 @@ auto VideoEncoder::addAudioStream(int sampleRate, int channels) -> bool {
         return false;
     }
 
-    // FIFO and resampler initialization
     m_audioFifo = av_audio_fifo_alloc(m_audioEncCtx->sample_fmt, channels, 1024);
     if (m_audioFifo == nullptr) {
         qWarning() << "Failed to allocate audio FIFO";
@@ -320,7 +311,6 @@ auto VideoEncoder::addAudioStream(int sampleRate, int channels) -> bool {
         return false;
     }
 
-    // Input (Float Interleaved) -> Output (Encoder Format, likely FLTP)
     swr_alloc_set_opts2(&m_swrCtx, &m_audioEncCtx->ch_layout, m_audioEncCtx->sample_fmt, m_audioEncCtx->sample_rate, &m_audioEncCtx->ch_layout, AV_SAMPLE_FMT_FLT, sampleRate, 0, nullptr);
     if (swr_init(m_swrCtx) < 0) {
         qWarning() << "Failed to initialize audio resampler.";
@@ -349,7 +339,6 @@ auto VideoEncoder::pushFrame(const QImage &img, int64_t pts) -> bool {
     }
 
     std::unique_lock<std::mutex> lock(m_queueMutex);
-    // バックプレッシャー: キューがいっぱいなら消費されるのを待つ
     m_queuePushCv.wait(lock, [this] -> bool { return m_taskQueue.size() < MAX_QUEUE_SIZE || m_stopEncoding; });
 
     if (m_stopEncoding) {
@@ -376,10 +365,8 @@ auto VideoEncoder::processVideo(const QImage &img, int64_t pts) -> bool {
         break;
     case QImage::Format_ARGB32:
 #if Q_BYTE_ORDER == Q_LITTLE_ENDIAN
-        // QtのFormat_ARGB32はリトルエンド環境ではB-G-R-Aの順序(BGRA)
         srcPixFmt = AV_PIX_FMT_BGRA;
 #else
-        // ビッグエンド環境では正確なマッピングが複雑なためフォールバック
         sourceImg = img.convertToFormat(QImage::Format_RGBA8888);
         srcPixFmt = AV_PIX_FMT_RGBA;
 #endif
@@ -402,13 +389,11 @@ auto VideoEncoder::processVideo(const QImage &img, int64_t pts) -> bool {
 #endif
         break;
     default:
-        // 未対応/プレマルチプライドフォーマットはRGBA8888に変換してフォールバック
         sourceImg = img.convertToFormat(QImage::Format_RGBA8888);
         srcPixFmt = AV_PIX_FMT_RGBA;
         break;
     }
 
-    // 内部スレッドで実行される実際の映像エンコード処理
     std::scoped_lock lock(m_mutex);
     if (m_encCtx == nullptr) {
         return false;
@@ -426,16 +411,13 @@ auto VideoEncoder::processVideo(const QImage &img, int64_t pts) -> bool {
         m_swsSrcFmt = static_cast<int>(srcPixFmt);
     }
 
-    // SWフレームを書き込み可能にする
     if (av_frame_make_writable(m_swFrame) < 0) {
         return false;
     }
 
-    // QImageのメモリレイアウトに合わせる
     const uint8_t *srcData[1] = {sourceImg.bits()};
     int srcLinesize[1] = {static_cast<int>(sourceImg.bytesPerLine())};
 
-    // 変換実行
     sws_scale(m_swsCtx, srcData, srcLinesize, 0, sourceImg.height(), m_swFrame->data, m_swFrame->linesize);
     m_swFrame->pts = m_encodedFrameCount++;
 
@@ -457,7 +439,6 @@ auto VideoEncoder::processVideo(const QImage &img, int64_t pts) -> bool {
 
     int ret = avcodec_send_frame(m_encCtx, encodeFrame);
 
-    // EAGAINハンドリング: 入力バッファがいっぱいの場合、出力を読み出して空ける
     while (ret == AVERROR(EAGAIN)) {
         bool packetRead = false;
         while (true) {
@@ -482,7 +463,7 @@ auto VideoEncoder::processVideo(const QImage &img, int64_t pts) -> bool {
             packetRead = true;
         }
         if (!packetRead) {
-            break; // 進展がない場合は抜ける
+            break;
         }
         ret = avcodec_send_frame(m_encCtx, encodeFrame);
     }
@@ -509,7 +490,6 @@ auto VideoEncoder::processVideo(const QImage &img, int64_t pts) -> bool {
             return false;
         }
 
-        // durationが設定されていない場合のフォールバック (固定フレームレート)
         if (pkt->duration == 0) {
             pkt->duration = 1;
         }
@@ -518,7 +498,7 @@ auto VideoEncoder::processVideo(const QImage &img, int64_t pts) -> bool {
         pkt->stream_index = m_stream->index;
 
         av_interleaved_write_frame(m_fmtCtx, pkt);
-        av_packet_free(&pkt); // パケット構造体とデータの解放
+        av_packet_free(&pkt);
     }
 
     return true;
@@ -546,13 +526,11 @@ auto VideoEncoder::pushAudio(const float *samples, int sampleCount) -> bool {
 }
 
 auto VideoEncoder::processAudio(const std::vector<float> &samples) -> bool {
-    // 内部スレッドで実行される実際の音声エンコード処理
     std::scoped_lock lock(m_mutex);
     if ((m_audioEncCtx == nullptr) || (m_audioFifo == nullptr)) {
         return false;
     }
 
-    // 不正な浮動小数点数 (NaN/Inf) がエンコーダに渡されるのを防ぐためのサニタイズ処理
     std::vector<float> cleanSamples = samples;
     for (float &sample : cleanSamples) {
         if (std::isnan(sample) || std::isinf(sample)) {
@@ -560,10 +538,8 @@ auto VideoEncoder::processAudio(const std::vector<float> &samples) -> bool {
         }
     }
 
-    // 一時バッファに変換
     uint8_t **convertedData = nullptr;
     int linesize = 0;
-    // 入力はインターリーブされたステレオFloatなので、サンプル数は全要素数をチャンネル数で割った値
     const int sampleCount = static_cast<int>(cleanSamples.size() / m_audioEncCtx->ch_layout.nb_channels);
     if (sampleCount <= 0) {
         return true;
@@ -591,8 +567,8 @@ auto VideoEncoder::processAudio(const std::vector<float> &samples) -> bool {
     }
 
     if (convertedData != nullptr) {
-        av_freep(static_cast<void *>(&convertedData[0])); // sample buffer
-        av_freep(static_cast<void *>(&convertedData));    // pointer array (av_malloc'd, not C free)
+        av_freep(static_cast<void *>(&convertedData[0]));
+        av_freep(static_cast<void *>(&convertedData));
     }
 
     while (av_audio_fifo_size(m_audioFifo) >= m_audioEncCtx->frame_size) {
@@ -600,7 +576,6 @@ auto VideoEncoder::processAudio(const std::vector<float> &samples) -> bool {
             break;
         }
 
-        // FIFOから読み出し
         if (av_audio_fifo_read(m_audioFifo, reinterpret_cast<void **>(m_audioFrame->data), m_audioEncCtx->frame_size) < 0) {
             qWarning() << "[VideoEncoder] av_audio_fifo_read failed";
             break;
@@ -609,10 +584,8 @@ auto VideoEncoder::processAudio(const std::vector<float> &samples) -> bool {
         m_audioFrame->pts = m_audioPts;
         m_audioPts += m_audioFrame->nb_samples;
 
-        // エンコード
         int ret = avcodec_send_frame(m_audioEncCtx, m_audioFrame);
 
-        // EAGAINハンドリング
         while (ret == AVERROR(EAGAIN)) {
             bool packetRead = false;
             while (true) {
@@ -673,12 +646,11 @@ void VideoEncoder::encodingLoop() {
             m_queueCv.wait(lock, [this] -> bool { return !m_taskQueue.empty() || m_stopEncoding; });
 
             if (m_taskQueue.empty() && m_stopEncoding) {
-                break; // 終了
+                break;
             }
 
             task = m_taskQueue.front();
             m_taskQueue.pop();
-            // キューに空きができたことを通知
             m_queuePushCv.notify_one();
         }
 
@@ -701,7 +673,7 @@ void VideoEncoder::close() {
         std::scoped_lock lock(m_queueMutex);
         m_stopEncoding = true;
         m_queueCv.notify_all();
-        m_queuePushCv.notify_all(); // push待ちも解除
+        m_queuePushCv.notify_all();
     }
 
     if (m_workerThread.joinable()) {
@@ -713,9 +685,8 @@ void VideoEncoder::close() {
         return;
     }
 
-    writeHeaderIfNeeded(); // 何も書き込まれずにcloseされた場合の安全策
+    writeHeaderIfNeeded();
 
-    // フラッシュ処理
     int ret = avcodec_send_frame(m_encCtx, nullptr);
     while (ret >= 0) {
         AVPacket *pkt = av_packet_alloc();
@@ -735,7 +706,6 @@ void VideoEncoder::close() {
         av_packet_free(&pkt);
     }
 
-    // 音声フラッシュ
     if (m_audioEncCtx != nullptr) {
         ret = avcodec_send_frame(m_audioEncCtx, nullptr);
         while (ret >= 0) {

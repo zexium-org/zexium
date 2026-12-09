@@ -7,8 +7,6 @@ MenuItem {
 
     property string iconName: ""
 
-    // デフォルトのインジケーター（チェックボックス）を無効化し、
-    // contentItem内で自前で描画することでアイコンとの重なりを防ぐ
     indicator: Item {
     }
 
@@ -24,7 +22,6 @@ MenuItem {
             Layout.alignment: Qt.AlignVCenter
         }
 
-        // アイコン
         AviQtlIcon {
             iconName: control.iconName
             size: 18
@@ -34,7 +31,6 @@ MenuItem {
             Layout.rightMargin: 4
         }
 
-        // メニューテキスト
         Text {
             text: control.text
             font: control.font
@@ -46,7 +42,6 @@ MenuItem {
             Layout.fillWidth: true
         }
 
-        // ショートカットキー表示
         Text {
             text: control.action ? (control.action.shortcutText !== undefined ? control.action.shortcutText : control.action.shortcut) : ""
             font: control.font

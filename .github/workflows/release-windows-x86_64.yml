@@ -21,8 +21,9 @@ jobs:
           msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-ucrt-x86_64-python
-            mingw-w64-ucrt-x86_64-pyside6
+            mingw-w64-ucrt-x86_64-just
+            mingw-w64-ucrt-x86_64-luajit
+            git
       
       - name: Build and Package
         shell: msys2 {0}
@@ -40,7 +41,8 @@ jobs:
           fi
           echo "RELEASE_NAME=$VERSION $CODENAME" >> "$GITHUB_ENV"
           echo "Building version: $VERSION, codename: $CODENAME"
-          python BUILD.py --msys2 --version "$VERSION" --codename "$CODENAME"
+          just prepare
+          just build Release "$VERSION" "$CODENAME"
         env:
           GIT_TERMINAL_PROMPT: 0
 

@@ -11,7 +11,7 @@ auto TimelineService::isLayerHidden(int layer) const -> bool { return currentSce
 
 void TimelineService::setLayerState(int layer, bool value, int type) { m_undoStack->push(new UpdateLayerStateCommand(this, m_currentSceneId, layer, value, static_cast<UpdateLayerStateCommand::StateType>(type))); }
 
-void TimelineService::setLayerStateInternal(int sceneId, int layer, bool value, int type) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::setLayerStateInternal(int sceneId, int layer, bool value, int type) {
     auto it = std::ranges::find_if(m_scenes, [sceneId](const SceneData &s) -> bool { return s.id == sceneId; });
     if (it == m_scenes.end()) {
         return;

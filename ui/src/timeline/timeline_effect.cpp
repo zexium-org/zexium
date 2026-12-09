@@ -66,7 +66,7 @@ void TimelineService::removeEffect(int clipId, int effectIndex) {
     }
 }
 
-void TimelineService::removeEffectInternal(int clipId, int effectIndex) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::removeEffectInternal(int clipId, int effectIndex) {
     for (auto &clip : clipsMutable()) {
         if (clip.id == clipId) {
             if (effectIndex == -1) {
@@ -179,7 +179,6 @@ void TimelineService::reorderMultipleEffects(int clipId, const QVariantList &ind
 
     const int n = static_cast<int>(clip->effects.size());
 
-    // QVariantList を int に変換
     QList<int> indices;
     for (const QVariant &v : indicesList) {
         bool ok = false;
@@ -189,7 +188,6 @@ void TimelineService::reorderMultipleEffects(int clipId, const QVariantList &ind
         }
     }
 
-    // Transform (index 0) は移動不可として除外し、重複も除去して昇順ソート
     QList<int> valid;
     for (int idx : indices) {
         if (idx > 0 && idx < n) {
@@ -202,17 +200,14 @@ void TimelineService::reorderMultipleEffects(int clipId, const QVariantList &ind
     std::sort(valid.begin(), valid.end());
     valid.erase(std::unique(valid.begin(), valid.end()), valid.end());
 
-    // 選択アイテムのセット（O(1) 検索用）
     const QSet<int> selectedSet(valid.begin(), valid.end());
 
-    // 選択アイテムを昇順で収集
     QList<EffectModel *> selected;
     selected.reserve(valid.size());
     for (int idx : valid) {
         selected.append(clip->effects.at(idx));
     }
 
-    // 非選択アイテムを収集（Transform を含む）
     QList<EffectModel *> remaining;
     remaining.reserve(n - valid.size());
     for (int i = 0; i < n; i++) {
@@ -227,10 +222,8 @@ void TimelineService::reorderMultipleEffects(int clipId, const QVariantList &ind
             countBefore++;
         }
     }
-    // Transform より前への挿入を禁止（insertAt >= 1）
     const int insertAt = std::clamp(targetIndex - countBefore, 1, static_cast<int>(remaining.size()));
 
-    // 新順序を構築
     QList<EffectModel *> newOrder;
     newOrder.reserve(n);
     for (int i = 0; i < insertAt; i++) {
@@ -280,7 +273,7 @@ void TimelineService::reorderAudioPlugins(int clipId, int oldIndex, int newIndex
     m_undoStack->push(new ReorderAudioPluginCommand(this, clipId, oldIndex, newIndex));
 }
 
-void TimelineService::reorderEffectsInternal(int clipId, int oldIndex, int newIndex) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::reorderEffectsInternal(int clipId, int oldIndex, int newIndex) {
     auto *clip = findClipById(clipId);
     if ((clip == nullptr) || oldIndex < 0 || oldIndex >= static_cast<int>(clip->effects.size()) || newIndex < 0 || newIndex >= static_cast<int>(clip->effects.size())) {
         return;
@@ -288,12 +281,11 @@ void TimelineService::reorderEffectsInternal(int clipId, int oldIndex, int newIn
 
     clip->effects.move(oldIndex, newIndex);
 
-    // UI更新通知
     emit clipEffectsChanged(clipId);
     emit clipsChanged();
 }
 
-void TimelineService::setEffectEnabledInternal(int clipId, int effectIndex, bool enabled) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::setEffectEnabledInternal(int clipId, int effectIndex, bool enabled) {
     auto *clip = findClipById(clipId);
     if ((clip == nullptr) || effectIndex < 0 || effectIndex >= static_cast<int>(clip->effects.size())) {
         return;
@@ -303,7 +295,7 @@ void TimelineService::setEffectEnabledInternal(int clipId, int effectIndex, bool
     emit clipEffectsChanged(clipId);
 }
 
-void TimelineService::setAudioPluginEnabledInternal(int clipId, int index, bool enabled) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::setAudioPluginEnabledInternal(int clipId, int index, bool enabled) {
     auto *clip = findClipById(clipId);
     if ((clip == nullptr) || index < 0 || index >= static_cast<int>(clip->audioPlugins.size())) {
         return;
@@ -312,10 +304,10 @@ void TimelineService::setAudioPluginEnabledInternal(int clipId, int index, bool 
     clip->audioPlugins[index].enabled = enabled;
 
     emit clipEffectsChanged(clipId);
-    emit clipsChanged(); // エンジン側の同期を促す
+    emit clipsChanged();
 }
 
-void TimelineService::reorderAudioPluginsInternal(int clipId, int oldIndex, int newIndex) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::reorderAudioPluginsInternal(int clipId, int oldIndex, int newIndex) {
     auto *clip = findClipById(clipId);
     if ((clip == nullptr) || oldIndex < 0 || oldIndex >= static_cast<int>(clip->audioPlugins.size()) || newIndex < 0 || newIndex >= static_cast<int>(clip->audioPlugins.size())) {
         return;
@@ -323,12 +315,11 @@ void TimelineService::reorderAudioPluginsInternal(int clipId, int oldIndex, int 
 
     clip->audioPlugins.move(oldIndex, newIndex);
 
-    // UI更新通知
     emit clipEffectsChanged(clipId);
     emit clipsChanged();
 }
 
-void TimelineService::copyEffect(int clipId, int effectIndex) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::copyEffect(int clipId, int effectIndex) {
     auto *clip = findClipById(clipId);
     if ((clip != nullptr) && effectIndex >= 0 && effectIndex < static_cast<int>(clip->effects.size())) {
         m_effectClipboard.reset(clip->effects.value(effectIndex)->clone());
@@ -342,7 +333,7 @@ void TimelineService::pasteEffect(int clipId, int targetIndex) {
     m_undoStack->push(new PasteEffectCommand(this, clipId, targetIndex, m_effectClipboard.get()));
 }
 
-void TimelineService::pasteEffectInternal(int clipId, int targetIndex, EffectModel *effect) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::pasteEffectInternal(int clipId, int targetIndex, EffectModel *effect) {
     auto *clip = findClipById(clipId);
     if (clip != nullptr) {
         int idx = std::clamp(targetIndex, 0, static_cast<int>(clip->effects.size()));
@@ -373,19 +364,6 @@ void TimelineService::updateEffectParamInternal(int clipId, int effectIndex, con
 
             emit effectParamChanged(clipId, effectIndex, paramName, value);
 
-            // [FIX-21] layerCount の変更は clipsChanged() を発行しない。
-            //
-            // 旧実装では layerCount パラメータ変更のたびに clipsChanged() を
-            // emit していたため、CompositeView の clipModel が全再構築され、
-            // CameraControlObject の destroy→recreate サイクルが毎回発生していた。
-            // これが SIGSEGV の主要トリガーの一つであった。
-            //
-            // layerCount の変更はカメラが参照するレイヤー範囲の変更であり、
-            // clipModel の再構築は不要。effectParamChanged シグナルだけで
-            // CameraControlObject.qml 側の evalParam() がリアクティブに再評価される。
-            //
-            // path / source / targetSceneId は実際にメディアや構造の変更を伴うため
-            // 引き続き clipsChanged() を発行する。
             if (paramName == QLatin1String("path") || paramName == QLatin1String("source") || paramName == QStringLiteral("targetSceneId")) {
                 emit clipsChanged();
             }
@@ -487,23 +465,20 @@ void TimelineService::moveKeyframe(int clipId, int effectIndex, const QString &p
     m_undoStack->push(new MoveKeyframeCommand(this, clipId, effectIndex, paramName, oldFrame, newFrame));
 }
 
-void TimelineService::setKeyframeInternal(int clipId, int effectIndex, const QString &paramName, int frame, const QVariant &value, const QVariantMap &options) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::setKeyframeInternal(int clipId, int effectIndex, const QString &paramName, int frame, const QVariant &value, const QVariantMap &options) {
     const auto *clip = findClipById(clipId);
     if ((clip != nullptr) && effectIndex < clip->effects.size()) {
         clip->effects.value(effectIndex)->setKeyframe(paramName, frame, value, options);
 
-        // ECSエンジンの更新を促す
         emit effectParamChanged(clipId, effectIndex, paramName, value);
 
-        // [FIX-22] キーフレーム設定でも layerCount は clipsChanged() を発行しない。
-        // effectParamChanged でエンジン側は更新される。
         if (paramName == QLatin1String("path") || paramName == QLatin1String("source") || paramName == QStringLiteral("targetSceneId")) {
             emit clipsChanged();
         }
     }
 }
 
-void TimelineService::removeKeyframeInternal(int clipId, int effectIndex, const QString &paramName, int frame) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::removeKeyframeInternal(int clipId, int effectIndex, const QString &paramName, int frame) {
     const auto *clip = findClipById(clipId);
     if ((clip != nullptr) && effectIndex < clip->effects.size()) {
         clip->effects.value(effectIndex)->removeKeyframe(paramName, frame);
@@ -515,7 +490,7 @@ void TimelineService::removeKeyframeInternal(int clipId, int effectIndex, const 
     }
 }
 
-void TimelineService::moveKeyframeInternal(int clipId, int effectIndex, const QString &paramName, int oldFrame, int newFrame) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::moveKeyframeInternal(int clipId, int effectIndex, const QString &paramName, int oldFrame, int newFrame) {
     const auto *clip = findClipById(clipId);
     if ((clip != nullptr) && effectIndex >= 0 && effectIndex < clip->effects.size()) {
         if (!clip->effects.value(effectIndex)->moveKeyframe(paramName, oldFrame, newFrame)) {

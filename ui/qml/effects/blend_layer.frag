@@ -2,8 +2,8 @@
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 
-layout(binding = 1) uniform sampler2D source;      // 前景 (現在のレイヤー)
-layout(binding = 2) uniform sampler2D background;  // 背景 (前の合成結果)
+layout(binding = 1) uniform sampler2D source;
+layout(binding = 2) uniform sampler2D background;
 
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
@@ -41,12 +41,10 @@ vec3 blendDarken(vec3 base, vec3 blend) {
 }
 
 
-// 8: 色反転 (Invert)
 vec3 blendInvert(vec3 base, vec3 blend) {
     return 1.0 - base;
 }
 
-// 9: ソフトライト (Soft Light)
 float blendSoftLight(float base, float blend) {
     return (blend <= 0.5) ? (base - (1.0 - 2.0 * blend) * base * (1.0 - base)) :
            (((base <= 0.25) ? (((16.0 * base - 12.0) * base + 4.0) * base) : sqrt(base)) - base) * (2.0 * blend - 1.0) + base;
@@ -55,7 +53,6 @@ vec3 blendSoftLight(vec3 base, vec3 blend) {
     return vec3(blendSoftLight(base.r, blend.r), blendSoftLight(base.g, blend.g), blendSoftLight(base.b, blend.b));
 }
 
-// 10: ハードライト (Hard Light)
 float blendHardLight(float base, float blend) {
     return (blend < 0.5) ? (2.0 * base * blend) : (1.0 - 2.0 * (1.0 - base) * (1.0 - blend));
 }
@@ -63,7 +60,6 @@ vec3 blendHardLight(vec3 base, vec3 blend) {
     return vec3(blendHardLight(base.r, blend.r), blendHardLight(base.g, blend.g), blendHardLight(base.b, blend.b));
 }
 
-// 11: 差の絶対値 (Difference)
 vec3 blendDifference(vec3 base, vec3 blend) {
     return abs(base - blend);
 }
@@ -124,22 +120,18 @@ vec3 setSaturation(vec3 c, float s) {
     return res;
 }
 
-// 12: 色相 (Hue)
 vec3 blendHue(vec3 base, vec3 blend) {
     return setLuminosity(setSaturation(blend, getSaturation(base)), getLuminosity(base));
 }
 
-// 13: 彩度 (Saturation)
 vec3 blendSaturation(vec3 base, vec3 blend) {
     return setLuminosity(setSaturation(base, getSaturation(blend)), getLuminosity(base));
 }
 
-// 14: カラー (Color)
 vec3 blendColor(vec3 base, vec3 blend) {
     return setLuminosity(blend, getLuminosity(base));
 }
 
-// 15: 輝度 (Luminosity)
 vec3 blendLuminosity(vec3 base, vec3 blend) {
     return setLuminosity(base, getLuminosity(blend));
 }
@@ -150,9 +142,8 @@ void main() {
 
     float activeOpacity = opacityValue * qt_Opacity;
     fg.a *= activeOpacity;
-    fg.rgb *= fg.a; // ストレートアルファから事前乗算アルファ (Premultiplied Alpha) へ
+    fg.rgb *= fg.a;
 
-    // 前景が完全に透明なら背景をそのまま返す
     if (fg.a <= 0.0) {
         fragColor = bg;
         return;
@@ -160,35 +151,35 @@ void main() {
 
     vec3 blendedColor = fg.rgb;
     
-    if (blendMode == 1) {        // スクリーン
+    if (blendMode == 1) {
         blendedColor = blendScreen(bg.rgb, fg.rgb);
-    } else if (blendMode == 2) { // 乗算
+    } else if (blendMode == 2) {
         blendedColor = blendMultiply(bg.rgb, fg.rgb);
-    } else if (blendMode == 3) { // オーバーレイ
+    } else if (blendMode == 3) {
         blendedColor = blendOverlay(bg.rgb, fg.rgb);
-    } else if (blendMode == 4) { // 加算
+    } else if (blendMode == 4) {
         blendedColor = blendAdd(bg.rgb, fg.rgb);
-    } else if (blendMode == 5) { // 減算
+    } else if (blendMode == 5) {
         blendedColor = blendSubtract(bg.rgb, fg.rgb);
-    } else if (blendMode == 6) { // 比較明 (Lighten)
+    } else if (blendMode == 6) {
         blendedColor = blendLighten(bg.rgb, fg.rgb);
-    } else if (blendMode == 7) { // 比較暗 (Darken)
+    } else if (blendMode == 7) {
         blendedColor = blendDarken(bg.rgb, fg.rgb);
-    } else if (blendMode == 8) { // 色反転
+    } else if (blendMode == 8) {
         blendedColor = blendInvert(bg.rgb, fg.rgb);
-    } else if (blendMode == 9) { // ソフトライト
+    } else if (blendMode == 9) {
         blendedColor = blendSoftLight(bg.rgb, fg.rgb);
-    } else if (blendMode == 10) {// ハードライト
+    } else if (blendMode == 10) {
         blendedColor = blendHardLight(bg.rgb, fg.rgb);
-    } else if (blendMode == 11) {// 差の絶対値
+    } else if (blendMode == 11) {
         blendedColor = blendDifference(bg.rgb, fg.rgb);
-    } else if (blendMode == 12) {// 色相
+    } else if (blendMode == 12) {
         blendedColor = blendHue(bg.rgb, fg.rgb);
-    } else if (blendMode == 13) {// 彩度
+    } else if (blendMode == 13) {
         blendedColor = blendSaturation(bg.rgb, fg.rgb);
-    } else if (blendMode == 14) {// カラー
+    } else if (blendMode == 14) {
         blendedColor = blendColor(bg.rgb, fg.rgb);
-    } else if (blendMode == 15) {// 輝度
+    } else if (blendMode == 15) {
         blendedColor = blendLuminosity(bg.rgb, fg.rgb);
     }
 

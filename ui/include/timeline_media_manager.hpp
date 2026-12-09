@@ -35,7 +35,6 @@ class TimelineMediaManager : public QObject {
 
     AviQtl::Engine::AudioMixer *audioMixer() const { return m_audioMixer; }
 
-    // 波形取得用: クリップIDに対応するデコーダを返す
     AviQtl::Core::MediaDecoder *decoderForClip(int clipId) const { return m_decoders.value(clipId, nullptr); }
 
   signals:

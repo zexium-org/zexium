@@ -1,21 +1,12 @@
-/*
-* Remix Icon v4.9.1
-* https://remixicon.com
-* https://github.com/Remix-Design/RemixIcon
-*
-* Copyright RemixIcon.com
-* Released under the Remix Icon License 1.0
-*
-* Date: 2026-01-29
-*/
+
 @font-face {
   font-family: "remixicon";
-  src: url('remixicon.eot?t=1769685282643'); /* IE9*/
-  src: url('remixicon.eot?t=1769685282643#iefix') format('embedded-opentype'), /* IE6-IE8 */
+  src: url('remixicon.eot?t=1769685282643'); 
+  src: url('remixicon.eot?t=1769685282643#iefix') format('embedded-opentype'), 
   url("remixicon.woff2?t=1769685282643") format("woff2"),
   url("remixicon.woff?t=1769685282643") format("woff"),
-  url('remixicon.ttf?t=1769685282643') format('truetype'), /* chrome, firefox, opera, Safari, Android, iOS 4.2+*/
-  url('remixicon.svg?t=1769685282643#remixicon') format('svg'); /* iOS 4.1- */
+  url('remixicon.ttf?t=1769685282643') format('truetype'), 
+  url('remixicon.svg?t=1769685282643#remixicon') format('svg'); 
   font-display: swap;
 }
 

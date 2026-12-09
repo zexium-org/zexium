@@ -48,8 +48,6 @@ class TestAudioPluginChain : public QObject {
   private slots:
     void constructorReadsDefaults() {
         AudioPluginChain chain;
-        // Just verify it does not crash; defaults come from SettingsManager which is
-        // already tested elsewhere.
         QCOMPARE(chain.count(), 0);
     }
 
@@ -103,8 +101,8 @@ class TestAudioPluginChain : public QObject {
     void removeOutOfBounds() {
         AudioPluginChain chain;
         chain.add(std::make_unique<MockPlugin>());
-        chain.remove(-1); // should not crash
-        chain.remove(99); // should not crash
+        chain.remove(-1);
+        chain.remove(99);
         QCOMPARE(chain.count(), 1);
     }
 
@@ -128,9 +126,8 @@ class TestAudioPluginChain : public QObject {
         chain.add(std::move(p1));
         chain.add(std::move(p2));
 
-        // add() already called prepare with defaults; reset counters by re-preparing
         chain.prepare(44100.0, 512);
-        QCOMPARE(raw1->prepareCalls(), 2); // initial + re-prepare
+        QCOMPARE(raw1->prepareCalls(), 2);
         QCOMPARE(raw2->prepareCalls(), 2);
         QCOMPARE(raw1->lastSampleRate(), 44100.0);
         QCOMPARE(raw1->lastBlockSize(), 512);
@@ -146,7 +143,7 @@ class TestAudioPluginChain : public QObject {
         chain.add(std::move(p2));
 
         std::vector<float> buf(4, 0.0f);
-        chain.process(buf.data(), static_cast<int>(buf.size()) / 2); // 2 frames
+        chain.process(buf.data(), static_cast<int>(buf.size()) / 2);
 
         QCOMPARE(raw1->processCalls(), 1);
         QCOMPARE(raw2->processCalls(), 1);
@@ -157,14 +154,12 @@ class TestAudioPluginChain : public QObject {
     void processOnEmptyChain() {
         AudioPluginChain chain;
         std::vector<float> buf(4, 0.0f);
-        // Should not crash; does nothing.
         chain.process(buf.data(), 2);
         QCOMPARE(buf[0], 0.0f);
     }
 
     void prepareEmptyChain() {
         AudioPluginChain chain;
-        // Should not crash on empty chain
         chain.prepare(96000.0, 2048);
         QCOMPARE(chain.count(), 0);
     }
@@ -196,7 +191,6 @@ class TestAudioPluginChain : public QObject {
     }
 
     void processChainOrder() {
-        // Use a mock plugin that adds 1.0 to every sample, then another that multiplies by 2.0
         class AddOnePlugin : public MockPlugin {
           public:
             AddOnePlugin() : MockPlugin(QStringLiteral("add1")) {}
@@ -218,11 +212,8 @@ class TestAudioPluginChain : public QObject {
         chain.add(std::make_unique<AddOnePlugin>());
         chain.add(std::make_unique<MulTwoPlugin>());
 
-        // buf starts at [2, 4, 6, 8] (4 samples = 2 stereo frames)
-        // After add1: [3, 5, 7, 9]
-        // After mul2: [6, 10, 14, 18]
         std::vector<float> buf = {2.0f, 4.0f, 6.0f, 8.0f};
-        chain.process(buf.data(), 4); // 4 mono samples or 2 stereo frames
+        chain.process(buf.data(), 4);
 
         QCOMPARE(buf[0], 6.0f);
         QCOMPARE(buf[1], 10.0f);

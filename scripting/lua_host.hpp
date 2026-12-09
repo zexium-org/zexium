@@ -17,7 +17,6 @@ class LuaHost {
     void initialize();
     lua_State *L;
 
-    // コピーを無効化
     LuaHost(const LuaHost &) = delete;
     LuaHost &operator=(const LuaHost &) = delete;
 };

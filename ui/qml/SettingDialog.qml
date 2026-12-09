@@ -12,9 +12,9 @@ Common.AviQtlWindow {
     property int targetClipId: (Workspace.currentTimeline && Workspace.currentTimeline.selection) ? Workspace.currentTimeline.selection.selectedClipId : -1
     property var effectsModel: []
     property var audioEffectsModel: []
-    property bool inputting: false // 入力中フラグ（reloadループ防止用）
+    property bool inputting: false
     property bool reloading: false
-    property bool isDeleting: false // 複数エフェクト削除中フラグ（途中reload抑制用）
+    property bool isDeleting: false
     property bool enableSnap: SettingsManager && SettingsManager.settings ? SettingsManager.settings.enableSnap : true
     property bool sidebarOnRight: (SettingsManager && SettingsManager.settings && SettingsManager.settings.settingDialogSidebarRight !== undefined) ? SettingsManager.settings.settingDialogSidebarRight : false
     readonly property real _projectFps: (Workspace.currentTimeline && Workspace.currentTimeline.project) ? Workspace.currentTimeline.project.fps : 60
@@ -85,7 +85,6 @@ Common.AviQtlWindow {
         const offset = (gs.mode === "BPM" && Workspace.currentTimeline.project) ? gs.offset * Workspace.currentTimeline.project.fps : 0;
         const snappedAbs = Math.max(0, Math.round((Math.round((absFrame - offset) / step) * step) + offset));
         const newRelFrame = snappedAbs - Workspace.currentTimeline.clipStartFrame;
-        // Don't snap outside the clip bounds if it goes negative
         return Math.max(0, newRelFrame);
     }
 
@@ -116,7 +115,6 @@ Common.AviQtlWindow {
             effectsModel = [];
             audioEffectsModel = [];
         }
-        // 保存したオブジェクト参照から新インデックスを復元
         var newModel = (Workspace.currentTimeline && Workspace.currentTimeline.isAudioClip(id)) ? audioEffectsModel : effectsModel;
         if (newModel && oldSelectedObjects.length > 0) {
             var newSel = [];
@@ -158,7 +156,6 @@ Common.AviQtlWindow {
             return b - a;
         });
         if (isAudio) {
-            // AudioPlugin は clipsMutable ループ外で処理されるため従来方式
             root.isDeleting = true;
             for (var j = 0; j < toDelete.length; j++) {
                 Workspace.currentTimeline.removeAudioPlugin(targetClipId, toDelete[j]);
@@ -179,11 +176,8 @@ Common.AviQtlWindow {
 
         var item = repeater.itemAt(index);
         if (item) {
-            // ターゲットのY座標を取得
             var targetY = item.y;
-            // スクロール可能な最大値を計算 (コンテンツ全体の高さ - ビューポートの高さ)
             var maxScroll = Math.max(0, mainScrollView.contentHeight - mainScrollView.height);
-            // ターゲット位置へワープ (0 ～ maxScroll の範囲に収める)
             mainScrollView.contentItem.contentY = Math.min(Math.max(0, targetY), maxScroll);
         }
     }
@@ -205,7 +199,6 @@ Common.AviQtlWindow {
 
     }
 
-    // UI定義を正規化してリストとして取得するヘルパー
     function getUiModel(effectModel) {
         if (!effectModel)
             return [];
@@ -255,14 +248,11 @@ Common.AviQtlWindow {
         target: Workspace.currentTimeline
     }
 
-    // タブ切り替えでプロジェクトが変わった際にモデルをリセットして再ロード
     Connections {
         function onCurrentTimelineChanged() {
-            // 旧プロジェクトのサイドバー選択状態をクリア
             sidebarList.selectedIndices = [];
             sidebarList.currentIndex = -1;
-            filterMenu._lastBuiltClipId = -2; // メニューキャッシュをリセット
-            // エフェクトモデルを即座に空にしてから新プロジェクト向けに再ロード
+            filterMenu._lastBuiltClipId = -2;
             effectsModel = [];
             audioEffectsModel = [];
             Qt.callLater(reload);
@@ -287,7 +277,6 @@ Common.AviQtlWindow {
             }
         }
 
-        // エフェクト一覧サイドバー
         Rectangle {
             SplitView.preferredWidth: 200
             SplitView.minimumWidth: 150
@@ -334,7 +323,6 @@ Common.AviQtlWindow {
                 LayoutMirroring.enabled: false
                 LayoutMirroring.childrenInherit: true
                 clip: true
-                // 選択中のクリップタイプに応じてモデルを切り替え
                 model: (Workspace.currentTimeline && Workspace.currentTimeline.isAudioClip(targetClipId)) ? audioEffectsModel : effectsModel
                 boundsBehavior: Flickable.StopAtBounds
 
@@ -345,14 +333,12 @@ Common.AviQtlWindow {
                     height: 32
                     z: dragArea.drag.active ? 100 : 1
 
-                    // ドロップ先を示すインジケーター（線）
                     Rectangle {
                         width: parent.width
                         height: 3
                         color: palette.highlight
                         visible: sidebarList.dragTargetIndex === index
                         z: 50
-                        // ドラッグ元が自分より上なら下側に、下なら上側に線を引く
                         y: (sidebarList.dragSourceIndex < index) ? parent.height - height : 0
                     }
 
@@ -368,7 +354,6 @@ Common.AviQtlWindow {
                             opacity: (sidebarList.isSelected(index) || sidebarList.currentIndex === index) ? 0.2 : (dragArea.drag.active ? 0.8 : 1)
                         }
 
-                        // 複数選択ドラッグ時のカウントバッジ
                         Rectangle {
                             visible: dragArea.drag.active && sidebarList.selectedIndices.length > 1 && sidebarList.isSelected(index)
                             width: 18
@@ -390,7 +375,6 @@ Common.AviQtlWindow {
 
                         }
 
-                        // 背景用クリック領域（他のコントロールの下敷きになるよう先に宣言）
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -424,16 +408,13 @@ Common.AviQtlWindow {
                             anchors.rightMargin: 8
                             spacing: 8
 
-                            // ドラッグ用ハンドル
                             Common.AviQtlIcon {
-                                iconName: "drag_move_line" // 適切なアイコン名に変更してください
+                                iconName: "drag_move_line"
                                 size: 16
                                 color: palette.text
                                 opacity: 0.5
 
                                 MouseArea {
-                                    // 選択状態の追従は reload() 内のオブジェクト参照復元で行われます。
-
                                     id: dragArea
 
                                     anchors.fill: parent
@@ -447,7 +428,6 @@ Common.AviQtlWindow {
                                     }
                                     onPositionChanged: (mouse) => {
                                         if (drag.active) {
-                                            // アイテムの中心Y座標を親のリスト基準で計算
                                             var absoluteY = delegateRoot.y + dragContainer.y + (dragContainer.height / 2);
                                             var hoverIndex = sidebarList.indexAt(10, absoluteY);
                                             if (hoverIndex !== -1 && hoverIndex !== index)
@@ -467,7 +447,6 @@ Common.AviQtlWindow {
 
                                         var isAudio = Workspace.currentTimeline.isAudioClip(targetClipId);
                                         var sel = sidebarList.selectedIndices;
-                                        // 複数選択中 かつ ドラッグ元が選択範囲内 → 一括移動
                                         if (!isAudio && sel.length > 1 && sel.indexOf(index) >= 0)
                                             Workspace.currentTimeline.reorderMultipleEffects(targetClipId, sel, targetIndex);
                                         else if (isAudio)
@@ -479,7 +458,6 @@ Common.AviQtlWindow {
 
                             }
 
-                            // 有効・無効切り替えチェックボックス
                             CheckBox {
                                 checked: modelData.enabled !== undefined ? modelData.enabled : true
                                 Layout.preferredHeight: 20
@@ -499,7 +477,6 @@ Common.AviQtlWindow {
                                 }
                             }
 
-                            // エフェクト名 (クリックでワープ)
                             Label {
                                 text: modelData.name
                                 Layout.fillWidth: true
@@ -561,7 +538,6 @@ Common.AviQtlWindow {
 
         }
 
-        // 詳細設定スクロールビュー
         ScrollView {
             id: mainScrollView
 
@@ -608,7 +584,6 @@ Common.AviQtlWindow {
                             ignoreUnknownSignals: true
                         }
 
-                        // エフェクトヘッダー
                         Rectangle {
                             Layout.fillWidth: true
                             height: 24
@@ -643,10 +618,7 @@ Common.AviQtlWindow {
 
                         }
 
-                        // 全パラメータ（統一処理）
                         Repeater {
-                            // 終了点は EasingConfigWindow が isEnd=true で生成する
-
                             model: getUiModel(effectModel)
 
                             delegate: ColumnLayout {
@@ -675,7 +647,6 @@ Common.AviQtlWindow {
                                 property bool supportsRangeUi: isNumber || isColor
                                 property var effectModel: effectRoot.effectModel
                                 property int effIdx: effectRoot.effectIndex
-                                // キーフレーム
                                 property int curRelFrame: (Workspace.currentTimeline && Workspace.currentTimeline.transport) ? Math.max(0, Workspace.currentTimeline.transport.currentFrame - Workspace.currentTimeline.clipStartFrame) : 0
                                 property int clipDur: Workspace.currentTimeline ? Workspace.currentTimeline.clipDurationFrames : 100
                                 property var tracks: effectModel ? effectModel.keyframeTracks : null
@@ -921,7 +892,6 @@ Common.AviQtlWindow {
                                 Layout.fillWidth: true
                                 spacing: 0
 
-                                // 数値
                                 Common.ParamControl {
                                     Layout.fillWidth: true
                                     Layout.margins: 4
@@ -964,7 +934,6 @@ Common.AviQtlWindow {
                                         if (!effectModel || !key)
                                             return ;
 
-                                        // 区間キーフレームがない場合は生成
                                         ensureRangeKeyframes();
                                         var win = WindowManager.getWindow("easingConfig");
                                         if (win)
@@ -979,7 +948,6 @@ Common.AviQtlWindow {
                                     }
                                 }
 
-                                // 非数値 (ControlLoader で型別UI)
                                 Common.ControlLoader {
                                     property int startFrameState: startFrame
                                     property int endFrameState: endFrame
@@ -1029,7 +997,6 @@ Common.AviQtlWindow {
                                     }
                                 }
 
-                                // ミニタイムラインバー
                                 Item {
                                     id: trackItem
 
@@ -1082,7 +1049,6 @@ Common.AviQtlWindow {
 
                                             property int originalFrame: modelData.frame
                                             property int currentFrame: originalFrame
-                                            // Capture outer scope variables here, where visual tree resolution works perfectly
                                             property var targetModel: effectModel
                                             property string targetKey: key
                                             property var rootWindow: root
@@ -1216,7 +1182,6 @@ Common.AviQtlWindow {
 
                 }
 
-                // オーディオプラグインのパラメータ表示
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 1
@@ -1317,7 +1282,6 @@ Common.AviQtlWindow {
 
     }
 
-    // エフェクトサイドバー向け Delete ショートカット
     Shortcut {
         sequence: "Delete"
         context: Qt.WindowShortcut
@@ -1335,8 +1299,6 @@ Common.AviQtlWindow {
 
     menuBar: MenuBar {
         Menu {
-            // ignore
-
             id: filterMenu
 
             property string searchText: ""
@@ -1345,7 +1307,6 @@ Common.AviQtlWindow {
             property var _dynamicObjects: []
 
             function rebuildMenu() {
-                // クリップが変わっておらず、かつ検索ワードも変わっていない場合のみスキップ
                 if (_lastBuiltClipId === targetClipId && _lastBuildSearch === searchText && filterMenu.count > 0)
                     return ;
 
@@ -1372,7 +1333,6 @@ Common.AviQtlWindow {
 
                 }
                 _dynamicObjects = [];
-                // 検索ボックス (index 0) を除外してクリア
                 while (filterMenu.count > 1)filterMenu.takeItem(1)
             }
 

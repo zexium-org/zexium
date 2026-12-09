@@ -28,7 +28,6 @@ TimelineController::TimelineController(QObject *parent) : QObject(parent) {
     initializeServices();
     setupConnections();
 
-    // 初期状態の設定
     m_selection->select(-1, QVariantMap());
     syncTimelineToDocumentModel();
     AviQtl::Engine::Timeline::BakeController::instance().bake(currentSceneId(), m_transport->currentFrame());
@@ -85,14 +84,12 @@ void TimelineController::setupConnections() {
         updateActiveClipsList();
         emit clipEffectsChanged(id);
     });
-    // 引数付きのシグナルを QML へ転送
     connect(m_timeline, &TimelineService::effectParamChanged, this, &TimelineController::effectParamChanged);
     connect(m_timeline, &TimelineService::effectParamChanged, this, [this]() {
         m_mediaManager->onCurrentFrameChanged();
         updateActiveClipsList();
     });
 
-    // 画像や動画の準備ができたらUI側に再描画を促す
     connect(m_mediaManager, &TimelineMediaManager::frameUpdated, this, &TimelineController::clipEffectsChanged);
 
     connect(m_exportManager, &TimelineExportManager::exportStarted, this, &TimelineController::exportStarted);
@@ -104,10 +101,8 @@ void TimelineController::setupConnections() {
 
     connect(m_transport, &TransportService::isPlayingChanged, this, &TimelineController::onPlayingChanged);
 
-    // 再生位置が変わったらプレビュー更新
     connect(m_transport, &TransportService::currentFrameChanged, this, &TimelineController::onCurrentFrameChanged);
 
-    // QML(VideoObject)からのフレーム要求をMediaManagerへ中継
     connect(this, &TimelineController::videoFrameRequested, m_mediaManager, &TimelineMediaManager::requestVideoFrame);
     connect(this, &TimelineController::imageLoadRequested, m_mediaManager, &TimelineMediaManager::requestImageLoad);
 
@@ -161,7 +156,7 @@ void TimelineController::invalidateTimelineDuration() {
         }
         m_cachedTimelineDuration = std::max(1, maxEnd);
     } else {
-        m_cachedTimelineDuration = 300; // fallback
+        m_cachedTimelineDuration = 300;
     }
     if (m_cachedTimelineDuration != oldVal) {
         emit timelineDurationChanged();
@@ -208,7 +203,6 @@ bool TimelineController::hasUnsavedChanges() const {
 
 void TimelineController::syncTimelineToDocumentModel() {
     auto &doc = AviQtl::Core::DocumentModel::instance();
-    // 同期中の連続的な信号発火を抑制し、最後に一度だけ Bake を走らせる
     QSignalBlocker blocker(&doc);
 
     AviQtl::Core::ProjectSettings projSettings;
@@ -247,7 +241,6 @@ void TimelineController::syncTimelineToDocumentModel() {
         sceneSettings.enableSnap = uiScene.enableSnap;
         sceneSettings.gridMode = uiScene.gridMode;
 
-        // レイヤー状態
         for (int layer : uiScene.lockedLayers) {
             sceneSettings.lockedLayers.push_back(layer);
         }
@@ -255,7 +248,6 @@ void TimelineController::syncTimelineToDocumentModel() {
             sceneSettings.hiddenLayers.push_back(layer);
         }
 
-        // クリップ
         std::vector<AviQtl::Core::Clip> coreClips;
         for (const auto &uiClip : uiScene.clips) {
             AviQtl::Core::Clip clip;
@@ -267,7 +259,6 @@ void TimelineController::syncTimelineToDocumentModel() {
             clip.durationFrames = uiClip.durationFrames;
             clip.params = uiClip.params;
 
-            // エフェクト
             for (const auto *uiEff : uiClip.effects) {
                 if (!uiEff)
                     continue;
@@ -277,7 +268,6 @@ void TimelineController::syncTimelineToDocumentModel() {
                 effect.enabled = uiEff->isEnabled();
                 effect.params = uiEff->params();
 
-                // キーフレーム
                 QVariantMap tracks = uiEff->keyframeTracks();
                 for (auto it = tracks.begin(); it != tracks.end(); ++it) {
                     const QString &paramName = it.key();
@@ -308,11 +298,9 @@ void TimelineController::syncTimelineToDocumentModel() {
         }
 
         if (existingDocSceneIds.contains(uiScene.id)) {
-            // 既存シーンの更新
             doc.updateSceneSettings(sceneSettings);
             doc.setClips(uiScene.id, std::move(coreClips));
         } else {
-            // 新規シーンの追加
             sceneSettings.clips = std::move(coreClips);
             doc.addScene(sceneSettings);
         }

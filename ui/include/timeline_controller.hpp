@@ -20,7 +20,7 @@ namespace AviQtl::Core {
 class VideoFrameStore;
 }
 
-namespace AviQtl::UI { // 元のnamespaceに戻す
+namespace AviQtl::UI {
 class TimelineController : public QObject {
     Q_OBJECT
 
@@ -52,7 +52,6 @@ class TimelineController : public QObject {
     Q_INVOKABLE void setCompositeView(QQuickItem *view) { m_compositeView = view; }
     QQuickItem *compositeView() const { return m_compositeView; }
 
-    // サービスアクセサ
     ProjectService *project() const { return m_project; }
     TransportService *transport() const { return m_transport; }
     SelectionService *selection() const { return m_selection; }
@@ -62,7 +61,6 @@ class TimelineController : public QObject {
     double timelineScale() const;
     void setTimelineScale(double scale);
 
-    // 汎用プロパティ操作
     Q_INVOKABLE void setClipProperty(const QString &name, const QVariant &value);
     Q_INVOKABLE QVariant getClipProperty(const QString &name) const;
 
@@ -89,7 +87,6 @@ class TimelineController : public QObject {
     Q_INVOKABLE static void log(const QString &msg);
     QVariantList clips() const;
 
-    // クリップの配置・長さを更新 (ID指定)
     Q_INVOKABLE void updateClip(int id, int layer, int startFrame, int duration);
     Q_INVOKABLE bool clipByUpperObject(int clipId) const;
     Q_INVOKABLE void setClipByUpperObject(int clipId, bool enabled);
@@ -101,12 +98,10 @@ class TimelineController : public QObject {
 
     Q_INVOKABLE QVariantMap evaluateClipParams(int clipId, int relFrame) const;
 
-    // エフェクト操作
     Q_INVOKABLE QList<QObject *> getClipEffectsModel(int clipId) const;
     Q_INVOKABLE int getClipEffectIndex(int clipId, QObject *effectModel) const;
     Q_INVOKABLE void updateClipEffectParam(int clipId, int effectIndex, const QString &paramName, const QVariant &value);
 
-    // エフェクト・オブジェクトの利用可能リスト取得
     Q_INVOKABLE static QVariantList getAvailableEffects();
     Q_INVOKABLE static QVariantList getAvailableObjects();
     Q_INVOKABLE static QString getClipTypeColor(const QString &type);
@@ -120,12 +115,10 @@ class TimelineController : public QObject {
     Q_INVOKABLE void reorderEffects(int clipId, int oldIndex, int newIndex);
     Q_INVOKABLE void reorderMultipleEffects(int clipId, const QVariantList &indicesList, int targetIndex);
 
-    // レイヤー操作
     Q_INVOKABLE bool isLayerLocked(int layer) const { return m_timeline->isLayerLocked(layer); }
     Q_INVOKABLE bool isLayerHidden(int layer) const { return m_timeline->isLayerHidden(layer); }
     Q_INVOKABLE void setLayerState(int layer, bool value, int type) { m_timeline->setLayerState(layer, value, type); }
 
-    // オーディオプラグイン操作
     Q_INVOKABLE static QVariantList getAvailableAudioPlugins();
     Q_INVOKABLE void addAudioPlugin(int clipId, const QString &pluginId);
     Q_INVOKABLE void removeAudioPlugin(int clipId, int index);
@@ -136,7 +129,6 @@ class TimelineController : public QObject {
     Q_INVOKABLE bool isAudioClip(int clipId) const;
     Q_INVOKABLE QVariantList getWaveformPeaks(int clipId, int pixelWidth, int displayDurationFrames) const;
 
-    // パラメータ操作用
     Q_INVOKABLE QVariantList getClipEffectStack(int clipId) const;
     Q_INVOKABLE QVariantList getEffectParameters(int clipId, int effectIndex) const;
     Q_INVOKABLE void setEffectParameter(int clipId, int effectIndex, int paramIndex, float value);
@@ -144,7 +136,6 @@ class TimelineController : public QObject {
     Q_INVOKABLE void removeKeyframe(int clipId, int effectIndex, const QString &paramName, int frame);
     Q_INVOKABLE void moveKeyframe(int clipId, int effectIndex, const QString &paramName, int oldFrame, int newFrame);
 
-    // シーン操作
     QVariantList scenes() const;
     int currentSceneId() const;
     QString currentProjectUrl() const { return m_currentProjectUrl; }
@@ -163,10 +154,8 @@ class TimelineController : public QObject {
     Q_INVOKABLE static void updateViewport(double x, double y);
     Q_INVOKABLE QPoint resolveDragPosition(int clipId, int targetLayer, int proposedStartFrame, const QVariantList &batchIds = QVariantList());
 
-    // プロジェクトI/O
     Q_INVOKABLE bool saveProject(const QString &fileUrl);
     Q_INVOKABLE bool loadProject(const QString &fileUrl);
-    // 新非同期インターフェース
     Q_INVOKABLE void exportVideoAsync(const QVariantMap &config);
     Q_INVOKABLE void cancelExport();
     Q_PROPERTY(bool isExporting READ isExporting NOTIFY exportFinished)
@@ -205,7 +194,6 @@ class TimelineController : public QObject {
 
     Q_INVOKABLE void updateAudioSampleRate() { m_mediaManager->updateAudioSampleRate(); }
 
-    // 動的に計算されたタイムラインの長さ（最後のクリップの末尾フレーム）
     int timelineDuration() const { return m_cachedTimelineDuration; }
     void invalidateTimelineDuration();
 
@@ -218,9 +206,9 @@ class TimelineController : public QObject {
     void layerChanged();
     void cursorFrameChanged();
     void isClipActiveChanged();
-    void activeObjectTypeChanged(); // 選択中クリップの種別 (text, rectなど)
+    void activeObjectTypeChanged();
     void clipsChanged();
-    void effectParamChanged(int clipId, int effectIndex, const QString &paramName, const QVariant &value); // 追加
+    void effectParamChanged(int clipId, int effectIndex, const QString &paramName, const QVariant &value);
     void scenesChanged();
     void currentSceneIdChanged();
     void currentProjectUrlChanged();
@@ -235,19 +223,17 @@ class TimelineController : public QObject {
     void timelineDurationChanged();
 
   private:
-    // Initialization Helpers
     void initializeServices();
     void setupConnections();
     void syncTimelineToDocumentModel();
 
-    // Internal Slots
     void onPlayingChanged();
     void onCurrentFrameChanged();
 
     int clampedDuration(int clipId, int newStart, int requestedDuration) const;
 
     void updateClipActiveState();
-    double m_timelineScale = 1.0; // タイムラインの表示倍率 (1.0 = 1フレームあたり1ピクセル)
+    double m_timelineScale = 1.0;
 
     bool m_isClipActive = false;
     int m_selectedLayer = 0;
@@ -265,10 +251,8 @@ class TimelineController : public QObject {
     QVariantList m_previewSelectionIds;
 
   private:
-    QPointer<QQuickItem> m_compositeView; // CompositeViewへの参照
+    QPointer<QQuickItem> m_compositeView;
 
-    // キャッシュ: タイムラインの長さ（最大クリップ末尾フレーム）
-    // clipsChanged / sceneChanged 時に再計算される
     mutable int m_cachedTimelineDuration = 300;
 };
 } // namespace AviQtl::UI

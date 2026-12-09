@@ -4,7 +4,6 @@ import "qrc:/qt/qml/AviQtl/ui/qml/common" as Common
 Common.BaseObject {
     id: root
 
-    // JSONで定義したパラメータを取得 (第1引数のeffectIdはBaseObject内では無視されますが、慣習として指定)
     property string sourcePath: String(evalParam("audio", "source", ""))
     property string playMode: String(evalParam("audio", "playMode", "開始時間＋再生速度"))
     property real startTime: Number(evalParam("audio", "startTime", 0))

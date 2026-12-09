@@ -3,12 +3,13 @@ QtQuickComputeItem
 bgfx.cmake
 
 # Builds
-vcpkg/
-vcpkg_installed/
 build/
 .build_tmp/
 dist
-__pycache__/
+.carla_tmp/
+CMakeUserPresets.json
+check_result.xml
+ui/qml/common/Icons.js
 
 # Exports
 project_context.json
@@ -60,9 +61,6 @@ project_context.json
 *.exe
 *.out
 *.app
-
-# --> Python
-__pycache__
 
 # ---> Qt
 # C++ objects and libs

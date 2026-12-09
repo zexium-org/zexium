@@ -37,7 +37,6 @@ AudioMixer::AudioMixer(QObject *parent) : QObject(parent) {
     }
 
     m_audioSink = std::make_unique<QAudioSink>(device, m_format);
-    // 低レイテンシを目指しつつ、音飛びしない程度のバッファサイズ (例: 100ms)
     m_audioSink->setBufferSize(static_cast<qsizetype>(static_cast<std::size_t>(sampleRate) * 2 * sizeof(float) / 10));
     m_audioOutput = m_audioSink->start();
     if (m_audioOutput == nullptr) {
@@ -82,7 +81,7 @@ auto AudioMixer::isReady() const -> bool {
     return true;
 }
 
-auto AudioMixer::mix(int currentFrame, double fps, int samplesPerFrame) -> std::vector<float> { // NOLINT(bugprone-easily-swappable-parameters)
+auto AudioMixer::mix(int currentFrame, double fps, int samplesPerFrame) -> std::vector<float> {
     std::size_t newSize = static_cast<std::size_t>(samplesPerFrame) * 2;
     if (newSize != static_cast<std::size_t>(m_lastSamplesPerFrame) * 2) {
         m_masterBuffer.assign(newSize, 0.0F);
@@ -119,7 +118,6 @@ auto AudioMixer::mix(int currentFrame, double fps, int samplesPerFrame) -> std::
                 startTime = phaseIt.value();
             }
         } else {
-            // シークまたは初回再生時
             m_clipPhase[clipId] = startTime;
         }
         m_clipLastFrame[clipId] = currentFrame;
@@ -127,10 +125,8 @@ auto AudioMixer::mix(int currentFrame, double fps, int samplesPerFrame) -> std::
         auto *decoder = decIt->second;
 
         if (std::abs(m_playbackSpeed - 1.0) > 0.01) {
-            // リサンプリングが必要な場合
-            // 必要ソースサンプル数を計算（補間用に2サンプル余分に要求）
             int neededSamples = static_cast<int>(std::ceil(samplesPerFrame * m_playbackSpeed)) + 2;
-            std::vector<float> rawSamples = decoder->getSamples(startTime, neededSamples * 2); // Stereo
+            std::vector<float> rawSamples = decoder->getSamples(startTime, neededSamples * 2);
 
             if (!rawSamples.empty()) {
                 m_clipSamples.resize(static_cast<std::size_t>(samplesPerFrame) * 2);
@@ -141,7 +137,6 @@ auto AudioMixer::mix(int currentFrame, double fps, int samplesPerFrame) -> std::
                     int idx0 = static_cast<int>(srcIdx);
                     int idx1 = idx0 + 1;
 
-                    // クランプして範囲外アクセス（SIGSEGV）を防止
                     if (idx0 >= availableSrcSamples) {
                         idx0 = availableSrcSamples - 1;
                     }
@@ -153,16 +148,12 @@ auto AudioMixer::mix(int currentFrame, double fps, int samplesPerFrame) -> std::
 
                     double t = srcIdx - idx0;
 
-                    // L ch
                     m_clipSamples[static_cast<std::size_t>(i) * 2] = static_cast<float>((rawSamples[static_cast<std::size_t>(idx0) * 2] * (1.0 - t)) + (rawSamples[static_cast<std::size_t>(idx1) * 2] * t));
-                    // R ch
                     m_clipSamples[(static_cast<std::size_t>(i) * 2) + 1] = static_cast<float>((rawSamples.at((static_cast<std::size_t>(idx0) * 2) + 1) * (1.0 - t)) + (rawSamples.at((static_cast<std::size_t>(idx1) * 2) + 1) * t));
                 }
             }
-            // 次のフレームのための開始位置を進める（m_playbackSpeed 分の秒数）
             m_clipPhase[clipId] = startTime + ((static_cast<double>(samplesPerFrame) / m_format.sampleRate()) * m_playbackSpeed);
         } else {
-            // 1倍速の場合はそのまま取得
             int neededSamples = samplesPerFrame;
             m_clipSamples = decoder->getSamples(startTime, neededSamples * 2);
             m_clipPhase[clipId] = startTime + (static_cast<double>(samplesPerFrame) / m_format.sampleRate());
@@ -186,12 +177,11 @@ auto AudioMixer::mix(int currentFrame, double fps, int samplesPerFrame) -> std::
     return masterBuffer;
 }
 
-void AudioMixer::processFrame(int currentFrame, double fps, int samplesPerFrame) { // NOLINT(bugprone-easily-swappable-parameters)
+void AudioMixer::processFrame(int currentFrame, double fps, int samplesPerFrame) {
     if (m_audioOutput == nullptr) {
         return;
     }
 
-    // 巻き戻し（ループ）検知: 前回のフレームより戻っていたらバッファをリセット
     if (m_lastFrame != -1 && currentFrame < m_lastFrame) {
         reset();
         if (m_audioOutput == nullptr) {

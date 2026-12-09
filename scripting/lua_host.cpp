@@ -2,7 +2,7 @@
 #include <QDebug>
 #include <cmath>
 #include <iostream>
-#include <lua.hpp> // Standard Lua/LuaJIT header
+#include <lua.hpp>
 #include <unordered_map>
 #include <vector>
 
@@ -13,11 +13,7 @@ auto LuaHost::instance() -> LuaHost & {
     return inst;
 }
 
-LuaHost::LuaHost() : L(nullptr) {
-    // メインスレッド用インスタンスの初期化（後方互換性のため）
-    // 実際の評価はスレッドローカルなステートを使用する
-    initialize();
-}
+LuaHost::LuaHost() : L(nullptr) { initialize(); }
 
 LuaHost::~LuaHost() {
     if (L != nullptr) {
@@ -29,7 +25,6 @@ LuaHost::~LuaHost() {
 static void setupLuaState(lua_State *L) {
     luaL_openlibs(L);
 
-    // mathライブラリへのショートカット
     lua_getglobal(L, "math");
     lua_setglobal(L, "m");
 
@@ -58,7 +53,7 @@ struct ThreadLocalLua {
     auto operator=(const ThreadLocalLua &) -> ThreadLocalLua & = delete;
 
     lua_State *state = nullptr;
-    std::unordered_map<std::string, int> compiledRegistry; // スクリプト文字列 -> Registry Index
+    std::unordered_map<std::string, int> compiledRegistry;
 
     ThreadLocalLua() : state(luaL_newstate()) {
 
@@ -77,11 +72,10 @@ struct ThreadLocalLua {
             lua_close(state);
             state = nullptr;
         }
-    } // NOLINT(bugprone-easily-swappable-parameters)
+    }
 };
 
 auto LuaHost::evaluate(const std::string &expression, double time, int index, double currentValue) -> double {
-    // スレッドごとに独立したLuaステートを使用することでロックフリー化を実現
     thread_local ThreadLocalLua t_lua;
     lua_State *threadL = t_lua.state;
 
@@ -89,13 +83,12 @@ auto LuaHost::evaluate(const std::string &expression, double time, int index, do
         return currentValue;
     }
 
-    // Reset stack
     lua_settop(threadL, 0);
 
     lua_pushnumber(threadL, time);
     lua_setglobal(threadL, "time");
 
-    lua_pushnumber(threadL, time); // エイリアス 't'
+    lua_pushnumber(threadL, time);
     lua_setglobal(threadL, "t");
 
     lua_pushinteger(threadL, index);
@@ -104,7 +97,7 @@ auto LuaHost::evaluate(const std::string &expression, double time, int index, do
     lua_pushnumber(threadL, currentValue);
     lua_setglobal(threadL, "value");
 
-    lua_pushnumber(threadL, currentValue); // エイリアス 'v'
+    lua_pushnumber(threadL, currentValue);
     lua_setglobal(threadL, "v");
 
     int ref = LUA_REFNIL;

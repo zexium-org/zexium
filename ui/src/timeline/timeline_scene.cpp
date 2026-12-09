@@ -69,7 +69,6 @@ void TimelineService::setScenes(const QList<SceneData> &scenes) {
     if (m_scenes.isEmpty()) {
         createScene(QObject::tr("ルート"));
     }
-    // 現在のシーンIDが有効か確認
     bool found = false;
     for (const auto &s : std::as_const(m_scenes)) {
         if (s.id == m_currentSceneId) {
@@ -124,8 +123,7 @@ void TimelineService::switchScene(int sceneId) {
     }
 }
 
-void TimelineService::updateSceneSettings(int sceneId, const QString &name, int width, int height, double fps, int totalFrames, const QString &gridMode, double gridBpm, double gridOffset, int gridInterval, int gridSubdivision,
-                                          bool enableSnap, // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineService::updateSceneSettings(int sceneId, const QString &name, int width, int height, double fps, int totalFrames, const QString &gridMode, double gridBpm, double gridOffset, int gridInterval, int gridSubdivision, bool enableSnap,
                                           int magneticSnapRange) {
     SceneData newData;
     SceneData oldData;

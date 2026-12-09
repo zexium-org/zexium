@@ -5,9 +5,7 @@
 
 namespace AviQtl::Core {
 
-AudioDecoder::AudioDecoder(int clipId, const QUrl &source, QObject *parent) : MediaDecoder(clipId, source, parent) {
-    // 生成とデコード開始を分離: 呼び出し元が scheduleStart() を呼ぶ
-}
+AudioDecoder::AudioDecoder(int clipId, const QUrl &source, QObject *parent) : MediaDecoder(clipId, source, parent) {}
 
 AudioDecoder::~AudioDecoder() {
     m_closing.store(true, std::memory_order_release);
@@ -18,7 +16,6 @@ AudioDecoder::~AudioDecoder() {
 }
 
 void AudioDecoder::startDecoding() {
-    // UIスレッドをブロックしないようバックグラウンドで全デコード
     m_decodeFuture = QtConcurrent::run([this] -> void {
         closeFFmpeg();
         m_isReady = false;
@@ -82,7 +79,6 @@ void AudioDecoder::startDecoding() {
             return;
         }
 
-        // swresample: デコード出力 → Float32 ステレオ へ変換
         m_swrCtx = swr_alloc();
         av_opt_set_chlayout(m_swrCtx, "in_chlayout", &m_decCtx->ch_layout, 0);
         av_opt_set_int(m_swrCtx, "in_sample_rate", m_decCtx->sample_rate, 0);
@@ -102,7 +98,6 @@ void AudioDecoder::startDecoding() {
         m_frame = av_frame_alloc();
         m_pkt = av_packet_alloc();
 
-        // インターリーブ Float32 ステレオ バッファ
         std::vector<float> convertBuf;
 
         while (av_read_frame(m_fmtCtx, m_pkt) >= 0) {
@@ -122,10 +117,8 @@ void AudioDecoder::startDecoding() {
             av_packet_unref(m_pkt);
 
             while (avcodec_receive_frame(m_decCtx, m_frame) == 0) {
-                // 変換後サンプル数を算出（切り上げ）
                 int outSamples = static_cast<int>(av_rescale_rnd(m_frame->nb_samples, m_sampleRate, m_decCtx->sample_rate, AV_ROUND_UP));
 
-                // Float32 ステレオ = 1サンプル × 2ch
                 convertBuf.resize(static_cast<size_t>(outSamples) * 2);
                 auto *outPtr = reinterpret_cast<uint8_t *>(convertBuf.data());
 
@@ -139,7 +132,6 @@ void AudioDecoder::startDecoding() {
             }
         }
 
-        // デコーダフラッシュ（末尾フレームを取りこぼさない）
         avcodec_send_packet(m_decCtx, nullptr);
         while (avcodec_receive_frame(m_decCtx, m_frame) == 0) {
             int outSamples = static_cast<int>(av_rescale_rnd(m_frame->nb_samples, m_sampleRate, m_decCtx->sample_rate, AV_ROUND_UP));
@@ -153,7 +145,6 @@ void AudioDecoder::startDecoding() {
             av_frame_unref(m_frame);
         }
 
-        // swrフラッシュ（リサンプラー内部バッファを吐き出す）
         int remaining = static_cast<int>(swr_get_delay(m_swrCtx, m_sampleRate) + 1);
         if (remaining > 0) {
             convertBuf.resize(static_cast<size_t>(remaining) * 2);
@@ -204,21 +195,18 @@ void AudioDecoder::setSampleRate(int sampleRate) {
         return;
     }
     m_sampleRate = sampleRate;
-    scheduleStart(); // サンプルレート変更時は再デコード
+    scheduleStart();
 }
 
 void AudioDecoder::seek(qint64 ms) { emit seekRequested(ms); }
 
-auto AudioDecoder::getSamples(double startTime, int count) -> std::vector<float> { // NOLINT(bugprone-easily-swappable-parameters)
+auto AudioDecoder::getSamples(double startTime, int count) -> std::vector<float> {
     QMutexLocker locker(&m_mutex);
 
-    // startTimeが負数の場合のアンダーフローを防ぐ（size_tへのキャスト前にクランプ）
     startTime = std::max(startTime, 0.0);
 
-    // startTime (秒) × m_sampleRate (サンプル/秒) × 2 (ステレオ 2ch)
     auto startIdx = static_cast<size_t>(startTime * m_sampleRate * 2);
 
-    // 偶数アライメント（L/R がずれないように補正）
     if (startIdx % 2 != 0 && startIdx > 0) {
         startIdx--;
     }
@@ -234,7 +222,6 @@ auto AudioDecoder::getSamples(double startTime, int count) -> std::vector<float>
     result.reserve(static_cast<size_t>(count));
     result.assign(m_fullAudioData.begin() + static_cast<ptrdiff_t>(startIdx), m_fullAudioData.begin() + static_cast<ptrdiff_t>(startIdx + actualCount));
 
-    // 足りない分は無音で埋める
     if (result.size() < static_cast<size_t>(count)) {
         result.resize(count, 0.0F);
     }
@@ -243,9 +230,6 @@ auto AudioDecoder::getSamples(double startTime, int count) -> std::vector<float>
 }
 
 void AudioDecoder::buildPeakCache() {
-    // Copy audio data out under lock to avoid a data race with
-    // closeFFmpeg() / setSampleRate(), which may clear the buffer
-    // from another thread while we build the pyramid off-thread.
     std::vector<float> localAudio;
     {
         QMutexLocker locker(&m_mutex);
@@ -253,14 +237,13 @@ void AudioDecoder::buildPeakCache() {
             m_peakPyramid.clear();
             return;
         }
-        localAudio = m_fullAudioData; // copy under lock
+        localAudio = m_fullAudioData;
     }
 
     int numSamples = static_cast<int>(localAudio.size() / 2);
 
     std::vector<PeakLevel> localPyramid;
 
-    // Level 0: 32サンプルごとの最小・最大値 (高精度)
     PeakLevel base;
     base.samplesPerEntry = 32;
     base.peaks.reserve(static_cast<size_t>(numSamples / 32) + 1);
@@ -278,7 +261,6 @@ void AudioDecoder::buildPeakCache() {
     }
     localPyramid.push_back(std::move(base));
 
-    // Level 1-5: 前のレベルの8要素(8倍速)から最大・最小を抽出
     for (int i = 0; i < 5; ++i) {
         const auto &prev = localPyramid.back();
         if (prev.peaks.size() < 8) {
@@ -301,7 +283,6 @@ void AudioDecoder::buildPeakCache() {
         localPyramid.push_back(std::move(next));
     }
 
-    // Publish the completed pyramid under lock
     {
         QMutexLocker locker(&m_mutex);
         m_peakPyramid = std::move(localPyramid);
@@ -324,7 +305,6 @@ auto AudioDecoder::getPeaks(double startSec, double durationSec, int pixelWidth)
     result.reserve(static_cast<std::size_t>(pixelWidth) * 2);
 
     if (samplesPerPixel < 32.0) {
-        // 超高精度: キャッシュレベルを超えたズーム時は生データを直接スキャン
         int numSamples = static_cast<int>(m_fullAudioData.size() / 2);
         for (int i = 0; i < pixelWidth; ++i) {
             int idxStart = std::clamp(static_cast<int>((startSec + (durationSec * i / pixelWidth)) * m_sampleRate), 0, numSamples - 1);
@@ -339,7 +319,6 @@ auto AudioDecoder::getPeaks(double startSec, double durationSec, int pixelWidth)
             result.push_back(pMax);
         }
     } else {
-        // 通常・広域表示: ピラミッドキャッシュを使用
         size_t levelIdx = 0;
         for (size_t i = 0; i < m_peakPyramid.size(); ++i) {
             if (m_peakPyramid[i].samplesPerEntry <= samplesPerPixel) {
@@ -372,9 +351,6 @@ auto AudioDecoder::totalDurationSec() const -> double {
     return frames / static_cast<double>(m_sampleRate);
 }
 
-void AudioDecoder::setPlaying(bool playing) {
-    // 再生状態をスレッドセーフに更新
-    m_isPlaying.store(playing, std::memory_order_release);
-}
+void AudioDecoder::setPlaying(bool playing) { m_isPlaying.store(playing, std::memory_order_release); }
 
 } // namespace AviQtl::Core

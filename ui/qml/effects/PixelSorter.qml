@@ -3,14 +3,11 @@ import QtQuick.Controls
 import "qrc:/qt/qml/AviQtl/ui/qml/common" as Common
 
 Common.BaseComputeEffect {
-    // デフォルト値など
-
     id: root
 
     source: {
         var p = parent;
         while (p) {
-            // fbCaptureItem を持ち、かつそれがエフェクト自身ではなく、テクスチャソースとしての性質を持つか確認
             if (p.fbCaptureItem !== undefined && p.fbCaptureItem !== null && p.fbCaptureItem !== root && p.fbCaptureItem.hasOwnProperty("recursive"))
                 return p.fbCaptureItem;
 
@@ -18,13 +15,11 @@ Common.BaseComputeEffect {
         }
         return null;
     }
-    // Qt.resolvedUrl を使うことで、この QML ファイルと同じディレクトリにある QSB を絶対パスで指定できます
     computeShader: Qt.resolvedUrl("pixelsorter.comp.qsb")
     uniformMapping: ({
         "mix": "mixAmount"
     })
 
-    // デバッグ用: シェーダーエラーの表示
     Label {
         anchors.centerIn: parent
         text: "Compute Error:\n" + root.computeError

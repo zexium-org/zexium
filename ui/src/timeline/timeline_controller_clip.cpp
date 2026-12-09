@@ -13,11 +13,7 @@
 
 namespace AviQtl::UI {
 
-// 該当エフェクトが存在しない場合は 0 を返す。
-// ClipItem.qml の groupLayerCount プロパティへ格納され、タイムライン上の
-// カーテン描画に使用される。
 static int getControlLayerCount(const ClipData &clip) {
-    // カーテンを持つエフェクトID と layerCountパラメータ名のリスト
     static const QList<QLatin1String> kControlEffectIds = {
         QLatin1String("GroupControl"),
         QLatin1String("camera_control"),
@@ -31,7 +27,7 @@ static int getControlLayerCount(const ClipData &clip) {
     return 0;
 }
 
-void TimelineController::handleClipClick(int clipId, int modifiers) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineController::handleClipClick(int clipId, int modifiers) {
     if ((modifiers & Qt::ControlModifier) != 0U) {
         m_timeline->toggleSelection(clipId, QVariantMap());
     } else {
@@ -39,7 +35,7 @@ void TimelineController::handleClipClick(int clipId, int modifiers) { // NOLINT(
     }
 }
 
-void TimelineController::updateSelectionPreview(int frameA, int frameB, int layerA, int layerB, bool additive) { // NOLINT(bugprone-easily-swappable-parameters)
+void TimelineController::updateSelectionPreview(int frameA, int frameB, int layerA, int layerB, bool additive) {
     QVariantList ids;
     if (additive && (m_selection != nullptr)) {
         ids = m_selection->selectedClipIds();
@@ -265,7 +261,6 @@ auto TimelineController::clips() const -> QVariantList {
         }
 
         QVariantMap params;
-        // 基本情報もparamsに入れておく（QML側での利便性とBaseObjectでの参照用）
         params.insert(QStringLiteral("layer"), clip.layer);
         params.insert(QStringLiteral("startFrame"), clip.startFrame);
         params.insert(QStringLiteral("durationFrames"), clip.durationFrames);
@@ -273,7 +268,6 @@ auto TimelineController::clips() const -> QVariantList {
 
         map.insert(QStringLiteral("groupLayerCount"), getControlLayerCount(clip));
 
-        // エフェクトモデルのポインタリストを直接渡す (QMLでの一貫性のため)
         QList<QObject *> effList;
         for (auto *eff : clip.effects) {
             QVariantMap p = eff->params();
@@ -320,7 +314,6 @@ void TimelineController::resizeSelectedClips(int deltaStartFrame, int deltaDurat
         return;
     }
 
-    // リサイズ前の状態を値コピー（updateClip 呼び出しでポインタが失効しないよう）
     struct PendingResize {
         int id;
         int layer;
@@ -577,7 +570,7 @@ auto TimelineController::isAudioClip(int clipId) const -> bool {
     return (clip != nullptr) && clip->type == QLatin1String("audio");
 }
 
-auto TimelineController::getWaveformPeaks(int clipId, int pixelWidth, int displayDurationFrames) const -> QVariantList { // NOLINT(bugprone-easily-swappable-parameters)
+auto TimelineController::getWaveformPeaks(int clipId, int pixelWidth, int displayDurationFrames) const -> QVariantList {
     if (pixelWidth <= 0 || displayDurationFrames <= 0) {
         return {};
     }
@@ -596,7 +589,6 @@ auto TimelineController::getWaveformPeaks(int clipId, int pixelWidth, int displa
     if (fps <= 0) {
         fps = 60;
     }
-    // 渡された displayDurationFrames で秒数を計算 (ドラフト値が来たらそれを使う)
     double displaySec = static_cast<double>(displayDurationFrames) / fps;
 
     std::vector<float> rawPeaks = decoder->getPeaks(0.0, displaySec, pixelWidth);
@@ -665,7 +657,7 @@ void TimelineController::setEffectParameter(int clipId, int effectIndex, int par
         return;
     }
     auto &chain = m_mediaManager->audioMixer()->getChain(clipId);
-    auto *plugin = chain.get(effectIndex); // NOLINT(bugprone-easily-swappable-parameters)
+    auto *plugin = chain.get(effectIndex);
     if (plugin != nullptr) {
         plugin->setParam(paramIndex, value);
     }
@@ -686,7 +678,6 @@ void TimelineController::requestDelete(int targetClipId) {
 
     QVariantList selected = m_selection->selectedClipIds();
 
-    // 選択が1件以上ある場合
     if (!selected.isEmpty()) {
         if (targetClipId < 0 || selected.contains(targetClipId)) {
             m_timeline->deleteClipsByIds(selected);
@@ -696,7 +687,7 @@ void TimelineController::requestDelete(int targetClipId) {
 
     if (targetClipId >= 0) {
         QVariantList ids{targetClipId};
-        m_timeline->applySelectionIds(ids); // 内部的に選択状態を同期
+        m_timeline->applySelectionIds(ids);
         m_timeline->deleteClipsByIds(ids);
     }
 }
@@ -725,7 +716,6 @@ auto TimelineController::evaluateClipParams(int clipId, int relFrame) const -> Q
     const double fps = project() ? project()->fps() : 60.0;
 
     for (auto *eff : clip->effects) {
-        // 各エフェクトの評価済みパラメータを取得
         QVariantMap p = eff->evaluatedParams(relFrame, fps);
         out.insert(eff->id(), p);
         for (auto it = p.begin(); it != p.end(); ++it) {

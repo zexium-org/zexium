@@ -4,11 +4,9 @@
 namespace AviQtl::UI {
 
 TransportService::TransportService(QObject *parent) : QObject(parent), m_timer(new QTimer(this)) {
-    m_clock.start(); // ← 追加：プロセス起動直後から単調増加
+    m_clock.start();
 
     m_timer->setTimerType(Qt::PreciseTimer);
-    // tick間隔は短めに固定し、フレーム計算は経過時間から行う
-    // 4ms ≒ 240fps 相当のポーリング。過剰だが CPU 使用量は僅少
     m_timer->setInterval(4);
 
     connect(m_timer, &QTimer::timeout, this, &TransportService::onTick);
@@ -30,7 +28,6 @@ void TransportService::togglePlay() {
         m_timer->stop();
         m_isPlaying = false;
     } else {
-        // 再生開始: 現在フレームを起点に時刻を記録
         m_prePlayFrame = m_currentFrame;
         m_playStartFrame = m_currentFrame;
         m_playStartTime = m_clock.nsecsElapsed();
@@ -41,7 +38,6 @@ void TransportService::togglePlay() {
 }
 
 void TransportService::setCurrentFrame_seek(int f) {
-    // シーク時は起点を再設定
     m_playStartFrame = f;
     m_playStartTime = m_clock.nsecsElapsed();
     setCurrentFrame(f);

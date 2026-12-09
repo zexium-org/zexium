@@ -6,19 +6,15 @@ import "qrc:/qt/qml/AviQtl/ui/qml/common" as Common
 Common.BaseObject {
     id: root
 
-    // CompositeView から注入 (properties ではなく onItemChanged で動的セット)
     property int clipId: -1
     property int clipLayer: 0
     property var sceneRootRef: null
-    // onItemChanged で item.clipLayer = model.layer される
     property bool clearBelow: Boolean(evalParam("frame_buffer", "clearBelow", false))
-    // ObjectRenderer の Binding が要求するダミープロパティ (警告抑制)
     property var source: undefined
     property var params: ({
     })
     property var effectModel: null
     property int frame: 0
-    // width/height は flattenHost のサイズで代替 (Binding が上書きしないよう明示宣言)
     property real fbWidth: flattenHost.width
     property real fbHeight: flattenHost.height
     property var _capturedOutputs: []
@@ -45,8 +41,6 @@ Common.BaseObject {
 
             }
         }
-        // AviUtlのレイヤーを背景側から順に再合成する。
-        // レイヤー番号が大きいほど前面（上に重なる）なので、番号の小さいもの（背景側）から順に並べる。
         outputs.sort(function(a, b) {
             return a.layer - b.layer;
         });
@@ -62,7 +56,7 @@ Common.BaseObject {
     Component.onCompleted: {
         adopt2D(flattenHost);
         adopt2D(fbSourceWrapper);
-        fbSourceWrapper.visible = true; // BaseObject.onSourceItemChanged が false にするため上書き
+        fbSourceWrapper.visible = true;
         Qt.callLater(_rebuildCapture);
     }
 
@@ -71,7 +65,6 @@ Common.BaseObject {
             Qt.callLater(root._rebuildCapture);
         }
 
-        // root.renderHost (offscreenRenderHost) の親は常に CompositeView
         target: (root.renderHost && root.renderHost.parent) ? root.renderHost.parent : null
         ignoreUnknownSignals: true
     }
@@ -89,9 +82,8 @@ Common.BaseObject {
 
         width: (Workspace.currentTimeline && Workspace.currentTimeline.project) ? Workspace.currentTimeline.project.width : 1920
         height: (Workspace.currentTimeline && Workspace.currentTimeline.project) ? Workspace.currentTimeline.project.height : 1080
-        visible: true // SceneGraph に残す (renderHost 側の opacity:0 で非表示にする)
+        visible: true
 
-        // ダミーの透明背景
         Rectangle {
             id: dummyBackground
 
@@ -100,7 +92,6 @@ Common.BaseObject {
             visible: true
         }
 
-        // 連鎖的ブレンド合成チェーン
         Repeater {
             id: blendChain
 
@@ -138,7 +129,6 @@ Common.BaseObject {
         Item {
             id: blendEffectItem
 
-            // この段階の合成結果テクスチャを公開
             property alias output: resultCapture
             property Item backgroundItem: prevOutput
             property Item foregroundItem: foregroundSource
@@ -150,7 +140,6 @@ Common.BaseObject {
 
                 property variant background
                 property variant source
-                // 前景（レイヤー）が公開しているブレンドパラメータを注入
                 property int blendMode: foregroundItem ? (foregroundItem.fbBlendMode || 0) : 0
                 property real opacityValue: foregroundItem ? (foregroundItem.fbOpacityValue !== undefined ? foregroundItem.fbOpacityValue : 1) : 1
 
@@ -192,7 +181,6 @@ Common.BaseObject {
 
         materials: DefaultMaterial {
             lighting: DefaultMaterial.NoLighting
-            // undefined エラー回避のため、プロパティの存在チェックとデフォルト値(Normal)を設定
             blendMode: root.clearBelow ? DefaultMaterial.NoBlending : (root.hasOwnProperty("blendMode") ? root.blendMode : DefaultMaterial.Normal)
             cullMode: root.hasOwnProperty("cullMode") ? root.cullMode : DefaultMaterial.BackFaceCulling
 
@@ -204,7 +192,6 @@ Common.BaseObject {
 
     }
 
-    // flattenHost またはブレンドチェーンの最終結果を1枚のテクスチャに焼く → sourceItem
     sourceItem: Item {
         id: fbSourceWrapper
 
@@ -221,7 +208,7 @@ Common.BaseObject {
 
         width: flattenHost.width
         height: flattenHost.height
-        visible: true // visible:false だと ShaderEffectSource の更新が止まる
+        visible: true
 
         ShaderEffectSource {
             anchors.fill: parent

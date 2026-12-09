@@ -52,75 +52,40 @@
 
 ## ビルド手順
 
-`BUILD.py` は現在の OS からビルドターゲットを自動判定します。通常は `python BUILD.py` だけで実行できますが、手動で指定することも可能です。
+ビルド操作は `just` に統一しています。実装は `tools/` 配下の LuaJIT モジュールです。
 
-共通の準備として、リポジトリをクローンし、必要に応じて仮想環境を作成してください。
+| コマンド | 内容 |
+| --- | --- |
+| `just prepare` | 依存関係の導入、アイコン定義の生成 |
+| `just build [Debug\|Release\|Asan] [version] [codename]` | ビルド、パッケージ化、`dist/` への圧縮 |
+| `just run [args...]` | `build/` の実行ファイルを起動 |
+| `just check [options...]` | qmllint、Clazy、Clang-Tidy、Cppcheck |
+| `just fmt` | clang-format、qmlformat |
+| `just clean` | 生成物の削除 |
+| `just clean comments` | ソースコメントの除去 |
+| `just export` | `tools/export.lua` の実行 |
+
+`check` のオプション: `--full` `--fix` `--xml` `--level=all` `--jobs=N` `--build-dir=DIR` `--import-path=DIR` `--clazy-level=2` `--suppress=FILE` `--skip-{qml,clazy,tidy,cppcheck}`
+
+コンパイル設定は `CMakePresets.json` で管理します（`<arch|xcode|msys2>-<debug|release|asan>`、asan は msys2 非対応）。テストは `ctest --preset arch-asan` で実行します。
+
+環境変数: `AVIQTL_OFFLINE=1`（依存関係の取得を省略）
+
+初回の事前導入:
+
+| OS | コマンド |
+| --- | --- |
+| Linux | `sudo pacman -S --needed just luajit git`（ビルドは Arch Linux のホスト環境が対象） |
+| macOS | `brew install just luajit git` |
+| Windows (MSYS2 UCRT64) | `pacman -S git mingw-w64-ucrt-x86_64-just mingw-w64-ucrt-x86_64-luajit` |
 
 ```bash
 git clone https://codeberg.org/taisho-guy/AviQtl.git
 cd AviQtl
-
-# pipでPySide6を用意する場合（推奨）
-python3 -m venv .venv
-# Linux/macOS/MSYS2: source .venv/bin/activate
-# Windows/PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip PySide6
+just prepare
+just build
+just run
 ```
-
-<details>
-<summary>Linux</summary>
-
-Linux では既定で distrobox/podman コンテナを使用してビルド環境を分離します。
-
-1. **依存関係のインストール**
-   - Pacman: `sudo pacman -S --needed distrobox podman python pyside6 git`
-   - APT: `sudo apt install distrobox podman python3 python3-pyside6 git`
-   - DNF: `sudo dnf install distrobox podman python3 python3-pyside6 git`
-2. **ビルド**
-   - `python BUILD.py --arch`
-3. **実行**
-   - `./build/AviQtl`
-</details>
-
-<details>
-<summary>macOS</summary>
-
-macOS では `BUILD.py` が Homebrew 経由で CMake、Ninja、Qt6 等の依存関係を確認・インストールし、`macdeployqt` と `codesign` を実行して `.app` バンドルを作成します。
-
-1. **依存関係のインストール**
-   - `brew install python pyside git`
-2. **ビルド**
-   - `python BUILD.py --xcode`
-3. **実行**
-   - `open ./build/AviQtl.app`
-</details>
-
-<details>
-<summary>Windows (MSYS2)</summary>
-
-1. **依存関係のインストール**
-   - `pacman -S git mingw-w64-ucrt-x86_64-pyside6`
-2. **ビルド**
-   - `python BUILD.py --msys2`
-3. **実行**
-   - `./build/AviQtl.exe`
-</details>
-
-<details>
-<summary>Windows (MSVC - 非推奨)</summary>
-
-MSVC ビルドは環境構築の複雑さから非推奨としています。
-
-1. **追加の準備**
-   - Visual Studio 2022 Build Tools の C++ ツールセット
-   - 公式 Qt の MSVC x64 版（例: `msvc2022_64`）
-   - vcpkg（`VCPKG_ROOT` 環境変数で指定可能。見つからない場合は `BUILD.py` が取得を試みます）
-2. **ビルド**
-   - `python BUILD.py --msvc --qt-dir <Qtインストールディレクトリ>`
-   - `--qt-dir` を省略した場合は `QT_MSVC_DIR` 等から自動検出を試みます。
-3. **実行**
-   - `.\build\AviQtl.exe`
-</details>
 
 ## Q & A
 

@@ -26,7 +26,6 @@ ImageDecoder::~ImageDecoder() {
 void ImageDecoder::seek(qint64 ms) {
     Q_UNUSED(ms);
     if (m_isReady && m_cachedVideoFrame.isValid()) {
-        // すでにデコード済みの場合は、ストアに再通知してSink（画面）を更新する
         m_store->setVideoFrameSafe(clipIdString(), m_cachedVideoFrame);
     } else if (!m_future.isRunning()) {
         load();
@@ -102,14 +101,13 @@ void ImageDecoder::decodeImage(const QString &path) {
         }
         if (!eof) {
             av_packet_unref(pkt);
-            eof = true; // 1回読んだら次はFlush
+            eof = true;
         } else if (!decoded) {
-            break; // Flushしても出なければ終了
+            break;
         }
     }
 
     if (decoded) {
-        // 実データも 8bit RGBA に揃える。
         AVPixelFormat targetFmt = AV_PIX_FMT_RGBA;
         AVFrame *rgbaFrame = av_frame_alloc();
         rgbaFrame->format = targetFmt;
@@ -137,7 +135,6 @@ void ImageDecoder::decodeImage(const QString &path) {
         sws_scale(swsCtx, srcFrame->data, srcFrame->linesize, 0, srcFrame->height, rgbaFrame->data, rgbaFrame->linesize);
         sws_freeContext(swsCtx);
 
-        // QQuickImageProvider 用に QImage としても保存する
         QImage img(rgbaFrame->data[0], rgbaFrame->width, rgbaFrame->height, rgbaFrame->linesize[0], QImage::Format_RGBA8888);
         m_cachedImage = img.copy();
         const QString &clipIdStr = clipIdString();
@@ -151,7 +148,6 @@ void ImageDecoder::decodeImage(const QString &path) {
 #pragma clang diagnostic pop
         m_cachedVideoFrame = vf;
 
-        // FFmpegVideoBuffer が av_frame_ref 済みなので解放可能
         av_frame_free(&rgbaFrame);
 
         m_store->setVideoFrameSafe(clipIdStr, m_cachedVideoFrame);

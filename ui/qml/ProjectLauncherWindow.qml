@@ -11,7 +11,6 @@ Common.AviQtlWindow {
     height: 500
     title: qsTr("AviQtl - プロジェクトランチャー")
     Component.onCompleted: {
-        // 最近使ったプロジェクトをロード
         if (SettingsManager && SettingsManager.settings) {
             var recent = SettingsManager.settings.recentProjects || [];
             recentModel.clear();
@@ -19,7 +18,6 @@ Common.AviQtlWindow {
             for (var i = 0; i < Math.min(recent.length, maxRecent); i++) {
                 recentModel.append(recent[i]);
             }
-            // 設定からデフォルト値を読み込む
             widthField.text = SettingsManager.settings.defaultProjectWidth || "1920";
             heightField.text = SettingsManager.settings.defaultProjectHeight || "1080";
             fpsField.text = SettingsManager.settings.defaultProjectFps || "60";
@@ -40,7 +38,6 @@ Common.AviQtlWindow {
         anchors.margins: 20
         spacing: 20
 
-        // 左側：新規プロジェクト
         ColumnLayout {
             Layout.fillHeight: true
             Layout.preferredWidth: parent.width * 0.45
@@ -136,10 +133,7 @@ Common.AviQtlWindow {
                 highlighted: true
                 Layout.fillWidth: true
                 onClicked: {
-                    // C++ 0引数の newProject() のみ使用（QML はオーバーロード不可）
                     Workspace.newProject();
-                    // newProject() は setCurrentIndex() まで同期完了するため
-                    // 直後に currentTimeline.project へ代入可能
                     var proj = Workspace.currentTimeline ? Workspace.currentTimeline.project : null;
                     if (proj) {
                         proj.width = parseInt(widthField.text);
@@ -174,7 +168,6 @@ Common.AviQtlWindow {
 
         }
 
-        // 右側：最近使ったプロジェクト
         ColumnLayout {
             Layout.fillHeight: true
             Layout.fillWidth: true

@@ -11,13 +11,13 @@ permissions:
 jobs:
   build-macos:
     name: macOS (ARM64)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       
-      - name: Install Python Dependencies
+      - name: Install Build Runner
         run: |
-          pip3 install PySide6 --break-system-packages
+          brew install just luajit
 
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@v1.2
@@ -40,7 +40,8 @@ jobs:
           fi
           echo "RELEASE_NAME=$VERSION $CODENAME" >> "$GITHUB_ENV"
           echo "Building version: $VERSION, codename: $CODENAME"
-          python3 BUILD.py --xcode --version "$VERSION" --codename "$CODENAME"
+          just prepare
+          just build Release "$VERSION" "$CODENAME"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4

@@ -25,12 +25,10 @@ static void ensureWindowCreated(QQmlEngine *engine, QHash<QString, QPointer<QQui
     if (!engine)
         return;
 
-    // 保存された位置・サイズを取得。なければデフォルト値を使用
     QVariantMap geo = Core::SettingsManager::instance().value("windowGeometry_" + id).toMap();
     auto get = [&](const QString &k, int def) { return geo.contains(k) ? geo[k].toInt() : def; };
     bool maximized = geo.value("maximized", false).toBool();
 
-    // 各ウィンドウの遅延生成パラメータを集中定義
     if (id == QStringLiteral("main")) {
         WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/MainWindow.qml"), WindowManager::tr("AviQtl メインプレビュー"), get("width", 640), get("height", 480), get("x", 100), get("y", 100), true, maximized);
     } else if (id == QStringLiteral("timeline")) {
@@ -60,12 +58,9 @@ static void ensureWindowCreated(QQmlEngine *engine, QHash<QString, QPointer<QQui
 void WindowManager::spawnInitialWindows(QQmlEngine *engine) {
     m_engine = engine;
 
-    // 初期ウィンドウの生成を ensureWindowCreated に委譲
-    // これにより定義が一本化され、"Unknown lazy window id" 警告も解消される
     ensureWindowCreated(engine, m_windows, QStringLiteral("main"));
     ensureWindowCreated(engine, m_windows, QStringLiteral("timeline"));
 
-    // タブが 0 の状態で起動しているので、ランチャーを即座に表示する
     showLauncher();
 }
 
@@ -79,7 +74,6 @@ void WindowManager::showLauncher(QQmlEngine *engine) {
         return;
     }
 
-    // 既存のランチャーウィンドウがあれば前面に出すだけ
     QPointer<QQuickWindow> existing = m_windows.value(QStringLiteral("launcher"));
     if (existing) {
         existing->show();
@@ -108,7 +102,7 @@ void WindowManager::showLauncher(QQmlEngine *engine) {
     }
 }
 
-void WindowManager::spawnWindow(QQmlEngine *engine, const QString &id, const QString &urlStr, const QString &title, int w, int h, int x, int y, bool visible, bool maximized) { // NOLINT(bugprone-easily-swappable-parameters)
+void WindowManager::spawnWindow(QQmlEngine *engine, const QString &id, const QString &urlStr, const QString &title, int w, int h, int x, int y, bool visible, bool maximized) {
     if (engine == nullptr) {
         qWarning() << "WindowManager: QMLエンジンがnullです！";
         return;
@@ -137,7 +131,6 @@ void WindowManager::spawnWindow(QQmlEngine *engine, const QString &id, const QSt
             win->hide();
         }
     } else {
-        // QQuickWindowではなかった場合
         auto *window = new QQuickWindow();
         window->setTitle(title);
         window->resize(w, h);
@@ -164,7 +157,6 @@ void WindowManager::spawnWindow(QQmlEngine *engine, const QString &id, const QSt
 void WindowManager::registerWindow(const QString &id, QQuickWindow *win) {
     m_windows.insert(id, win);
 
-    // 表示状態が変わった（または閉じられた）際に現在の位置を保存
     connect(win, &QQuickWindow::visibleChanged, this, [this, id, win]() -> void {
         if (!win->isVisible())
             saveWindowGeometry(id);
@@ -175,7 +167,6 @@ void WindowManager::registerWindow(const QString &id, QQuickWindow *win) {
         emitVisibilityChanged(id);
     });
 
-    // メインが閉じられたら全終了
     if (id == QStringLiteral("main")) {
         connect(win, &QQuickWindow::closing, this, [this](QQuickCloseEvent *e) -> void {
             Q_UNUSED(e);
@@ -183,7 +174,6 @@ void WindowManager::registerWindow(const QString &id, QQuickWindow *win) {
         });
     }
 
-    // ランチャーが閉じられ、かつまだ main が生成されていなければ全終了
     if (id == QStringLiteral("launcher")) {
         connect(win, &QQuickWindow::closing, this, [this](QQuickCloseEvent *e) -> void {
             Q_UNUSED(e);
@@ -257,18 +247,15 @@ void WindowManager::saveWindowGeometry(const QString &id) {
         geo["y"] = win->y();
         geo["width"] = win->width();
         geo["height"] = win->height();
-        // 最大化状態を保存 (Waylandで最も有用なレイアウト情報)
         geo["maximized"] = (win->visibility() == QWindow::Maximized);
-        // SettingsManager は key が "_" で始まらなければ自動的にディスクへ保存します
         Core::SettingsManager::instance().setValue("windowGeometry_" + id, geo);
     }
 }
 
 void WindowManager::requestQuit() {
-    // 全Windowを閉じる
     for (auto it = m_windows.begin(); it != m_windows.end(); ++it) {
         if (it.value()) {
-            saveWindowGeometry(it.key()); // 終了直前の状態を保存
+            saveWindowGeometry(it.key());
             it.value()->close();
         }
     }

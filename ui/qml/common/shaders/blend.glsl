@@ -1,9 +1,6 @@
-// ui/qml/common/shaders/blend.glsl
 #ifndef AVIQTL_BLEND_GLSL
 #define AVIQTL_BLEND_GLSL
 
-// 各ブレンド関数は、base（背景色）と blend（前景色）を受け取り、合成結果を返します。
-// アルファ合成は別途行うことを想定しています。
 
 vec3 blendNormal(vec3 base, vec3 blend) {
     return blend;

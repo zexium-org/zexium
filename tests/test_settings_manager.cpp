@@ -19,7 +19,6 @@ class TestSettingsManager : public QObject {
     }
 
     void setAndGetValue() {
-        // Use underscore prefix to avoid disk save side-effect
         SettingsManager::instance().setValue(QStringLiteral("_test.integer"), 42);
         QCOMPARE(SettingsManager::instance().value(QStringLiteral("_test.integer")).toInt(), 42);
     }
@@ -31,7 +30,7 @@ class TestSettingsManager : public QObject {
 
     void unchangedValueNoSignal() {
         QSignalSpy spy(&SettingsManager::instance(), &SettingsManager::settingsChanged);
-        SettingsManager::instance().setValue(QStringLiteral("theme"), QStringLiteral("Dark")); // same as default
+        SettingsManager::instance().setValue(QStringLiteral("theme"), QStringLiteral("Dark"));
         QCOMPARE(spy.count(), 0);
     }
 

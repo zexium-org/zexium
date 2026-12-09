@@ -57,10 +57,7 @@ if(WIN32)
             libcarla_native-plugin
             libcarla_host-plugin
             libcarla_utils)
-        # MSVC では .lib import library を優先、他環境では .dll にフォールバック
-        if(EXISTS "${_carla_dll_dir}/${_carla_name}.lib")
-            list(APPEND CARLA_LIBRARIES "${_carla_dll_dir}/${_carla_name}.lib")
-        elseif(EXISTS "${_carla_dll_dir}/${_carla_name}.dll")
+        if(EXISTS "${_carla_dll_dir}/${_carla_name}.dll")
             list(APPEND CARLA_LIBRARIES "${_carla_dll_dir}/${_carla_name}.dll")
         endif()
     endforeach()
@@ -69,8 +66,9 @@ else()
 endif()
 
 # --- Common Settings ---
-set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_CXX_STANDARD EQUAL 26)
+    message(FATAL_ERROR "Configure with a preset: cmake --preset <name>")
+endif()
 
 # --- Module: Core ---
 file(GLOB CORE_SOURCES "core/src/*.cpp")
@@ -169,8 +167,8 @@ target_link_libraries(AviQtl_UI PUBLIC AviQtl_Engine AviQtl_Scripting Qt6::Quick
 
 # --- QML Resources & Module ---
 # effects と objects は外部モジュールとして実行時に読み込むため、QMLモジュール（バイナリ埋め込み）から除外
-file(GLOB_RECURSE QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} 
-    "ui/qml/*.qml" 
+file(GLOB_RECURSE QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    "ui/qml/*.qml"
     "ui/qml/*.js"
 )
 list(FILTER QML_FILES EXCLUDE REGEX "ui/qml/(effects|objects)/.*")
@@ -191,7 +189,7 @@ qt_add_qml_module(AviQtl_UI
 )
 
 # --- External Assets: Shaders Compilation ---
-# effects と objects のシェーダーは .qsb にコンパイルして BUILD.py が拾えるようにする
+# effects と objects のシェーダーは .qsb にコンパイルして tools/assets.lua が収集する
 # バイナリに埋め込まず、ファイルとして出力する
 set(EXTERNAL_QSB_FILES "")
 foreach(DIR "effects" "objects" "common/shaders")
@@ -199,7 +197,7 @@ foreach(DIR "effects" "objects" "common/shaders")
     foreach(SH ${SHADERS})
         get_filename_component(SH_FILE_NAME ${SH} NAME)
         get_filename_component(SH_EXT ${SH} EXT)
-        
+
         set(OUTPUT_QSB "${CMAKE_BINARY_DIR}/${DIR}/${SH_FILE_NAME}.qsb")
         list(APPEND EXTERNAL_QSB_FILES ${OUTPUT_QSB})
 
@@ -276,20 +274,12 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(AviQtl PRIVATE "-rdynamic")
     target_link_libraries(AviQtl PRIVATE Qt6::WaylandClient)
-elseif(MSVC)
-    target_link_libraries(AviQtl PRIVATE opengl32)
-    set_target_properties(AviQtl PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 endif()
 
 # --- Compile Options ---
 target_compile_options(AviQtl PRIVATE
     $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:GNU>>: -Wall -Wextra -Wpedantic -Wno-unused-parameter>
-    $<$<CXX_COMPILER_ID:Clang>: -fcolor-diagnostics -Wno-nullability-extension -flto=thin -Wno-deprecated-declarations -Wno-non-virtual-dtor>
-    $<$<CXX_COMPILER_ID:MSVC>: /W4 /permissive- /utf-8>
-)
-target_link_options(AviQtl PRIVATE
-    $<$<AND:$<CXX_COMPILER_ID:Clang>,$<PLATFORM_ID:Linux>>: -flto=thin>
-    $<$<AND:$<CXX_COMPILER_ID:MSVC>,$<CONFIG:Release>>: /LTCG>
+    $<$<CXX_COMPILER_ID:Clang>: -fcolor-diagnostics -Wno-nullability-extension -Wno-deprecated-declarations -Wno-non-virtual-dtor>
 )
 
 # --- Linker selection ---

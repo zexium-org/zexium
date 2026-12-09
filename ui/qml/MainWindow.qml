@@ -6,8 +6,6 @@ import QtQuick.Window
 import "common" as Common
 
 ApplicationWindow {
-    // Global Shortcuts
-
     id: mainWin
 
     readonly property bool _isInputFocused: {
@@ -15,7 +13,6 @@ ApplicationWindow {
         if (!item)
             return false;
 
-        // フォーカスを持つアイテムがない場合は入力中ではない
         return item.hasOwnProperty("echoMode") || (item.hasOwnProperty("selectionStart") && item.readOnly === false);
     }
 
@@ -25,7 +22,6 @@ ApplicationWindow {
 
     }
 
-    // 全タブ横断で未保存確認し、全て処理済みになってから finalAction を実行
     function checkAllUnsavedAndExecute(finalAction) {
         if (!Workspace || !Workspace.tabs) {
             finalAction();
@@ -33,21 +29,17 @@ ApplicationWindow {
         }
         for (var i = 0; i < Workspace.tabs.length; i++) {
             if (Workspace.tabs[i].hasUnsavedChanges) {
-                // 対象タブをアクティブにしてダイアログを出す
                 Workspace.currentIndex = i;
                 saveConfirmDialog.pendingAction = function() {
-                    // 保存/破棄が完了したら次の未保存タブへ進む
                     checkAllUnsavedAndExecute(finalAction);
                 };
                 saveConfirmDialog.open();
-                return ; // ダイアログ完了を待つ（Cancelは pendingAction=null で自然停止）
+                return ;
             }
         }
-        // 未保存タブが 0 なら即実行
         finalAction();
     }
 
-    // 単一タブを対象にした確認（tabIndex が指定されたらそのタブをアクティブにする）
     function checkSaveAndExecute(action, tabIndex) {
         if (tabIndex !== undefined && Workspace.currentIndex !== tabIndex)
             Workspace.currentIndex = tabIndex;
@@ -68,7 +60,6 @@ ApplicationWindow {
     objectName: "mainWindow"
     title: qsTr("AviQtl - プレビュー")
     onClosing: (close) => {
-        // 一旦クローズをキャンセルし、全タブの未保存確認を行ってから終了する
         close.accepted = false;
         checkAllUnsavedAndExecute(function() {
             if (WindowManager)
@@ -76,16 +67,13 @@ ApplicationWindow {
 
         });
     }
-    // 起動時に自分自身(Window)をコントローラーに渡す
     Component.onCompleted: {
         syncCompositeView();
     }
 
-    // 末尾到達時に一時停止するだけのシンプルなロジック
     Connections {
         function onCurrentFrameChanged() {
             if (Workspace.currentTimeline && Workspace.currentTimeline.transport) {
-                // totalFrames を排除し、動的に計算されるクリップの末尾（seekSlider.to）のみを基準にする。
                 var limit = Math.floor(seekSlider.to) - 1;
                 if (limit > 0 && Workspace.currentTimeline.transport.currentFrame >= limit)
                     Workspace.currentTimeline.transport.pause();
@@ -100,7 +88,6 @@ ApplicationWindow {
         source: "qrc:/resources/remixicon.ttf"
     }
 
-    // アクション定義 (ショートカット用)
     Action {
         id: newAction
 
@@ -108,20 +95,18 @@ ApplicationWindow {
 
         text: qsTr("新規プロジェクト")
         onTriggered: {
-            // ランチャーで幅・高さ・fps を選ばせてから新規タブを作成する
             WindowManager.showLauncher();
         }
     }
 
     Action {
-        id: saveProjectAction // プロジェクトの上書き保存用アクション
+        id: saveProjectAction
 
         property string shortcutText: (SettingsManager.settings.shortcuts && SettingsManager.settings.shortcuts["project.save"]) || "Ctrl+S"
 
         text: qsTr("プロジェクトの上書き保存")
         onTriggered: {
             if (Workspace.currentTimeline) {
-                // 現在のプロジェクトパスが未設定の場合は名前を付けて保存ダイアログを開く
                 if (Workspace.currentTimeline.currentProjectUrl === "")
                     saveDialog.open();
                 else
@@ -142,7 +127,7 @@ ApplicationWindow {
     }
 
     Action {
-        id: saveAsProjectAction // プロジェクトを名前を付けて保存用アクション
+        id: saveAsProjectAction
 
         property string shortcutText: (SettingsManager.settings.shortcuts && SettingsManager.settings.shortcuts["project.saveAs"]) || "Ctrl+Shift+S"
 
@@ -346,7 +331,7 @@ ApplicationWindow {
             if (Workspace.currentTimeline) {
                 var l = Workspace.currentTimeline.selectedLayer;
                 var isLocked = Workspace.currentTimeline.isLayerLocked(l);
-                Workspace.currentTimeline.setLayerState(l, !isLocked, 0); // 0: Lock
+                Workspace.currentTimeline.setLayerState(l, !isLocked, 0);
             }
         }
     }
@@ -361,7 +346,7 @@ ApplicationWindow {
             if (Workspace.currentTimeline) {
                 var l = Workspace.currentTimeline.selectedLayer;
                 var isHidden = Workspace.currentTimeline.isLayerHidden(l);
-                Workspace.currentTimeline.setLayerState(l, !isHidden, 1); // 1: Hidden
+                Workspace.currentTimeline.setLayerState(l, !isHidden, 1);
             }
         }
     }
@@ -594,10 +579,9 @@ ApplicationWindow {
         standardButtons: Dialog.Save | Dialog.Discard | Dialog.Cancel
         onAccepted: {
             var action = pendingAction;
-            pendingAction = null; // 先にリセット（再入防止）
+            pendingAction = null;
             if (Workspace.currentTimeline) {
                 if (Workspace.currentTimeline.currentProjectUrl === "") {
-                    // 名前を付けて保存 → saveDialog 完了後に action を実行
                     saveDialog._nextAction = action;
                     saveDialog.open();
                 } else {
@@ -635,7 +619,6 @@ ApplicationWindow {
         target: Workspace.currentTimeline
     }
 
-    // FPSと再生速度の同期設定
     Binding {
         target: Workspace.currentTimeline ? Workspace.currentTimeline.transport : null
         property: "fps"
@@ -711,7 +694,6 @@ ApplicationWindow {
         ownerWindow: mainWin
     }
 
-    // タブが 0 になったとき（最後のプロジェクトを閉じた時）にランチャーを自動表示
     Connections {
         function onTabsChanged() {
             if (Workspace.tabs.length === 0)
@@ -726,7 +708,6 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 0
 
-        // プロジェクトタブバー（タブが 0 のときは非表示にして KDE TabBar の null アクセスを防ぐ）
         RowLayout {
             readonly property int _tabH: SettingsManager && SettingsManager.settings ? (SettingsManager.settings.timelineHeaderHeight || 28) : 28
 
@@ -764,7 +745,6 @@ ApplicationWindow {
                                 readonly property color _displayBgColor: checked ? palette.highlight : palette.window
                                 readonly property color _contrastColor: {
                                     var bg = _displayBgColor;
-                                    // 背景の輝度（Luminance）に基づいて文字色を黒か白に切り替える
                                     var luma = (0.299 * bg.r) + (0.587 * bg.g) + (0.114 * bg.b);
                                     return luma > 0.6 ? "#000000" : "#ffffff";
                                 }
@@ -796,7 +776,6 @@ ApplicationWindow {
                                         Layout.preferredHeight: 20
                                         hoverEnabled: true
                                         onClicked: {
-                                            // 未保存確認後にタブを閉じる
                                             checkSaveAndExecute(function() {
                                                 if (Workspace)
                                                     Workspace.closeProject(index);
@@ -836,7 +815,6 @@ ApplicationWindow {
                 hoverEnabled: true
                 Layout.fillHeight: true
                 onClicked: {
-                    // ランチャーで幅・高さ・fps を選ばせてから新規タブを作成する
                     WindowManager.showLauncher();
                 }
 
@@ -853,7 +831,6 @@ ApplicationWindow {
         CompositeView {
             id: compositeView
 
-            // タイムラインの存在に依存するプロパティ
             sceneId: Workspace.currentTimeline ? Workspace.currentTimeline.currentSceneId : -1
             currentFrame: (Workspace.currentTimeline && Workspace.currentTimeline.transport) ? Workspace.currentTimeline.transport.currentFrame : 0
             clipModel: {
@@ -865,10 +842,7 @@ ApplicationWindow {
             }
             Layout.fillWidth: true
             Layout.fillHeight: true
-            // Debug console.log removed from clipModel/sceneId change handlers
-            // to avoid synchronous I/O on every frame/property update (#41 follow-up).
             layerStates: {
-                // WindowManager.timelineVisible を依存関係に含めることでタイムライン生成後に再評価させる
                 var dummy = WindowManager.timelineVisible;
                 var tlWin = WindowManager.getWindow("timeline");
                 return tlWin ? tlWin.globalLayerStates : ({
@@ -893,7 +867,6 @@ ApplicationWindow {
 
         }
 
-        // 再生コントロールバー
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 38
@@ -905,7 +878,6 @@ ApplicationWindow {
                 anchors.rightMargin: 10
                 spacing: 10
 
-                // シークバー
                 Slider {
                     id: seekSlider
 
@@ -933,7 +905,6 @@ ApplicationWindow {
                         cursorShape: seekSlider.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                     }
 
-                    // スクラブ中はUI側からの書き換えを優先し、通常時はトランスポートに同期する
                     Binding on value {
                         when: !seekSlider.pressed
                         value: (Workspace.currentTimeline && Workspace.currentTimeline.transport) ? Workspace.currentTimeline.transport.currentFrame : 0
@@ -947,18 +918,16 @@ ApplicationWindow {
                         var total = Math.floor(seekSlider.to);
                         var cur = Math.floor(seekSlider.value);
                         var digits = String(total).length;
-                        // padStartを使用して先頭を0で埋める
                         return String(cur).padStart(digits, "0") + " / " + String(total);
                     }
-                    font.family: "Monospace" // 等幅フォントの強制
+                    font.family: "Monospace"
                     font.features: {
                         "tnum": 1
-                    } // OpenType tabular numerals
+                    }
                     font.pixelSize: 12
                     color: mainWin.palette.text
                 }
 
-                // 操作ボタン
                 RowLayout {
                     spacing: 0
 
@@ -1019,7 +988,6 @@ ApplicationWindow {
 
                 }
 
-                // 再生速度
                 RowLayout {
                     spacing: 5
 
@@ -1037,7 +1005,6 @@ ApplicationWindow {
                         Layout.preferredWidth: 80
                         Layout.preferredHeight: 28
                         enabled: !(Workspace.currentTimeline && Workspace.currentTimeline.transport && Workspace.currentTimeline.transport.isPlaying)
-                        // 値のバインディング
                         value: (Workspace.currentTimeline && Workspace.currentTimeline.transport) ? Math.round(Workspace.currentTimeline.transport.playbackSpeed * 100) : 100
                         onValueModified: {
                             if (Workspace.currentTimeline && Workspace.currentTimeline.transport)
@@ -1060,7 +1027,6 @@ ApplicationWindow {
 
     }
 
-    // Global Shortcuts
     Shortcut {
         sequence: newAction.shortcutText
         context: Qt.ApplicationShortcut
@@ -1127,7 +1093,6 @@ ApplicationWindow {
     Shortcut {
         sequence: playPauseAction.shortcutText
         context: Qt.ApplicationShortcut
-        // 再生・停止は入力中であっても（Spaceキー等）グローバルに効くのが一般的
         enabled: !_isInputFocused
         onActivated: playPauseAction.trigger()
     }
@@ -1272,7 +1237,6 @@ ApplicationWindow {
         onActivated: addSceneAction.trigger()
     }
 
-    // View3D の背後に黒背景を強制しない
     background: Rectangle {
         color: mainWin.palette.window
     }

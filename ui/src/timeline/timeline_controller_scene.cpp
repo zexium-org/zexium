@@ -37,26 +37,20 @@ auto TimelineController::getSceneClips(int sceneId) const -> QVariantList {
         map.insert(QStringLiteral("layer"), clip.layer);
         map.insert(QStringLiteral("clipByUpperObject"), clip.clipByUpperObject);
 
-        // QMLソースの解決
         auto meta = AviQtl::Core::EffectRegistry::instance().getEffect(clip.type);
         if (!meta.qmlSource.isEmpty()) {
             map.insert(QStringLiteral("qmlSource"), meta.qmlSource);
         }
 
-        // パラメータの収集 (エフェクトからフラット化)
         QVariantMap params;
-        // 基本情報もparamsに入れておく
         params.insert(QStringLiteral("layer"), clip.layer);
         params.insert(QStringLiteral("startFrame"), clip.startFrame);
         params.insert(QStringLiteral("durationFrames"), clip.durationFrames);
         params.insert(QStringLiteral("id"), clip.id);
 
-        // エフェクトモデルのポインタリストを直接渡す (QMLでの一貫性のため)
         QList<QObject *> effList;
         for (auto *eff : clip.effects) {
             if (eff->isEnabled()) {
-                // キーフレーム評価を行わず生パラメータまたはデフォルト値を渡す
-                // SceneObject内で時間に応じて評価されるため
                 QVariantMap p = eff->params();
                 for (auto it = p.begin(); it != p.end(); ++it) {
                     params.insert(it.key(), it.value());
@@ -94,8 +88,6 @@ auto TimelineController::getSceneDuration(int sceneId) const -> int {
 }
 
 void TimelineController::updateViewport(double x, double y) {
-    // このメソッドは、QMLのレンダリングタイマーから呼び出され、現在の表示範囲をC++側に通知します。
-    // 将来的に、描画範囲外のクリップのレンダリング計算をスキップする等の最適化に使用できます。
     Q_UNUSED(x)
     Q_UNUSED(y)
 }

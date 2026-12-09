@@ -4,10 +4,8 @@ import QtQuick.Effects
 Item {
     id: base
 
-    // ObjectRenderer から Binding で注入される
     property var params
     property Item source
-    // ソースアイテムを非表示にしつつ、テクスチャとして利用可能にするプロキシ
     property alias sourceProxy: proxySource
     property QtObject effectModel
     property int frame: 0
@@ -28,12 +26,10 @@ Item {
         return fallback;
     }
 
-    // 数値専用（型変換込み）
     function evalNumber(key, fallback) {
         return Number(evalParam(key, fallback));
     }
 
-    // 色専用
     function evalColor(key, fallback) {
         var v = evalParam(key, fallback);
         return (typeof v === 'string') ? v : fallback;

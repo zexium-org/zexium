@@ -9,7 +9,6 @@
 #include <QTranslator>
 #include <QUrl>
 
-// Core Headers
 #include "compute_effect.hpp"
 #include "effect_registry.hpp"
 #include "package_manager.hpp"
@@ -20,13 +19,11 @@
 #include "video_frame_provider.hpp"
 #include "video_frame_store.hpp"
 
-// UI Headers
 #include "../../ui/include/bridge/core_bridge.hpp"
 #include "../../ui/include/timeline_controller.hpp"
 #include "../../ui/include/window_manager.hpp"
 #include "../../ui/include/workspace.hpp"
 
-// Engine / Scripting Headers
 #include "../../engine/plugin/audio_plugin_manager.hpp"
 #include "../../scripting/mod_engine.hpp"
 
@@ -50,7 +47,6 @@ static void aviqtl_ffmpeg_log_callback(void *ptr, int level, const char *fmt, va
 void setupQmlEngine(QQmlApplicationEngine &engine) {
     QQuickStyle::setFallbackStyle(QStringLiteral("Fusion"));
 
-    // 型登録
     qmlRegisterType<Core::VideoEncoder>("AviQtl.Core", 1, 0, "VideoEncoder");
     qmlRegisterType<UI::Effects::ComputeEffect>("AviQtl", 1, 0, "ComputeEffect");
     qmlRegisterUncreatableType<UI::TimelineController>("AviQtl.UI", 1, 0, "TimelineController", "Managed by C++");
@@ -79,14 +75,12 @@ auto main(int argc, char *argv[]) -> int {
     av_log_set_callback(aviqtl_ffmpeg_log_callback);
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/assets/icon.svg")));
 
-    // macOS .app bundle では Resources が ../Resources にある
     const QString appDir = QApplication::applicationDirPath();
     QString resourceDir = QDir(appDir + QStringLiteral("/../Resources")).canonicalPath();
     if (resourceDir.isEmpty()) {
         resourceDir = appDir;
     }
 
-    // 翻訳
     QTranslator translator;
     if (translator.load(QLocale::system(), QStringLiteral("AviQtl"), QStringLiteral("_"), resourceDir + QStringLiteral("/i18n"))) {
         app.installTranslator(&translator);
@@ -95,7 +89,6 @@ auto main(int argc, char *argv[]) -> int {
     auto &settings = Core::SettingsManager::instance();
     Core::ThemeController::instance();
 
-    // スプラッシュ
     int splashSize = settings.value(QStringLiteral("splashSize"), 128).toInt();
     QSplashScreen splash(QIcon(QStringLiteral(":/assets/splash.svg")).pixmap(splashSize, splashSize));
     splash.show();
@@ -103,7 +96,6 @@ auto main(int argc, char *argv[]) -> int {
     QQmlApplicationEngine engine;
     setupQmlEngine(engine);
 
-    // サービス初期化
     auto *videoFrameStore = new Core::VideoFrameStore(&app);
     engine.addImageProvider(QStringLiteral("videoFrame"), new Core::VideoFrameProvider(videoFrameStore));
     engine.rootContext()->setContextProperty(QStringLiteral("videoFrameStore"), videoFrameStore);
@@ -124,7 +116,6 @@ auto main(int argc, char *argv[]) -> int {
     QObject::connect(&luaTimer, &QTimer::timeout, [&]() { modEngine.onUpdate(); });
     luaTimer.start(settings.value(QStringLiteral("luaHookIntervalMs"), 16).toInt());
 
-    // プラグインロード
     QTimer::singleShot(10, [&]() {
         modEngine.initialize(nullptr);
         modEngine.loadPlugins();
@@ -140,7 +131,6 @@ auto main(int argc, char *argv[]) -> int {
 
                 for (const QString &path : paths) {
                     if (!path.isEmpty()) {
-                        // 相対パスの場合はアプリ（またはResources）ディレクトリを起点として解決
                         QString absolutePath = QDir::isAbsolutePath(path) ? path : resDir.absoluteFilePath(path);
                         if (QFile::exists(absolutePath)) {
                             Core::EffectRegistry::instance().loadEffectsFromDirectory(absolutePath);
@@ -153,7 +143,6 @@ auto main(int argc, char *argv[]) -> int {
         loadRegistry(QStringLiteral("Effects"));
         loadRegistry(QStringLiteral("Objects"));
 
-        // 第三引数に &app (メインスレッド所属) を渡してメインスレッドで実行されるようにする
         QObject::connect(&Engine::Plugin::AudioPluginManager::instance(), &Engine::Plugin::AudioPluginManager::pluginsReady, &app, [&]() {
             UI::WindowManager::instance().showLauncher(&engine);
             splash.finish(nullptr);

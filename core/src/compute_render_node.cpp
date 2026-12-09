@@ -174,7 +174,6 @@ bool ComputeRenderNode::ensureBuffers(QRhi *rhi) {
         }
 
         if (computeSupported && m_srb) {
-            // RGBA8 から RGBA16F (16bit float) へ変更
             m_outputTexture = rhi->newTexture(QRhiTexture::RGBA16F, sz, 1, QRhiTexture::UsedWithLoadStore | QRhiTexture::RenderTarget);
             if (!m_outputTexture->create()) {
                 delete m_outputTexture;

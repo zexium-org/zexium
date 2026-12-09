@@ -34,7 +34,6 @@ void BakeController::bake(int sceneId, int currentFrame) {
         if (isFullBake) {
             shouldBake = true;
         } else {
-            // OnDemand モード: クリップが [currentFrame - prefetch, currentFrame + prefetch] の範囲と重なっているか
             const int start = clip.startFrame;
             const int end = clip.startFrame + clip.durationFrames;
             const int rangeStart = currentFrame - prefetch;
@@ -51,7 +50,6 @@ void BakeController::bake(int sceneId, int currentFrame) {
             ECS::instance().updateClipState(clip.id, clip.layer, relTime, clip.startFrame, clip.durationFrames);
 
             if (clip.type == QStringLiteral("audio") || clip.type == QStringLiteral("video")) {
-                // 音声初期値
                 ECS::instance().updateAudioClipState(clip.id, clip.startFrame, clip.durationFrames, 1.0f, 0.0f, false);
             }
         }

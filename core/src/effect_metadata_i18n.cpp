@@ -227,5 +227,5 @@ namespace {
     QT_TRANSLATE_NOOP("AviQtl::Core::EffectRegistry", "多角形"),
 };
 
-} // namespace
+}
 } // namespace AviQtl::Core

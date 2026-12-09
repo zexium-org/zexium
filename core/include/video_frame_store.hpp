@@ -24,7 +24,6 @@ class VideoFrameStore : public QObject {
 
     QImage frame(const QString &key) const;
 
-    // GPU Zero-copy 用
     Q_INVOKABLE void setVideoFrameSafe(const QString &key, const QVideoFrame &frame);
     Q_INVOKABLE void registerSink(const QString &key, QVideoSink *sink);
 

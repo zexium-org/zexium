@@ -18,11 +18,9 @@ void main() {
         return;
     }
     
-    // ピクセル座標に変換
     float px = tc.x * targetWidth;
     float py = tc.y * targetHeight;
     
-    // 指定サイズで量子化（モザイクのブロック中心座標を計算）
     float mx = floor(px / size) * size + (size * 0.5);
     float my = floor(py / size) * size + (size * 0.5);
     

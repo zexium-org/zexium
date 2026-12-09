@@ -119,8 +119,7 @@ SettingsManager::SettingsManager(QObject *parent) : QObject(parent) {
 }
 
 auto SettingsManager::defaultShortcutSettings() -> QVariantMap {
-    return {// Project
-            {"project.new", "Ctrl+N"},
+    return {{"project.new", "Ctrl+N"},
             {"project.save", "Ctrl+S"},
             {"project.open", "Ctrl+O"},
             {"project.saveAs", "Ctrl+Shift+S"},
@@ -128,7 +127,6 @@ auto SettingsManager::defaultShortcutSettings() -> QVariantMap {
             {"app.quit", "Ctrl+Q"},
             {"app.settings", "Ctrl+P"},
 
-            // Edit
             {"edit.undo", "Ctrl+Z"},
             {"edit.redo", "Ctrl+Shift+Z"},
             {"edit.cut", "Ctrl+X"},
@@ -137,21 +135,18 @@ auto SettingsManager::defaultShortcutSettings() -> QVariantMap {
             {"edit.delete", "Delete"},
             {"edit.duplicate", "Ctrl+D"},
 
-            // Transport
             {"transport.playPause", "Space"},
             {"transport.nextFrame", "Right"},
             {"transport.prevFrame", "Left"},
             {"transport.jumpStart", "Home"},
             {"transport.jumpEnd", "End"},
 
-            // View
             {"view.zoomIn", "Ctrl++"},
             {"view.zoomOut", "Ctrl+-"},
             {"view.timeline", "F3"},
             {"view.objectSettings", "F4"},
             {"project.settings", "Alt+Enter"},
 
-            // Timeline
             {"timeline.split", "S"},
             {"timeline.moveUp", "Alt+Up"},
             {"timeline.moveDown", "Alt+Down"},
@@ -168,7 +163,6 @@ auto SettingsManager::getSettingsFilePath() -> QString {
     QString exeDir = QCoreApplication::applicationDirPath();
     QString portablePath = exeDir + QLatin1String("/aviqtl_settings.json");
 
-    // 書き込み可能かチェック
     QFile file(portablePath);
     if (file.exists()) {
         if (!file.permissions().testFlag(QFile::WriteUser)) {
@@ -177,7 +171,6 @@ auto SettingsManager::getSettingsFilePath() -> QString {
             return portablePath;
         }
     } else {
-        // 存在しない場合は、ディレクトリの権限をチェック
         QFileInfo dirInfo(exeDir);
         if (dirInfo.isWritable()) {
             return portablePath;
@@ -193,7 +186,7 @@ void SettingsManager::setSettings(const QVariantMap &settings) {
     if (m_settings != settings) {
         m_settings = settings;
         emit settingsChanged();
-        save(); // 変更時に自動保存
+        save();
     }
 }
 
@@ -243,7 +236,6 @@ void SettingsManager::setValue(const QString &key, const QVariant &value) {
     if (m_settings.value(key) != value) {
         m_settings.insert(key, value);
         emit settingsChanged();
-        // Runtime keys starting with "_" are not saved to disk
         if (!key.startsWith(QStringLiteral("_"))) {
             save();
         }

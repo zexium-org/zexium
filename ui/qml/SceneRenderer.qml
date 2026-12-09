@@ -10,7 +10,6 @@ Item {
     property var sceneStack: sceneId >= 0 ? [sceneId] : []
     property int sceneWidth: 1920
     property int sceneHeight: 1080
-    // シーン情報を取得
     property var sceneInfo: {
         if (!timelineBridge || sceneId < 0)
             return null;
@@ -37,7 +36,6 @@ Item {
         id: compositeView
 
         anchors.fill: parent
-        // 外部から注入されたデータを使用
         clipModel: {
             if (root.timelineBridge && root.sceneId >= 0)
                 return root.timelineBridge.getSceneClips(root.sceneId);

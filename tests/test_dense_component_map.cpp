@@ -13,7 +13,6 @@ class TestDenseComponentMap : public QObject {
         QCOMPARE(t.layer, 0);
         QCOMPARE(t.timePosition, 0.0);
 
-        // Verify find returns the same element
         QVERIFY(map.contains(5));
         QCOMPARE(map.find(5), &t);
     }
@@ -45,7 +44,7 @@ class TestDenseComponentMap : public QObject {
 
     void eraseNonExistentIsNoOp() {
         DenseComponentMap<TransformComponent> map;
-        map.erase(999); // should not crash
+        map.erase(999);
         QVERIFY(!map.contains(999));
     }
 
@@ -71,7 +70,7 @@ class TestDenseComponentMap : public QObject {
         map[7].layer = 70;
 
         int sum = 0;
-        map.forEach([&sum](int /*id*/, const TransformComponent &tc) { sum += tc.layer; });
+        map.forEach([&sum](int, const TransformComponent &tc) { sum += tc.layer; });
         QCOMPARE(sum, 120);
     }
 
@@ -79,7 +78,6 @@ class TestDenseComponentMap : public QObject {
         DenseComponentMap<TransformComponent> map;
         std::bitset<MAX_CLIP_ID> alive;
 
-        // Create 3 elements with IDs 1, 2, 3
         map[1] = TransformComponent{};
         map[2] = TransformComponent{};
         map[3] = TransformComponent{};
@@ -87,7 +85,6 @@ class TestDenseComponentMap : public QObject {
         QVERIFY(map.contains(2));
         QVERIFY(map.contains(3));
 
-        // Mark only 1 and 3 as alive
         alive.set(1);
         alive.set(3);
 
@@ -132,10 +129,8 @@ class TestDenseComponentMap : public QObject {
         map[2] = TransformComponent{};
         map[2].layer = 300;
 
-        // Erase middle element
         map.erase(1);
 
-        // Remaining elements should still be accessible
         QCOMPARE(map.find(0)->layer, 100);
         QCOMPARE(map.find(2)->layer, 300);
         QVERIFY(map.find(1) == nullptr);

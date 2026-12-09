@@ -54,20 +54,18 @@ class TestTransportService : public QObject {
         QVERIFY(svc.isPlaying());
         svc.pause();
         QVERIFY(!svc.isPlaying());
-        // play() on already playing should be no-op
         QSignalSpy spy(&svc, &TransportService::isPlayingChanged);
         svc.play();
         QVERIFY(svc.isPlaying());
-        QCOMPARE(spy.count(), 1); // only one emission for play()
+        QCOMPARE(spy.count(), 1);
         svc.play();
-        QCOMPARE(spy.count(), 1); // no duplicate
+        QCOMPARE(spy.count(), 1);
     }
 
     void seekResetsOrigin() {
         TransportService svc;
         svc.setCurrentFrame_seek(100);
         QCOMPARE(svc.currentFrame(), 100);
-        // Internal state reset, but we can verify by checking it doesn't crash
     }
 
     void scrub() {
@@ -77,17 +75,15 @@ class TestTransportService : public QObject {
         QVERIFY(svc.isPlaying());
 
         svc.beginScrub();
-        QVERIFY(!svc.isPlaying()); // paused during scrub
+        QVERIFY(!svc.isPlaying());
 
         svc.scrubTo(50);
         QCOMPARE(svc.currentFrame(), 50);
 
-        svc.scrubTo(50); // same frame, no-op
+        svc.scrubTo(50);
         QCOMPARE(svc.currentFrame(), 50);
 
         svc.endScrub();
-        // should not resume because we started playing before scrub
-        // ... wait Qt::QueuedConnection to process
         QTRY_COMPARE(svc.isPlaying(), true);
     }
 
@@ -109,7 +105,6 @@ class TestTransportService : public QObject {
         QCOMPARE(svc.playbackSpeed(), 2.0);
         QCOMPARE(spy.count(), 1);
 
-        // Changing while playing should NOT emit (guard in code)
         svc.togglePlay();
         QVERIFY(svc.isPlaying());
         QSignalSpy spyPlaying(&svc, &TransportService::playbackSpeedChanged);
@@ -125,7 +120,7 @@ class TestTransportService : public QObject {
         QCOMPARE(spy.count(), 1);
 
         svc.setFps(30.0);
-        QCOMPARE(spy.count(), 1); // no duplicate
+        QCOMPARE(spy.count(), 1);
     }
 
     void setTotalFrames() {
@@ -136,7 +131,7 @@ class TestTransportService : public QObject {
         QCOMPARE(spy.count(), 1);
 
         svc.setTotalFrames(300);
-        QCOMPARE(spy.count(), 1); // no duplicate
+        QCOMPARE(spy.count(), 1);
     }
 };
 

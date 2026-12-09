@@ -13,10 +13,10 @@ struct EffectMetadata {
     QString version;
     QString kind;
     QStringList categories;
-    QString qmlSource; // QML実装へのパス
-    QString color;     // ← 追加: JSON の "color" フィールド（省略可）
+    QString qmlSource;
+    QString color;
     QVariantMap defaultParams;
-    QVariantMap uiDefinition; // UI定義（隠しパラメータやウィジェットタイプなど）
+    QVariantMap uiDefinition;
 };
 
 class EffectRegistry {

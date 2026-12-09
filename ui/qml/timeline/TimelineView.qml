@@ -144,7 +144,6 @@ Item {
         if (gridSettings.mode === "Frame")
             return gridSettings.interval;
 
-        // Auto
         if (scale < 0.5)
             return Math.ceil(projectFps);
 
@@ -161,7 +160,6 @@ Item {
         if (!enableSnap || ignoreSnap)
             return Math.max(0, Math.round(frame));
 
-        // グリッド無視時は整数丸めのみ
         var step = getGridInterval();
         var offset = (gridSettings.mode === "BPM" && Workspace.currentTimeline && Workspace.currentTimeline.project) ? gridSettings.offset * Workspace.currentTimeline.project.fps : 0;
         return Math.max(0, Math.round((Math.round((frame - offset) / step) * step) + offset));
@@ -170,7 +168,6 @@ Item {
     clip: true
 
     Flickable {
-        // unified loop handles viewport updates now
         id: timelineFlickable
 
         anchors.fill: parent
@@ -184,7 +181,7 @@ Item {
 
             interval: 16
             repeat: true
-            running: true // Unified render loop
+            running: true
             onTriggered: {
                 if (!Workspace.currentTimeline)
                     return ;
@@ -192,8 +189,6 @@ Item {
                 if (typeof Workspace.currentTimeline.updateViewport === "function")
                     Workspace.currentTimeline.updateViewport(timelineFlickable.contentX, timelineFlickable.contentY);
 
-                // スクロールバーへの接触（ホバー含む）または操作を検知して自動スクロールを一時停止
-                // activeが AsNeeded 条件 (size < 1.0) と連動しているため、非表示時は判定されない
                 if (horizontalScrollBar.active && (horizontalScrollBar.pressed || horizontalScrollBar.hovered))
                     timelineViewRoot.autoScrollSuspended = true;
 
@@ -255,7 +250,6 @@ Item {
             target: Workspace.currentTimeline && Workspace.currentTimeline.transport ? Workspace.currentTimeline.transport : null
         }
 
-        // 選択レイヤーの背景ハイライト
         Rectangle {
             visible: Workspace.currentTimeline !== null
             x: timelineFlickable.contentX
@@ -267,7 +261,6 @@ Item {
             z: -2
         }
 
-        // 編集カーソル（マウス追従ガイド）
         Rectangle {
             id: editCursorLine
 
@@ -282,7 +275,6 @@ Item {
         }
 
         Item {
-            // 描画位置をピクセルにスナップさせてサブピクセル描画によるゴミを防ぐ
             x: Math.floor(timelineFlickable.contentX)
             y: Math.floor(timelineFlickable.contentY)
             width: timelineFlickable.width
@@ -346,7 +338,6 @@ Item {
                             }
                             Workspace.currentTimeline.applyClipBatchMove(moves);
                         } else {
-                            // Should not happen with new UX fix, but fallback
                             var c = Workspace.currentTimeline.clips.find((c) => {
                                 return c.id === clipId;
                             });
@@ -417,10 +408,8 @@ Item {
                 boxSelectionAdditive = !!(mouse.modifiers & Qt.ControlModifier);
                 if (Workspace.currentTimeline) {
                     Workspace.currentTimeline.clearSelectionPreview();
-                    // クリックされた位置のレイヤー番号を計算
                     var l = Math.floor(boxSelectionStart.y / layerHeight);
                     if (l >= 0 && l < layerCount) {
-                        // 選択中のレイヤーと異なるレイヤーを右クリックした場合は、編集カーソルもそのフレーム位置へ移動させる
                         if (Workspace.currentTimeline.selectedLayer !== l)
                             Workspace.currentTimeline.cursorFrame = timelineViewRoot.snapFrame(boxSelectionStart.x / Workspace.currentTimeline.timelineScale, (mouse.modifiers & Qt.ShiftModifier));
 
@@ -458,7 +447,7 @@ Item {
                     return ;
                 }
                 if (Workspace.currentTimeline) {
-                    syncBoxSelectionPreview(); // 確定直前に最終座標で同期
+                    syncBoxSelectionPreview();
                     Workspace.currentTimeline.finalizeSelectionPreview();
                 }
                 boxSelecting = false;
@@ -490,8 +479,6 @@ Item {
 
     }
 
-    // Qt6推奨: WheelHandlerでスクロール/ズームを明示的に制御
-    // Flickable外に配置することでMouseAreaとのz競合を回避
     WheelHandler {
         id: timelineWheelHandler
 
@@ -570,8 +557,6 @@ Item {
     }
 
     Menu {
-        // プラットフォーム固有の項目など、破棄不可能なオブジェクトはスキップする
-
         id: contextMenu
 
         property string searchText: ""
@@ -705,8 +690,6 @@ Item {
 
                 break;
             default:
-                // Unknown command: logged via debug channel instead of console.log
-                // so it does not slow down the message handler in production builds.
                 Logger.log("[TimelineView] Unknown command: " + cmd, Workspace.currentTimeline);
             }
         }
@@ -740,8 +723,6 @@ Item {
                 for (var i = 0; i < items.length; ++i) {
                     var node = items[i];
                     if (node.isCategory) {
-                        // addMenu(string) はネイティブメニューハンドルが未確定の場合に
-                        // Qt内部でnullポインタ参照を起こすため、Component経由で生成する
                         var subMenu = subMenuComp.createObject(timelineViewRoot, {
                             "title": node.title
                         });
@@ -810,7 +791,6 @@ Item {
                 }
             }
 
-            // 検索ボックス (index 0) を残して他の項目を削除
             while (contextMenu.count > 1) {
                 var it = contextMenu.takeItem(1);
                 if (it) {
@@ -855,8 +835,6 @@ Item {
                     "title": qsTr("オブジェクトを追加")
                 });
                 objectMenu.aboutToShow.connect(function() {
-                    // すでに構築済み（ホバーし直し等）なら何もしない。
-                    // これにより項目が減っていく奇妙なバグを回避する。
                     if (objectMenu.count > 0)
                         return ;
 
@@ -926,7 +904,6 @@ Item {
                 contextMenu.rebuildMenu();
             }
 
-            // メニューが閉じられないようにクリックイベントを制御
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.AllButtons

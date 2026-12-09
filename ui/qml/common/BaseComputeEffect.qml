@@ -9,16 +9,12 @@ BaseEffect {
     property alias workGroupSizeX: compEffect.workGroupSizeX
     property alias workGroupSizeY: compEffect.workGroupSizeY
     property alias computeError: compEffect.error
-    // JSONのパラメータ名とシェーダーのUniform名が異なる場合のマッピング
-    // 例: { "mix": "mixAmount" }
     property var uniformMapping: ({
     })
 
-    // params からキーフレーム評価済みの Uniform オブジェクトを自動構築する
     function buildUniforms() {
         var result = {
         };
-        // _rev を参照することで、キーフレームの現在値が変化した際に再評価される
         var _ = root._rev;
         if (!root.params)
             return result;
@@ -27,7 +23,6 @@ BaseEffect {
         for (var i = 0; i < keys.length; i++) {
             var key = keys[i];
             var val = root.evalParam(key, root.params[key]);
-            // bool型はシェーダー用に1/0に変換
             if (typeof val === "boolean")
                 val = val ? 1 : 0;
 

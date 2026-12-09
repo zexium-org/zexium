@@ -52,7 +52,7 @@ class TestSelectionService : public QObject {
         svc.toggleSelection(2, QVariantMap());
         QVERIFY(svc.isSelected(1));
         QVERIFY(svc.isSelected(2));
-        QCOMPARE(svc.selectedClipId(), 2); // last toggled becomes primary
+        QCOMPARE(svc.selectedClipId(), 2);
     }
 
     void toggleDeselect() {
@@ -114,11 +114,11 @@ class TestSelectionService : public QObject {
         SelectionService svc;
         QVariantList ids;
         ids.append(1);
-        ids.append(1); // duplicate
+        ids.append(1);
         ids.append(2);
         svc.replaceSelection(ids, 1, QVariantMap());
 
-        QCOMPARE(svc.selectedClipIds().size(), 2); // 1 and 2
+        QCOMPARE(svc.selectedClipIds().size(), 2);
     }
 
     void refreshSelectionData() {

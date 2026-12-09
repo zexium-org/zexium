@@ -64,7 +64,6 @@ Common.BaseObject {
     sourceItem: Item {
         id: containerItem
 
-        // 動画素材の本来のサイズに合わせる
         width: videoOut.width
         height: videoOut.height
         implicitWidth: width
@@ -74,12 +73,10 @@ Common.BaseObject {
         VideoOutput {
             id: videoOut
 
-            // sourceRect (デコードされた動画の解像度) を使用する
             width: sourceRect.width
             height: sourceRect.height
             fillMode: VideoOutput.Stretch
             opacity: base.opacity
-            // FBOキャプチャの黒画面制約を突破するGPUレイヤー化
             layer.enabled: true
             layer.format: ShaderEffectSource.RGBA
             Component.onCompleted: {

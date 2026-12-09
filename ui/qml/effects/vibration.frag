@@ -12,7 +12,6 @@ layout(std140, binding = 0) uniform buf {
     float targetHeight;
 };
 
-// 簡易的な乱数生成
 float rand(vec2 co) {
     return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
 }
@@ -20,8 +19,6 @@ float rand(vec2 co) {
 void main() {
     vec2 tc = qt_TexCoord0;
     
-    // 時間に基づいてランダムなオフセットを生成
-    // floor(time) を使うことで、フレームごとに不連続な動きにする
     float t = floor(time);
     float offsetX = (rand(vec2(t, 0.0)) - 0.5) * 2.0 * (xStrength / targetWidth);
     float offsetY = (rand(vec2(0.0, t)) - 0.5) * 2.0 * (yStrength / targetHeight);

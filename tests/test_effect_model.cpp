@@ -32,7 +32,7 @@ class TestEffectModel : public QObject {
     void setEnabledSignal() {
         EffectModel m(QStringLiteral("x"), QStringLiteral("Y"), QStringLiteral("effect"), QStringList());
         QSignalSpy spy(&m, &EffectModel::enabledChanged);
-        m.setEnabled(true); // no change
+        m.setEnabled(true);
         QCOMPARE(spy.count(), 0);
         m.setEnabled(false);
         QCOMPARE(spy.count(), 1);
@@ -47,7 +47,6 @@ class TestEffectModel : public QObject {
         QCOMPARE(m.params().value(QStringLiteral("opacity")).toInt(), 255);
         QCOMPARE(spy.count(), 1);
 
-        // start keyframe should also have been updated
         QVERIFY(m.keyframeTracks().contains(QStringLiteral("opacity")));
     }
 

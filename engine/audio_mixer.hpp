@@ -24,16 +24,13 @@ class AudioMixer : public QObject {
     void registerDecoder(int clipId, AviQtl::Core::AudioDecoder *decoder);
     void unregisterDecoder(int clipId);
 
-    // 全てのデコーダーが読み込み完了しているか確認
     bool isReady() const;
 
     void processFrame(int currentFrame, double fps, int samplesPerFrame);
     void reset();
 
-    // エクスポート用に生データを取得するメソッド
     std::vector<float> mix(int currentFrame, double fps, int samplesPerFrame);
 
-    // クリップID → プラグインチェーン
     Plugin::AudioPluginChain &getChain(int clipId);
     void clearChain(int clipId);
 

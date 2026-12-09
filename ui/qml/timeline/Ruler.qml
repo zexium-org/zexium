@@ -6,7 +6,6 @@ import QtQuick.Layouts
 Rectangle {
     id: rulerRoot
 
-    // 外部から注入される依存プロパティ
     property var targetFlickable: null
     property int rulerHeight: 32
     property int timeWidth: 60
@@ -16,7 +15,6 @@ Rectangle {
 
     signal zoomRequested(int percent)
 
-    // ユーティリティ
     function pxToFrame(px, contentX) {
         var scale = Workspace.currentTimeline ? Workspace.currentTimeline.timelineScale : 1;
         var x = px + contentX;
@@ -53,9 +51,8 @@ Rectangle {
             return ;
 
         var mouseX = wheel.x !== undefined ? wheel.x : (wheel.position ? wheel.position.x : 0);
-        var anchorFrame = (targetFlickable.contentX + mouseX - timeWidth) / oldScale; // timeWidth補正
+        var anchorFrame = (targetFlickable.contentX + mouseX - timeWidth) / oldScale;
         Workspace.currentTimeline.timelineScale = newScale;
-        // ズーム後の位置補正
         var newContentX = anchorFrame * newScale - mouseX + timeWidth;
         var maxX = Math.max(0, targetFlickable.contentWidth - targetFlickable.width);
         targetFlickable.contentX = clamp(newContentX, 0, maxX);
@@ -66,7 +63,6 @@ Rectangle {
     color: palette.window
     z: 10
 
-    // Canvas再描画トリガー
     Connections {
         function onContentXChanged() {
             rulerCanvas.requestPaint();
@@ -79,7 +75,6 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        // 左上の空白（レイヤーヘッダーの上）
         ComboBox {
             id: zoomCombo
 
@@ -123,10 +118,7 @@ Rectangle {
 
         }
 
-        // 定規本体
         Item {
-            // マウス操作（スクラブ & ズーム）
-
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -152,15 +144,12 @@ Rectangle {
                     if (!Workspace.currentTimeline)
                         return ;
 
-                    // ルーラー背景に対してコントラストの確保された描画色を算出
                     var bgLuma = (0.299 * palette.window.r) + (0.587 * palette.window.g) + (0.114 * palette.window.b);
                     var drawColor = bgLuma > 0.5 ? "#000000" : "#ffffff";
                     var subColor = bgLuma > 0.5 ? "#555555" : "#aaaaaa";
                     var viewWidth = width;
                     var viewOffsetX = offsetX;
-                    // 簡易的なグリッド描画（詳細は元のロジックを維持）
                     var frameInterval = 60;
-                    // 仮
                     if (scale > 5)
                         frameInterval = 10;
                     else if (scale > 1)
@@ -179,13 +168,11 @@ Rectangle {
                     for (var f = alignedStart; f <= endFrame; f += frameInterval) {
                         var pixelX = f * scale - viewOffsetX;
                         var isSecond = (f % fpsInt === 0);
-                        // 大目盛
                         ctx.beginPath();
                         ctx.moveTo(pixelX, 15);
                         ctx.lineTo(pixelX, height);
                         ctx.stroke();
                         if (isSecond) {
-                            // 時:分:秒 形式の時間表示
                             var totalSeconds = f / fpsInt;
                             var hours = Math.floor(totalSeconds / 3600);
                             var minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -199,13 +186,11 @@ Rectangle {
                                 timeLabel = seconds + "s";
                             ctx.fillStyle = drawColor;
                             ctx.fillText(timeLabel, pixelX + 3, 12);
-                            // フレーム番号を小さく表示
                             ctx.font = "8px sans-serif";
                             ctx.fillStyle = subColor;
                             ctx.fillText(f + "f", pixelX + 3, 24);
                             ctx.font = "10px sans-serif";
                         } else {
-                            // フレーム数テキスト（秒単位以外）
                             ctx.fillStyle = drawColor;
                             ctx.fillText(f, pixelX + 2, 12);
                         }
@@ -222,7 +207,6 @@ Rectangle {
 
             }
 
-            // ルーラー上の編集カーソル表示
             Rectangle {
                 id: rulerPlayhead
 
@@ -247,7 +231,6 @@ Rectangle {
                 z: 5
             }
 
-            // マウス操作（スクラブ & ズーム）
             MouseArea {
                 anchors.fill: parent
                 hoverEnabled: true

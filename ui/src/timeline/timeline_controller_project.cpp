@@ -44,7 +44,6 @@ void addRecentProject(const QString &fileUrl, ProjectService *project) {
         }
     }
 
-    // 最大件数でトリミング
     int maxRecent = settingsManager.value(QStringLiteral("recentProjectMaxCount"), 10).toInt();
     while (newList.size() > maxRecent) {
         newList.removeLast();
@@ -56,10 +55,8 @@ void addRecentProject(const QString &fileUrl, ProjectService *project) {
 } // namespace
 
 auto TimelineController::saveProject(const QString &fileUrl) -> bool {
-    // 渡されたパスが空の場合は内部で保持しているパスを割り当てる
     QString targetUrl = fileUrl.isEmpty() ? m_currentProjectUrl : fileUrl;
 
-    // パスが空の場合は新規作成直後なのでエラーで返す
     if (targetUrl.isEmpty()) {
         emit errorOccurred(tr("保存先のファイルパスが不明です"));
         return false;
@@ -69,7 +66,6 @@ auto TimelineController::saveProject(const QString &fileUrl) -> bool {
     bool result = AviQtl::Core::ProjectSerializer::save(targetUrl, m_timeline, m_project, &error);
 
     if (result) {
-        // 保存に成功したパスを現在のプロジェクトパスとして記憶する
         m_currentProjectUrl = targetUrl;
         m_timeline->undoStack()->setClean();
         emit currentProjectUrlChanged();
@@ -86,7 +82,6 @@ auto TimelineController::loadProject(const QString &fileUrl) -> bool {
     bool result = AviQtl::Core::ProjectSerializer::load(fileUrl, m_timeline, m_project, &error);
 
     if (result) {
-        // 読み込みに成功したパスを現在のプロジェクトパスとして記憶する
         m_currentProjectUrl = fileUrl;
         m_timeline->undoStack()->setClean();
         emit currentProjectUrlChanged();
@@ -236,14 +231,8 @@ auto TimelineController::getClipTypeColor(const QString &type) -> QString { retu
 
 auto TimelineController::getAvailableAudioPlugins() -> QVariantList { return AviQtl::Engine::Plugin::AudioPluginManager::instance().getPluginList(); }
 
-auto TimelineController::getPluginCategories() -> QVariantList {
-    // AudioPluginManagerから重複のないカテゴリ名リストを抽出
-    return AviQtl::Engine::Plugin::AudioPluginManager::instance().getCategories();
-}
+auto TimelineController::getPluginCategories() -> QVariantList { return AviQtl::Engine::Plugin::AudioPluginManager::instance().getCategories(); }
 
-auto TimelineController::getPluginsByCategory(const QString &category) -> QVariantList {
-    // 特定カテゴリに属するプラグインのみを返す
-    return AviQtl::Engine::Plugin::AudioPluginManager::instance().getPluginsInCategory(category);
-}
+auto TimelineController::getPluginsByCategory(const QString &category) -> QVariantList { return AviQtl::Engine::Plugin::AudioPluginManager::instance().getPluginsInCategory(category); }
 
 } // namespace AviQtl::UI

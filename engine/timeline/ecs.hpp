@@ -34,7 +34,7 @@ inline constexpr int MAX_CLIP_ID = 4096;
 
 struct DirtyFlags {
     std::bitset<MAX_CLIP_ID> dirty;
-    std::vector<int> dirtyIds; // 最適化: 変更された ID を直接保持
+    std::vector<int> dirtyIds;
     bool fullSync = false;
 };
 
@@ -142,9 +142,7 @@ struct TransformComponent {
     int durationFrames = 0;
 };
 
-struct RenderComponent {
-    // Placeholder: fields will be defined when RenderSystem reads renderStates
-};
+struct RenderComponent {};
 static_assert(std::is_trivially_copyable_v<RenderComponent>);
 
 struct ECSState {

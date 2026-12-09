@@ -80,12 +80,11 @@ Common.BaseEffect {
         if (m === "輝度")
             return 15;
 
-        return 0; // 通常
+        return 0;
     }
 
     ShaderEffect {
         property variant source: root.sourceProxy
-        // アフィン変換 uniform バインド
         property real translationX: 0
         property real translationY: 0
         property real scale: 1

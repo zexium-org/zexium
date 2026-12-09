@@ -16,10 +16,9 @@ class TimelineService : public QObject {
     explicit TimelineService(SelectionService *selection, QObject *parent = nullptr);
     virtual ~TimelineService();
 
-    // データアクセス
     const QList<ClipData> &clips() const;
-    QList<ClipData> &clipsMutable();                 // シリアライザ用
-    const QList<ClipData> &clips(int sceneId) const; // 特定シーンのクリップ取得
+    QList<ClipData> &clipsMutable();
+    const QList<ClipData> &clips(int sceneId) const;
 
     int findVacantFrame(int layer, int startFrame, int duration, int excludeClipId) const;
     int findVacantFrameForClipboard(int requestedFrame, int layerOffset) const;
@@ -28,7 +27,6 @@ class TimelineService : public QObject {
     void setScenes(const QList<SceneData> &scenes);
     QUndoStack *undoStack() const { return m_undoStack; }
 
-    // 操作 (公開API)
     void undo();
     void redo();
     int createClip(const QString &type, int startFrame, int layer);
@@ -56,12 +54,10 @@ class TimelineService : public QObject {
     void switchScene(int sceneId);
     void updateSceneSettings(int sceneId, const QString &name, int width, int height, double fps, int totalFrames, const QString &gridMode, double gridBpm, double gridOffset, int gridInterval, int gridSubdivision, bool enableSnap, int magneticSnapRange);
 
-    // レイヤー状態操作
     Q_INVOKABLE bool isLayerLocked(int layer) const;
     Q_INVOKABLE bool isLayerHidden(int layer) const;
-    void setLayerState(int layer, bool value, int type); // 0: Lock, 1: Hidden
+    void setLayerState(int layer, bool value, int type);
 
-    // エフェクト
     void addEffect(int clipId, const QString &effectId);
     void removeEffect(int clipId, int effectIndex);
     void removeMultipleEffects(int clipId, const QList<int> &indices);
@@ -77,7 +73,6 @@ class TimelineService : public QObject {
     void removeKeyframe(int clipId, int effectIndex, const QString &paramName, int frame);
     void moveKeyframe(int clipId, int effectIndex, const QString &paramName, int oldFrame, int newFrame);
 
-    // クリップボード
     void copyClip(int clipId);
     void cutClip(int clipId);
     int pasteClip(int frame, int layer);
@@ -87,7 +82,6 @@ class TimelineService : public QObject {
     void deleteClipsByIds(const QVariantList &ids);
     int getClipboardDuration() const;
 
-    // 内部用 (コマンドから呼び出される)
     void deleteClipInternal(int clipId, bool emitSignal = true);
     void createClipInternal(int clipId, const QString &type, int startFrame, int layer, bool emitSignal = true);
     void updateClipInternal(int id, int layer, int startFrame, int duration, bool emitSignal = true);
@@ -119,7 +113,6 @@ class TimelineService : public QObject {
     ClipData *findClipById(int clipId);
     const ClipData *findClipById(int clipId) const;
 
-    // ヘルパー
     ClipData deepCopyClip(const ClipData &source);
 
     int nextClipId() const { return m_nextClipId; }

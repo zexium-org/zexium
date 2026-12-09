@@ -1,4 +1,3 @@
-// ui/qml/common/AudioPluginMenu.qml
 import QtQuick
 import QtQuick.Controls
 

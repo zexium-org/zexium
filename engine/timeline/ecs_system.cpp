@@ -117,7 +117,6 @@ void ECS::commit() {
     const int active = m_activeIndex.load(std::memory_order_acquire);
     const int pending = m_pendingIndex.load(std::memory_order_acquire);
 
-    // 次に書き込むバッファを選択 (justWritten, active, pending を避ける)
     int next = -1;
     for (int c = 0; c < 3; ++c) {
         if (c == justWritten || c == active || (pending != -1 && c == pending))
@@ -125,7 +124,6 @@ void ECS::commit() {
         next = c;
         break;
     }
-    // 全て埋まっている場合（理論上稀）は、pending を上書きする
     if (next == -1)
         next = (pending != -1) ? pending : (justWritten + 1) % 3;
 
@@ -142,7 +140,6 @@ void ECS::commit() {
         auto &dst = m_buffers[m_editIndex];
         dst.renderGraphDirty = src.renderGraphDirty;
 
-        // dirtyIds を使ってピンポイントで同期
         for (int id : df.dirtyIds) {
             if (const auto *s = src.transforms.find(id))
                 dst.transforms[id] = *s;

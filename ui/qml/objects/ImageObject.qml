@@ -56,7 +56,6 @@ Common.BaseObject {
     Item {
         id: containerItem
 
-        // プロジェクトサイズへの強制リサイズを解除し、ソース本来のサイズに合わせます
         width: videoOut.width
         height: videoOut.height
         implicitWidth: width
@@ -66,7 +65,6 @@ Common.BaseObject {
         VideoOutput {
             id: videoOut
 
-            // sourceRect (デコードされたフレームの解像度) を使用することで 1:1 表示を実現します
             width: sourceRect.width
             height: sourceRect.height
             fillMode: base.fillMode

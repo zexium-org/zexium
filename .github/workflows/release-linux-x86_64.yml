@@ -29,7 +29,7 @@ jobs:
             qt6-base qt6-wayland qt6-declarative qt6-quick3d qt6-multimedia qt6-shadertools \
             qt6-svg qt6-5compat qt6-tools lilv ladspa carla openmp \
             extra-cmake-modules libc++ fluidsynth spirv-tools \
-            pyside6 sudo ccache
+            just sudo ccache
 
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@v1.2
@@ -52,7 +52,8 @@ jobs:
           fi
           echo "RELEASE_NAME=$VERSION $CODENAME" >> "$GITHUB_ENV"
           echo "Building version: $VERSION, codename: $CODENAME"
-          python3 BUILD.py --no-container --version "$VERSION" --codename "$CODENAME"
+          just prepare
+          just build Release "$VERSION" "$CODENAME"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4

@@ -10,7 +10,7 @@ class TestThemeController : public QObject {
   private slots:
     void defaultThemeNotEmpty() {
         QString t = ThemeController::instance().theme();
-        QVERIFY(!t.isEmpty()); // "Dark" (default settings) or system
+        QVERIFY(!t.isEmpty());
     }
 
     void setThemeEmitsSignal() {
@@ -22,7 +22,6 @@ class TestThemeController : public QObject {
         ctrl.setTheme(target);
         QCOMPARE(spy.count(), 1);
 
-        // Restore original to avoid side effects for other tests
         ctrl.setTheme(original);
     }
 

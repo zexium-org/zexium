@@ -4,18 +4,14 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 Rectangle {
-    // 強制的に再評価を促す
-
     id: headerRoot
 
     property int headerWidth: 60
     property int layerHeight: 30
     property int layerCount: 128
-    property var syncFlickable: null // TimelineViewのFlickable
-    // レイヤー状態管理 (内部保持)
+    property var syncFlickable: null
     property int layerStateRevision: 0
 
-    // 外部への通知シグナル
     signal layerVisibilityChanged(int layer, bool visible)
     signal layerLockChanged(int layer, bool locked)
 
@@ -63,16 +59,14 @@ Rectangle {
 
         anchors.fill: parent
         contentHeight: layerCount * layerHeight
-        // TimelineViewと同期
         contentY: syncFlickable ? syncFlickable.contentY : 0
-        interactive: false // 独自のホイール処理を行うため
+        interactive: false
         clip: true
 
         Column {
             Repeater {
                 model: layerCount
 
-                // レイヤーボタン (AviUtl風)
                 Button {
                     id: layerBtn
 
@@ -84,7 +78,6 @@ Rectangle {
                     width: headerRoot.headerWidth
                     height: headerRoot.layerHeight
                     flat: true
-                    // 左クリック: 表示/非表示トグル
                     onClicked: () => {
                         headerRoot.setLayerVisible(layerIndex, !isVisible);
                         if (Workspace.currentTimeline)
@@ -106,7 +99,6 @@ Rectangle {
                         }
                     }
 
-                    // 背景色: 非表示時は暗く、ロック時は赤みがかる
                     background: Rectangle {
                         color: {
                             if (!layerBtn.isVisible)
@@ -122,7 +114,6 @@ Rectangle {
                         border.width: layerBtn.isSelected ? 2 : 1
                     }
 
-                    // レイヤー番号表示
                     contentItem: Item {
                         Text {
                             anchors.centerIn: parent
@@ -140,7 +131,6 @@ Rectangle {
                             font.bold: (layerBtn.isVisible && !layerBtn.isLocked) || layerBtn.isSelected
                         }
 
-                        // 状態インジケーター (右上に小さな記号)
                         Row {
                             anchors.right: parent.right
                             anchors.top: parent.top
@@ -173,7 +163,6 @@ Rectangle {
 
     }
 
-    // 複数レイヤー挿入用ダイアログ
     Connections {
         function onCurrentTimelineChanged() {
             headerRoot.layerStateRevision++;
@@ -260,7 +249,6 @@ Rectangle {
 
     }
 
-    // 複数レイヤー移動用ダイアログ
     Dialog {
         id: moveLayersDialog
 
@@ -365,7 +353,6 @@ Rectangle {
 
         property int layerIndex: 0
 
-        // --- 挿入系 ---
         MenuSeparator {
         }
 
@@ -395,7 +382,6 @@ Rectangle {
             onTriggered: insertLayersDialog.open()
         }
 
-        // --- 移動系 ---
         MenuSeparator {
         }
 
@@ -428,7 +414,6 @@ Rectangle {
         MenuSeparator {
         }
 
-        // --- 状態設定系 ---
         Common.IconMenuItem {
             text: headerRoot.getLayerVisible(layerMenu.layerIndex) ? qsTr("このレイヤーを非表示にする") : qsTr("このレイヤーを表示する")
             iconName: headerRoot.getLayerVisible(layerMenu.layerIndex) ? "eye_off_line" : "eye_line"
@@ -450,7 +435,6 @@ Rectangle {
             }
         }
 
-        // --- 一括操作系 ---
         MenuSeparator {
         }
 
@@ -476,7 +460,6 @@ Rectangle {
 
     }
 
-    // 縦スクロール専用マウスエリア
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton

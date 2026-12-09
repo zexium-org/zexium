@@ -91,19 +91,18 @@ class CarlaHostedPlugin final : public IAudioPlugin {
         }
     }
 
-    // NativeHostDescriptor コールバック (static)
     static auto s_getBufferSize(NativeHostHandle h) -> uint32_t { return static_cast<uint32_t>(static_cast<CarlaHostedPlugin *>(h)->m_maxBlockSize); }
     static auto s_getSampleRate(NativeHostHandle h) -> double { return static_cast<CarlaHostedPlugin *>(h)->m_sampleRate; }
-    static auto s_isOffline(NativeHostHandle /*unused*/) -> bool { return false; }
+    static auto s_isOffline(NativeHostHandle) -> bool { return false; }
     static auto s_getTimeInfo(NativeHostHandle h) -> const NativeTimeInfo * { return &static_cast<CarlaHostedPlugin *>(h)->m_timeInfo; }
-    static auto s_writeMidiEvent(NativeHostHandle /*unused*/, const NativeMidiEvent * /*unused*/) -> bool { return false; }
-    static void s_uiParameterChanged(NativeHostHandle /*unused*/, uint32_t /*unused*/, float /*unused*/) {}
-    static void s_uiMidiProgramChanged(NativeHostHandle /*unused*/, uint8_t /*unused*/, uint32_t /*unused*/, uint32_t /*unused*/) {}
-    static void s_uiCustomDataChanged(NativeHostHandle /*unused*/, const char * /*unused*/, const char * /*unused*/) {}
-    static void s_uiClosed(NativeHostHandle /*unused*/) {}
-    static auto s_uiOpenFile(NativeHostHandle /*unused*/, bool /*unused*/, const char * /*unused*/, const char * /*unused*/) -> const char * { return nullptr; }
-    static auto s_uiSaveFile(NativeHostHandle /*unused*/, bool /*unused*/, const char * /*unused*/, const char * /*unused*/) -> const char * { return nullptr; }
-    static auto s_dispatcher(NativeHostHandle /*unused*/, NativeHostDispatcherOpcode /*unused*/, int32_t /*unused*/, intptr_t /*unused*/, void * /*unused*/, float /*unused*/) -> intptr_t { return 0; }
+    static auto s_writeMidiEvent(NativeHostHandle, const NativeMidiEvent *) -> bool { return false; }
+    static void s_uiParameterChanged(NativeHostHandle, uint32_t, float) {}
+    static void s_uiMidiProgramChanged(NativeHostHandle, uint8_t, uint32_t, uint32_t) {}
+    static void s_uiCustomDataChanged(NativeHostHandle, const char *, const char *) {}
+    static void s_uiClosed(NativeHostHandle) {}
+    static auto s_uiOpenFile(NativeHostHandle, bool, const char *, const char *) -> const char * { return nullptr; }
+    static auto s_uiSaveFile(NativeHostHandle, bool, const char *, const char *) -> const char * { return nullptr; }
+    static auto s_dispatcher(NativeHostHandle, NativeHostDispatcherOpcode, int32_t, intptr_t, void *, float) -> intptr_t { return 0; }
 
     auto load(const QString &path, int index = 0) -> bool override {
         Q_UNUSED(index)
@@ -163,12 +162,9 @@ class CarlaHostedPlugin final : public IAudioPlugin {
             return false;
         }
 
-        // Native Rack はデフォルトで CONTINUOUS_RACK かつステレオ強制のため設定不要
         const QByteArray filename = path.toUtf8();
         const QByteArray name = m_info.name.toUtf8();
 
-        // LV2: carla-discovery は label を "bundle.lv2/http://..." 形式で出力する。
-        // carla_add_plugin に渡す label は純粋な URI でなければならないため抽出する。
         QString lv2UriStr = m_info.label;
         if (ptype == CarlaBackend::PLUGIN_LV2) {
             const int dotLv2 = static_cast<int>(lv2UriStr.indexOf(QLatin1String(".lv2/")));
@@ -198,11 +194,10 @@ class CarlaHostedPlugin final : public IAudioPlugin {
         return true;
     }
 
-    void prepare(double sampleRate, int maxBlockSize) override { // NOLINT(bugprone-easily-swappable-parameters)
+    void prepare(double sampleRate, int maxBlockSize) override {
         m_sampleRate = sampleRate > 1.0 ? sampleRate : 48000.0;
         m_maxBlockSize = maxBlockSize > 0 ? maxBlockSize : 512;
         ensureBuffers(m_maxBlockSize);
-        // サンプルレート/バッファサイズは NativeHostDescriptor コールバックで動的に返す
     }
 
     void process(float *buf, int frameCount) override {
@@ -370,7 +365,7 @@ auto toCategoryStr(int cat) -> QString {
         return QStringLiteral("Modulator");
     case CarlaBackend::PLUGIN_CATEGORY_UTILITY:
         return QStringLiteral("Utility");
-    case CarlaBackend::PLUGIN_CATEGORY_OTHER: // fall through
+    case CarlaBackend::PLUGIN_CATEGORY_OTHER:
     default:
         return QStringLiteral("Other");
     }
@@ -491,7 +486,6 @@ auto parseDiscoveryOutput(const QString &output, const QString &format, const QS
         } else if (key == QStringLiteral("uniqueId")) {
             current.uniqueId = val.toLongLong();
         } else if (key == QStringLiteral("category")) {
-            // 旧APIは整数、新APIは文字列("none","filter"等)で返す
             bool catIsInt = false;
             const int catInt = val.toInt(&catIsInt);
             current.category = (catIsInt && val.trimmed() != QStringLiteral("0")) ? toCategoryStr(catInt) : normalizeCategoryTitle(val);
@@ -573,7 +567,6 @@ auto discoverFormat(const QString &tool, const FormatConfig &cfg, std::atomic<bo
         return {};
     }
 
-    // 起動期に不変な設定値を一括読み出し（繰り返し SettingsManager を叩かない）
     const auto &sm = AviQtl::Core::SettingsManager::instance();
     QStringList searchPaths = sm.value(QStringLiteral("pluginPaths") + cfg.format, QStringList()).toStringList();
     const int discoveryThreads = sm.value(QStringLiteral("pluginDiscoveryThreads"), std::max(2, QThread::idealThreadCount() - 1)).toInt();
@@ -593,7 +586,6 @@ auto discoverFormat(const QString &tool, const FormatConfig &cfg, std::atomic<bo
         if (stopFlag) {
             break;
         }
-        // 相対パスを解決
         QString absPath = QDir::isAbsolutePath(dirPath) ? dirPath : resDir.absoluteFilePath(dirPath);
         QDir d(absPath);
         if (!d.exists()) {
@@ -664,8 +656,6 @@ void AudioPluginManager::initialize() {
     }
     m_initialized = true;
 
-    // スキャンを非同期で開始し、完了後にシグナルを発行する
-    // waitForFinished() はメインスレッドをブロックするため削除
     (void)QtConcurrent::run([this] -> void {
         scanPlugins();
         emit pluginsReady(static_cast<int>(m_plugins.size()));

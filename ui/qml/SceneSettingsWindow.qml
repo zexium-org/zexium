@@ -6,15 +6,13 @@ import "common" as Common
 Common.AviQtlWindow {
     id: root
 
-    property bool isCreationMode: false // 新規作成モードか既存シーン編集モードか
+    property bool isCreationMode: false
     property int targetSceneId: -1
 
-    // 新規シーン作成モードでダイアログを開く
     function openForCreate(defaultName) {
-        isCreationMode = true; // 新規作成モード
-        targetSceneId = -1; // 新規作成なのでIDは未定
+        isCreationMode = true;
+        targetSceneId = -1;
         nameField.text = defaultName;
-        // プロジェクトのデフォルト設定を初期値として使用
         if (Workspace.currentTimeline && Workspace.currentTimeline.project) {
             widthField.value = Workspace.currentTimeline.project.width;
             heightField.value = Workspace.currentTimeline.project.height;
@@ -24,24 +22,21 @@ Common.AviQtlWindow {
             heightField.value = SettingsManager ? SettingsManager.value("defaultProjectHeight", 1080) : 1080;
             fpsField.value = Math.round((SettingsManager ? SettingsManager.value("defaultProjectFps", 60) : 60) * 100);
         }
-        // グリッド設定はデフォルト値
         modeCombo.currentIndex = 0;
-        // Auto
-        // Auto
         bpmField.text = "120";
         offsetField.text = "0";
         intervalField.text = "10";
         subdivisionField.text = "4";
         enableSnapCheck.checked = true;
         snapRangeField.value = 10;
-        root.title = qsTr("新規シーン作成"); // タイトルを新規作成用に設定
+        root.title = qsTr("新規シーン作成");
         root.show();
         root.raise();
         root.requestActivate();
     }
 
     function openForScene(sceneId, name, w, h, fps, frames, gMode, gBpm, gOffset, gInterval, gSub, eSnap, mSnapRange) {
-        isCreationMode = false; // 既存シーンの編集モード
+        isCreationMode = false;
         targetSceneId = sceneId;
         nameField.text = name;
         widthField.value = w;
@@ -303,13 +298,10 @@ Common.AviQtlWindow {
                             if (modeCombo.currentIndex === 2)
                                 mKey = "Frame";
 
-                            // 新規作成モードと編集モードで処理を分岐
                             if (isCreationMode) {
                                 Workspace.currentTimeline.createScene(nameField.text);
-                                // currentSceneId は既に新しいシーンのIDになっている
                                 Workspace.currentTimeline.updateSceneSettings(Workspace.currentTimeline.currentSceneId, nameField.text, widthField.value, heightField.value, fpsField.realValue, framesToApply, mKey, parseFloat(bpmField.text) || 120, parseFloat(offsetField.text) || 0, parseInt(intervalField.text) || 10, parseInt(subdivisionField.text) || 4, enableSnapCheck.checked, snapRangeField.value);
                             } else if (targetSceneId !== -1) {
-                                // 既存シーンの編集モードの場合
                                 Workspace.currentTimeline.updateSceneSettings(targetSceneId, nameField.text, widthField.value, heightField.value, fpsField.realValue, framesToApply, mKey, parseFloat(bpmField.text) || 120, parseFloat(offsetField.text) || 0, parseInt(intervalField.text) || 10, parseInt(subdivisionField.text) || 4, enableSnapCheck.checked, snapRangeField.value);
                             }
                         }

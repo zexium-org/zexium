@@ -25,10 +25,8 @@ class TestMediaDecoder : public QObject {
 
         decoder.scheduleStart();
 
-        // QueuedConnection means the signal does NOT fire synchronously
         QCOMPARE(spy.count(), 0);
 
-        // Allow the Qt event loop to process the queued call
         QTRY_COMPARE(spy.count(), 1);
     }
 

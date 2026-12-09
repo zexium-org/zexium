@@ -14,15 +14,13 @@ class ImageDecoder : public MediaDecoder {
     explicit ImageDecoder(int clipId, const QUrl &source, VideoFrameStore *store, QObject *parent = nullptr);
     ~ImageDecoder() override;
 
-    // MediaDecoder interface
     void seek(qint64 ms) override;
     void setPlaying(bool playing) override;
     void startDecoding() override;
 
-    void load(); // 互換性のため維持
+    void load();
 
   signals:
-    // MediaDecoder::ready を使用
 
   private:
     void decodeImage(const QString &path);

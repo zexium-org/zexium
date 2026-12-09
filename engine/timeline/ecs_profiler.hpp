@@ -1,6 +1,4 @@
 #pragma once
-// ECSプロファイラ: リリースビルドでは完全にゼロコスト
-// 使用方法: CMakeで -DAVIQTL_PROFILE=1 を追加するだけでよい
 #ifdef AVIQTL_PROFILE
 #include <atomic>
 #include <chrono>
@@ -24,7 +22,6 @@ struct ECSProfiler {
     ECSProfiler() = default;
 };
 
-// updateActiveClipsList などの計測スコープ用RAII
 struct ECSTimerScope {
     explicit ECSTimerScope(std::atomic<uint64_t> &target) : m_target(target), m_start(std::chrono::steady_clock::now()) {}
     ~ECSTimerScope() {
@@ -44,7 +41,6 @@ struct ECSTimerScope {
 #define ECS_TIMER_SCOPE(counter) AviQtl::Engine::Timeline::ECSTimerScope _ecs_timer_##counter##_(AviQtl::Engine::Timeline::ECSProfiler::instance().counter)
 
 #else
-// リリースビルドでは全マクロがゼロコスト
 #define ECS_PROF_INC(counter) ((void)0)
 #define ECS_PROF_ADD(counter, val) ((void)0)
 #define ECS_TIMER_SCOPE(counter) ((void)0)

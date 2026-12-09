@@ -34,7 +34,7 @@ void ThemeController::applyTheme() {
     } else if (m_theme == QStringLiteral("Light")) {
         QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
     } else {
-        QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Unknown); // システムに従う
+        QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Unknown);
     }
 }
 

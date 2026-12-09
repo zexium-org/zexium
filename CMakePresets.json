@@ -1,0 +1,225 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/.build_tmp/${presetName}",
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "26",
+        "CMAKE_CXX_STANDARD_REQUIRED": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "CMAKE_POSITION_INDEPENDENT_CODE": "ON",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "arch",
+      "hidden": true,
+      "inherits": "base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_EXE_LINKER_FLAGS": "-Wl,-z,relro,-z,now,-z,noexecstack"
+      }
+    },
+    {
+      "name": "arch-debug",
+      "inherits": "arch",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS": "-ftrivial-auto-var-init=zero -fstack-protector-strong -D_GLIBCXX_ASSERTIONS -fstack-clash-protection -fcf-protection=full"
+      }
+    },
+    {
+      "name": "arch-release",
+      "inherits": "arch",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_FLAGS": "-ftrivial-auto-var-init=zero -fstack-protector-strong -D_GLIBCXX_ASSERTIONS -fstack-clash-protection -fcf-protection=full -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -O3 -flto=full -fno-semantic-interposition -funsafe-math-optimizations"
+      }
+    },
+    {
+      "name": "arch-asan",
+      "inherits": "arch",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS": "-ftrivial-auto-var-init=zero -fstack-protector-strong -D_GLIBCXX_ASSERTIONS -fstack-clash-protection -fcf-protection=full -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+      }
+    },
+    {
+      "name": "xcode",
+      "hidden": true,
+      "inherits": "base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_PREFIX_PATH": "/opt/homebrew;/usr/local"
+      }
+    },
+    {
+      "name": "xcode-debug",
+      "inherits": "xcode",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS": "-ftrivial-auto-var-init=zero -fstack-protector-strong -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG"
+      }
+    },
+    {
+      "name": "xcode-release",
+      "inherits": "xcode",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_FLAGS": "-ftrivial-auto-var-init=zero -fstack-protector-strong -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST -O3 -flto=full"
+      }
+    },
+    {
+      "name": "xcode-asan",
+      "inherits": "xcode",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS": "-ftrivial-auto-var-init=zero -fstack-protector-strong -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+      }
+    },
+    {
+      "name": "msys2",
+      "hidden": true,
+      "inherits": "base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_EXE_LINKER_FLAGS": "-Wl,--dynamicbase,--nxcompat,--high-entropy-va"
+      }
+    },
+    {
+      "name": "msys2-debug",
+      "inherits": "msys2",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS": "-ftrivial-auto-var-init=zero -fstack-protector-strong -D_GLIBCXX_ASSERTIONS -fcf-protection=full"
+      }
+    },
+    {
+      "name": "msys2-release",
+      "inherits": "msys2",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_FLAGS": "-ftrivial-auto-var-init=zero -fstack-protector-strong -D_GLIBCXX_ASSERTIONS -fcf-protection=full -O3"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "arch-debug",
+      "configurePreset": "arch-debug"
+    },
+    {
+      "name": "arch-release",
+      "configurePreset": "arch-release"
+    },
+    {
+      "name": "arch-asan",
+      "configurePreset": "arch-asan"
+    },
+    {
+      "name": "xcode-debug",
+      "configurePreset": "xcode-debug"
+    },
+    {
+      "name": "xcode-release",
+      "configurePreset": "xcode-release"
+    },
+    {
+      "name": "xcode-asan",
+      "configurePreset": "xcode-asan"
+    },
+    {
+      "name": "msys2-debug",
+      "configurePreset": "msys2-debug"
+    },
+    {
+      "name": "msys2-release",
+      "configurePreset": "msys2-release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "arch-debug",
+      "configurePreset": "arch-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "arch-release",
+      "configurePreset": "arch-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "arch-asan",
+      "configurePreset": "arch-asan",
+      "output": {
+        "outputOnFailure": true
+      },
+      "environment": {
+        "UBSAN_OPTIONS": "print_stacktrace=1"
+      }
+    },
+    {
+      "name": "xcode-debug",
+      "configurePreset": "xcode-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "xcode-release",
+      "configurePreset": "xcode-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "xcode-asan",
+      "configurePreset": "xcode-asan",
+      "output": {
+        "outputOnFailure": true
+      },
+      "environment": {
+        "UBSAN_OPTIONS": "print_stacktrace=1"
+      }
+    },
+    {
+      "name": "msys2-debug",
+      "configurePreset": "msys2-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "msys2-release",
+      "configurePreset": "msys2-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

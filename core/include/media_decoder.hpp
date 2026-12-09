@@ -12,14 +12,12 @@ class MediaDecoder : public QObject {
     explicit MediaDecoder(int clipId, QUrl source, QObject *parent = nullptr);
     virtual ~MediaDecoder() = default;
 
-    // 共通 API
     void scheduleStart();
     virtual void setSampleRate(int sampleRate) {}
     virtual void seek(qint64 ms) = 0;
     virtual void setPlaying(bool playing) = 0;
     virtual void setPlaybackRate(double rate) {}
 
-    // Audio-specific method, with a default implementation for video.
     virtual std::vector<float> getSamples(double startTime, int count) { return {}; }
 
     bool isReady() const { return m_isReady; }
@@ -34,7 +32,6 @@ class MediaDecoder : public QObject {
     void frameError(int frameNum);
 
   protected:
-    // 派生クラスで実装: scheduleStart() から QueuedConnection で呼ばれる
     virtual void startDecoding() = 0;
 
     int m_clipId;

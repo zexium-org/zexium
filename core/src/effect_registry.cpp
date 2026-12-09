@@ -78,7 +78,6 @@ void EffectRegistry::loadEffectsFromDirectory(const QString &path) {
     int loadedCount = 0;
     qDebug().noquote() << "[EffectRegistry] スキャン中:" << path;
 
-    // *.json ファイルをサブディレクトリを含めて検索
     QDirIterator it(path, {QStringLiteral("*.json")}, QDir::Files, QDirIterator::Subdirectories);
 
     while (it.hasNext()) {
@@ -151,7 +150,6 @@ void EffectRegistry::loadEffectsFromDirectory(const QString &path) {
         meta.uiDefinition = localizeUiMetadataValue(uiDef).toMap();
         meta.color = obj.value(QStringLiteral("color")).toString();
 
-        // qrc: で始まる場合は絶対パスとしてそのまま使用
         if (qmlFileName.startsWith(QStringLiteral("qrc:"))) {
             meta.qmlSource = qmlFileName;
             registerEffect(meta);
@@ -159,7 +157,6 @@ void EffectRegistry::loadEffectsFromDirectory(const QString &path) {
             continue;
         }
 
-        // QMLファイルの絶対パスを解決 (JSONファイルからの相対パスとして処理)
         QFileInfo jsonInfo(file.fileName());
         QString absoluteQmlPath = jsonInfo.absoluteDir().filePath(qmlFileName);
 

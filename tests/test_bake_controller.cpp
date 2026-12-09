@@ -16,18 +16,14 @@ class TestBakeController : public QObject {
     void init() {
         DocumentModel::instance().clear();
 
-        // Isolate BakeController from DocumentModel::structureChanged
-        // to prevent accidental rebakes during test setup.
         QObject::disconnect(&DocumentModel::instance(), nullptr, &BakeController::instance(), nullptr);
 
-        // Clear ECS residual entities by syncing with an empty alive set.
         std::bitset<MAX_CLIP_ID> empty;
         ECS::instance().syncClipIds(empty);
         ECS::instance().commit();
     }
 
     void cleanup() {
-        // Restore default bake strategy.
         SettingsManager::instance().setValue(QStringLiteral("bakeStrategy"), QStringLiteral("FullBake"));
         SettingsManager::instance().setValue(QStringLiteral("onDemandPrefetchFrames"), 30);
     }
@@ -62,13 +58,11 @@ class TestBakeController : public QObject {
         QVERIFY(state.transforms.contains(20));
         QVERIFY(!state.transforms.contains(99));
 
-        // Verify transform fields
         auto *t = state.transforms.find(10);
         QCOMPARE(t->layer, 2);
         QCOMPARE(t->startFrame, 0);
         QCOMPARE(t->durationFrames, 100);
 
-        // Audio clip should have audio state
         QVERIFY(state.audioStates.contains(20));
         auto *a = state.audioStates.find(20);
         QCOMPARE(a->clipId, 20);
@@ -85,14 +79,12 @@ class TestBakeController : public QObject {
         Clip c;
         c.id = 5;
         c.startFrame = 40;
-        c.durationFrames = 30; // 40..70
+        c.durationFrames = 30;
         c.type = QStringLiteral("video");
         scene.clips.push_back(c);
 
         DocumentModel::instance().addScene(scene);
 
-        // currentFrame=50, prefetch=10 => range [40, 60]
-        // clip 40..70 overlaps => should be included
         BakeController::instance().bake(2, 50);
 
         auto &state = ECS::instance().editState();
@@ -109,14 +101,12 @@ class TestBakeController : public QObject {
         Clip c;
         c.id = 6;
         c.startFrame = 0;
-        c.durationFrames = 20; // 0..20
+        c.durationFrames = 20;
         c.type = QStringLiteral("video");
         scene.clips.push_back(c);
 
         DocumentModel::instance().addScene(scene);
 
-        // currentFrame=50, prefetch=10 => range [40, 60]
-        // clip 0..20 does NOT overlap => excluded
         BakeController::instance().bake(3, 50);
 
         auto &state = ECS::instance().editState();
@@ -128,7 +118,7 @@ class TestBakeController : public QObject {
         scene.id = 4;
 
         Clip c;
-        c.id = MAX_CLIP_ID + 10; // out of bounds
+        c.id = MAX_CLIP_ID + 10;
         c.startFrame = 0;
         c.durationFrames = 100;
         c.type = QStringLiteral("video");
@@ -136,7 +126,6 @@ class TestBakeController : public QObject {
 
         DocumentModel::instance().addScene(scene);
 
-        // Should not crash; clip silently skipped.
         BakeController::instance().bake(4, 0);
 
         auto &state = ECS::instance().editState();
@@ -163,7 +152,6 @@ class TestBakeController : public QObject {
             QVERIFY(state.transforms.contains(30));
         }
 
-        // Now remove the clip and rebake
         DocumentModel::instance().removeClip(5, 30);
         BakeController::instance().bake(5, 0);
 
@@ -174,7 +162,6 @@ class TestBakeController : public QObject {
     }
 
     void triggerRebakeOnStructureChanged() {
-        // Reconnect signal for this specific test
         QObject::connect(&DocumentModel::instance(), SIGNAL(structureChanged()), &BakeController::instance(), SLOT(onStructureChanged()));
 
         SceneSettings scene;
@@ -196,7 +183,6 @@ class TestBakeController : public QObject {
             QVERIFY(state.transforms.contains(40));
         }
 
-        // Add another clip → structureChanged → triggerRebake
         QSignalSpy spy(&DocumentModel::instance(), &DocumentModel::structureChanged);
 
         Clip c2;
@@ -207,7 +193,6 @@ class TestBakeController : public QObject {
         c2.type = QStringLiteral("video");
         DocumentModel::instance().addClip(6, c2);
 
-        // Ensure rebake happened by checking ECS now has both clips
         auto &state = ECS::instance().editState();
         QVERIFY(state.transforms.contains(40));
         QVERIFY(state.transforms.contains(41));
@@ -226,12 +211,12 @@ class TestBakeController : public QObject {
         scene.clips.push_back(c);
 
         DocumentModel::instance().addScene(scene);
-        BakeController::instance().bake(7, 40); // 2 frames past start
+        BakeController::instance().bake(7, 40);
 
         auto &state = ECS::instance().editState();
         auto *t = state.transforms.find(50);
         QVERIFY(t != nullptr);
-        QCOMPARE(t->timePosition, 20.0); // 40 - 20 = 20
+        QCOMPARE(t->timePosition, 20.0);
     }
 };
 

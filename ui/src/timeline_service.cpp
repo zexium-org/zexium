@@ -11,7 +11,6 @@
 namespace AviQtl::UI {
 
 TimelineService::TimelineService(SelectionService *selection, QObject *parent) : QObject(parent), m_undoStack(new QUndoStack(this)), m_selection(selection) {
-    // 初期シーンを作成
     SceneData rootScene;
     rootScene.id = 0;
     rootScene.name = QObject::tr("ルート");

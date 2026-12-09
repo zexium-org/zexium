@@ -28,7 +28,6 @@ Common.BaseObject {
     property real bgRadius: evalNumber("text", "backgroundRadius", 10)
     property real bgPaddingX: evalNumber("text", "backgroundPaddingX", 20)
     property real bgPaddingY: evalNumber("text", "backgroundPaddingY", 10)
-    // 縁取りがはみ出さないようにパディングを確保
     readonly property real _pad: outlineEnabled ? Math.ceil(outlineWidth) + 2 : 2
 
     Model {
@@ -50,10 +49,8 @@ Common.BaseObject {
     }
 
     sourceItem: Item {
-        // _pad 分 + 背景パディング分だけ拡大
         width: Math.max(textItem.implicitWidth + root._pad * 2 + (root.bgEnabled ? root.bgPaddingX * 2 : 0), 1)
         height: Math.max(textItem.implicitHeight + root._pad * 2 + (root.bgEnabled ? root.bgPaddingY * 2 : 0), 1)
-        // opacity: 0 で不可視にしつつ SceneGraph には残す（BaseObject.qml の設計方針に準拠）
         visible: true
         opacity: 0
 
@@ -64,8 +61,6 @@ Common.BaseObject {
             radius: root.bgRadius
         }
 
-        // テキスト＋縁取りをまとめるコンテナ
-        // テキスト本体と「クールな」GPU 縁取り
         Item {
             id: textWrapper
 
@@ -101,7 +96,6 @@ Common.BaseObject {
                 samples: Math.min(64, 1 + Math.ceil(root.outlineWidth) * 2)
                 spread: 1
                 transparentBorder: true
-                // Textの上に被らないように z を下げる
                 z: -1
             }
 
@@ -118,8 +112,6 @@ Common.BaseObject {
             height: textWrapper.height
         }
 
-        // 影エフェクト: textCapture (FBOキャプチャ済み) をソースに使う
-        // これにより textWrapper が非表示でも正しく影付きテキストが描画される
         MultiEffect {
             x: textWrapper.x
             y: textWrapper.y

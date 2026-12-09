@@ -132,7 +132,6 @@ auto ComputeEffect::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *) -> 
     if (m_dirty || m_source) {
         node->syncParams(m_params);
 
-        // ソーステクスチャの同期
         if (m_source) {
             QSGTextureProvider *provider = m_source->textureProvider();
             if (!provider) {

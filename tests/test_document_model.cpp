@@ -92,7 +92,7 @@ class TestDocumentModel : public QObject {
         DocumentModel &model = DocumentModel::instance();
         QSignalSpy spy(&model, &DocumentModel::structureChanged);
 
-        model.removeScene(99999); // does not exist
+        model.removeScene(99999);
         QCOMPARE(spy.count(), 0);
         QVERIFY(model.findScene(99999) == nullptr);
     }

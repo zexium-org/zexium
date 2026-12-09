@@ -23,9 +23,7 @@ class IAudioPlugin {
     virtual ~IAudioPlugin() = default;
 
     virtual bool load(const QString &path, int index = 0) = 0;
-    // サンプルレートとブロックサイズを事前通知
     virtual void prepare(double sampleRate, int maxBlockSize) = 0;
-    // インターリーブステレオ (L,R,L,R...) float をインプレース処理
     virtual void process(float *buf, int frameCount) = 0;
     virtual bool active() const { return true; }
     virtual void release() = 0;
@@ -39,7 +37,6 @@ class IAudioPlugin {
     virtual void setParam(int i, float v) = 0;
     virtual ParamInfo getParamInfo(int i) const { return {paramName(i)}; }
 
-    // GUI
     virtual bool hasEditor() const { return false; }
     virtual void openEditor(qintptr parentId) {}
     virtual void closeEditor() {}

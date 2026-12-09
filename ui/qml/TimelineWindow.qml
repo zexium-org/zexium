@@ -2,14 +2,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "common" as Common
-import "timeline" // サブフォルダのモジュールをインポート
+import "timeline"
 
 Common.AviQtlWindow {
-    // これにより、メインウィンドウや設定ダイアログとの競合を避けつつ、確実に動作させます。
-
     id: timelineWindow
 
-    // 定数・設定
     property var settings: SettingsManager.settings
     readonly property int layerCount: settings.timelineMaxLayers || 128
     readonly property int layerHeight: settings.timelineTrackHeight || 30
@@ -24,7 +21,6 @@ Common.AviQtlWindow {
         if (!item)
             return false;
 
-        // フォーカスを持つアイテムがない場合は入力中ではない
         return item.hasOwnProperty("echoMode") || (item.hasOwnProperty("selectionStart") && item.readOnly === false);
     }
 
@@ -126,7 +122,6 @@ Common.AviQtlWindow {
                 TabBar {
                     id: sceneTabBar
 
-                    // ScrollView内で適切に広がるように設定
                     width: Math.max(parent.width, contentWidth)
                     height: sceneTabHeight
                     implicitHeight: sceneTabHeight
@@ -142,7 +137,6 @@ Common.AviQtlWindow {
                             readonly property color _displayBgColor: checked ? palette.highlight : palette.window
                             readonly property color _contrastColor: {
                                 var bg = _displayBgColor;
-                                // 背景の輝度（Luminance）に基づいて文字色を黒か白に切り替える
                                 var luma = (0.299 * bg.r) + (0.587 * bg.g) + (0.114 * bg.b);
                                 return luma > 0.6 ? "#000000" : "#ffffff";
                             }
@@ -314,7 +308,6 @@ Common.AviQtlWindow {
     Connections {
         function onCurrentTimelineChanged() {
             timelineWindow.syncGlobalLayerStates();
-            // 新しいタイムラインがロード/作成された際、ズームを100%に設定
             if (Workspace.currentTimeline)
                 timelineWindow.setTimelineZoomPercent(100, "center");
 

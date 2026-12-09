@@ -10,19 +10,18 @@ Common.BaseObject {
     property real sizeH: evalNumber("rect", "sizeH", 200)
     property int sides: Math.max(3, Math.round(evalNumber("rect", "sides", 4)))
     property real cornerRadius: evalNumber("rect", "cornerRadius", 0)
-    property real innerRadius: evalNumber("rect", "innerRadius", 50) // % (0-100)
-    property real shapeRotDeg: evalNumber("rect", "rotation", 0) // 初期回転(°)
+    property real innerRadius: evalNumber("rect", "innerRadius", 50)
+    property real shapeRotDeg: evalNumber("rect", "rotation", 0)
     property color fillColor: evalColor("rect", "color", "#66aa99")
     property bool useGradient: evalBool("rect", "useGradient", false)
     property color gradientColor2: evalColor("rect", "gradientColor2", "#ffffff")
-    property int gradientType: Math.round(evalNumber("rect", "gradientType", 0)) // 0:Linear, 1:Radial
+    property int gradientType: Math.round(evalNumber("rect", "gradientType", 0))
     property color strokeColor: evalColor("rect", "strokeColor", "#ffffff")
     property real strokeWidth: evalNumber("rect", "strokeWidth", 0)
     property real dashLength: evalNumber("rect", "dashLength", 0)
     property real dashSpace: evalNumber("rect", "dashSpace", 0)
     property real opacity: evalNumber("rect", "opacity", 1)
     property string shapeType: evalString("rect", "shapeType", "polygon")
-    // 縁取りが見切れないようにパディングを確保
     readonly property real padding: strokeWidth / 2 + 2
 
     sourceItem: sourceItem
@@ -34,7 +33,6 @@ Common.BaseObject {
         width: root.sizeW + padding * 2
         height: root.sizeH + padding * 2
 
-        // 描画ホスト
         Item {
             id: shapeHost
 
@@ -45,26 +43,21 @@ Common.BaseObject {
             Canvas {
                 id: shapeCanvas
 
-                // 親のサイズ(sizeW/H)ではなく、padding込みのsourceItemサイズに合わせる
                 width: sourceItem.width
                 height: sourceItem.height
                 anchors.centerIn: parent
                 antialiasing: true
-                // パラメーター変化 → 再描画
                 onPaint: {
                     var ctx = getContext("2d");
                     ctx.clearRect(0, 0, width, height);
                     ctx.save();
-                    // 中心座標 (パディング込みのキャンバス中心)
                     var cx = width / 2;
                     var cy = height / 2;
                     var n = root.sides;
-                    // 回転(ラジアン)
                     var rot = root.shapeRotDeg * Math.PI / 180;
                     var cosR = Math.cos(rot);
                     var sinR = Math.sin(rot);
                     var type = root.shapeType;
-                    // 塗りつぶしスタイルの設定
                     if (root.useGradient) {
                         var grad;
                         if (root.gradientType === 1)
@@ -80,15 +73,12 @@ Common.BaseObject {
                     ctx.strokeStyle = root.strokeColor;
                     ctx.lineWidth = root.strokeWidth;
                     ctx.lineJoin = "round";
-                    // 破線設定
                     if (root.dashLength > 0 || root.dashSpace > 0)
                         ctx.setLineDash([Math.max(1, root.dashLength), Math.max(0, root.dashSpace)]);
                     else
                         ctx.setLineDash([]);
                     if (type === "pie" || type === "arc" || type === "donut") {
-                        // 円・弧・ドーナツ系は sizeW / sizeH をそのまま楕円の半径として扱う
                         var arcDeg = Math.min(360, Math.max(1, n));
-                        // -90度(12時方向)基準で回転させる
                         var startAng = (root.shapeRotDeg - 90) * Math.PI / 180;
                         var rx = root.sizeW / 2;
                         var ry = root.sizeH / 2;
@@ -123,7 +113,6 @@ Common.BaseObject {
                             ctx.restore();
                             return ;
                         } else {
-                            // pie
                             ctx.moveTo(cx, cy);
                             for (var i = 0; i <= steps; i++) {
                                 var a = startAng + (arcDeg * i / steps) * Math.PI / 180;
@@ -149,7 +138,6 @@ Common.BaseObject {
                                 });
                             }
                         } else {
-                            // polygon
                             for (var vi = 0; vi < n; vi++) {
                                 var va = baseRot + vi * 2 * Math.PI / n;
                                 var vx_ = Math.cos(va);
@@ -160,7 +148,6 @@ Common.BaseObject {
                                 });
                             }
                         }
-                        // バウンディングボックスの算出
                         var minX = rawVerts[0].x, maxX = rawVerts[0].x;
                         var minY = rawVerts[0].y, maxY = rawVerts[0].y;
                         for (var k = 1; k < rawVerts.length; k++) {
@@ -173,7 +160,6 @@ Common.BaseObject {
                         var spanY = maxY - minY || 1;
                         var verts = [];
                         for (var k = 0; k < rawVerts.length; k++) {
-                            // -0.5 ~ 0.5 の範囲に正規化し、sizeW / sizeH を掛ける
                             var nx = (rawVerts[k].x - minX) / spanX - 0.5;
                             var ny = (rawVerts[k].y - minY) / spanY - 0.5;
                             verts.push([cx + nx * root.sizeW, cy + ny * root.sizeH]);
@@ -186,7 +172,6 @@ Common.BaseObject {
                             }
                             ctx.closePath();
                         } else {
-                            // 角丸付き多角形
                             var vertsCount = verts.length;
                             for (var ki = 0; ki < vertsCount; ki++) {
                                 var prev = verts[(ki - 1 + vertsCount) % vertsCount];
@@ -196,7 +181,6 @@ Common.BaseObject {
                                 var len1 = Math.sqrt(dx1 * dx1 + dy1 * dy1);
                                 var dx2 = next[0] - curr[0], dy2 = next[1] - curr[1];
                                 var len2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
-                                // 丸め半径が辺の半分を超えないように制限
                                 var r2 = Math.min(cr, len1 / 2, len2 / 2);
                                 var ax = curr[0] - (dx1 / len1) * r2;
                                 var ay = curr[1] - (dy1 / len1) * r2;
@@ -213,7 +197,6 @@ Common.BaseObject {
                     ctx.restore();
                 }
 
-                // 全パラメーター監視して再描画
                 Connections {
                     function onSizeWChanged() {
                         shapeCanvas.requestPaint();

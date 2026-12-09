@@ -7,10 +7,8 @@
 
 namespace AviQtl::Scripting {
 
-// Lua から参照できるグローバルポインタ
 static AviQtl::UI::TimelineController *g_ctrl = nullptr;
 
-// C API Wrappers for HostApiTable
 extern "C" {
 static void api_log(const char *msg) {
     if (g_ctrl != nullptr) {
@@ -107,7 +105,6 @@ static HostApiTable g_hostApi = {.log = api_log,
                                  .command_begin_group = api_command_begin_group,
                                  .command_end_group = api_command_end_group};
 
-// ヘルパー
 static auto _checkCtrl(lua_State *L) -> int {
     if (g_ctrl == nullptr) {
         lua_pushstring(L, "[AviQtlAPI] controller not ready");
@@ -116,7 +113,6 @@ static auto _checkCtrl(lua_State *L) -> int {
     return 0;
 }
 
-// transport
 static auto l_transport_play(lua_State *L) -> int {
     _checkCtrl(L);
     if (!g_ctrl->transport()->isPlaying()) {
@@ -153,10 +149,8 @@ static auto l_transport_is_playing(lua_State *L) -> int {
     return 1;
 }
 
-// clip
 static auto l_clip_create(lua_State *L) -> int {
     _checkCtrl(L);
-    // aviqtl_clip_create(type, startFrame, layer)
     const char *type = luaL_checkstring(L, 1);
     int startFrame = static_cast<int>(luaL_checkinteger(L, 2));
     int layer = static_cast<int>(luaL_checkinteger(L, 3));
@@ -171,7 +165,6 @@ static auto l_clip_delete(lua_State *L) -> int {
 }
 static auto l_clip_update(lua_State *L) -> int {
     _checkCtrl(L);
-    // aviqtl_clip_update(clipId, layer, startFrame, duration)
     int id = static_cast<int>(luaL_checkinteger(L, 1));
     int layer = static_cast<int>(luaL_checkinteger(L, 2));
     int start = static_cast<int>(luaL_checkinteger(L, 3));
@@ -232,7 +225,6 @@ static auto l_clip_list(lua_State *L) -> int {
     return 1;
 }
 
-// effect
 static auto l_effect_add(lua_State *L) -> int {
     _checkCtrl(L);
     g_ctrl->addEffect(static_cast<int>(luaL_checkinteger(L, 1)), QString::fromUtf8(luaL_checkstring(L, 2)));
@@ -245,7 +237,6 @@ static auto l_effect_remove(lua_State *L) -> int {
 }
 static auto l_effect_set_param(lua_State *L) -> int {
     _checkCtrl(L);
-    // aviqtl_effect_set_param(clipId, effectIndex, paramName, value)
     int clipId = static_cast<int>(luaL_checkinteger(L, 1));
     int effectIndex = static_cast<int>(luaL_checkinteger(L, 2));
     const char *key = luaL_checkstring(L, 3);
@@ -261,7 +252,6 @@ static auto l_effect_set_param(lua_State *L) -> int {
     return 0;
 }
 
-// project
 static auto l_project_get_width(lua_State *L) -> int {
     _checkCtrl(L);
     lua_pushinteger(L, g_ctrl->project()->width());
@@ -290,7 +280,6 @@ static auto l_project_load(lua_State *L) -> int {
     return 1;
 }
 
-// undo/redo
 static auto l_undo(lua_State *L) -> int {
     _checkCtrl(L);
     g_ctrl->undo();
@@ -302,7 +291,6 @@ static auto l_redo(lua_State *L) -> int {
     return 0;
 }
 
-// scene
 static auto l_scene_create(lua_State *L) -> int {
     _checkCtrl(L);
     g_ctrl->createScene(QString::fromUtf8(luaL_checkstring(L, 1)));
@@ -319,7 +307,6 @@ static auto l_scene_switch(lua_State *L) -> int {
     return 0;
 }
 
-// command
 static auto l_command_begin_group(lua_State *L) -> int {
     _checkCtrl(L);
     const char *text = luaL_checkstring(L, 1);
@@ -352,9 +339,8 @@ void ModEngine::initialize(void *ecsPtr) {
         return;
     }
     L = luaL_newstate();
-    luaL_openlibs(L); // 全標準ライブラリ（io, os, debug, ffi等）を解放
+    luaL_openlibs(L);
 
-    // 名前を "AVIQTL_CORE_PTR" に統一して登録
     lua_pushlightuserdata(L, ecsPtr);
     lua_setglobal(L, "AVIQTL_CORE_PTR");
     qInfo() << "[ModEngine] LuaJIT initialized. Core pointer registered as AVIQTL_CORE_PTR";
@@ -365,21 +351,18 @@ void ModEngine::registerController(void *controller) {
     if (L != nullptr) {
         _registerAviQtlAPI();
 
-        // Export Host API Table
         lua_pushlightuserdata(L, &g_hostApi);
         lua_setglobal(L, "AVIQTL_HOST_API");
     }
 }
 
 void ModEngine::_registerAviQtlAPI() {
-    // transport
     lua_register(L, "aviqtl_transport_play", l_transport_play);
     lua_register(L, "aviqtl_transport_pause", l_transport_pause);
     lua_register(L, "aviqtl_transport_toggle", l_transport_toggle);
     lua_register(L, "aviqtl_transport_seek", l_transport_seek);
     lua_register(L, "aviqtl_transport_get_frame", l_transport_get_frame);
     lua_register(L, "aviqtl_transport_is_playing", l_transport_is_playing);
-    // clip
     lua_register(L, "aviqtl_clip_create", l_clip_create);
     lua_register(L, "aviqtl_clip_delete", l_clip_delete);
     lua_register(L, "aviqtl_clip_update", l_clip_update);
@@ -389,28 +372,22 @@ void ModEngine::_registerAviQtlAPI() {
     lua_register(L, "aviqtl_clip_cut", l_clip_cut);
     lua_register(L, "aviqtl_clip_paste", l_clip_paste);
     lua_register(L, "aviqtl_clip_list", l_clip_list);
-    // effect
     lua_register(L, "aviqtl_effect_add", l_effect_add);
     lua_register(L, "aviqtl_effect_remove", l_effect_remove);
     lua_register(L, "aviqtl_effect_set_param", l_effect_set_param);
-    // project
     lua_register(L, "aviqtl_project_width", l_project_get_width);
     lua_register(L, "aviqtl_project_height", l_project_get_height);
     lua_register(L, "aviqtl_project_fps", l_project_get_fps);
     lua_register(L, "aviqtl_project_save", l_project_save);
     lua_register(L, "aviqtl_project_load", l_project_load);
-    // undo/redo
     lua_register(L, "aviqtl_undo", l_undo);
     lua_register(L, "aviqtl_redo", l_redo);
-    // scene
     lua_register(L, "aviqtl_scene_create", l_scene_create);
     lua_register(L, "aviqtl_scene_remove", l_scene_remove);
     lua_register(L, "aviqtl_scene_switch", l_scene_switch);
-    // command
     lua_register(L, "aviqtl_command_begin_group", l_command_begin_group);
     lua_register(L, "aviqtl_command_end_group", l_command_end_group);
 
-    // aviqtl.xxx() 形式のテーブルAPIをLua側で構築
     const char *aviqtl_table = R"(
 aviqtl = {
     transport = {
@@ -457,7 +434,6 @@ aviqtl = {
     redo = aviqtl_redo,
 }
 )";
-    // Lua の delete/switch は予約語なので _G 経由でアクセスする場合のみ注意
     luaL_dostring(L, aviqtl_table);
 
     qInfo() << "[ModEngine] AviQtl Lua API registered.";

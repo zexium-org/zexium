@@ -13,34 +13,32 @@ namespace AviQtl::Core {
 struct Keyframe {
     int frame = 0;
     float value = 0.0f;
-    QString interpolation = QStringLiteral("linear"); // "linear", "bezier", "custom"
+    QString interpolation = QStringLiteral("linear");
 
-    // ベジェ補間用パラメータ (x1, y1, x2, y2)
     float bzx1 = 0.33f;
     float bzy1 = 0.0f;
     float bzx2 = 0.66f;
     float bzy2 = 1.0f;
 
-    // カスタム数式 (expression)
     QString expression;
 };
 
 struct Effect {
-    QString id; // プラグインID (例: "border_blur")
+    QString id;
     bool enabled = true;
-    QVariantMap params;                                 // 静的パラメータ
-    std::map<QString, std::vector<Keyframe>> keyframes; // パラメータ名 -> キーフレーム配列
+    QVariantMap params;
+    std::map<QString, std::vector<Keyframe>> keyframes;
 };
 
 struct Clip {
     int id = -1;
     int sceneId = 0;
-    QString type; // "video" | "image" | "text" | "rect" | "audio" | "scene"
+    QString type;
     int layer = 0;
     int startFrame = 0;
     int durationFrames = 0;
 
-    QVariantMap params; // 各クリップ固有の静的パラメータ（ファイルパスなど）
+    QVariantMap params;
     std::vector<Effect> effects;
 };
 
@@ -66,10 +64,9 @@ struct ProjectSettings {
     double defaultFps = 60.0;
     int audioSampleRate = 48000;
     QString colorSpace = QStringLiteral("BT.709");
-    bool highBitDepth = false; // true の場合 16bit float 処理を有効化
+    bool highBitDepth = false;
 };
 
-// プロジェクト全体の全データを木構造で保持する唯一の正本
 class DocumentModel : public QObject {
     Q_OBJECT
   public:
@@ -77,11 +74,9 @@ class DocumentModel : public QObject {
 
     void clear();
 
-    // プロジェクト設定
     const ProjectSettings &projectSettings() const { return m_projectSettings; }
     void setProjectSettings(const ProjectSettings &settings);
 
-    // シーン操作
     const std::vector<SceneSettings> &scenes() const { return m_scenes; }
     const SceneSettings *findScene(int sceneId) const;
     void addScene(const SceneSettings &scene);
@@ -90,16 +85,13 @@ class DocumentModel : public QObject {
     void updateSceneSettings(const SceneSettings &settings);
     void setClips(int sceneId, std::vector<Clip> &&clips);
 
-    // クリップ操作
     const Clip *findClip(int sceneId, int clipId) const;
     void addClip(int sceneId, const Clip &clip);
     void removeClip(int sceneId, int clipId);
 
-    // Undo / Redo スタックの提供
     QUndoStack *undoStack() { return &m_undoStack; }
 
   signals:
-    // 構造変化が発生し、ECSへのBake（焼き付け）が必要になった時に発火する
     void structureChanged();
 
   private:

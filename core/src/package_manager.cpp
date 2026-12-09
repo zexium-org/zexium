@@ -1,6 +1,6 @@
 #include "package_manager.hpp"
 #include "settings_manager.hpp"
-#include "version.hpp" // AviQtl本体のバージョン情報にアクセスするため
+#include "version.hpp"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -40,13 +40,12 @@ int compareVersions(const QString &v1, const QString &v2) {
         int num1 = parts1[i].toInt(&ok1);
         int num2 = parts2[i].toInt(&ok2);
 
-        if (ok1 && ok2) { // 両方とも数値の場合
+        if (ok1 && ok2) {
             if (num1 < num2)
                 return -1;
             if (num1 > num2)
                 return 1;
-        } else { // 少なくとも一方が純粋な数値ではない場合 (例: "84a")
-            // 文字列として比較。プレリリース版タグの場合、辞書順比較が望ましい挙動になることが多い
+        } else {
             if (parts1[i] < parts2[i])
                 return -1;
             if (parts1[i] > parts2[i])
@@ -55,13 +54,12 @@ int compareVersions(const QString &v1, const QString &v2) {
         i++;
     }
 
-    // 片方のバージョンがより多くの部分を持つ場合、通常は新しいと見なす (例: 1.0.0 vs 1.0)
     if (parts1.size() > parts2.size())
         return 1;
     if (parts1.size() < parts2.size())
         return -1;
 
-    return 0; // v1 != v2 の場合はここに到達しないはず
+    return 0;
 }
 
 QVariantMap loadInstalledPackagesFromFile() {
@@ -145,7 +143,6 @@ void PackageManager::loadCachedPackages() {
     m_packageList.clear();
     QVariantMap installed = loadInstalledPackagesFromFile();
 
-    // 保存されているすべてのリポジトリJSONを読み込む
     const QStringList files = dir.entryList({QStringLiteral("*.json")}, QDir::Files);
     for (const QString &fileName : files) {
         if (fileName == QStringLiteral("installed.json"))
@@ -162,7 +159,6 @@ void PackageManager::loadCachedPackages() {
                 QVariantMap p = pVal.toObject().toVariantMap();
                 const QString id = p.value(QStringLiteral("id")).toString();
 
-                // インストール済み情報の付加
                 if (id == QStringLiteral("org.aviqtl.app")) {
                     p[QStringLiteral("installed_version")] = QString::fromUtf8(AviQtl::VERSION_STRING);
                     p[QStringLiteral("latest_version")] = QString::fromUtf8(AviQtl::VERSION_STRING);
@@ -170,8 +166,6 @@ void PackageManager::loadCachedPackages() {
                     p[QStringLiteral("installed_version")] = installed.value(id).toMap().value(QStringLiteral("version"));
                 }
 
-                // 起動直後は最新バージョンは不明（同期ボタンで初めて取得される）
-                // ただし、キャッシュされたフィードがあれば読み込む
                 if (id != QStringLiteral("org.aviqtl.app")) {
                     const QString feedUrl = p.value(QStringLiteral("release_feed")).toString();
                     if (!feedUrl.isEmpty()) {
@@ -190,7 +184,6 @@ void PackageManager::loadCachedPackages() {
     }
     emit packageListChanged();
 
-    // キャッシュ情報に基づいてアップデートの有無を初期評価
     bool anyUpdates = false;
     for (const auto &p : m_packageList) {
         const QVariantMap item = p.toMap();
@@ -254,7 +247,6 @@ void PackageManager::refreshRepositories() {
             if (reply->error() == QNetworkReply::NoError) {
                 const QByteArray data = reply->readAll();
 
-                // JSONをreposディレクトリにキャッシュ保存
                 const QString repoPath = QCoreApplication::applicationDirPath() + QStringLiteral("/repos");
                 QDir().mkpath(repoPath);
 
@@ -272,16 +264,12 @@ void PackageManager::refreshRepositories() {
                         QVariantMap p = pVal.toObject().toVariantMap();
                         const QString id = p.value("id").toString();
 
-                        // ローカルのインストール済み情報をチェック
                         if (id == QStringLiteral("org.aviqtl.app")) {
-                            // AviQtl本体の場合、常に現在の実行バージョンをインストール済みとする
                             p["installed_version"] = QString::fromUtf8(AviQtl::VERSION_STRING);
                         } else if (installed.contains(id)) {
-                            // その他のパッケージの場合
                             p["installed_version"] = installed.value(id).toMap().value("version");
                         }
 
-                        // JSON側のバージョンを初期の最新バージョンとしてセット
                         if (p.contains(QStringLiteral("version"))) {
                             QString jsonVer = p.value(QStringLiteral("version")).toString();
                             if (id == QStringLiteral("org.aviqtl.app") && compareVersions(jsonVer, QString::fromUtf8(AviQtl::VERSION_STRING)) <= 0) {
@@ -291,8 +279,6 @@ void PackageManager::refreshRepositories() {
                             }
                         }
 
-                        // バージョン等の変動情報はクライアント側で解決する
-                        // JSON側の "version" フィールドは無視し、release_feed を優先する
                         const QString feedUrl = p.value("release_feed").toString();
 
                         if (!feedUrl.isEmpty()) {
@@ -304,7 +290,6 @@ void PackageManager::refreshRepositories() {
 
                                 if (rssReply->error() == QNetworkReply::NoError) {
                                     const QByteArray rssData = rssReply->readAll();
-                                    // フィードをキャッシュ保存
                                     const QString repoPath = QCoreApplication::applicationDirPath() + QStringLiteral("/repos");
                                     const QString feedFileName = QStringLiteral("feed_") + QString::fromLatin1(QCryptographicHash::hash(feedUrl.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".xml");
                                     QFile feedFile(repoPath + QStringLiteral("/") + feedFileName);
@@ -320,14 +305,12 @@ void PackageManager::refreshRepositories() {
                                 }
 
                                 if (m_pendingRequests <= 0) {
-                                    // すべてのRSSリクエストが完了したら、最終的な状態を更新
                                     setBusy(false);
                                     setProgress(1.0);
                                     setStatus(tr("同期完了"));
                                     emit repositoryRefreshed();
                                     emit packageListChanged();
 
-                                    // アップデートの有無を再評価
                                     bool anyUpdates = false;
                                     for (const auto &p : m_packageList) {
                                         const QVariantMap item = p.toMap();
@@ -344,7 +327,6 @@ void PackageManager::refreshRepositories() {
                         }
                         m_packageList.append(p);
                     }
-                    // メタデータの解析が終わった時点で一度リストを更新（ユーザーに即座に表示）
                     emit packageListChanged();
                 }
             }
@@ -370,11 +352,9 @@ void PackageManager::updatePackageLatestVersion(const QString &id, const QString
         if (item.value(QStringLiteral("id")).toString() == id) {
             QString latest = version;
 
-            // 先頭の 'v' を取り除く (v0.0.86 -> 0.0.86)
             if (latest.startsWith('v'))
                 latest.remove(0, 1);
 
-            // AviQtl本体の場合、自分自身のバージョン情報と比較して、新しい場合のみ更新する
             if (id == QStringLiteral("org.aviqtl.app") && compareVersions(latest, QString::fromUtf8(AviQtl::VERSION_STRING)) <= 0) {
                 latest = QString::fromUtf8(AviQtl::VERSION_STRING);
             }
@@ -382,7 +362,6 @@ void PackageManager::updatePackageLatestVersion(const QString &id, const QString
             if (item.value(QStringLiteral("latest_version")).toString() != latest || latest.isEmpty()) {
                 item[QStringLiteral("latest_version")] = latest;
                 m_packageList[i] = item;
-                // hasUpdatesAvailable の状態は refreshRepositories の最後でまとめて更新される
                 emit packageListChanged();
             }
             break;
@@ -409,7 +388,6 @@ void PackageManager::fetchAssets(const QString &packageId) {
 
     QString repoUrl = pkg.value(QStringLiteral("repository_url")).toString();
 
-    // フォールバック: release_feed からリポジトリURLを推測 (https://host/owner/repo/...)
     if (repoUrl.isEmpty()) {
         QString feed = pkg.value(QStringLiteral("release_feed")).toString();
         if (!feed.isEmpty()) {
@@ -449,7 +427,6 @@ void PackageManager::fetchAssets(const QString &packageId) {
     if (isGitHub) {
         apiUrl = QStringLiteral("https://api.github.com/repos/%1/%2/releases/latest").arg(owner, repo);
     } else if (isCodeberg) {
-        // Codeberg: リリース一覧の最新1件を取得
         apiUrl = QStringLiteral("https://codeberg.org/api/v1/repos/%1/%2/releases?limit=1").arg(owner, repo);
     } else {
         setBusy(false);
@@ -478,13 +455,12 @@ void PackageManager::fetchAssets(const QString &packageId) {
         }
 
         if (!releaseObj.isEmpty()) {
-            // APIから取得した作者情報と説明文でリストを更新
             const QString body = releaseObj.value(QStringLiteral("body")).toString();
             QString author;
             QJsonObject authorObj = releaseObj.value(QStringLiteral("author")).toObject();
-            author = authorObj.value(QStringLiteral("login")).toString(); // GitHub
+            author = authorObj.value(QStringLiteral("login")).toString();
             if (author.isEmpty())
-                author = authorObj.value(QStringLiteral("username")).toString(); // Codeberg
+                author = authorObj.value(QStringLiteral("username")).toString();
 
             for (int i = 0; i < m_packageList.size(); ++i) {
                 QVariantMap item = m_packageList[i].toMap();
@@ -553,7 +529,6 @@ void PackageManager::installPackage(const QString &packageId, const QString &ass
         setStatus(tr("インストール完了: %1").arg(packageId));
         setBusy(false);
 
-        // インストール済み情報の保存
         QVariantMap installed = loadInstalledPackagesFromFile();
         QVariantMap info;
         info[QStringLiteral("version")] = versionToInstall;
@@ -573,7 +548,6 @@ void PackageManager::installPackage(const QString &packageId, const QString &ass
 
         emit packageInstalled(packageId);
 
-        // リストの状態を更新
         bool anyUpdates = false;
         for (int i = 0; i < m_packageList.size(); ++i) {
             QVariantMap item = m_packageList[i].toMap();
@@ -582,7 +556,6 @@ void PackageManager::installPackage(const QString &packageId, const QString &ass
                 m_packageList[i] = item;
                 emit packageListChanged();
             }
-            // アップデートの有無を再評価
             const QString installedVer = item.value(QStringLiteral("installed_version")).toString();
             const QString latestVer = item.value(QStringLiteral("latest_version")).toString();
             if (!installedVer.isEmpty() && !latestVer.isEmpty() && compareVersions(latestVer, installedVer) > 0) {
@@ -610,7 +583,6 @@ void PackageManager::removePackage(const QString &packageId) {
             }
         }
 
-        // リストの状態を更新
         for (int i = 0; i < m_packageList.size(); ++i) {
             QVariantMap item = m_packageList[i].toMap();
             if (item.value(QStringLiteral("id")).toString() == packageId) {
@@ -683,13 +655,12 @@ void PackageManager::processUpgradeQueue() {
     if (m_upgradeQueue.isEmpty()) {
         setBusy(false);
         setStatus(tr("すべてのアップグレードが完了しました"));
-        setHasUpdatesAvailable(false); // すべてアップグレードされたので、利用可能なアップデートはない
+        setHasUpdatesAvailable(false);
         return;
     }
 
     QString nextPackageId = m_upgradeQueue.dequeue();
     setStatus(tr("パッケージをアップグレード中: %1").arg(nextPackageId));
-    // installPackage が完了すると、その中で processUpgradeQueue() が再度呼ばれる
     installPackage(nextPackageId);
 }
 

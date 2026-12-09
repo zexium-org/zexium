@@ -182,7 +182,6 @@ bool VideoDecoder::getFrameFromGopCache(int frameIndex, QVideoFrame &outFrame) {
     if (hitIndex == -1)
         return false;
 
-    // MLT式ポインタシャッフルによるLRU更新
     GopCacheBlock *alt = (m_currentGopCache == m_gopCacheA) ? m_gopCacheB : m_gopCacheA;
     int j = 0;
     for (int i = 0; i < m_gopCacheCount; ++i) {
@@ -201,7 +200,6 @@ void VideoDecoder::putGopCacheBlock(GopCacheBlock &&block) {
     GopCacheBlock *alt = (m_currentGopCache == m_gopCacheA) ? m_gopCacheB : m_gopCacheA;
     int j = 0;
 
-    // 重複除外
     for (int i = 0; i < m_gopCacheCount; ++i) {
         if (m_currentGopCache[i].keyframeIndex != block.keyframeIndex) {
             alt[j++] = std::move(m_currentGopCache[i]);
@@ -209,7 +207,6 @@ void VideoDecoder::putGopCacheBlock(GopCacheBlock &&block) {
     }
 
     if (j >= MAX_GOP_CACHE_SIZE) {
-        // 最古を破棄
         alt[0].frames.clear();
         for (int i = 1; i < j; ++i) {
             alt[i - 1] = std::move(alt[i]);
@@ -259,7 +256,6 @@ auto VideoDecoder::buildIndex() -> bool {
         return a.dts < b.dts;
     });
 
-    // Build O(1) keyframe lookup table
     m_prevKeyframe.resize(mindex.size());
     int lastKey = 0;
     for (size_t i = 0; i < mindex.size(); ++i) {
@@ -327,7 +323,7 @@ void VideoDecoder::seekToTime(double seconds) {
     seekToFrame(frame, msourceFps);
 }
 
-void VideoDecoder::seekToFrame(int frame, double fps) { // NOLINT(bugprone-easily-swappable-parameters)
+void VideoDecoder::seekToFrame(int frame, double fps) {
     if (!m_isReady) {
         return;
     }
@@ -359,7 +355,7 @@ void VideoDecoder::seekToFrame(int frame, double fps) { // NOLINT(bugprone-easil
     });
 }
 
-void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-easily-swappable-parameters)
+void VideoDecoder::decodeTask(int targetFrame, double fps) {
     QMutexLocker locker(&m_mutex);
     if (mclosing.load(std::memory_order_acquire)) {
         return;
@@ -373,7 +369,6 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
 
     const QString &clipKey = clipIdString();
 
-    // 1. GOPキャッシュのチェック (MLT O(1) パス)
     QVideoFrame cachedFrame;
     if (getFrameFromGopCache(targetFrame, cachedFrame)) {
         mstore->setVideoFrameSafe(clipKey, cachedFrame);
@@ -398,7 +393,7 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
         needSeek = false;
     }
 
-    bool shouldFillGop = needSeek; // 逆再生やジャンプ時はGOPを充填する
+    bool shouldFillGop = needSeek;
 
     if (needSeek) {
         int64_t seekPts = mindex[keyIndex].pts;
@@ -415,7 +410,6 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
     newGopBlock.endFrame = gopEndIndex;
 
     bool targetDispatched = false;
-    // 再使用: デコードループで毎回alloc/unrefする代わりにメンバ変数をunrefして再利用
     av_packet_unref(m_pkt);
     int maxDecodeCount = std::max(500, (gopEndIndex - keyIndex) + 10);
     bool eof = false;
@@ -474,7 +468,6 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
                 }
             }
 
-            // キャッシュにない場合のみデコードと変換を行う
             if (!mframeCache.contains(decodedFrameIndex)) {
                 AVFrame *srcFrame = mframe;
                 AVFrame *swFrame = nullptr;
@@ -491,7 +484,6 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
                 }
 
                 if (srcFrame != nullptr) {
-                    // Qtが直接扱えないフォーマット(10bit等)の場合、YUV420P(8bit)に変換する
                     AVPixelFormat pixFmt = static_cast<AVPixelFormat>(srcFrame->format);
                     if (pixFmt == AV_PIX_FMT_YUVJ420P)
                         pixFmt = AV_PIX_FMT_YUV420P;
@@ -507,7 +499,6 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
                         isSupported |= (pixFmt == AV_PIX_FMT_RGBA64LE || pixFmt == AV_PIX_FMT_P010LE);
 
                     if (!isSupported) {
-                        // プロジェクト設定に応じてターゲットフォーマットを選択
                         AVPixelFormat targetFmt = useHBD ? AV_PIX_FMT_RGBA64LE : AV_PIX_FMT_RGBA;
                         mswsCtx = sws_getCachedContext(mswsCtx, srcFrame->width, srcFrame->height, static_cast<AVPixelFormat>(srcFrame->format), srcFrame->width, srcFrame->height, targetFmt, SWS_BILINEAR, nullptr, nullptr, nullptr);
                         if (mswsCtx != nullptr) {
@@ -540,7 +531,7 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
                         qtFmt = QVideoFrameFormat::Format_P010;
                         break;
                     case AV_PIX_FMT_RGBA64LE:
-                        qtFmt = QVideoFrameFormat::Format_RGBA8888; // メタデータ上は8bitとして扱う
+                        qtFmt = QVideoFrameFormat::Format_RGBA8888;
                         break;
                     default:
                         qtFmt = QVideoFrameFormat::Format_YUV420P;
@@ -567,7 +558,6 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
                     videoFrame.setEndTime(-1);
 
                     if (videoFrame.isValid()) {
-                        // メタデータが8bitでも、実際のメモリ消費(RGBA64)に合わせてコスト計算を行う
                         int bpp = (srcFrame->format == AV_PIX_FMT_RGBA64LE) ? 8 : (qtFmt == QVideoFrameFormat::Format_RGBA8888 ? 4 : 2);
                         int64_t cost = static_cast<int64_t>(videoFrame.width()) * videoFrame.height() * bpp;
                         auto *cachedFrame = new QVideoFrame(videoFrame);
@@ -575,7 +565,6 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
                         mframeCache.insert(decodedFrameIndex, cachedFrame, static_cast<int>(std::clamp<int64_t>(cost, 0, INT_MAX)));
                         newGopBlock.frames.insert(decodedFrameIndex, videoFrame);
 
-                        // 最後に成功したフレームを更新 (Concealment 用)
                         m_lastGoodFrame = videoFrame;
 
                         if (decodedFrameIndex == targetFrame && !targetDispatched) {
@@ -593,13 +582,11 @@ void VideoDecoder::decodeTask(int targetFrame, double fps) { // NOLINT(bugprone-
                 mlastDecodedFrame = decodedFrameIndex;
             }
 
-            // 途中で新しいフレーム要求が来た場合は即座にこのタスクを中断
             if (mlastRequestedFrame.load(std::memory_order_acquire) != targetFrame) {
                 av_packet_unref(m_pkt);
                 return;
             }
 
-            // 順再生時、またはGOP末尾に到達した場合は終了
             if ((!shouldFillGop && mlastDecodedFrame >= targetFrame) || mlastDecodedFrame >= gopEndIndex) {
                 break;
             }
@@ -640,9 +627,6 @@ void VideoDecoder::updateCacheSize() {
     mframeCache.setMaxCost(static_cast<qsizetype>(sizeMB) * 1024 * 1024);
 }
 
-void VideoDecoder::setPlaying(bool playing) {
-    // 再生状態をスレッドセーフに更新
-    misPlaying.store(playing, std::memory_order_release);
-}
+void VideoDecoder::setPlaying(bool playing) { misPlaying.store(playing, std::memory_order_release); }
 
 } // namespace AviQtl::Core

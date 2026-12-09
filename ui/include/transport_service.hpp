@@ -24,7 +24,7 @@ class TransportService : public QObject {
     int totalFrames() const { return m_totalFrames; }
 
     void setCurrentFrame(int f);
-    Q_INVOKABLE void setCurrentFrame_seek(int f); // シーク専用（起点リセット付き）
+    Q_INVOKABLE void setCurrentFrame_seek(int f);
     Q_INVOKABLE void togglePlay();
     Q_INVOKABLE void play() {
         if (!m_isPlaying)
@@ -55,7 +55,7 @@ class TransportService : public QObject {
             play();
         m_wasPlayingBeforeScrub = false;
     }
-    void updateTimerInterval(double fps); // 旧 API 互換
+    void updateTimerInterval(double fps);
 
     void setPlaybackSpeed(double speed) {
         if (std::abs(m_playbackSpeed - speed) < 0.001)
@@ -97,11 +97,10 @@ class TransportService : public QObject {
     double m_fps = 60.0;
     int m_totalFrames = 0;
 
-    // 再生クロック
-    QElapsedTimer m_clock;      // 起動時からの単調増加クロック
-    qint64 m_playStartTime = 0; // 再生開始時の m_clock.nsecsElapsed()
+    QElapsedTimer m_clock;
+    qint64 m_playStartTime = 0;
     int m_playStartFrame = 0;
-    int m_prePlayFrame = 0; // 再生開始時のフレーム番号
+    int m_prePlayFrame = 0;
 
     bool m_wasPlayingBeforeScrub = false;
     int m_lastScrubFrame = -1;

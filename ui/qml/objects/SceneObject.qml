@@ -23,7 +23,6 @@ Common.BaseObject {
         }
         return false;
     }
-    // シーン内時間計算
     property int sceneFrame: {
         var f = Math.floor(relFrame * speed) + offset;
         var dur = (!recursiveReference && typeof Workspace.currentTimeline !== "undefined") ? Workspace.currentTimeline.getSceneDuration(targetSceneId) : 0;
@@ -33,7 +32,6 @@ Common.BaseObject {
         return f;
     }
 
-    // 3Dモデルとして表示
     Model {
         source: "#Rectangle"
         visible: root.outputModelVisible && !root.recursiveReference
@@ -53,14 +51,12 @@ Common.BaseObject {
 
     }
 
-    // 以前のImage/SceneDecoderベースの代わりに、SceneRendererを直接組み込む
-    // GPU空間内でシーングラフとして完結させる
     sourceItem: Ui.SceneRenderer {
         sceneId: root.recursiveReference ? -1 : root.targetSceneId
         currentFrame: root.sceneFrame
         timelineBridge: typeof Workspace.currentTimeline !== "undefined" ? Workspace.currentTimeline : null
         sceneStack: root.recursiveReference ? root.sceneStack : root.sceneStack.concat([root.targetSceneId])
-        visible: false // テクスチャソースとして用いるため可視化しない
+        visible: false
     }
 
 }
