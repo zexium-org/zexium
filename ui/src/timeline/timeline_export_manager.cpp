@@ -54,7 +54,7 @@ void TimelineExportManager::runExport(const AviQtl::Core::VideoEncoder::Config &
     emit exportStarted(totalFrames);
 
     QQuickItem *view = m_controller->compositeView();
-    QQuickItem *targetItem = (view != nullptr) ? ((view->property("view3D").value<QQuickItem *>() != nullptr) ? view->property("view3D").value<QQuickItem *>() : view) : nullptr;
+    QQuickItem *targetItem = (view != nullptr) ? ((view->property("renderItem").value<QQuickItem *>() != nullptr) ? view->property("renderItem").value<QQuickItem *>() : view) : nullptr;
 
     if (view != nullptr) {
         QMetaObject::invokeMethod(view, [view] -> void { view->setProperty("exportMode", true); }, Qt::BlockingQueuedConnection);

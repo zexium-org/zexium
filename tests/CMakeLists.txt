@@ -144,3 +144,9 @@ aviqtl_add_test(
     SOURCES test_clip_by_upper_object.cpp
     LINKS AviQtl_UI
 )
+
+aviqtl_add_test(
+    NAME composite_snapshot
+    SOURCES test_composite_snapshot.cpp
+    LINKS AviQtl_UI
+)

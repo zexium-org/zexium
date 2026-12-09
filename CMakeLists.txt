@@ -160,6 +160,13 @@ file(GLOB_RECURSE UI_HEADERS "ui/include/*.hpp")
 # Core から移設した UI 依存ファイルを統合
 list(APPEND UI_SOURCES ${UI_DEPENDENT_SOURCES})
 list(APPEND UI_HEADERS ${UI_DEPENDENT_HEADERS})
+# QMLモジュール側で処理されるファイルを個別に除外
+set(COMPOSITE_RENDERER_ITEM_FILES
+    "ui/src/composite_renderer_item.cpp"
+    "ui/include/composite_renderer_item.hpp"
+)
+list(REMOVE_ITEM UI_SOURCES "${CMAKE_SOURCE_DIR}/ui/src/composite_renderer_item.cpp")
+list(REMOVE_ITEM UI_HEADERS "${CMAKE_SOURCE_DIR}/ui/include/composite_renderer_item.hpp")
 
 add_library(AviQtl_UI STATIC ${UI_SOURCES} ${UI_HEADERS})
 target_include_directories(AviQtl_UI PUBLIC ui/include)
@@ -184,6 +191,7 @@ qt_add_qml_module(AviQtl_UI
     SOURCES
         "core/src/compute_effect.cpp"
         "core/include/compute_effect.hpp"
+        ${COMPOSITE_RENDERER_ITEM_FILES}
     QML_FILES
         ${QML_FILES}
 )
