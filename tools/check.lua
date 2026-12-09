@@ -12,8 +12,12 @@ local XML_REPORT = "check_result.xml"
 
 local FLAGS = { full = true, fix = true, xml = true }
 local VALUES = {
-    ["jobs"] = true, ["level"] = true, ["suppress"] = true, ["build-dir"] = true,
-    ["clazy-level"] = true, ["import-path"] = true,
+    ["jobs"] = true,
+    ["level"] = true,
+    ["suppress"] = true,
+    ["build-dir"] = true,
+    ["clazy-level"] = true,
+    ["import-path"] = true,
 }
 local ORDER = { "qml", "clazy", "tidy", "cppcheck" }
 
@@ -128,7 +132,7 @@ function CHECKS.cppcheck(options)
     local command = {
         "-j" .. options.jobs, "--std=c++26",
         options.level == "all" and "--enable=all"
-            or "--enable=warning,performance,portability,information,style",
+        or "--enable=warning,performance,portability,information,style",
     }
     local function add(argument) command[#command + 1] = argument end
     for _, dir in ipairs(include_dirs()) do add("-I" .. dir) end

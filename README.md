@@ -1,21 +1,20 @@
 <p align="center">
-  <img src="./assets/splash.svg" width="256">
+  <img src="./assets/splash.svg" width="128">
 </p>
 
-<p align="center"><b>zexium</b></p>
+<p align="center"><b>Zexium</b></p>
 
-## zexiumとは
+## Zexiumとは
 
 <img src="./assets/screenshot.webp">
 
-**AviUtl 1.10** & **ExEdit 0.92**の操作感を踏襲しつつ、**AviUtlを超える性能**を持つ動画編集ソフトを開発するプロジェクトです。
+多機能・軽い・使いやすい ことを目標とした動画編集ソフトです。
 
 ### 主な特徴
 
-- AviUtlに酷似したUI
-- GPUを使った**高速で強力なエフェクト**
-- VST3やLV2等の**音声エフェクト**に対応
-- **Linux**、**Windows**、**macOS**に対応
+- GPU を使った**高速で強力なエフェクト**
+- VST3 や LV2 等の**音声プラグイン**に対応
+- **Linux** 、**Windows** 、**macOS** に対応
 
 ## インストール手順
 
@@ -25,7 +24,7 @@
 3. ファイルを展開し、`zexium` に実行権限を付与して実行します。
 
 > [!NOTE]
-> Linuxユーザーの場合、Arch Linux相当の最新環境を要求します。Ubuntu等の他のディストリビューションをご利用の方は、[Distrobox](https://distrobox.it/)でArch Linuxコンテナを作成し、その中でzexiumを実行することを強く推奨致します。
+> Linuxユーザーの場合、Arch Linux相当の最新環境を要求します。Ubuntu等の他のディストリビューションをご利用の方は、[Distrobox](https://distrobox.it/)でArch Linuxコンテナを作成し、その中でZexiumを実行することを強く推奨致します。
 
 ## ビルド手順
 
@@ -71,6 +70,9 @@ zexiumは、多くの素晴らしいプロジェクトの上に成り立って�
 | プロジェクト | ライセンス | 役割 |
 | :--- | :--- | :--- |
 | AviUtl | 非自由 | リスペクト元 |
+| ゆっくりMovieMaker4 | 非自由 | リスペクト元 |
+| Beutl | GPLv3 | エフェクト実装、ギズモ実装の参考 |
+| NiVE3 | GPLv3 | エフェクト実装の参考 |
 | Carla | GPLv2+ | 音声エフェクト（VST3/LV2等）のホスト |
 | FFmpeg | GPLv2+ | 動画・音声のデコード / エンコード |
 | LuaJIT | MIT | 高速なスクリプトエンジン |
@@ -80,6 +82,6 @@ zexiumは、多くの素晴らしいプロジェクトの上に成り立って�
 
 ## ライセンス
 
-zexiumは[GNU Affero General Public License](https://www.gnu.org/licenses/agpl-3.0.txt)に基づいて公開されています。
+Zexiumは[GNU Affero General Public License](https://www.gnu.org/licenses/agpl-3.0.txt)に基づいて公開されています。
 
-zexium内で使用されている[Remix Icon](https://remixicon.com/)は[Remix Icon License](https://raw.githubusercontent.com/Remix-Design/RemixIcon/refs/heads/master/License)に基づいて提供されています。
+Zexium内で使用されている[Remix Icon](https://remixicon.com/)は[Remix Icon License](https://raw.githubusercontent.com/Remix-Design/RemixIcon/refs/heads/master/License)に基づいて提供されています。

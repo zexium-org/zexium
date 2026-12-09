@@ -2,7 +2,7 @@ local sys = require("tools.sys")
 local sources = require("tools.sources")
 
 local FORMATTERS = {
-    { candidates = { "clang-format" }, extensions = { "cpp", "hpp" } },
+    { candidates = { "clang-format" },                                          extensions = { "cpp", "hpp" } },
     { candidates = { "qmlformat", "qmlformat6", "/usr/lib/qt6/bin/qmlformat" }, extensions = { "qml" } },
 }
 
