@@ -64,7 +64,7 @@ Common.zexiumWindow {
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("zexium は AviUtl ではありません。\n\nこのソフトウェアは GNU Affero General Public License Version 3 に基づいて公開されています。")
+            text: qsTr("Zexium は、GNU Affero General Public License Version 3 or later の下でライセンスされた自由ソフトウェアです。")
             wrapMode: Text.WordWrap
             font.pixelSize: 13
             color: palette.text

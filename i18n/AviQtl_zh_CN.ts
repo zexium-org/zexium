@@ -10,12 +10,8 @@
     </message>
     <message>
         <location filename="../ui/qml/AboutWindow.qml" line="67"/>
-        <source>zexium は AviUtl ではありません。
-
-このソフトウェアは GNU Affero General Public License Version 3 に基づいて公開されています。</source>
-        <translation>zexium 不是 AviUtl。
-
-本软件基于 GNU Affero General Public License Version 3 发布。</translation>
+        <source>Zexium は、GNU Affero General Public License Version 3 or later の下でライセンスされた自由ソフトウェアです。</source>
+        <translation>Zexium 是一款自由软件，采用 GNU Affero 通用公共许可证第 3 版或更高版本进行授权。</translation>
     </message>
 </context>
 <context>
