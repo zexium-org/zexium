@@ -107,7 +107,7 @@ static HostApiTable g_hostApi = {.log = api_log,
 
 static auto _checkCtrl(lua_State *L) -> int {
     if (g_ctrl == nullptr) {
-        lua_pushstring(L, "[zexiumAPI] controller not ready");
+        lua_pushstring(L, "[ZexiumAPI] controller not ready");
         lua_error(L);
     }
     return 0;
@@ -349,14 +349,14 @@ void ModEngine::initialize(void *ecsPtr) {
 void ModEngine::registerController(void *controller) {
     g_ctrl = static_cast<zexium::UI::TimelineController *>(controller);
     if (L != nullptr) {
-        _registerzexiumAPI();
+        _registerZexiumAPI();
 
         lua_pushlightuserdata(L, &g_hostApi);
         lua_setglobal(L, "zexium_HOST_API");
     }
 }
 
-void ModEngine::_registerzexiumAPI() {
+void ModEngine::_registerZexiumAPI() {
     lua_register(L, "zexium_transport_play", l_transport_play);
     lua_register(L, "zexium_transport_pause", l_transport_pause);
     lua_register(L, "zexium_transport_toggle", l_transport_toggle);

@@ -14,6 +14,7 @@ Common.BaseEffect {
         property variant source: root.sourceProxy
         property real radius: root.range
         property real brightness: root.lightPower
+        property real fixedSize: 0
         property real targetWidth: root.width
         property real targetHeight: root.height
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "effect_snapshot.hpp"
 #include "text_style.hpp"
 #include <QList>
 #include <QString>
@@ -41,6 +42,11 @@ struct ClipSnapshot {
     bool clipByUpperObject = false;
     TransformParams transform;
     TextStyle text;
+    /// 有効なフィルターエフェクト（チェーン順）。
+    std::vector<EffectSnapshot> effects;
+    /// エフェクト由来のクリップ内容の平行移動量の総和（テクスチャ px、右・下が正）。
+    float offsetX = 0.0F;
+    float offsetY = 0.0F;
 
     auto operator==(const ClipSnapshot &) const -> bool = default;
 };

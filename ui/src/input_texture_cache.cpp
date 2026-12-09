@@ -141,8 +141,6 @@ auto InputTextureCache::payloadFromFrame(QVideoFrame frame) -> std::optional<Pay
         payload.planeCount = 2;
         break;
     case QVideoFrameFormat::Format_RGBA8888:
-        // デコーダは RGBA64LE も Format_RGBA8888 として包むため、行バイト数で判別する。
-        // RGBA16 は幅 2 倍の RG16 テクスチャとして扱う（テクセル 2x = RG、2x+1 = BA）。
         if (frame.bytesPerLine(0) >= size.width() * kRgba16BytesPerPixel) {
             payload.format = Format::Rgba16;
             payload.planes[0] = plane(0, QSize(size.width() * 2, size.height()), QRhiTexture::RG16);
@@ -252,8 +250,6 @@ void InputTextureCache::upload(Entry &entry, const Payload &payload, QRhiResourc
         batch.uploadTexture(entry.planes[i].get(), QRhiTextureUploadDescription{{0, 0, sub}});
     }
 
-    // 8bit: コード値 = 正規化値 * 255、リミテッドレンジ Y 16..235 / C 16..240。
-    // P010: 上位 10bit 格納のため コード値 = 正規化値 * 65535 / 64、Y 64..940 / C 64..960。
     ConvertParams params{
         .width = payload.size.width(),
         .height = payload.size.height(),

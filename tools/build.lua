@@ -12,11 +12,11 @@ end
 local function configure(cfg)
     local args = {
         "cmake", "--preset", cfg.preset,
-        "-Dzexium_VERSION_MAJOR=" .. cfg.version_major,
-        "-Dzexium_VERSION_MINOR=" .. cfg.version_minor,
-        "-Dzexium_VERSION_PATCH=" .. cfg.version_patch,
-        "-Dzexium_VERSION_STRING=" .. cfg.version,
-        "-Dzexium_VERSION_CODENAME=" .. cfg.codename,
+        "-DZEXIUM_VERSION_MAJOR=" .. cfg.version_major,
+        "-DZEXIUM_VERSION_MINOR=" .. cfg.version_minor,
+        "-DZEXIUM_VERSION_PATCH=" .. cfg.version_patch,
+        "-DZEXIUM_VERSION_STRING=" .. cfg.version,
+        "-DZEXIUM_VERSION_CODENAME=" .. cfg.codename,
     }
     sys.run(sys.join(args))
 end

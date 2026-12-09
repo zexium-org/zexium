@@ -14,7 +14,7 @@ auto clip(int id, int layer, ClipKind kind = ClipKind::Image) -> ClipSnapshot { 
 
 auto snapshotOf(std::vector<ClipSnapshot> clips, std::vector<GroupSnapshot> groups = {}) -> CompositeSnapshot { return {.width = kWidth, .height = kHeight, .clips = std::move(clips), .groups = std::move(groups)}; }
 
-const TextureSizeLookup kSquare = [](int /*clipId*/) -> QSize { return {100, 100}; };
+const TextureSizeLookup kSquare = [](int) -> QSize { return {100, 100}; };
 
 auto mapsTo(const std::optional<QPointF> &point, double u, double v) -> bool { return point && std::abs(point->x() - u) < kTolerance && std::abs(point->y() - v) < kTolerance; }
 
@@ -32,9 +32,7 @@ class TestCompositePlan : public QObject {
 
     void identityKeepsOnePixelPerUnit() {
         const auto items = buildDrawList(snapshotOf({clip(1, 0)}), kSquare);
-        // 画面中心から +50px（クリップ右端）はテクスチャ u=1。
         QVERIFY(mapsTo(mapPoint(items[0].screenToTexture, {0.5 + (50.0 / kWidth), 0.5}), 1.0, 0.5));
-        // 画面中心から -50px（クリップ上端、y は上が正）はテクスチャ v=0。
         QVERIFY(mapsTo(mapPoint(items[0].screenToTexture, {0.5, 0.5 - (50.0 / kHeight)}), 0.5, 0.0));
     }
 
@@ -54,7 +52,7 @@ class TestCompositePlan : public QObject {
     }
 
     void skipsOtherKindAndMissingTexture() {
-        const auto none = [](int /*clipId*/) -> QSize { return {}; };
+        const auto none = [](int) -> QSize { return {}; };
         QVERIFY(buildDrawList(snapshotOf({clip(1, 0)}), none).empty());
         QVERIFY(buildDrawList(snapshotOf({clip(1, 0, ClipKind::Other)}), kSquare).empty());
     }

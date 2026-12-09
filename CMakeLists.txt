@@ -112,28 +112,28 @@ target_link_libraries(zexium_Core PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Co
 
 # Define version macros for zexium_Core
 # These will be used by core/include/version.hpp
-if(NOT DEFINED zexium_VERSION_MAJOR)
-    set(zexium_VERSION_MAJOR 0)
+if(NOT DEFINED ZEXIUM_VERSION_MAJOR)
+    set(ZEXIUM_VERSION_MAJOR 0)
 endif()
-if(NOT DEFINED zexium_VERSION_MINOR)
-    set(zexium_VERSION_MINOR 0)
+if(NOT DEFINED ZEXIUM_VERSION_MINOR)
+    set(ZEXIUM_VERSION_MINOR 0)
 endif()
-if(NOT DEFINED zexium_VERSION_PATCH)
-    set(zexium_VERSION_PATCH 0)
+if(NOT DEFINED ZEXIUM_VERSION_PATCH)
+    set(ZEXIUM_VERSION_PATCH 0)
 endif()
-if(NOT DEFINED zexium_VERSION_STRING)
-    set(zexium_VERSION_STRING "0.0.0")
+if(NOT DEFINED ZEXIUM_VERSION_STRING)
+    set(ZEXIUM_VERSION_STRING "0.0.0")
 endif()
-if(NOT DEFINED zexium_VERSION_CODENAME)
-    set(zexium_VERSION_CODENAME "Unstable")
+if(NOT DEFINED ZEXIUM_VERSION_CODENAME)
+    set(ZEXIUM_VERSION_CODENAME "Unstable")
 endif()
 
 target_compile_definitions(zexium_Core PUBLIC
-    zexium_VERSION_MAJOR=${zexium_VERSION_MAJOR}
-    zexium_VERSION_MINOR=${zexium_VERSION_MINOR}
-    zexium_VERSION_PATCH=${zexium_VERSION_PATCH}
-    zexium_VERSION_STRING="${zexium_VERSION_STRING}"
-    zexium_VERSION_CODENAME="${zexium_VERSION_CODENAME}"
+    ZEXIUM_VERSION_MAJOR=${ZEXIUM_VERSION_MAJOR}
+    ZEXIUM_VERSION_MINOR=${ZEXIUM_VERSION_MINOR}
+    ZEXIUM_VERSION_PATCH=${ZEXIUM_VERSION_PATCH}
+    ZEXIUM_VERSION_STRING="${ZEXIUM_VERSION_STRING}"
+    ZEXIUM_VERSION_CODENAME="${ZEXIUM_VERSION_CODENAME}"
 )
 
 # --- Module: Engine ---

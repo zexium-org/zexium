@@ -4,7 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import "common" as Common
 
-Common.zexiumWindow {
+Common.ZexiumWindow {
     id: root
 
     property string searchQuery: ""
@@ -155,7 +155,7 @@ Common.zexiumWindow {
                                 Layout.fillHeight: true
                                 onClicked: PackageManager.removeRepository(modelData)
 
-                                contentItem: Common.zexiumIcon {
+                                contentItem: Common.ZexiumIcon {
                                     iconName: "delete_bin_line"
                                     size: 14
                                     color: parent.hovered ? "red" : palette.text

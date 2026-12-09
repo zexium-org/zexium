@@ -156,3 +156,9 @@ zexium_add_test(
     SOURCES test_composite_plan.cpp
     LINKS zexium_UI
 )
+
+zexium_add_test(
+    NAME effect_snapshot
+    SOURCES test_effect_snapshot.cpp
+    LINKS zexium_UI
+)

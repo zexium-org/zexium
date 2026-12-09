@@ -2,7 +2,7 @@
   <img src="./assets/splash.svg" width="128">
 </p>
 
-<p align="center"><b>Zexium</b></p>
+<h1 align="center">Zexium</h1>
 
 ## Zexiumとは
 

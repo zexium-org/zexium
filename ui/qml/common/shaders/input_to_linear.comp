@@ -7,9 +7,9 @@ layout(binding = 1) uniform sampler2D plane0;
 layout(binding = 2) uniform sampler2D plane1;
 layout(binding = 3) uniform sampler2D plane2;
 layout(std140, binding = 4) uniform Params {
-    ivec4 info;  // width, height, mode, premultiplied
-    vec4 range;  // codeScale, yMin, yRange, cMid
-    vec4 extra;  // cRange, matrix709, unused, unused
+    ivec4 info;
+    vec4 range;
+    vec4 extra;
 };
 
 const int MODE_RGBA8 = 0;

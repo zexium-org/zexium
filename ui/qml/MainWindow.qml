@@ -783,7 +783,7 @@ ApplicationWindow {
                                             }, index);
                                         }
 
-                                        contentItem: Common.zexiumIcon {
+                                        contentItem: Common.ZexiumIcon {
                                             iconName: "close_line"
                                             size: 14
                                             color: parent.hovered ? parent.palette.highlight : projectTabBtn._contrastColor
@@ -818,7 +818,7 @@ ApplicationWindow {
                     WindowManager.showLauncher();
                 }
 
-                contentItem: Common.zexiumIcon {
+                contentItem: Common.ZexiumIcon {
                     iconName: "add_line"
                     size: 16
                     color: parent.hovered ? parent.palette.highlight : parent.palette.text
@@ -942,7 +942,7 @@ ApplicationWindow {
 
                         }
 
-                        contentItem: Common.zexiumIcon {
+                        contentItem: Common.ZexiumIcon {
                             iconName: "arrow_left_s_line"
                             size: 24
                             color: parent.hovered ? parent.palette.highlight : parent.palette.text
@@ -960,7 +960,7 @@ ApplicationWindow {
 
                         }
 
-                        contentItem: Common.zexiumIcon {
+                        contentItem: Common.ZexiumIcon {
                             iconName: (Workspace.currentTimeline && Workspace.currentTimeline.transport && Workspace.currentTimeline.transport.isPlaying) ? "pause_fill" : "play_fill"
                             size: 24
                             color: parent.hovered ? parent.palette.highlight : parent.palette.text
@@ -978,7 +978,7 @@ ApplicationWindow {
 
                         }
 
-                        contentItem: Common.zexiumIcon {
+                        contentItem: Common.ZexiumIcon {
                             iconName: "arrow_right_s_line"
                             size: 24
                             color: parent.hovered ? parent.palette.highlight : parent.palette.text

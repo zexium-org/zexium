@@ -6,7 +6,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "common" as Common
 
-Common.zexiumWindow {
+Common.ZexiumWindow {
     id: root
 
     property int targetClipId: (Workspace.currentTimeline && Workspace.currentTimeline.selection) ? Workspace.currentTimeline.selection.selectedClipId : -1
@@ -408,7 +408,7 @@ Common.zexiumWindow {
                             anchors.rightMargin: 8
                             spacing: 8
 
-                            Common.zexiumIcon {
+                            Common.ZexiumIcon {
                                 iconName: "drag_move_line"
                                 size: 16
                                 color: palette.text
@@ -608,7 +608,7 @@ Common.zexiumWindow {
                                 height: 24
                                 onClicked: Workspace.currentTimeline.removeEffect(targetClipId, effectRoot.effectIndex)
 
-                                contentItem: Common.zexiumIcon {
+                                contentItem: Common.ZexiumIcon {
                                     iconName: "close_line"
                                     size: 16
                                     color: parent.hovered ? "red" : parent.palette.text
@@ -1223,7 +1223,7 @@ Common.zexiumWindow {
                                     height: 24
                                     onClicked: Workspace.currentTimeline.removeAudioPlugin(targetClipId, audioEffectRoot.effectIndex)
 
-                                    contentItem: Common.zexiumIcon {
+                                    contentItem: Common.ZexiumIcon {
                                         iconName: "close_line"
                                         size: 16
                                         color: parent.hovered ? "red" : parent.palette.text

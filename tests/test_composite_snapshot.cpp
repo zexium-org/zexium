@@ -103,7 +103,8 @@ class TestCompositeSnapshot : public QObject {
         EffectModel transform(QStringLiteral("transform"), QStringLiteral("T"), QStringLiteral("effect"), {}, {{"cx", 3}, {"cy", 4}, {"cz", 5}, {"blendMode", QStringLiteral("スクリーン")}, {"backfaceVisible", false}});
         const QVariantList clips{makeClip(1, 0, 0, 10, 0, {&transform}, QStringLiteral("image"))};
 
-        const ClipSnapshot &snapshot = buildCompositeSnapshot(makeSource(clips, {}, 0, 0)).clips.front();
+        const CompositeSnapshot composite = buildCompositeSnapshot(makeSource(clips, {}, 0, 0));
+        const ClipSnapshot &snapshot = composite.clips.front();
         QCOMPARE(snapshot.kind, ClipKind::Image);
         QCOMPARE(snapshot.transform.cx, 3.0F);
         QCOMPARE(snapshot.transform.cz, 5.0F);
@@ -112,7 +113,8 @@ class TestCompositeSnapshot : public QObject {
     }
 
     void readsTextStyleOnlyForTextClips() {
-        EffectModel text(QStringLiteral("text"), QStringLiteral("T"), QStringLiteral("object"), {}, {{"text", QStringLiteral("abc")}, {"fontSize", 32}, {"fontBold", true}, {"outlineEnabled", true}, {"color", QStringLiteral("#ff0000")}, {"bgEnabled", true}});
+        EffectModel text(QStringLiteral("text"), QStringLiteral("T"), QStringLiteral("object"), {},
+                         {{"text", QStringLiteral("abc")}, {"fontSize", 32}, {"fontBold", true}, {"outlineEnabled", true}, {"color", QStringLiteral("#ff0000")}, {"bgEnabled", true}});
         const QVariantList textClips{makeClip(1, 0, 0, 10, 0, {&text}, QStringLiteral("text"))};
         const TextStyle &style = buildCompositeSnapshot(makeSource(textClips, {}, 0, 0)).clips.front().text;
         QCOMPARE(style.text, QStringLiteral("abc"));

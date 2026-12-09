@@ -1,5 +1,5 @@
-import zexium
 import QtQuick
+import zexium
 
 Item {
     id: root
@@ -12,7 +12,6 @@ Item {
     property int currentFrame: (Workspace.currentTimeline && Workspace.currentTimeline.transport) ? Workspace.currentTimeline.transport.currentFrame : 0
     property int sceneId: -1
     property var sceneStack: sceneId >= 0 ? [sceneId] : []
-    property bool exportMode: false
     property alias renderItem: renderer
 
     CompositeRendererItem {
@@ -21,8 +20,8 @@ Item {
         readonly property double aspect: root.projectWidth / root.projectHeight
 
         anchors.centerIn: parent
-        width: root.exportMode ? root.projectWidth : Math.min(parent.width, parent.height * aspect)
-        height: root.exportMode ? root.projectHeight : Math.min(parent.height, parent.width / aspect)
+        width: Math.min(parent.width, parent.height * aspect)
+        height: Math.min(parent.height, parent.width / aspect)
         focus: true
         clipModel: root.clipModel
         layerStates: root.layerStates ?? ({

@@ -8,6 +8,7 @@ layout(std140, binding=0) uniform buf {
     float strength;
     float centerX;
     float centerY;
+    float fixedSize;
     float targetWidth;
     float targetHeight;
 };
@@ -24,5 +25,9 @@ void main() {
         vec2  uv  = qt_TexCoord0 - dir * t * step * float(n);
         sum += texture(source, clamp(uv, vec2(0.0), vec2(1.0)));
     }
-    fragColor = (sum / float(n)) * qt_Opacity;
+    vec4 blurred = sum / float(n);
+    if (fixedSize > 0.5) {
+        blurred = vec4(blurred.rgb, blurred.a * texture(source, qt_TexCoord0).a);
+    }
+    fragColor = blurred * qt_Opacity;
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "composite_plan.hpp"
+#include "render_effect.hpp"
 #include <QColor>
 #include <array>
 #include <map>
@@ -13,6 +14,7 @@ class InputTextureCache;
 
 /// レンダースレッド専用。リニア RGBA16F のピンポン 2 枚 + クリッピング用マスク 1 枚で DrawItem 列を単一パイプラインで合成する。
 /// 各レイヤーは全画面三角形 1 枚で描画し、フラグメントシェーダが逆ホモグラフィで入力テクスチャを引く（3D 変換・ブレンド・マスクを 1 パスで処理）。
+/// レイヤーごとの入力は、描画前に EffectChain のフィルターパス列を通す。
 class CompositePipeline {
   public:
     explicit CompositePipeline(QRhi *rhi);
@@ -38,7 +40,7 @@ class CompositePipeline {
     using BindingsKey = std::array<const QRhiTexture *, 3>;
 
     [[nodiscard]] auto ensureTargets(QSize size) -> bool;
-    [[nodiscard]] auto ensureLayerSlots(int slots) -> bool;
+    [[nodiscard]] auto ensureLayerSlots(int slotCount) -> bool;
     [[nodiscard]] auto ensureLayerPipeline() -> bool;
     [[nodiscard]] auto ensureOutputPipeline(QRhiRenderTarget *target) -> bool;
     [[nodiscard]] auto layerBindings(QRhiTexture *background, QRhiTexture *layer, QRhiTexture *mask) -> QRhiShaderResourceBindings *;
@@ -56,12 +58,13 @@ class CompositePipeline {
     std::unique_ptr<QRhiBuffer> m_vertices;
     std::unique_ptr<QRhiBuffer> m_layerParams;
     std::unique_ptr<QRhiBuffer> m_outputParams;
+    std::unique_ptr<EffectChain> m_effects;
     int m_layerSlots = 0;
     int m_slotStride = 0;
     bool m_verticesUploaded = false;
 
     QSize m_size;
-    std::array<std::unique_ptr<QRhiTexture>, 3> m_textures; // [0],[1]: ping-pong / [2]: mask
+    std::array<std::unique_ptr<QRhiTexture>, 3> m_textures;
     std::array<std::unique_ptr<QRhiTextureRenderTarget>, 3> m_targets;
     std::unique_ptr<QRhiRenderPassDescriptor> m_targetPass;
     std::unique_ptr<QRhiGraphicsPipeline> m_layerPipeline;

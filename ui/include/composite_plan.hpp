@@ -5,6 +5,7 @@
 #include <array>
 #include <functional>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace zexium::UI {
@@ -20,6 +21,8 @@ struct DrawItem {
     int blendMode = 0;
     /// クリッピング元の DrawItem インデックス。-1 はマスクなし。
     int maskIndex = -1;
+    /// 入力テクスチャへ適用するフィルターチェーン。参照先は buildDrawList へ渡した CompositeSnapshot が所有する（描画完了まで生存させる）。
+    std::span<const EffectSnapshot> effects;
 };
 
 /// clipId のテクスチャサイズ。未準備は空サイズ。

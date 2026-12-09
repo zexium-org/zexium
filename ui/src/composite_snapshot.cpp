@@ -1,5 +1,6 @@
 #include "composite_snapshot.hpp"
 #include "effect_model.hpp"
+#include "param_reader.hpp"
 #include <QSequentialIterable>
 #include <algorithm>
 #include <array>
@@ -15,47 +16,15 @@ constexpr QLatin1StringView kTransformEffectId{"transform"};
 constexpr QLatin1StringView kGroupEffectId{"GroupControl"};
 constexpr QLatin1StringView kTextEffectId{"text"};
 
-constexpr std::array<QStringView, 16> kBlendModeNames{u"通常",     u"スクリーン", u"乗算",         u"オーバーレイ", u"加算", u"減算",   u"比較（明）", u"比較（暗）",
-                                                      u"色反転",   u"ソフトライト", u"ハードライト", u"差の絶対値",   u"色相", u"彩度", u"カラー",     u"輝度"};
+constexpr std::array<QStringView, 16> kBlendModeNames{u"通常", u"スクリーン", u"乗算", u"オーバーレイ", u"加算", u"減算", u"比較（明）", u"比較（暗）", u"色反転", u"ソフトライト", u"ハードライト", u"差の絶対値", u"色相", u"彩度", u"カラー", u"輝度"};
 
 auto findEffect(const QList<EffectModel *> &models, QLatin1StringView id) -> const EffectModel * {
     const auto it = std::ranges::find_if(models, [id](const EffectModel *model) -> bool { return model != nullptr && model->id() == id; });
     return it != models.cend() ? *it : nullptr;
 }
 
-auto evaluate(const EffectModel &model, QLatin1StringView key, int relFrame, double fps) -> QVariant {
-    const QString name{key};
-    QVariant value = model.evaluatedParam(name, relFrame, fps);
-    if (!value.isValid() || value.isNull()) {
-        value = model.params().value(name);
-    }
-    return value;
-}
-
-auto readParam(const EffectModel &model, QLatin1StringView key, int relFrame, double fps, float fallback) -> float {
-    bool ok = false;
-    const double number = evaluate(model, key, relFrame, fps).toDouble(&ok);
-    return ok ? static_cast<float>(number) : fallback;
-}
-
-auto readFlag(const EffectModel &model, QLatin1StringView key, int relFrame, double fps, bool fallback) -> bool {
-    const QVariant value = evaluate(model, key, relFrame, fps);
-    return value.isValid() ? value.toBool() : fallback;
-}
-
-auto readString(const EffectModel &model, QLatin1StringView key, int relFrame, double fps, const QString &fallback) -> QString {
-    const QVariant value = evaluate(model, key, relFrame, fps);
-    return value.isValid() ? value.toString() : fallback;
-}
-
-auto readColor(const EffectModel &model, QLatin1StringView key, int relFrame, double fps, const QColor &fallback) -> QColor {
-    const QVariant value = evaluate(model, key, relFrame, fps);
-    const QColor parsed = value.metaType() == QMetaType::fromType<QColor>() ? value.value<QColor>() : QColor::fromString(value.toString());
-    return parsed.isValid() ? parsed : fallback;
-}
-
-auto readTransform(const EffectModel &model, int relFrame, double fps) -> TransformParams {
-    const auto read = [&](QLatin1StringView key, float fallback) -> float { return readParam(model, key, relFrame, fps, fallback); };
+auto readTransform(const ParamReader &reader) -> TransformParams {
+    const auto read = [&reader](QLatin1StringView key, float fallback) -> float { return reader.number(key, fallback); };
     return {
         .x = read("x"_L1, 0.0F),
         .y = read("y"_L1, 0.0F),
@@ -69,19 +38,19 @@ auto readTransform(const EffectModel &model, int relFrame, double fps) -> Transf
         .cx = read("cx"_L1, 0.0F),
         .cy = read("cy"_L1, 0.0F),
         .cz = read("cz"_L1, 0.0F),
-        .blendMode = blendModeIndex(readString(model, "blendMode"_L1, relFrame, fps, QString())),
-        .backfaceVisible = readFlag(model, "backfaceVisible"_L1, relFrame, fps, true),
+        .blendMode = blendModeIndex(reader.string("blendMode"_L1, QString())),
+        .backfaceVisible = reader.flag("backfaceVisible"_L1, true),
     };
 }
 
-auto readTextStyle(const EffectModel &model, int relFrame, double fps) -> TextStyle {
+auto readTextStyle(const ParamReader &reader) -> TextStyle {
     const TextStyle d;
-    const auto number = [&](QLatin1StringView key, float fallback) -> float { return readParam(model, key, relFrame, fps, fallback); };
-    const auto flag = [&](QLatin1StringView key, bool fallback) -> bool { return readFlag(model, key, relFrame, fps, fallback); };
-    const auto color = [&](QLatin1StringView key, const QColor &fallback) -> QColor { return readColor(model, key, relFrame, fps, fallback); };
+    const auto number = [&reader](QLatin1StringView key, float fallback) -> float { return reader.number(key, fallback); };
+    const auto flag = [&reader](QLatin1StringView key, bool fallback) -> bool { return reader.flag(key, fallback); };
+    const auto color = [&reader](QLatin1StringView key, const QColor &fallback) -> QColor { return reader.color(key, fallback); };
     return {
-        .text = readString(model, "text"_L1, relFrame, fps, d.text),
-        .fontFamily = readString(model, "fontFamily"_L1, relFrame, fps, d.fontFamily),
+        .text = reader.string("text"_L1, d.text),
+        .fontFamily = reader.string("fontFamily"_L1, d.fontFamily),
         .fontSize = number("fontSize"_L1, d.fontSize),
         .bold = flag("fontBold"_L1, d.bold),
         .italic = flag("fontItalic"_L1, d.italic),
@@ -104,6 +73,22 @@ auto readTextStyle(const EffectModel &model, int relFrame, double fps) -> TextSt
     };
 }
 
+/// 有効なフィルターエフェクトをチェーン順に解決して clip へ追加し、平行移動量を合算する。
+void appendEffects(ClipSnapshot &clip, const QList<EffectModel *> &models, int relFrame, double fps) {
+    for (const EffectModel *model : models) {
+        if (model == nullptr || !model->isEnabled()) {
+            continue;
+        }
+        std::optional<EffectSnapshot> effect = resolveEffect(*model, relFrame, fps);
+        if (!effect) {
+            continue;
+        }
+        clip.offsetX += effect->offsetX;
+        clip.offsetY += effect->offsetY;
+        clip.effects.push_back(std::move(*effect));
+    }
+}
+
 auto isLayerVisible(const QVariantMap &layerStates, int layer) -> bool {
     const QVariant state = layerStates.value(QString::number(layer));
     return !state.isValid() || state.toMap().value(QStringLiteral("visible"), true).toBool();
@@ -124,10 +109,10 @@ auto isClipVisible(const SnapshotSource &source, const QVariantMap &clip) -> boo
 auto effectModelsOf(const QVariantMap &clip) -> QList<EffectModel *> {
     QList<EffectModel *> models;
     const QVariant raw = clip.value(QStringLiteral("effectModels"));
-    if (!raw.canConvert<QSequentialIterable>()) {
+    if (!raw.canConvert<QVariantList>()) {
         return models;
     }
-    for (const QVariant &entry : raw.value<QSequentialIterable>()) {
+    for (const QVariant &entry : raw.toList()) {
         if (auto *model = qobject_cast<EffectModel *>(entry.value<QObject *>())) {
             models.append(model);
         }
@@ -163,8 +148,8 @@ auto buildCompositeSnapshot(const SnapshotSource &source) -> CompositeSnapshot {
         const int relFrame = source.frame - clip.value(QStringLiteral("startFrame")).toInt();
 
         if (const EffectModel *group = findEffect(models, kGroupEffectId)) {
-            const int layerCount = std::max(1, static_cast<int>(readParam(*group, "layerCount"_L1, relFrame, source.fps, 1.0F)));
-            snapshot.groups.push_back({.layer = layer, .layerCount = layerCount, .transform = readTransform(*group, relFrame, source.fps)});
+            const int layerCount = std::max(1, static_cast<int>(ParamReader(*group, relFrame, source.fps).number("layerCount"_L1, 1.0F)));
+            snapshot.groups.push_back({.layer = layer, .layerCount = layerCount, .transform = readTransform(ParamReader(*group, relFrame, source.fps))});
             continue;
         }
         if (!isClipVisible(source, clip)) {
@@ -174,7 +159,7 @@ auto buildCompositeSnapshot(const SnapshotSource &source) -> CompositeSnapshot {
         const QString type = clip.value(QStringLiteral("type")).toString();
         const ClipKind kind = clipKindOf(type);
         const EffectModel *text = kind == ClipKind::Text ? findEffect(models, kTextEffectId) : nullptr;
-        snapshot.clips.push_back({
+        ClipSnapshot entryClip{
             .id = clip.value(QStringLiteral("id")).toInt(),
             .layer = layer,
             .startFrame = clip.value(QStringLiteral("startFrame")).toInt(),
@@ -182,9 +167,11 @@ auto buildCompositeSnapshot(const SnapshotSource &source) -> CompositeSnapshot {
             .type = type,
             .kind = kind,
             .clipByUpperObject = clip.value(QStringLiteral("clipByUpperObject")).toBool(),
-            .transform = transform != nullptr ? readTransform(*transform, relFrame, source.fps) : TransformParams{},
-            .text = text != nullptr ? readTextStyle(*text, relFrame, source.fps) : TextStyle{},
-        });
+            .transform = transform != nullptr ? readTransform(ParamReader(*transform, relFrame, source.fps)) : TransformParams{},
+            .text = text != nullptr ? readTextStyle(ParamReader(*text, relFrame, source.fps)) : TextStyle{},
+        };
+        appendEffects(entryClip, models, relFrame, source.fps);
+        snapshot.clips.push_back(std::move(entryClip));
     }
 
     std::ranges::sort(snapshot.groups, {}, &GroupSnapshot::layer);

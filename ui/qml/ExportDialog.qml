@@ -1,11 +1,11 @@
-import zexium.Core 1.0
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs as Dialogs
 import QtQuick.Layouts
 import "common" as Common
+import zexium.Core 1.0
 
-Common.zexiumWindow {
+Common.ZexiumWindow {
     id: root
 
     property var project: Workspace.currentTimeline ? Workspace.currentTimeline.project : null

@@ -6,6 +6,7 @@ layout(std140, binding=0) uniform buf {
     float qt_Opacity;
     float radius;
     float brightness;
+    float fixedSize;
     float targetWidth;
     float targetHeight;
 };
@@ -29,5 +30,9 @@ void main() {
         float boost = 1.0 + brightness * luma * 0.05;
         sum += s * boost;
     }
-    fragColor = (sum / float(n)) * qt_Opacity;
+    vec4 blurred = sum / float(n);
+    if (fixedSize > 0.5) {
+        blurred = vec4(blurred.rgb, blurred.a * texture(source, qt_TexCoord0).a);
+    }
+    fragColor = blurred * qt_Opacity;
 }

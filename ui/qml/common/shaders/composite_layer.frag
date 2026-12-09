@@ -3,17 +3,16 @@ layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 fragColor;
 
 layout(std140, binding = 0) uniform Params {
-    vec4 row0;  // 画面 UV(左上原点) -> 入力テクスチャ UV の 3x3 同次行列（行ベクトル、w 未使用）
+    vec4 row0;
     vec4 row1;
     vec4 row2;
-    vec4 misc;  // x: opacity
-    ivec4 flags; // x: blendMode(0..15), y: useMask, z: ignoreBackground
+    vec4 misc;
+    ivec4 flags;
 };
 layout(binding = 1) uniform sampler2D background;
 layout(binding = 2) uniform sampler2D layerTex;
 layout(binding = 3) uniform sampler2D maskTex;
 
-// 以降のブレンド関数は effects/blend_layer.frag と同一。
 vec3 blendMultiply(vec3 base, vec3 blend) {
     return base * blend;
 }
@@ -146,7 +145,6 @@ void main() {
     vec2 uv = p.xy / (p.z > 0.0 ? p.z : 1.0);
     bool inside = p.z > 0.0 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0;
 
-    // 入力は リニア・乗算済みアルファ。
     vec4 fg = texture(layerTex, clamp(uv, 0.0, 1.0)) * (inside ? 1.0 : 0.0);
     if (flags.y != 0) {
         fg *= texture(maskTex, vUv).a;
@@ -191,7 +189,6 @@ void main() {
         blended = blendLuminosity(b, s);
     }
 
-    // W3C Compositing: Cr = (1 - as) * Cb' + as * ((1 - ab) * Cs + ab * B(Cb, Cs))（Cb' は乗算済み）
     vec3 mixed = (1.0 - bg.a) * s + bg.a * blended;
     fragColor = vec4((1.0 - a) * bg.rgb + a * mixed, a + bg.a * (1.0 - a));
 }

@@ -38,9 +38,8 @@ auto determinant(const Mat3 &m) -> double { return (m[0] * ((m[4] * m[8]) - (m[5
 auto inverse(const Mat3 &m, double det) -> Mat3 {
     const double inv = 1.0 / det;
     return {
-        ((m[4] * m[8]) - (m[5] * m[7])) * inv, ((m[2] * m[7]) - (m[1] * m[8])) * inv, ((m[1] * m[5]) - (m[2] * m[4])) * inv,
-        ((m[5] * m[6]) - (m[3] * m[8])) * inv, ((m[0] * m[8]) - (m[2] * m[6])) * inv, ((m[2] * m[3]) - (m[0] * m[5])) * inv,
-        ((m[3] * m[7]) - (m[4] * m[6])) * inv, ((m[1] * m[6]) - (m[0] * m[7])) * inv, ((m[0] * m[4]) - (m[1] * m[3])) * inv,
+        ((m[4] * m[8]) - (m[5] * m[7])) * inv, ((m[2] * m[7]) - (m[1] * m[8])) * inv, ((m[1] * m[5]) - (m[2] * m[4])) * inv, ((m[5] * m[6]) - (m[3] * m[8])) * inv, ((m[0] * m[8]) - (m[2] * m[6])) * inv,
+        ((m[2] * m[3]) - (m[0] * m[5])) * inv, ((m[3] * m[7]) - (m[4] * m[6])) * inv, ((m[1] * m[6]) - (m[0] * m[7])) * inv, ((m[0] * m[4]) - (m[1] * m[3])) * inv,
     };
 }
 
@@ -88,7 +87,9 @@ auto groupPlacement(const CompositeSnapshot &snapshot, int layer) -> Placement {
 }
 
 auto placeClip(const ClipSnapshot &clip, QSize texture, const QMatrix4x4 &viewProjection, const Placement &group) -> std::optional<DrawItem> {
-    const QMatrix4x4 mvp = viewProjection * group.matrix * modelMatrix(clip.transform);
+    QMatrix4x4 contentShift;
+    contentShift.translate(clip.offsetX, -clip.offsetY, 0.0F);
+    const QMatrix4x4 mvp = viewProjection * group.matrix * modelMatrix(clip.transform) * contentShift;
     const auto halfWidth = static_cast<float>(texture.width()) / 2.0F;
     const auto halfHeight = static_cast<float>(texture.height()) / 2.0F;
     const std::array corners{QVector4D(-halfWidth, -halfHeight, 0.0F, 1.0F), QVector4D(halfWidth, -halfHeight, 0.0F, 1.0F), QVector4D(halfWidth, halfHeight, 0.0F, 1.0F), QVector4D(-halfWidth, halfHeight, 0.0F, 1.0F)};
@@ -96,10 +97,8 @@ auto placeClip(const ClipSnapshot &clip, QSize texture, const QMatrix4x4 &viewPr
         return std::nullopt;
     }
 
-    // z=0 の平面は (lx, ly, 1) → (clipX, clipY, clipW) の 3x3 同次写像になる。
     const Mat3 clipFromLocal{mvp(0, 0), mvp(0, 1), mvp(0, 3), mvp(1, 0), mvp(1, 1), mvp(1, 3), mvp(3, 0), mvp(3, 1), mvp(3, 3)};
     const double det = determinant(clipFromLocal);
-    // det > 0: 表面（ローカル反時計回りが NDC でも反時計回り）。det < 0: 裏面。
     if (std::abs(det) < kMinDeterminant || (!clip.transform.backfaceVisible && det < 0.0)) {
         return std::nullopt;
     }
@@ -111,6 +110,7 @@ auto placeClip(const ClipSnapshot &clip, QSize texture, const QMatrix4x4 &viewPr
         .layer = clip.layer,
         .opacity = std::clamp(clip.transform.opacity * group.opacity, 0.0F, 1.0F),
         .blendMode = clip.transform.blendMode,
+        .effects = clip.effects,
     };
     std::ranges::transform(total, item.screenToTexture.begin(), [](double v) -> float { return static_cast<float>(v); });
     return item;

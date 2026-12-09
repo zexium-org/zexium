@@ -1,15 +1,49 @@
 #include "timeline_export_manager.hpp"
+#include "composite_renderer_item.hpp"
 #include "engine/audio_mixer.hpp"
+#include "offscreen_compositor.hpp"
 #include "settings_manager.hpp"
 #include "timeline_controller.hpp"
 #include "video_encoder.hpp"
-#include <QCoreApplication>
-#include <QEventLoop>
 #include <QQuickItem>
-#include <QQuickItemGrabResult>
-#include <QTimer>
+#include <QThread>
+#include <memory>
+#include <optional>
 
 namespace zexium::UI {
+
+namespace {
+
+/// 1 フレーム分の描画入力。GUI スレッドで構築し、書き出しスレッドで消費する。
+struct FrameInput {
+    CompositeSnapshot snapshot;
+    const Core::VideoFrameStore *store = nullptr;
+};
+
+/// GUI スレッドで transport を frame へ進める。
+void advanceTo(TimelineController &controller, int frame) {
+    QMetaObject::invokeMethod(&controller, [&controller, frame]() -> void { controller.transport()->setCurrentFrame(frame); }, Qt::BlockingQueuedConnection);
+}
+
+/// GUI スレッドで現在フレームの合成スナップショットを取得する。
+auto captureFrame(TimelineController &controller, CompositeRendererItem &item) -> FrameInput {
+    FrameInput input;
+    QMetaObject::invokeMethod(
+        &controller,
+        [&item, &input]() -> void {
+            input.snapshot = item.snapshot();
+            input.store = item.frameStore();
+        },
+        Qt::BlockingQueuedConnection);
+    return input;
+}
+
+auto renderItemOf(const TimelineController &controller) -> CompositeRendererItem * {
+    const QQuickItem *view = controller.compositeView();
+    return view != nullptr ? qobject_cast<CompositeRendererItem *>(view->property("renderItem").value<QObject *>()) : nullptr;
+}
+
+} // namespace
 
 TimelineExportManager::TimelineExportManager(TimelineController *controller, QObject *parent) : QObject(parent), m_controller(controller) {}
 
@@ -53,39 +87,39 @@ void TimelineExportManager::runExport(const zexium::Core::VideoEncoder::Config &
 
     emit exportStarted(totalFrames);
 
-    QQuickItem *view = m_controller->compositeView();
-    QQuickItem *targetItem = (view != nullptr) ? ((view->property("renderItem").value<QQuickItem *>() != nullptr) ? view->property("renderItem").value<QQuickItem *>() : view) : nullptr;
-
-    if (view != nullptr) {
-        QMetaObject::invokeMethod(view, [view] -> void { view->setProperty("exportMode", true); }, Qt::BlockingQueuedConnection);
+    CompositeRendererItem *renderItem = renderItemOf(*m_controller);
+    const std::unique_ptr<OffscreenCompositor> compositor = renderItem != nullptr ? OffscreenCompositor::create() : nullptr;
+    if (!compositor) {
+        encoder.close();
+        emit exportFinished(false, tr("レンダリングエンジンの初期化に失敗しました"));
+        m_exporting = false;
+        return;
     }
 
     auto &exportSettings = zexium::Core::SettingsManager::instance();
-    const int grabTimeout = exportSettings.value(QStringLiteral("exportFrameGrabTimeoutMs"), 2000).toInt();
+    const auto settleMs = static_cast<unsigned long>(exportSettings.value(QStringLiteral("exportFrameSettleMs"), 33).toInt());
     const int progInterval = exportSettings.value(QStringLiteral("exportProgressInterval"), 5).toInt();
 
     for (int frame = startFrame; frame < endFrame; ++frame) {
         if (m_cancelRequested.load()) {
+            encoder.close();
             emit exportFinished(false, tr("キャンセルされました"));
-            goto cleanup;
+            m_exporting = false;
+            return;
         }
 
-        QMetaObject::invokeMethod(m_controller->transport(), [this, frame] -> void { m_controller->transport()->setCurrentFrame(frame); }, Qt::BlockingQueuedConnection);
+        advanceTo(*m_controller, frame);
+        QThread::msleep(settleMs);
+        const FrameInput input = captureFrame(*m_controller, *renderItem);
 
-        QImage img;
-        if (targetItem != nullptr) {
-            QSharedPointer<QQuickItemGrabResult> grab;
-            QMetaObject::invokeMethod(targetItem, [&] -> void { grab = targetItem->grabToImage(QSize(config.width, config.height)); }, Qt::BlockingQueuedConnection);
-            if (grab) {
-                QEventLoop loop;
-                connect(grab.get(), &QQuickItemGrabResult::ready, &loop, &QEventLoop::quit);
-                QTimer::singleShot(grabTimeout, &loop, &QEventLoop::quit);
-                loop.exec();
-                img = grab->image();
-            }
+        const std::optional<QImage> img = compositor->render(input.snapshot, input.store, QSize(config.width, config.height));
+        if (!img) {
+            encoder.close();
+            emit exportFinished(false, tr("フレームの描画に失敗しました"));
+            m_exporting = false;
+            return;
         }
-
-        encoder.pushFrame(img, frame - startFrame);
+        encoder.pushFrame(*img, frame - startFrame);
 
         const int samplesNeeded = static_cast<int>(48000 / fps);
         auto audio = m_controller->mediaManager()->audioMixer()->mix(frame, fps, samplesNeeded);
@@ -99,11 +133,6 @@ void TimelineExportManager::runExport(const zexium::Core::VideoEncoder::Config &
 
     encoder.close();
     emit exportFinished(true, tr("書き出し完了"));
-
-cleanup:
-    if (view != nullptr) {
-        QMetaObject::invokeMethod(view, [view] -> void { view->setProperty("exportMode", false); }, Qt::BlockingQueuedConnection);
-    }
     m_exporting = false;
 }
 

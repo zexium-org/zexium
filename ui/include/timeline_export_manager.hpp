@@ -31,7 +31,6 @@ class TimelineExportManager : public QObject {
 
   private:
     void runExport(const zexium::Core::VideoEncoder::Config &config);
-    bool exportImageSequence(const QString &dir, int quality);
     TimelineController *m_controller;
     QPointer<QThread> m_exportThread;
     std::atomic<bool> m_exporting{false};

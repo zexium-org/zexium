@@ -1,4 +1,5 @@
 #include "composite_pipeline.hpp"
+#include "fullscreen_triangle.hpp"
 #include "input_texture_cache.hpp"
 #include "shader_loader.hpp"
 #include <QLoggingCategory>
@@ -16,9 +17,7 @@ Q_LOGGING_CATEGORY(lcCompositePipeline, "zexium.composite.pipeline")
 namespace {
 
 constexpr int kInitialSlots = 64;
-constexpr int kSlotsPerItem = 2; // [0]: 本描画 / [1]: マスク描画
-constexpr int kVertexCount = 3;
-constexpr int kVertexFloats = 4;
+constexpr int kSlotsPerItem = 2;
 constexpr int kLayerBindingUniform = 0;
 constexpr int kBindingBackground = 1;
 constexpr int kBindingLayer = 2;
@@ -50,28 +49,6 @@ auto makeParams(const DrawItem &item, float opacity, int blendMode, bool useMask
     };
 }
 
-/// 全画面三角形。xy はクリップ空間補正済み、zw はテクスチャ UV（左上原点）。
-auto fullscreenTriangle(const QRhi &rhi) -> std::array<float, kVertexCount * kVertexFloats> {
-    constexpr std::array<std::array<float, 4>, kVertexCount> corners{{{-1.0F, -1.0F, 0.0F, 1.0F}, {3.0F, -1.0F, 2.0F, 1.0F}, {-1.0F, 3.0F, 0.0F, -1.0F}}};
-    const QMatrix4x4 correction = rhi.clipSpaceCorrMatrix();
-    std::array<float, kVertexCount * kVertexFloats> data{};
-    for (size_t i = 0; i < corners.size(); ++i) {
-        const QVector4D position = correction.map(QVector4D(corners[i][0], corners[i][1], 0.0F, 1.0F));
-        data[(i * kVertexFloats) + 0] = position.x();
-        data[(i * kVertexFloats) + 1] = position.y();
-        data[(i * kVertexFloats) + 2] = corners[i][2];
-        data[(i * kVertexFloats) + 3] = corners[i][3];
-    }
-    return data;
-}
-
-auto fullscreenLayout() -> QRhiVertexInputLayout {
-    QRhiVertexInputLayout layout;
-    layout.setBindings({QRhiVertexInputBinding(kVertexFloats * sizeof(float))});
-    layout.setAttributes({QRhiVertexInputAttribute(0, 0, QRhiVertexInputAttribute::Float2, 0), QRhiVertexInputAttribute(0, 1, QRhiVertexInputAttribute::Float2, 2 * sizeof(float))});
-    return layout;
-}
-
 } // namespace
 
 CompositePipeline::CompositePipeline(QRhi *rhi) : m_rhi(rhi) {
@@ -87,11 +64,14 @@ CompositePipeline::CompositePipeline(QRhi *rhi) : m_rhi(rhi) {
     m_outputShader = *output;
 
     m_sampler.reset(rhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None, QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge));
-    m_vertices.reset(rhi->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::VertexBuffer, kVertexCount * kVertexFloats * sizeof(float)));
+    m_vertices.reset(rhi->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::VertexBuffer, kFullscreenVertexCount * kFullscreenVertexFloats * sizeof(float)));
     m_outputParams.reset(rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, 4 * sizeof(float)));
     const int alignment = rhi->ubufAlignment();
     m_slotStride = static_cast<int>((sizeof(LayerParams) + alignment - 1) / alignment * alignment);
     m_shadersReady = m_sampler->create() && m_vertices->create() && m_outputParams->create();
+    if (m_shadersReady) {
+        m_effects = std::make_unique<EffectChain>(rhi, EffectChain::Fullscreen{.vertexShader = m_vertexShader, .vertices = m_vertices.get(), .sampler = m_sampler.get()});
+    }
 }
 
 CompositePipeline::~CompositePipeline() = default;
@@ -132,10 +112,6 @@ auto CompositePipeline::ensureTargets(QSize size) -> bool {
         m_targets[i].reset(m_rhi->newTextureRenderTarget(QRhiTextureRenderTargetDescription(QRhiColorAttachment(m_textures[i].get()))));
         if (i == 0) {
             m_targetPass.reset(m_targets[0]->newCompatibleRenderPassDescriptor());
-            if (!m_targetPass->create()) {
-                releaseTargets();
-                return false;
-            }
         }
         m_targets[i]->setRenderPassDescriptor(m_targetPass.get());
         if (!m_targets[i]->create()) {
@@ -157,11 +133,11 @@ auto CompositePipeline::ensureTargets(QSize size) -> bool {
     return true;
 }
 
-auto CompositePipeline::ensureLayerSlots(int slots) -> bool {
-    if (m_layerParams && slots <= m_layerSlots) {
+auto CompositePipeline::ensureLayerSlots(int slotCount) -> bool {
+    if (m_layerParams && slotCount <= m_layerSlots) {
         return true;
     }
-    const int grown = std::max({slots, m_layerSlots * 2, kInitialSlots});
+    const int grown = std::max({slotCount, m_layerSlots * 2, kInitialSlots});
     m_layerPipeline.reset();
     m_layerBindings.clear();
     m_layerParams.reset(m_rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, static_cast<quint32>(grown) * static_cast<quint32>(m_slotStride)));
@@ -181,9 +157,8 @@ auto CompositePipeline::layerBindings(QRhiTexture *background, QRhiTexture *laye
     }
     auto bindings = std::unique_ptr<QRhiShaderResourceBindings>(m_rhi->newShaderResourceBindings());
     constexpr auto stage = QRhiShaderResourceBinding::FragmentStage;
-    bindings->setBindings({QRhiShaderResourceBinding::uniformBufferWithDynamicOffset(kLayerBindingUniform, stage, m_layerParams.get(), sizeof(LayerParams)),
-                           QRhiShaderResourceBinding::sampledTexture(kBindingBackground, stage, background, m_sampler.get()), QRhiShaderResourceBinding::sampledTexture(kBindingLayer, stage, layer, m_sampler.get()),
-                           QRhiShaderResourceBinding::sampledTexture(kBindingMask, stage, mask, m_sampler.get())});
+    bindings->setBindings({QRhiShaderResourceBinding::uniformBufferWithDynamicOffset(kLayerBindingUniform, stage, m_layerParams.get(), sizeof(LayerParams)), QRhiShaderResourceBinding::sampledTexture(kBindingBackground, stage, background, m_sampler.get()),
+                           QRhiShaderResourceBinding::sampledTexture(kBindingLayer, stage, layer, m_sampler.get()), QRhiShaderResourceBinding::sampledTexture(kBindingMask, stage, mask, m_sampler.get())});
     if (!bindings->create()) {
         qCWarning(lcCompositePipeline) << "layer bindings creation failed";
         return nullptr;
@@ -202,7 +177,7 @@ auto CompositePipeline::ensureLayerPipeline() -> bool {
     }
     auto pipeline = std::unique_ptr<QRhiGraphicsPipeline>(m_rhi->newGraphicsPipeline());
     pipeline->setShaderStages({{QRhiShaderStage::Vertex, m_vertexShader}, {QRhiShaderStage::Fragment, m_layerShader}});
-    pipeline->setVertexInputLayout(fullscreenLayout());
+    pipeline->setVertexInputLayout(fullscreenVertexLayout());
     pipeline->setShaderResourceBindings(bindings);
     pipeline->setRenderPassDescriptor(m_targetPass.get());
     if (!pipeline->create()) {
@@ -219,7 +194,7 @@ auto CompositePipeline::ensureOutputPipeline(QRhiRenderTarget *target) -> bool {
     }
     auto pipeline = std::unique_ptr<QRhiGraphicsPipeline>(m_rhi->newGraphicsPipeline());
     pipeline->setShaderStages({{QRhiShaderStage::Vertex, m_vertexShader}, {QRhiShaderStage::Fragment, m_outputShader}});
-    pipeline->setVertexInputLayout(fullscreenLayout());
+    pipeline->setVertexInputLayout(fullscreenVertexLayout());
     pipeline->setShaderResourceBindings(m_outputBindings[0].get());
     pipeline->setSampleCount(target->sampleCount());
     pipeline->setRenderPassDescriptor(target->renderPassDescriptor());
@@ -239,7 +214,7 @@ void CompositePipeline::drawLayer(QRhiCommandBuffer *cb, QRhiTextureRenderTarget
     cb->setShaderResources(bindings, 1, &offset);
     const QRhiCommandBuffer::VertexInput input{m_vertices.get(), 0};
     cb->setVertexInput(0, 1, &input);
-    cb->draw(kVertexCount);
+    cb->draw(kFullscreenVertexCount);
     cb->endPass();
 }
 
@@ -252,19 +227,23 @@ void CompositePipeline::composite(QRhiCommandBuffer *cb, QSize size, std::span<c
         m_inputEpoch = inputs.epoch();
         m_layerBindings.clear();
         m_layerPipeline.reset();
+        m_effects->invalidate();
     }
     if (!ensureLayerPipeline()) {
         return;
     }
+    m_effects->beginFrame();
 
     QRhiResourceUpdateBatch *batch = m_rhi->nextResourceUpdateBatch();
     if (!m_verticesUploaded) {
-        const auto vertices = fullscreenTriangle(*m_rhi);
+        const auto vertices = fullscreenTriangleData(*m_rhi);
         batch->uploadStaticBuffer(m_vertices.get(), 0, sizeof(vertices), vertices.data());
         m_verticesUploaded = true;
     }
+    std::vector<QRhiTexture *> layers(items.size(), nullptr);
     for (size_t i = 0; i < items.size(); ++i) {
         const DrawItem &item = items[i];
+        layers[i] = m_effects->plan(*batch, item.clipId, inputs.textureSize(item.clipId), inputs.linearTexture(item.clipId), item.effects);
         const bool masked = item.maskIndex >= 0;
         const LayerParams main = makeParams(item, item.opacity, item.blendMode, masked, false);
         batch->updateDynamicBuffer(m_layerParams.get(), static_cast<quint32>(slotOffset(static_cast<int>(i) * kSlotsPerItem)), sizeof(main), &main);
@@ -274,23 +253,23 @@ void CompositePipeline::composite(QRhiCommandBuffer *cb, QSize size, std::span<c
         }
     }
 
-    // 先頭パスで全画面を透明クリアし、パラメータ更新を同パスへ載せる。
     cb->beginPass(m_targets[0].get(), kTransparent, QRhiDepthStencilClearValue(), batch);
     cb->endPass();
+    m_effects->record(cb);
 
     int source = 0;
     for (size_t i = 0; i < items.size(); ++i) {
         const DrawItem &item = items[i];
-        QRhiTexture *layer = inputs.linearTexture(item.clipId);
+        QRhiTexture *layer = layers[i];
         if (layer == nullptr) {
             continue;
         }
         const auto dest = static_cast<size_t>(1 - source);
         QRhiTexture *background = m_textures[static_cast<size_t>(source)].get();
 
-        QRhiTexture *mask = background; // 未使用時は描画先ではないテクスチャを束縛する
+        QRhiTexture *mask = background;
         if (item.maskIndex >= 0) {
-            QRhiTexture *maskLayer = inputs.linearTexture(items[static_cast<size_t>(item.maskIndex)].clipId);
+            QRhiTexture *maskLayer = layers[static_cast<size_t>(item.maskIndex)];
             QRhiShaderResourceBindings *maskBindings = maskLayer != nullptr ? layerBindings(background, maskLayer, background) : nullptr;
             if (maskBindings != nullptr) {
                 drawLayer(cb, m_targets[2].get(), maskBindings, (static_cast<int>(i) * kSlotsPerItem) + 1);
@@ -326,7 +305,7 @@ void CompositePipeline::present(QRhiCommandBuffer *cb, QRhiRenderTarget *target,
     cb->setShaderResources(m_outputBindings[static_cast<size_t>(m_current)].get());
     const QRhiCommandBuffer::VertexInput input{m_vertices.get(), 0};
     cb->setVertexInput(0, 1, &input);
-    cb->draw(kVertexCount);
+    cb->draw(kFullscreenVertexCount);
     cb->endPass();
 }
 

@@ -3,7 +3,7 @@ layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 fragColor;
 
 layout(std140, binding = 0) uniform Params {
-    vec4 background; // sRGB
+    vec4 background;
 };
 layout(binding = 1) uniform sampler2D composed;
 

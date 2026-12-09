@@ -146,11 +146,11 @@ ScrollView {
                 }
 
                 SpinBox {
-                    from: 100
-                    to: 10000
-                    stepSize: 100
-                    value: root.valueOr("exportFrameGrabTimeoutMs", 2000)
-                    onValueModified: root.setValue("exportFrameGrabTimeoutMs", value)
+                    from: 0
+                    to: 1000
+                    stepSize: 10
+                    value: root.valueOr("exportFrameSettleMs", 33)
+                    onValueModified: root.setValue("exportFrameSettleMs", value)
                 }
 
                 Label {

@@ -14,6 +14,7 @@ Common.BaseEffect {
         property variant source: root.sourceProxy
         property real angle: root.angle
         property real len: root.range
+        property real fixedSize: 0
         property real targetWidth: root.width
         property real targetHeight: root.height
 

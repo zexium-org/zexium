@@ -102,7 +102,7 @@ SettingsManager::SettingsManager(QObject *parent) : QObject(parent) {
         {"exportDefaultCrf", 20},
         {"exportDefaultAudioCodec", "aac"},
         {"exportDefaultAudioBitrateKbps", 192},
-        {"exportFrameGrabTimeoutMs", 2000},
+        {"exportFrameSettleMs", 33},
         {"exportProgressInterval", 5},
         {"audioChannels", 2},
         {"audioPluginMaxBlockSize", 4096},

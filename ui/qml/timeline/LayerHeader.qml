@@ -137,14 +137,14 @@ Rectangle {
                             anchors.margins: 2
                             spacing: 2
 
-                            Common.zexiumIcon {
+                            Common.ZexiumIcon {
                                 visible: layerBtn.isLocked
                                 iconName: "lock_fill"
                                 size: 10
                                 color: "#ffcccc"
                             }
 
-                            Common.zexiumIcon {
+                            Common.ZexiumIcon {
                                 visible: !layerBtn.isVisible
                                 iconName: "eye_off_line"
                                 size: 10

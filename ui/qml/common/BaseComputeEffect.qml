@@ -1,5 +1,5 @@
-import zexium
 import QtQuick
+import zexium
 
 BaseEffect {
     id: root

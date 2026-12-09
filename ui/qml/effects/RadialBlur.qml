@@ -19,6 +19,7 @@ Common.BaseEffect {
         property real strength: root.strength
         property real centerX: root.centerX
         property real centerY: root.centerY
+        property real fixedSize: 0
         property real targetWidth: root.width
         property real targetHeight: root.height
 

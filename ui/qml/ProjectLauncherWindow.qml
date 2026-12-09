@@ -4,7 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import "common" as Common
 
-Common.zexiumWindow {
+Common.ZexiumWindow {
     id: root
 
     width: 700
@@ -147,7 +147,7 @@ Common.zexiumWindow {
                 contentItem: RowLayout {
                     spacing: 8
 
-                    Common.zexiumIcon {
+                    Common.ZexiumIcon {
                         iconName: "file_add_line"
                         color: newProjectBtn.palette.buttonText
                     }
@@ -235,7 +235,7 @@ Common.zexiumWindow {
                 contentItem: RowLayout {
                     spacing: 8
 
-                    Common.zexiumIcon {
+                    Common.ZexiumIcon {
                         iconName: "folder_open_line"
                         color: openProjectBtn.palette.buttonText
                     }

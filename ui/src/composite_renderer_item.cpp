@@ -16,7 +16,7 @@ const QRhiDepthStencilClearValue kDepthStencilClear{1.0F, 0};
 
 class CompositeRenderer final : public QQuickRhiItemRenderer {
   public:
-    void initialize(QRhiCommandBuffer * /*cb*/) override {
+    void initialize(QRhiCommandBuffer *) override {
         if (m_rhi != rhi()) {
             m_pipeline.reset();
             m_inputs.reset();

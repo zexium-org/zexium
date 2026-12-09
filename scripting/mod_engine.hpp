@@ -48,7 +48,7 @@ class ModEngine {
     ModEngine(const ModEngine &) = delete;
     ModEngine &operator=(const ModEngine &) = delete;
     lua_State *L = nullptr;
-    void _registerzexiumAPI();
+    void _registerZexiumAPI();
 };
 
 } // namespace zexium::Scripting
