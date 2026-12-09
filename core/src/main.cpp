@@ -31,9 +31,9 @@ extern "C" {
 #include <libavutil/log.h>
 }
 
-using namespace AviQtl;
+using namespace zexium;
 
-static void aviqtl_ffmpeg_log_callback(void *ptr, int level, const char *fmt, va_list vl) {
+static void zexium_ffmpeg_log_callback(void *ptr, int level, const char *fmt, va_list vl) {
     char line[1024];
     va_list vl_copy;
     va_copy(vl_copy, vl);
@@ -47,14 +47,14 @@ static void aviqtl_ffmpeg_log_callback(void *ptr, int level, const char *fmt, va
 void setupQmlEngine(QQmlApplicationEngine &engine) {
     QQuickStyle::setFallbackStyle(QStringLiteral("Fusion"));
 
-    qmlRegisterType<Core::VideoEncoder>("AviQtl.Core", 1, 0, "VideoEncoder");
-    qmlRegisterType<UI::Effects::ComputeEffect>("AviQtl", 1, 0, "ComputeEffect");
-    qmlRegisterUncreatableType<UI::TimelineController>("AviQtl.UI", 1, 0, "TimelineController", "Managed by C++");
-    qmlRegisterSingletonInstance<UI::CoreBridge>("AviQtl.UI", 1, 0, "CoreBridge", &UI::CoreBridge::instance());
+    qmlRegisterType<Core::VideoEncoder>("zexium.Core", 1, 0, "VideoEncoder");
+    qmlRegisterType<UI::Effects::ComputeEffect>("zexium", 1, 0, "ComputeEffect");
+    qmlRegisterUncreatableType<UI::TimelineController>("zexium.UI", 1, 0, "TimelineController", "Managed by C++");
+    qmlRegisterSingletonInstance<UI::CoreBridge>("zexium.UI", 1, 0, "CoreBridge", &UI::CoreBridge::instance());
 
     auto *ctx = engine.rootContext();
     ctx->setContextProperty(QStringLiteral("SettingsManager"), &Core::SettingsManager::instance());
-    ctx->setContextProperty(QStringLiteral("AviQtlVersion"), QString::fromUtf8(VERSION_STRING));
+    ctx->setContextProperty(QStringLiteral("zexiumVersion"), QString::fromUtf8(VERSION_STRING));
     ctx->setContextProperty(QStringLiteral("PackageManager"), &Core::PackageManager::instance());
     ctx->setContextProperty(QStringLiteral("WindowManager"), static_cast<QObject *>(&UI::WindowManager::instance()));
 
@@ -65,14 +65,14 @@ void setupQmlEngine(QQmlApplicationEngine &engine) {
     } else if (assetDir.endsWith(QStringLiteral("/bin"))) {
         assetDir.chop(4);
     }
-    ctx->setContextProperty(QStringLiteral("AviQtlAssetUrl"), QUrl::fromLocalFile(assetDir).toString());
+    ctx->setContextProperty(QStringLiteral("zexiumAssetUrl"), QUrl::fromLocalFile(assetDir).toString());
 }
 
 auto main(int argc, char *argv[]) -> int {
     QApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
-    QApplication::setApplicationName(QStringLiteral("AviQtl"));
-    av_log_set_callback(aviqtl_ffmpeg_log_callback);
+    QApplication::setApplicationName(QStringLiteral("zexium"));
+    av_log_set_callback(zexium_ffmpeg_log_callback);
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/assets/icon.svg")));
 
     const QString appDir = QApplication::applicationDirPath();
@@ -82,7 +82,7 @@ auto main(int argc, char *argv[]) -> int {
     }
 
     QTranslator translator;
-    if (translator.load(QLocale::system(), QStringLiteral("AviQtl"), QStringLiteral("_"), resourceDir + QStringLiteral("/i18n"))) {
+    if (translator.load(QLocale::system(), QStringLiteral("zexium"), QStringLiteral("_"), resourceDir + QStringLiteral("/i18n"))) {
         app.installTranslator(&translator);
     }
 

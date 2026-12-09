@@ -20,7 +20,7 @@ local LIB_DIR = M.sdk_dir .. "/lib"
 local RUNTIME_DIR = M.sdk_dir .. "/runtime"
 
 local function require_online(cfg, what)
-    if cfg.offline then error(what .. " is missing and AVIQTL_OFFLINE=1", 0) end
+    if cfg.offline then error(what .. " is missing and zexium_OFFLINE=1", 0) end
 end
 
 local function fetch_headers(cfg)

@@ -10,9 +10,9 @@
 #include <rhi/qrhi.h>
 #include <rhi/qshaderdescription.h>
 
-Q_LOGGING_CATEGORY(lcComputeRenderNode, "aviqtl.compute_render_node")
+Q_LOGGING_CATEGORY(lcComputeRenderNode, "zexium.compute_render_node")
 
-namespace AviQtl::UI::Effects {
+namespace zexium::UI::Effects {
 
 namespace {
 static constexpr int kOutputBinding = 0;
@@ -550,4 +550,4 @@ QSGRenderNode::StateFlags ComputeRenderNode::changedStates() const { return View
 
 QSGRenderNode::RenderingFlags ComputeRenderNode::flags() const { return BoundedRectRendering; }
 
-} // namespace AviQtl::UI::Effects
+} // namespace zexium::UI::Effects

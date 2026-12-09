@@ -1,7 +1,7 @@
 #include "bridge/core_bridge.hpp"
 #include <QMetaObject>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 CoreBridge &CoreBridge::instance() {
     static CoreBridge inst;
@@ -49,4 +49,4 @@ void CoreBridge::notifyFrameAdvanced(int frame) {
     QMetaObject::invokeMethod(this, [this, frame]() { emit currentFrameChanged(frame); }, Qt::QueuedConnection);
 }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

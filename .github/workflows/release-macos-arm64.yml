@@ -14,7 +14,7 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Install Build Runner
         run: |
           brew install just luajit
@@ -46,8 +46,8 @@ jobs:
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AviQtl-macOS-Xcode-Universal
-          path: dist/AviQtl-macOS-Xcode-Universal.zip
+          name: zexium-macOS-Xcode-Universal
+          path: dist/zexium-macOS-Xcode-Universal.zip
           retention-days: 1
           if-no-files-found: error
 
@@ -59,17 +59,17 @@ jobs:
         with:
           server_url: https://codeberg.org
           token: ${{ secrets.CODEBERG_TOKEN }}
-          repository: taisho-guy/AviQtl
+          repository: taisho-guy/zexium
           draft: false
           prerelease: ${{ env.IS_PRERELEASE }}
           tag_name: ${{ github.ref_name }}
           name: ${{ env.RELEASE_NAME }}
           body: ""
           files: |
-            dist/AviQtl-macOS-Xcode-Universal.zip
+            dist/zexium-macOS-Xcode-Universal.zip
 
       - name: Delete GitHub Actions Artifact
         if: success()
         uses: geekyeggo/delete-artifact@v5
         with:
-          name: AviQtl-macOS-Xcode-Universal
+          name: zexium-macOS-Xcode-Universal

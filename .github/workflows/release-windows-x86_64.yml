@@ -14,7 +14,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Setup MSYS2
         uses: msys2/setup-msys2@v2
         with:
@@ -24,7 +24,7 @@ jobs:
             mingw-w64-ucrt-x86_64-just
             mingw-w64-ucrt-x86_64-luajit
             git
-      
+
       - name: Build and Package
         shell: msys2 {0}
         run: |
@@ -49,8 +49,8 @@ jobs:
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AviQtl-MSYS2-UCRT64-x86_64
-          path: dist/AviQtl-MSYS2-UCRT64-x86_64.zip
+          name: zexium-MSYS2-UCRT64-x86_64
+          path: dist/zexium-MSYS2-UCRT64-x86_64.zip
           retention-days: 1
           if-no-files-found: error
 
@@ -62,17 +62,17 @@ jobs:
         with:
           server_url: https://codeberg.org
           token: ${{ secrets.CODEBERG_TOKEN }}
-          repository: taisho-guy/AviQtl
+          repository: taisho-guy/zexium
           draft: false
           prerelease: ${{ env.IS_PRERELEASE }}
           tag_name: ${{ github.ref_name }}
           name: ${{ env.RELEASE_NAME }}
           body: ""
           files: |
-            dist/AviQtl-MSYS2-UCRT64-x86_64.zip
+            dist/zexium-MSYS2-UCRT64-x86_64.zip
 
       - name: Delete GitHub Actions Artifact
         if: success()
         uses: geekyeggo/delete-artifact@v5
         with:
-          name: AviQtl-MSYS2-UCRT64-x86_64
+          name: zexium-MSYS2-UCRT64-x86_64

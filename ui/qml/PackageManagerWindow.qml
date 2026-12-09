@@ -4,7 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import "common" as Common
 
-Common.AviQtlWindow {
+Common.zexiumWindow {
     id: root
 
     property string searchQuery: ""
@@ -21,8 +21,8 @@ Common.AviQtlWindow {
         property string newVersion: ""
         property string downloadUrl: ""
 
-        title: qsTr("AviQtl アップデート")
-        text: qsTr("新しいバージョンのAviQtl (%1) が利用可能です。\nダウンロードURL: %2\n\nアプリケーションを再起動して適用してください。").arg(newVersion).arg(downloadUrl)
+        title: qsTr("zexium アップデート")
+        text: qsTr("新しいバージョンのzexium (%1) が利用可能です。\nダウンロードURL: %2\n\nアプリケーションを再起動して適用してください。").arg(newVersion).arg(downloadUrl)
         buttons: MessageDialog.Ok
     }
 
@@ -155,7 +155,7 @@ Common.AviQtlWindow {
                                 Layout.fillHeight: true
                                 onClicked: PackageManager.removeRepository(modelData)
 
-                                contentItem: Common.AviQtlIcon {
+                                contentItem: Common.zexiumIcon {
                                     iconName: "delete_bin_line"
                                     size: 14
                                     color: parent.hovered ? "red" : palette.text
@@ -315,7 +315,7 @@ Common.AviQtlWindow {
 
                         Button {
                             text: qsTr("削除")
-                            visible: installedVer !== "" && modelData.id !== "org.aviqtl.app"
+                            visible: installedVer !== "" && modelData.id !== "org.zexium.app"
                             enabled: !PackageManager.isBusy
                             onClicked: PackageManager.removePackage(modelData.id)
                         }

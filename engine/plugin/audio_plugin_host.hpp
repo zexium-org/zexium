@@ -3,7 +3,7 @@
 #include <QtGlobal>
 #include <vector>
 
-namespace AviQtl::Engine::Plugin {
+namespace zexium::Engine::Plugin {
 
 struct ParamInfo {
     QString name;
@@ -43,4 +43,4 @@ class IAudioPlugin {
     virtual void onEditorIdle() {}
 };
 
-} // namespace AviQtl::Engine::Plugin
+} // namespace zexium::Engine::Plugin

@@ -13,7 +13,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace AviQtl::UI::Effects {
+namespace zexium::UI::Effects {
 
 ComputeEffect::ComputeEffect(QQuickItem *parent) : QQuickItem(parent) { setFlag(ItemHasContents, true); }
 
@@ -176,4 +176,4 @@ auto ComputeEffect::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *) -> 
     return node;
 }
 
-} // namespace AviQtl::UI::Effects
+} // namespace zexium::UI::Effects

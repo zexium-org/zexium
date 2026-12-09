@@ -1,5 +1,5 @@
-#ifndef AVIQTL_UTILS_GLSL
-#define AVIQTL_UTILS_GLSL
+#ifndef zexium_UTILS_GLSL
+#define zexium_UTILS_GLSL
 
 
 #include "math.glsl"

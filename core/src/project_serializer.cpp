@@ -12,7 +12,7 @@
 #include <QUrl>
 #include <algorithm>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 auto ProjectSerializer::save(const QString &fileUrl, const UI::TimelineService *timeline, const UI::ProjectService *project, QString *errorMessage) -> bool {
     QString path = QUrl(fileUrl).toLocalFile();
@@ -197,4 +197,4 @@ auto ProjectSerializer::load(const QString &fileUrl, UI::TimelineService *timeli
     return true;
 }
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

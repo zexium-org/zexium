@@ -1,5 +1,5 @@
-#ifndef AVIQTL_MATH_GLSL
-#define AVIQTL_MATH_GLSL
+#ifndef zexium_MATH_GLSL
+#define zexium_MATH_GLSL
 
 const float PI = 3.14159265359;
 const float TWO_PI = 6.28318530718;

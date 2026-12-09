@@ -7,7 +7,7 @@
 #include <QUndoStack>
 #include <memory>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 class SelectionService;
 
 class TimelineService : public QObject {
@@ -144,4 +144,4 @@ class TimelineService : public QObject {
     SelectionService *m_selection;
     QSet<int> m_batchExcludes;
 };
-} // namespace AviQtl::UI
+} // namespace zexium::UI

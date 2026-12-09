@@ -6,12 +6,12 @@ local PACKAGES = {
     "vulkan-headers", "vulkan-loader", "spirv-tools", "pkg-config",
     "lilv", "extra-cmake-modules", "carla", "clang-format", "cppcheck",
 }
-local BUNDLE = "AviQtl.app"
+local BUNDLE = "zexium.app"
 local DISCOVERY = "carla-discovery-native"
 
 local M = {
-    archive_name = "AviQtl-macOS-Xcode-Universal",
-    executable = BUNDLE .. "/Contents/MacOS/AviQtl",
+    archive_name = "zexium-macOS-Xcode-Universal",
+    executable = BUNDLE .. "/Contents/MacOS/zexium",
 }
 
 local function brew_prefix(formula)
@@ -44,8 +44,8 @@ function M.package(cfg)
     }))
     sys.try("install_name_tool -delete_rpath /opt/homebrew/lib "
         .. sys.quote(cfg.output_dir .. "/" .. M.executable))
-    sys.remove(app .. "/Contents/Resources/qml/AviQtl")
-    sys.remove(app .. "/Contents/PlugIns/qml/AviQtl")
+    sys.remove(app .. "/Contents/Resources/qml/zexium")
+    sys.remove(app .. "/Contents/PlugIns/qml/zexium")
     bundle_discovery(app)
     sys.run("codesign --deep --force --sign - " .. sys.quote(app))
 end

@@ -5,9 +5,9 @@
 #include <algorithm>
 #include <bitset>
 
-namespace AviQtl::Engine::Timeline {
+namespace zexium::Engine::Timeline {
 
-BakeController::BakeController() { connect(&AviQtl::Core::DocumentModel::instance(), &AviQtl::Core::DocumentModel::structureChanged, this, &BakeController::onStructureChanged); }
+BakeController::BakeController() { connect(&zexium::Core::DocumentModel::instance(), &zexium::Core::DocumentModel::structureChanged, this, &BakeController::onStructureChanged); }
 
 BakeController &BakeController::instance() {
     static BakeController inst;
@@ -15,11 +15,11 @@ BakeController &BakeController::instance() {
 }
 
 void BakeController::bake(int sceneId, int currentFrame) {
-    const auto *scene = AviQtl::Core::DocumentModel::instance().findScene(sceneId);
+    const auto *scene = zexium::Core::DocumentModel::instance().findScene(sceneId);
     if (!scene)
         return;
 
-    auto &sm = AviQtl::Core::SettingsManager::instance();
+    auto &sm = zexium::Core::SettingsManager::instance();
     const QString strategy = sm.value(QStringLiteral("bakeStrategy"), QStringLiteral("FullBake")).toString();
     const int prefetch = sm.value(QStringLiteral("onDemandPrefetchFrames"), 30).toInt();
 
@@ -70,4 +70,4 @@ void BakeController::triggerRebake() {
 
 void BakeController::onStructureChanged() { triggerRebake(); }
 
-} // namespace AviQtl::Engine::Timeline
+} // namespace zexium::Engine::Timeline

@@ -13,7 +13,7 @@ extern "C" {
 #include <libswresample/swresample.h>
 }
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 class AudioDecoder : public MediaDecoder {
     Q_OBJECT
@@ -61,4 +61,4 @@ class AudioDecoder : public MediaDecoder {
     std::atomic<bool> m_isPlaying{false};
 };
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

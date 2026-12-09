@@ -17,11 +17,11 @@ struct SwsContext;
 #include <libavutil/pixfmt.h>
 #include <libavutil/rational.h>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 class VideoFrameStore;
 
-class VideoDecoder : public AviQtl::Core::MediaDecoder {
+class VideoDecoder : public zexium::Core::MediaDecoder {
     Q_OBJECT
   public:
     explicit VideoDecoder(int clipId, const QUrl &source, VideoFrameStore *store, QObject *parent = nullptr);
@@ -104,4 +104,4 @@ class VideoDecoder : public AviQtl::Core::MediaDecoder {
     static enum AVPixelFormat gethwformat(AVCodecContext *ctx, const enum AVPixelFormat *pixfmts);
 };
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

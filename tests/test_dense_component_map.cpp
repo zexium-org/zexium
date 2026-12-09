@@ -1,7 +1,7 @@
 #include "engine/timeline/ecs.hpp"
 #include <QTest>
 
-using namespace AviQtl::Engine::Timeline;
+using namespace zexium::Engine::Timeline;
 
 class TestDenseComponentMap : public QObject {
     Q_OBJECT

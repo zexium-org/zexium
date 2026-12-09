@@ -5,10 +5,10 @@
 #include <QDebug>
 #include <algorithm>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 void TimelineService::addEffect(int clipId, const QString &effectId) {
-    auto meta = AviQtl::Core::EffectRegistry::instance().getEffect(effectId);
+    auto meta = zexium::Core::EffectRegistry::instance().getEffect(effectId);
     if (meta.id.isEmpty()) {
         return;
     }
@@ -19,7 +19,7 @@ void TimelineService::addEffect(int clipId, const QString &effectId) {
 void TimelineService::addEffectInternal(int clipId, const QString &effectId) {
     auto *clip = findClipById(clipId);
     if (clip != nullptr) {
-        auto meta = AviQtl::Core::EffectRegistry::instance().getEffect(effectId);
+        auto meta = zexium::Core::EffectRegistry::instance().getEffect(effectId);
         auto *model = new EffectModel(meta.id, meta.name, meta.kind, meta.categories, meta.defaultParams, meta.qmlSource, meta.uiDefinition, this);
         model->syncTrackEndpoints(clip->durationFrames);
         clip->effects.append(model);
@@ -31,7 +31,7 @@ void TimelineService::addEffectInternal(int clipId, const QString &effectId) {
 void TimelineService::restoreEffectInternal(int clipId, const QVariantMap &data) {
     auto *clip = findClipById(clipId);
     if (clip != nullptr) {
-        auto meta = AviQtl::Core::EffectRegistry::instance().getEffect(data.value(QStringLiteral("id")).toString());
+        auto meta = zexium::Core::EffectRegistry::instance().getEffect(data.value(QStringLiteral("id")).toString());
         auto *model = new EffectModel(data.value(QStringLiteral("id")).toString(), data.value(QStringLiteral("name")).toString(), meta.kind, meta.categories, data.value(QStringLiteral("params")).toMap(), data.value(QStringLiteral("qmlSource")).toString(),
                                       data.value(QStringLiteral("uiDefinition")).toMap(), this);
         model->setEnabled(data.value(QStringLiteral("enabled")).toBool());
@@ -146,7 +146,7 @@ void TimelineService::restoreMultipleEffectsInternal(int clipId, const QList<QVa
     for (auto &clip : clipsMutable()) {
         if (clip.id == clipId) {
             for (const auto &d : ascData) {
-                auto meta = AviQtl::Core::EffectRegistry::instance().getEffect(d.value(QStringLiteral("id")).toString());
+                auto meta = zexium::Core::EffectRegistry::instance().getEffect(d.value(QStringLiteral("id")).toString());
                 auto *model = new EffectModel(d.value(QStringLiteral("id")).toString(), d.value(QStringLiteral("name")).toString(), meta.kind, meta.categories, d.value(QStringLiteral("params")).toMap(), d.value(QStringLiteral("qmlSource")).toString(),
                                               d.value(QStringLiteral("uiDefinition")).toMap(), this);
                 model->setEnabled(d.value(QStringLiteral("enabled")).toBool());
@@ -504,4 +504,4 @@ void TimelineService::moveKeyframeInternal(int clipId, int effectIndex, const QS
     }
 }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

@@ -12,7 +12,7 @@ local PACKAGES = {
     "cppcheck", "clazy",
 }
 
-local M = { archive_name = "AviQtl-Arch-Linux-x86_64", executable = "AviQtl" }
+local M = { archive_name = "zexium-Arch-Linux-x86_64", executable = "zexium" }
 
 function M.install(cfg)
     if cfg.offline then return end
@@ -21,7 +21,7 @@ function M.install(cfg)
 end
 
 function M.package(cfg)
-    sys.copy(cfg.work_dir .. "/bin/AviQtl", cfg.output_dir .. "/AviQtl")
+    sys.copy(cfg.work_dir .. "/bin/zexium", cfg.output_dir .. "/zexium")
     assets(cfg, cfg.output_dir)
 end
 

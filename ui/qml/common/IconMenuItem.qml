@@ -13,7 +13,7 @@ MenuItem {
     contentItem: RowLayout {
         spacing: 6
 
-        AviQtlIcon {
+        zexiumIcon {
             visible: control.checkable
             iconName: "check_line"
             size: 18
@@ -22,7 +22,7 @@ MenuItem {
             Layout.alignment: Qt.AlignVCenter
         }
 
-        AviQtlIcon {
+        zexiumIcon {
             iconName: control.iconName
             size: 18
             color: control.highlighted ? control.palette.highlightedText : control.palette.text

@@ -1,12 +1,14 @@
 #pragma once
 #include "composite_snapshot.hpp"
+#include "video_frame_store.hpp"
+#include <QPointer>
 #include <QQuickRhiItem>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtQmlIntegration>
 #include <memory>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 class CompositeRendererItem : public QQuickRhiItem {
     Q_OBJECT
@@ -18,6 +20,7 @@ class CompositeRendererItem : public QQuickRhiItem {
     Q_PROPERTY(int projectHeight READ projectHeight WRITE setProjectHeight NOTIFY projectHeightChanged FINAL)
     Q_PROPERTY(int currentFrame READ currentFrame WRITE setCurrentFrame NOTIFY currentFrameChanged FINAL)
     Q_PROPERTY(double fps READ fps WRITE setFps NOTIFY fpsChanged FINAL)
+    Q_PROPERTY(QObject *frameStore READ frameStoreObject WRITE setFrameStore NOTIFY frameStoreChanged FINAL)
 
   public:
     explicit CompositeRendererItem(QQuickItem *parent = nullptr);
@@ -40,6 +43,11 @@ class CompositeRendererItem : public QQuickRhiItem {
     void setProjectHeight(int height);
     void setCurrentFrame(int frame);
     void setFps(double fps);
+    void setFrameStore(QObject *store);
+
+    [[nodiscard]] auto frameStoreObject() const -> QObject *;
+    /// レンダラの synchronize() 中（GUI スレッド停止中）にのみ参照する。
+    [[nodiscard]] auto frameStore() const -> const Core::VideoFrameStore * { return m_frameStore.data(); }
 
     /// 最新スナップショットを返す。変更がある場合のみ再構築する。レンダラの synchronize() 中（GUI スレッド停止中）にのみ呼ぶ。
     [[nodiscard]] auto snapshot() -> const CompositeSnapshot &;
@@ -53,6 +61,7 @@ class CompositeRendererItem : public QQuickRhiItem {
     void projectHeightChanged();
     void currentFrameChanged();
     void fpsChanged();
+    void frameStoreChanged();
 
   private:
     template <typename T> auto assign(T &member, const T &value) -> bool {
@@ -74,6 +83,7 @@ class CompositeRendererItem : public QQuickRhiItem {
     int m_projectHeight = 1080;
     int m_currentFrame = 0;
     double m_fps = 60.0;
+    QPointer<Core::VideoFrameStore> m_frameStore;
 
     CompositeSnapshot m_snapshot;
     quint64 m_revision = 0;
@@ -81,4 +91,4 @@ class CompositeRendererItem : public QQuickRhiItem {
     std::unique_ptr<QObject> m_effectScope;
 };
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

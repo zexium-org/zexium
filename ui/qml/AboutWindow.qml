@@ -3,10 +3,10 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "common" as Common
 
-Common.AviQtlWindow {
+Common.zexiumWindow {
     id: root
 
-    title: qsTr("AviQtlについて")
+    title: qsTr("zexiumについて")
     width: 420
     height: 260
     minimumWidth: 420
@@ -38,14 +38,14 @@ Common.AviQtlWindow {
                 Layout.fillWidth: true
 
                 Label {
-                    text: "AviQtl " + (typeof AviQtlVersion !== "undefined" ? AviQtlVersion : "")
+                    text: "zexium " + (typeof zexiumVersion !== "undefined" ? zexiumVersion : "")
                     font.pixelSize: 28
                     font.bold: true
                     color: palette.text
                 }
 
                 Label {
-                    text: typeof AviQtlVersionCodename !== "undefined" ? AviQtlVersionCodename : "Rolling Release"
+                    text: typeof zexiumVersionCodename !== "undefined" ? zexiumVersionCodename : "Rolling Release"
                     font.pixelSize: 14
                     color: palette.highlight
                     font.bold: true
@@ -64,7 +64,7 @@ Common.AviQtlWindow {
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("AviQtl は AviUtl ではありません。\n\nこのソフトウェアは GNU Affero General Public License Version 3 に基づいて公開されています。")
+            text: qsTr("zexium は AviUtl ではありません。\n\nこのソフトウェアは GNU Affero General Public License Version 3 に基づいて公開されています。")
             wrapMode: Text.WordWrap
             font.pixelSize: 13
             color: palette.text
@@ -73,7 +73,7 @@ Common.AviQtlWindow {
 
         Label {
             Layout.fillWidth: true
-            text: "<a href='https://codeberg.org/taisho-guy/AviQtl'>https://codeberg.org/taisho-guy/AviQtl</a>"
+            text: "<a href='https://codeberg.org/taisho-guy/zexium'>https://codeberg.org/taisho-guy/zexium</a>"
             textFormat: Text.RichText
             font.pixelSize: 13
             onLinkActivated: function(link) {

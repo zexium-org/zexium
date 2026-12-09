@@ -1,5 +1,5 @@
-#ifndef AVIQTL_NOISE_GLSL
-#define AVIQTL_NOISE_GLSL
+#ifndef zexium_NOISE_GLSL
+#define zexium_NOISE_GLSL
 
 float random(vec2 st) {
     return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
@@ -25,7 +25,7 @@ float fbm(vec2 st) {
     float value = 0.0;
     float amplitude = 0.5;
     float frequency = 0.0;
-    
+
     for (int i = 0; i < 5; i++) {
         value += amplitude * noise(st);
         st *= 2.0;

@@ -15,7 +15,7 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 constexpr size_t MAX_QUEUE_SIZE = 16;
 
@@ -742,4 +742,4 @@ void VideoEncoder::close() {
     qDebug() << "VideoEncoder closed.";
 }
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

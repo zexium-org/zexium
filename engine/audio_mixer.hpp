@@ -9,11 +9,11 @@
 #include <memory>
 #include <unordered_map>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 class AudioDecoder;
 }
 
-namespace AviQtl::Engine {
+namespace zexium::Engine {
 
 class AudioMixer : public QObject {
     Q_OBJECT
@@ -21,7 +21,7 @@ class AudioMixer : public QObject {
     explicit AudioMixer(QObject *parent = nullptr);
     ~AudioMixer();
 
-    void registerDecoder(int clipId, AviQtl::Core::AudioDecoder *decoder);
+    void registerDecoder(int clipId, zexium::Core::AudioDecoder *decoder);
     void unregisterDecoder(int clipId);
 
     bool isReady() const;
@@ -41,7 +41,7 @@ class AudioMixer : public QObject {
     std::unique_ptr<QAudioSink> m_audioSink;
     QIODevice *m_audioOutput = nullptr;
     QAudioFormat m_format;
-    std::unordered_map<int, AviQtl::Core::AudioDecoder *> m_decoders;
+    std::unordered_map<int, zexium::Core::AudioDecoder *> m_decoders;
     QHash<int, std::shared_ptr<Plugin::AudioPluginChain>> m_chains;
     int m_lastFrame = -1;
     double m_playbackSpeed = 1.0;
@@ -53,4 +53,4 @@ class AudioMixer : public QObject {
     int m_lastSamplesPerFrame = 0;
 };
 
-} // namespace AviQtl::Engine
+} // namespace zexium::Engine

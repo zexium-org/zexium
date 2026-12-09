@@ -1,6 +1,6 @@
 #include "selection_service.hpp"
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 SelectionService::SelectionService(QObject *parent) : QObject(parent) {}
 
@@ -99,4 +99,4 @@ void SelectionService::replaceSelection(const QVariantList &ids, int primaryId, 
     }
     updatePrimarySelection(primaryId, primaryId >= 0 ? primaryData : QVariantMap());
 }
-} // namespace AviQtl::UI
+} // namespace zexium::UI

@@ -11,7 +11,7 @@
 #include <QSet>
 #include <QUrl>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 namespace {
 void addRecentProject(const QString &fileUrl, ProjectService *project) {
@@ -24,7 +24,7 @@ void addRecentProject(const QString &fileUrl, ProjectService *project) {
     }
     QString name = QFileInfo(path).fileName();
 
-    auto &settingsManager = AviQtl::Core::SettingsManager::instance();
+    auto &settingsManager = zexium::Core::SettingsManager::instance();
     QVariantList recentList = settingsManager.value(QStringLiteral("recentProjects"), QVariantList()).toList();
 
     QVariantList newList;
@@ -63,7 +63,7 @@ auto TimelineController::saveProject(const QString &fileUrl) -> bool {
     }
 
     QString error;
-    bool result = AviQtl::Core::ProjectSerializer::save(targetUrl, m_timeline, m_project, &error);
+    bool result = zexium::Core::ProjectSerializer::save(targetUrl, m_timeline, m_project, &error);
 
     if (result) {
         m_currentProjectUrl = targetUrl;
@@ -79,7 +79,7 @@ auto TimelineController::saveProject(const QString &fileUrl) -> bool {
 
 auto TimelineController::loadProject(const QString &fileUrl) -> bool {
     QString error;
-    bool result = AviQtl::Core::ProjectSerializer::load(fileUrl, m_timeline, m_project, &error);
+    bool result = zexium::Core::ProjectSerializer::load(fileUrl, m_timeline, m_project, &error);
 
     if (result) {
         m_currentProjectUrl = fileUrl;
@@ -133,7 +133,7 @@ void insertIntoCategoryTree(QVariantList &list, const QStringList &path, const Q
 
 auto TimelineController::getAvailableEffects() -> QVariantList {
     QVariantList list;
-    const auto effects = AviQtl::Core::EffectRegistry::instance().getAllEffects();
+    const auto effects = zexium::Core::EffectRegistry::instance().getAllEffects();
     for (const auto &meta : effects) {
         if (meta.kind != "effect") {
             continue;
@@ -152,8 +152,8 @@ auto TimelineController::getAvailableEffects() -> QVariantList {
 
 auto TimelineController::getAvailableObjects() -> QVariantList {
     QVariantList list;
-    const auto effects = AviQtl::Core::EffectRegistry::instance().getAllEffects();
-    QHash<QString, AviQtl::Core::EffectMetadata> objectsById;
+    const auto effects = zexium::Core::EffectRegistry::instance().getAllEffects();
+    QHash<QString, zexium::Core::EffectMetadata> objectsById;
     for (const auto &meta : effects) {
         if (meta.kind != "object") {
             continue;
@@ -161,7 +161,7 @@ auto TimelineController::getAvailableObjects() -> QVariantList {
         objectsById.insert(meta.id, meta);
     }
 
-    auto translatedCategory = [](const char *source) { return QCoreApplication::translate("AviQtl::Core::EffectRegistry", source); };
+    auto translatedCategory = [](const char *source) { return QCoreApplication::translate("zexium::Core::EffectRegistry", source); };
 
     auto makeItem = [&objectsById](const QString &id) -> QVariantMap {
         QVariantMap item;
@@ -227,12 +227,12 @@ auto TimelineController::getAvailableObjects() -> QVariantList {
     return list;
 }
 
-auto TimelineController::getClipTypeColor(const QString &type) -> QString { return AviQtl::Core::EffectRegistry::instance().getEffect(type).color; }
+auto TimelineController::getClipTypeColor(const QString &type) -> QString { return zexium::Core::EffectRegistry::instance().getEffect(type).color; }
 
-auto TimelineController::getAvailableAudioPlugins() -> QVariantList { return AviQtl::Engine::Plugin::AudioPluginManager::instance().getPluginList(); }
+auto TimelineController::getAvailableAudioPlugins() -> QVariantList { return zexium::Engine::Plugin::AudioPluginManager::instance().getPluginList(); }
 
-auto TimelineController::getPluginCategories() -> QVariantList { return AviQtl::Engine::Plugin::AudioPluginManager::instance().getCategories(); }
+auto TimelineController::getPluginCategories() -> QVariantList { return zexium::Engine::Plugin::AudioPluginManager::instance().getCategories(); }
 
-auto TimelineController::getPluginsByCategory(const QString &category) -> QVariantList { return AviQtl::Engine::Plugin::AudioPluginManager::instance().getPluginsInCategory(category); }
+auto TimelineController::getPluginsByCategory(const QString &category) -> QVariantList { return zexium::Engine::Plugin::AudioPluginManager::instance().getPluginsInCategory(category); }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

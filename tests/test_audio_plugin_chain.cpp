@@ -2,7 +2,7 @@
 #include <QTest>
 #include <vector>
 
-using namespace AviQtl::Engine::Plugin;
+using namespace zexium::Engine::Plugin;
 
 class MockPlugin : public IAudioPlugin {
   public:

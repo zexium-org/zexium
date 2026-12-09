@@ -1,11 +1,11 @@
-import AviQtl.Core 1.0
+import zexium.Core 1.0
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs as Dialogs
 import QtQuick.Layouts
 import "common" as Common
 
-Common.AviQtlWindow {
+Common.zexiumWindow {
     id: root
 
     property var project: Workspace.currentTimeline ? Workspace.currentTimeline.project : null

@@ -1,7 +1,7 @@
 #pragma once
 #include <QObject>
 
-namespace AviQtl::Engine::Timeline {
+namespace zexium::Engine::Timeline {
 
 class BakeController : public QObject {
     Q_OBJECT
@@ -26,4 +26,4 @@ class BakeController : public QObject {
     int m_lastFrame = -1;
 };
 
-} // namespace AviQtl::Engine::Timeline
+} // namespace zexium::Engine::Timeline

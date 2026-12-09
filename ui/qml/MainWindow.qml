@@ -58,7 +58,7 @@ ApplicationWindow {
     x: 100
     y: 100
     objectName: "mainWindow"
-    title: qsTr("AviQtl - プレビュー")
+    title: qsTr("zexium - プレビュー")
     onClosing: (close) => {
         close.accepted = false;
         checkAllUnsavedAndExecute(function() {
@@ -660,8 +660,8 @@ ApplicationWindow {
 
         title: qsTr("名前を付けて保存")
         fileMode: Platform.FileDialog.SaveFile
-        nameFilters: ["AviQtl Project files (*.aviqtl)", "JSON files (*.json)"]
-        defaultSuffix: "aviqtl"
+        nameFilters: ["zexium Project files (*.zexium)", "JSON files (*.json)"]
+        defaultSuffix: "zexium"
         onAccepted: {
             if (Workspace.currentTimeline)
                 Workspace.currentTimeline.saveProject(file);
@@ -680,7 +680,7 @@ ApplicationWindow {
         id: loadDialog
 
         title: qsTr("プロジェクトを開く")
-        nameFilters: ["AviQtl Project files (*.aviqtl)", "JSON files (*.json)"]
+        nameFilters: ["zexium Project files (*.zexium)", "JSON files (*.json)"]
         onAccepted: {
             if (Workspace)
                 Workspace.loadProject(file);
@@ -783,7 +783,7 @@ ApplicationWindow {
                                             }, index);
                                         }
 
-                                        contentItem: Common.AviQtlIcon {
+                                        contentItem: Common.zexiumIcon {
                                             iconName: "close_line"
                                             size: 14
                                             color: parent.hovered ? parent.palette.highlight : projectTabBtn._contrastColor
@@ -818,7 +818,7 @@ ApplicationWindow {
                     WindowManager.showLauncher();
                 }
 
-                contentItem: Common.AviQtlIcon {
+                contentItem: Common.zexiumIcon {
                     iconName: "add_line"
                     size: 16
                     color: parent.hovered ? parent.palette.highlight : parent.palette.text
@@ -942,7 +942,7 @@ ApplicationWindow {
 
                         }
 
-                        contentItem: Common.AviQtlIcon {
+                        contentItem: Common.zexiumIcon {
                             iconName: "arrow_left_s_line"
                             size: 24
                             color: parent.hovered ? parent.palette.highlight : parent.palette.text
@@ -960,7 +960,7 @@ ApplicationWindow {
 
                         }
 
-                        contentItem: Common.AviQtlIcon {
+                        contentItem: Common.zexiumIcon {
                             iconName: (Workspace.currentTimeline && Workspace.currentTimeline.transport && Workspace.currentTimeline.transport.isPlaying) ? "pause_fill" : "play_fill"
                             size: 24
                             color: parent.hovered ? parent.palette.highlight : parent.palette.text
@@ -978,7 +978,7 @@ ApplicationWindow {
 
                         }
 
-                        contentItem: Common.AviQtlIcon {
+                        contentItem: Common.zexiumIcon {
                             iconName: "arrow_right_s_line"
                             size: 24
                             color: parent.hovered ? parent.palette.highlight : parent.palette.text

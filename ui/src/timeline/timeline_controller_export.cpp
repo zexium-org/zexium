@@ -2,10 +2,10 @@
 #include "timeline_controller.hpp"
 #include "timeline_service.hpp"
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 void TimelineController::exportVideoAsync(const QVariantMap &cfg) {
-    AviQtl::Core::VideoEncoder::Config c;
+    zexium::Core::VideoEncoder::Config c;
     c.width = cfg.value(QStringLiteral("width"), 1920).toInt();
     c.height = cfg.value(QStringLiteral("height"), 1080).toInt();
     c.fps_num = cfg.value(QStringLiteral("fps_num"), 60000).toInt();
@@ -24,4 +24,4 @@ void TimelineController::exportVideoAsync(const QVariantMap &cfg) {
 void TimelineController::cancelExport() { m_exportManager->cancelExport(); }
 auto TimelineController::isExporting() const -> bool { return m_exportManager->isExporting(); }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

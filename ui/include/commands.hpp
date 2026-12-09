@@ -2,7 +2,7 @@
 #include "timeline_service.hpp"
 #include <QUndoCommand>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 class AddClipCommand : public QUndoCommand {
   public:
@@ -322,4 +322,4 @@ class UpdateLayerStateCommand : public QUndoCommand {
     StateType m_type;
 };
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

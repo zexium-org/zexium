@@ -3,7 +3,7 @@
 #include <QString>
 #include <lua.hpp>
 
-namespace AviQtl::Scripting {
+namespace zexium::Scripting {
 
 struct HostApiTable {
     void (*log)(const char *msg);
@@ -48,7 +48,7 @@ class ModEngine {
     ModEngine(const ModEngine &) = delete;
     ModEngine &operator=(const ModEngine &) = delete;
     lua_State *L = nullptr;
-    void _registerAviQtlAPI();
+    void _registerzexiumAPI();
 };
 
-} // namespace AviQtl::Scripting
+} // namespace zexium::Scripting

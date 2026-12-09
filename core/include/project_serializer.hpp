@@ -1,12 +1,12 @@
 #pragma once
 #include <QString>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 class TimelineService;
 class ProjectService;
-} // namespace AviQtl::UI
+} // namespace zexium::UI
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 class ProjectSerializer {
   public:
@@ -14,4 +14,4 @@ class ProjectSerializer {
     static auto load(const QString &fileUrl, UI::TimelineService *timeline, UI::ProjectService *project, QString *errorMessage = nullptr) -> bool;
 };
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

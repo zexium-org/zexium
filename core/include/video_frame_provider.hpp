@@ -2,7 +2,7 @@
 
 #include <QQuickImageProvider>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 class VideoFrameStore;
 
@@ -17,4 +17,4 @@ class VideoFrameProvider : public QQuickImageProvider {
   private:
     VideoFrameStore *m_store;
 };
-} // namespace AviQtl::Core
+} // namespace zexium::Core

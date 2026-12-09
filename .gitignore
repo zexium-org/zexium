@@ -12,7 +12,7 @@ check_result.xml
 ui/qml/common/Icons.js
 
 # Exports
-project_context.json
+project_context*.json
 
 # ---> VisualStudioCode
 .vscode/*

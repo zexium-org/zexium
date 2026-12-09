@@ -2,7 +2,7 @@
 #include "ecs_profiler.hpp"
 #include <cstdint>
 
-namespace AviQtl::ECS {
+namespace zexium::ECS {
 
 struct TransformComponent {
     float x = 0, y = 0, z = 0, scaleX = 1, scaleY = 1, rotX = 0, rotY = 0, rotZ = 0, opacity = 1;
@@ -14,7 +14,7 @@ struct GlobalMatrixComponent {
     float m[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 };
 
-} // namespace AviQtl::ECS
+} // namespace zexium::ECS
 #include <array>
 #include <atomic>
 #include <bitset>
@@ -24,11 +24,11 @@ struct GlobalMatrixComponent {
 #include <utility>
 #include <vector>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 class CoreBridge;
 }
 
-namespace AviQtl::Engine::Timeline {
+namespace zexium::Engine::Timeline {
 
 inline constexpr int MAX_CLIP_ID = 4096;
 
@@ -151,16 +151,16 @@ struct ECSState {
     DenseComponentMap<RenderComponent> renderStates;
     DenseComponentMap<AudioComponent> audioStates;
 
-    DenseComponentMap<AviQtl::ECS::KeyframeRefComponent> keyframeRefs;
-    DenseComponentMap<AviQtl::ECS::TransformComponent> ecsTransforms;
-    DenseComponentMap<AviQtl::ECS::GlobalMatrixComponent> globalMatrices;
+    DenseComponentMap<zexium::ECS::KeyframeRefComponent> keyframeRefs;
+    DenseComponentMap<zexium::ECS::TransformComponent> ecsTransforms;
+    DenseComponentMap<zexium::ECS::GlobalMatrixComponent> globalMatrices;
 };
 
 class ECS {
   public:
     static ECS &instance();
 
-    void runCommandSystem(AviQtl::UI::CoreBridge &bridge);
+    void runCommandSystem(zexium::UI::CoreBridge &bridge);
 
     int currentFrame() const { return m_currentFrame; }
     bool isPlaying() const { return m_isPlaying; }
@@ -192,4 +192,4 @@ class ECS {
     bool m_isPlaying = false;
 };
 
-} // namespace AviQtl::Engine::Timeline
+} // namespace zexium::Engine::Timeline

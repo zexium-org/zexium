@@ -5,7 +5,7 @@
 #include <QVariantMap>
 #include <vector>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 struct EffectMetadata {
     QString id;
@@ -57,4 +57,4 @@ class EffectRegistry {
     std::vector<QString> m_orderedIds;
 };
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

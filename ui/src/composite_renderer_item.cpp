@@ -1,11 +1,13 @@
 #include "composite_renderer_item.hpp"
+#include "composite_pipeline.hpp"
 #include "effect_model.hpp"
+#include "input_texture_cache.hpp"
 #include <QLoggingCategory>
 #include <rhi/qrhi.h>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
-Q_LOGGING_CATEGORY(lcCompositeRenderer, "aviqtl.composite")
+Q_LOGGING_CATEGORY(lcCompositeRenderer, "zexium.composite")
 
 namespace {
 
@@ -14,10 +16,20 @@ const QRhiDepthStencilClearValue kDepthStencilClear{1.0F, 0};
 
 class CompositeRenderer final : public QQuickRhiItemRenderer {
   public:
-    void initialize(QRhiCommandBuffer * /*cb*/, QRhiTexture * /*outputTexture*/) override {}
+    void initialize(QRhiCommandBuffer * /*cb*/) override {
+        if (m_rhi != rhi()) {
+            m_pipeline.reset();
+            m_inputs.reset();
+            m_rhi = rhi();
+            m_inputs = std::make_unique<InputTextureCache>(m_rhi);
+            m_pipeline = std::make_unique<CompositePipeline>(m_rhi);
+        }
+        m_pipeline->releaseOutput();
+    }
 
     void synchronize(QQuickRhiItem *item) override {
         auto *source = static_cast<CompositeRendererItem *>(item);
+        m_store = source->frameStore();
         const CompositeSnapshot &latest = source->snapshot();
         if (source->revision() == m_revision) {
             return;
@@ -28,11 +40,19 @@ class CompositeRenderer final : public QQuickRhiItemRenderer {
     }
 
     void render(QRhiCommandBuffer *cb) override {
-        cb->beginPass(renderTarget(), kBackground, kDepthStencilClear);
-        cb->endPass();
+        if (m_inputs->isAvailable() && m_pipeline->isAvailable()) {
+            m_inputs->update(cb, m_snapshot.clips, m_store);
+            const std::vector<DrawItem> items = buildDrawList(m_snapshot, [this](int clipId) -> QSize { return m_inputs->textureSize(clipId); });
+            m_pipeline->composite(cb, QSize(m_snapshot.width, m_snapshot.height), items, *m_inputs);
+        }
+        m_pipeline->present(cb, renderTarget(), kBackground, kDepthStencilClear);
     }
 
   private:
+    QRhi *m_rhi = nullptr;
+    std::unique_ptr<InputTextureCache> m_inputs;
+    std::unique_ptr<CompositePipeline> m_pipeline;
+    const Core::VideoFrameStore *m_store = nullptr;
     CompositeSnapshot m_snapshot;
     quint64 m_revision = 0;
 };
@@ -87,6 +107,24 @@ void CompositeRendererItem::setCurrentFrame(int frame) {
     }
 }
 
+void CompositeRendererItem::setFrameStore(QObject *store) {
+    auto *typed = qobject_cast<Core::VideoFrameStore *>(store);
+    if (m_frameStore == typed) {
+        return;
+    }
+    if (m_frameStore) {
+        m_frameStore->disconnect(this);
+    }
+    m_frameStore = typed;
+    if (typed != nullptr) {
+        connect(typed, &Core::VideoFrameStore::frameUpdated, this, [this]() -> void { update(); });
+    }
+    update();
+    emit frameStoreChanged();
+}
+
+auto CompositeRendererItem::frameStoreObject() const -> QObject * { return m_frameStore.data(); }
+
 void CompositeRendererItem::setFps(double fps) {
     if (assign(m_fps, fps)) {
         emit fpsChanged();
@@ -129,4 +167,4 @@ void CompositeRendererItem::rewireEffectSignals() {
     }
 }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

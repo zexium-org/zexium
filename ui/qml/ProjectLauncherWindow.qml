@@ -4,12 +4,12 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import "common" as Common
 
-Common.AviQtlWindow {
+Common.zexiumWindow {
     id: root
 
     width: 700
     height: 500
-    title: qsTr("AviQtl - プロジェクトランチャー")
+    title: qsTr("zexium - プロジェクトランチャー")
     Component.onCompleted: {
         if (SettingsManager && SettingsManager.settings) {
             var recent = SettingsManager.settings.recentProjects || [];
@@ -147,7 +147,7 @@ Common.AviQtlWindow {
                 contentItem: RowLayout {
                     spacing: 8
 
-                    Common.AviQtlIcon {
+                    Common.zexiumIcon {
                         iconName: "file_add_line"
                         color: newProjectBtn.palette.buttonText
                     }
@@ -235,7 +235,7 @@ Common.AviQtlWindow {
                 contentItem: RowLayout {
                     spacing: 8
 
-                    Common.AviQtlIcon {
+                    Common.zexiumIcon {
                         iconName: "folder_open_line"
                         color: openProjectBtn.palette.buttonText
                     }
@@ -258,7 +258,7 @@ Common.AviQtlWindow {
         id: fileDialog
 
         title: qsTr("プロジェクトファイルを開く")
-        nameFilters: ["AviQtl Project (*.aviqtl)", "All files (*)"]
+        nameFilters: ["zexium Project (*.zexium)", "All files (*)"]
         onAccepted: {
             Workspace.loadProject(fileDialog.selectedFile);
             root.close();

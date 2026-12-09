@@ -11,16 +11,16 @@ endif()
 
 # --- Helper: Add a single test target ---
 # Usage:
-#   aviqtl_add_test(NAME effect_registry
+#   zexium_add_test(NAME effect_registry
 #       SOURCES test_effect_registry.cpp
-#       LINKS AviQtl_Core
+#       LINKS zexium_Core
 #   )
-function(aviqtl_add_test)
+function(zexium_add_test)
     set(oneValueArgs NAME)
     set(multiValueArgs SOURCES LINKS)
     cmake_parse_arguments(ARG "" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
-    set(TARGET_NAME "AviQtl_Test_${ARG_NAME}")
+    set(TARGET_NAME "zexium_Test_${ARG_NAME}")
     add_executable(${TARGET_NAME} ${ARG_SOURCES})
 
     target_link_libraries(${TARGET_NAME} PRIVATE Qt6::Test)
@@ -41,112 +41,118 @@ function(aviqtl_add_test)
 endfunction()
 
 # --- Core Tests ---
-aviqtl_add_test(
+zexium_add_test(
     NAME effect_registry
     SOURCES test_effect_registry.cpp
-    LINKS AviQtl_Core
+    LINKS zexium_Core
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME document_model
     SOURCES test_document_model.cpp
-    LINKS AviQtl_Core
+    LINKS zexium_Core
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME settings_manager
     SOURCES test_settings_manager.cpp
-    LINKS AviQtl_Core
+    LINKS zexium_Core
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME theme_controller
     SOURCES test_theme_controller.cpp
-    LINKS AviQtl_Core
+    LINKS zexium_Core
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME media_decoder
     SOURCES test_media_decoder.cpp
-    LINKS AviQtl_Core
+    LINKS zexium_Core
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME effect_model
     SOURCES test_effect_model.cpp
-    LINKS AviQtl_UI
+    LINKS zexium_UI
 )
 
 # NOTE: effect_interpolation is temporarily disabled from CTest
 #       because it triggers a module/compilation crash at runtime
 #       under Qt C++20 modules (-fmodules-ts) which needs deeper investigation.
-# aviqtl_add_test(
+# zexium_add_test(
 #     NAME effect_interpolation
 #     SOURCES test_effect_interpolation.cpp
-#     LINKS AviQtl_UI
+#     LINKS zexium_UI
 # )
 
 # --- Engine Tests ---
-aviqtl_add_test(
+zexium_add_test(
     NAME dense_component_map
     SOURCES test_dense_component_map.cpp
-    LINKS AviQtl_Engine
+    LINKS zexium_Engine
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME audio_plugin_chain
     SOURCES test_audio_plugin_chain.cpp
-    LINKS AviQtl_Engine
+    LINKS zexium_Engine
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME bake_controller
     SOURCES test_bake_controller.cpp
-    LINKS AviQtl_Engine AviQtl_UI
+    LINKS zexium_Engine zexium_UI
 )
 
 # NOTE: video_frame_store temporarily disabled – triggers a runtime
 #       crash under Qt C++20 modules that needs deeper investigation.
-# aviqtl_add_test(
+# zexium_add_test(
 #     NAME video_frame_store
 #     SOURCES test_video_frame_store.cpp
-#     LINKS AviQtl_UI
+#     LINKS zexium_UI
 # )
 
 # --- Scripting Tests ---
-aviqtl_add_test(
+zexium_add_test(
     NAME lua_host
     SOURCES test_lua_host.cpp
-    LINKS AviQtl_Scripting
+    LINKS zexium_Scripting
 )
 
 # --- UI Tests ---
-aviqtl_add_test(
+zexium_add_test(
     NAME selection_service
     SOURCES test_selection_service.cpp
-    LINKS AviQtl_UI
+    LINKS zexium_UI
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME project_service
     SOURCES test_project_service.cpp
-    LINKS AviQtl_UI
+    LINKS zexium_UI
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME transport_service
     SOURCES test_transport_service.cpp
-    LINKS AviQtl_UI
+    LINKS zexium_UI
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME clip_by_upper_object
     SOURCES test_clip_by_upper_object.cpp
-    LINKS AviQtl_UI
+    LINKS zexium_UI
 )
 
-aviqtl_add_test(
+zexium_add_test(
     NAME composite_snapshot
     SOURCES test_composite_snapshot.cpp
-    LINKS AviQtl_UI
+    LINKS zexium_UI
+)
+
+zexium_add_test(
+    NAME composite_plan
+    SOURCES test_composite_plan.cpp
+    LINKS zexium_UI
 )

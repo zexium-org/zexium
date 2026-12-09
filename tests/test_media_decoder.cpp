@@ -3,7 +3,7 @@
 #include <QTest>
 #include <QUrl>
 
-using namespace AviQtl::Core;
+using namespace zexium::Core;
 
 class MockMediaDecoder : public MediaDecoder {
   public:

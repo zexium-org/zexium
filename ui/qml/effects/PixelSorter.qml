@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import "qrc:/qt/qml/AviQtl/ui/qml/common" as Common
+import "qrc:/qt/qml/zexium/ui/qml/common" as Common
 
 Common.BaseComputeEffect {
     id: root

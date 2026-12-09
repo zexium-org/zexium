@@ -2,7 +2,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
-using namespace AviQtl::Core;
+using namespace zexium::Core;
 
 class TestThemeController : public QObject {
     Q_OBJECT

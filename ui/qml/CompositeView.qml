@@ -1,4 +1,4 @@
-import AviQtl
+import zexium
 import QtQuick
 
 Item {
@@ -31,6 +31,7 @@ Item {
         projectWidth: root.projectWidth
         projectHeight: root.projectHeight
         currentFrame: root.currentFrame
+        frameStore: typeof videoFrameStore !== "undefined" ? videoFrameStore : null
         fps: (Workspace.currentTimeline && Workspace.currentTimeline.project) ? Workspace.currentTimeline.project.fps : 60
         Keys.onSpacePressed: {
             if (Workspace.currentTimeline && Workspace.currentTimeline.transport)

@@ -23,7 +23,7 @@ function M.load(options)
         version_minor = tonumber(minor) or 0,
         version_patch = tonumber(patch) or 0,
         codename = options.codename or "Unstable",
-        offline = os.getenv("AVIQTL_OFFLINE") == "1",
+        offline = os.getenv("zexium_OFFLINE") == "1",
         root = sys.cwd(),
         work_dir = ".build_tmp/" .. preset,
         output_dir = "build",

@@ -4,7 +4,7 @@
 #include <QUrl>
 #include <QVideoFrame>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 class VideoFrameStore;
 
@@ -31,4 +31,4 @@ class ImageDecoder : public MediaDecoder {
     QFuture<void> m_future;
 };
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

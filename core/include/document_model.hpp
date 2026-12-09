@@ -8,7 +8,7 @@
 #include <memory>
 #include <vector>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 struct Keyframe {
     int frame = 0;
@@ -106,4 +106,4 @@ class DocumentModel : public QObject {
     QUndoStack m_undoStack;
 };
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

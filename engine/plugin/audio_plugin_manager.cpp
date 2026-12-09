@@ -18,7 +18,7 @@
 
 #include <CarlaNativePlugin.h>
 
-namespace AviQtl::Engine::Plugin {
+namespace zexium::Engine::Plugin {
 
 namespace {
 
@@ -113,7 +113,7 @@ class CarlaHostedPlugin final : public IAudioPlugin {
             return false;
         }
 
-        const auto &sm = AviQtl::Core::SettingsManager::instance();
+        const auto &sm = zexium::Core::SettingsManager::instance();
         if (m_sampleRate <= 1.0) {
             m_sampleRate = sm.value(QStringLiteral("defaultProjectSampleRate"), 48000).toDouble();
         }
@@ -567,7 +567,7 @@ auto discoverFormat(const QString &tool, const FormatConfig &cfg, std::atomic<bo
         return {};
     }
 
-    const auto &sm = AviQtl::Core::SettingsManager::instance();
+    const auto &sm = zexium::Core::SettingsManager::instance();
     QStringList searchPaths = sm.value(QStringLiteral("pluginPaths") + cfg.format, QStringList()).toStringList();
     const int discoveryThreads = sm.value(QStringLiteral("pluginDiscoveryThreads"), std::max(2, QThread::idealThreadCount() - 1)).toInt();
     const int waitStartedMs = sm.value(QStringLiteral("pluginDiscoveryWaitStartedMs"), 3000).toInt();
@@ -691,7 +691,7 @@ void AudioPluginManager::scanPlugins() {
     QList<PluginInfo> newPlugins;
     QHash<QString, PluginInfo> newMap;
 
-    const auto &settings = AviQtl::Core::SettingsManager::instance();
+    const auto &settings = zexium::Core::SettingsManager::instance();
     for (const FormatConfig &cfg : std::as_const(formats())) {
         if (m_stopRequested) {
             break;
@@ -802,4 +802,4 @@ auto AudioPluginManager::createPlugin(const QString &id) -> std::unique_ptr<IAud
     return plugin;
 }
 
-} // namespace AviQtl::Engine::Plugin
+} // namespace zexium::Engine::Plugin

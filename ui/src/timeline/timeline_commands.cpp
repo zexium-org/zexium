@@ -3,7 +3,7 @@
 #include "timeline_service.hpp"
 #include <QObject>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 AddClipCommand::AddClipCommand(TimelineService *service, int clipId, QString type, int startFrame, int layer, const QString &clipName)
     : m_service(service), m_clipId(clipId), m_type(std::move(type)), m_startFrame(startFrame), m_layer(layer), m_clipName(clipName) {
@@ -266,4 +266,4 @@ UpdateSceneSettingsCommand::UpdateSceneSettingsCommand(TimelineService *service,
 void UpdateSceneSettingsCommand::redo() { m_service->applySceneSettingsInternal(m_sceneId, m_newData); }
 void UpdateSceneSettingsCommand::undo() { m_service->applySceneSettingsInternal(m_sceneId, m_oldData); }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

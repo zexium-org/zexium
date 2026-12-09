@@ -3,7 +3,7 @@
 #include <QGuiApplication>
 #include <QStyleHints>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 auto ThemeController::instance() -> ThemeController & {
     static ThemeController inst;
@@ -38,4 +38,4 @@ void ThemeController::applyTheme() {
     }
 }
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

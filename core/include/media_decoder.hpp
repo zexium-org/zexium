@@ -4,7 +4,7 @@
 #include <QUrl>
 #include <vector>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 class MediaDecoder : public QObject {
     Q_OBJECT
@@ -42,4 +42,4 @@ class MediaDecoder : public QObject {
     mutable QMutex m_mutex;
 };
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

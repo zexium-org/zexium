@@ -5,15 +5,15 @@
     <name>AboutWindow</name>
     <message>
         <location filename="../ui/qml/AboutWindow.qml" line="9"/>
-        <source>AviQtlについて</source>
-        <translation>AviQtlについて</translation>
+        <source>zexiumについて</source>
+        <translation>zexiumについて</translation>
     </message>
     <message>
         <location filename="../ui/qml/AboutWindow.qml" line="67"/>
-        <source>AviQtl は AviUtl ではありません。
+        <source>zexium は AviUtl ではありません。
 
 このソフトウェアは GNU Affero General Public License Version 3 に基づいて公開されています。</source>
-        <translation>AviQtl は AviUtl ではありません。
+        <translation>zexium は AviUtl ではありません。
 
 このソフトウェアは GNU Affero General Public License Version 3 に基づいて公開されています。</translation>
     </message>
@@ -32,7 +32,7 @@
     </message>
 </context>
 <context>
-    <name>AviQtl::Core::EffectRegistry</name>
+    <name>zexium::Core::EffectRegistry</name>
     <message>
         <location filename="../core/src/effect_metadata_i18n.cpp" line="7"/>
         <source>%</source>
@@ -1140,7 +1140,7 @@
     </message>
 </context>
 <context>
-    <name>AviQtl::Core::PackageManager</name>
+    <name>zexium::Core::PackageManager</name>
     <message>
         <location filename="../core/src/package_manager.cpp" line="104"/>
         <source>待機中</source>
@@ -1235,8 +1235,8 @@
     </message>
     <message>
         <location filename="../core/src/package_manager.cpp" line="539"/>
-        <source>AviQtlのアップデートがダウンロード可能です。再起動して適用してください。</source>
-        <translation>AviQtlのアップデートがダウンロード可能です。再起動して適用してください。</translation>
+        <source>zexiumのアップデートがダウンロード可能です。再起動して適用してください。</source>
+        <translation>zexiumのアップデートがダウンロード可能です。再起動して適用してください。</translation>
     </message>
     <message>
         <location filename="../core/src/package_manager.cpp" line="574"/>
@@ -1250,7 +1250,7 @@
     </message>
 </context>
 <context>
-    <name>AviQtl::UI::TimelineController</name>
+    <name>zexium::UI::TimelineController</name>
     <message>
         <location filename="../ui/src/timeline/timeline_controller_clip.cpp" line="86"/>
         <source>プロパティ変更: %1</source>
@@ -1283,7 +1283,7 @@
     </message>
 </context>
 <context>
-    <name>AviQtl::UI::TimelineExportManager</name>
+    <name>zexium::UI::TimelineExportManager</name>
     <message>
         <location filename="../ui/src/timeline/timeline_export_manager.cpp" line="41"/>
         <source>エンコーダーの初期化に失敗しました</source>
@@ -1301,7 +1301,7 @@
     </message>
 </context>
 <context>
-    <name>AviQtl::UI::TimelineService</name>
+    <name>zexium::UI::TimelineService</name>
     <message>
         <location filename="../ui/src/timeline/timeline_clip.cpp" line="103"/>
         <source>レイヤーを上に挿入</source>
@@ -1324,11 +1324,11 @@
     </message>
 </context>
 <context>
-    <name>AviQtl::UI::WindowManager</name>
+    <name>zexium::UI::WindowManager</name>
     <message>
         <location filename="../ui/src/window_manager.cpp" line="33"/>
-        <source>AviQtl メインプレビュー</source>
-        <translation>AviQtl メインプレビュー</translation>
+        <source>zexium メインプレビュー</source>
+        <translation>zexium メインプレビュー</translation>
     </message>
     <message>
         <location filename="../ui/src/window_manager.cpp" line="35"/>
@@ -1352,8 +1352,8 @@
     </message>
     <message>
         <location filename="../ui/src/window_manager.cpp" line="43"/>
-        <source>AviQtlについて</source>
-        <translation>AviQtlについて</translation>
+        <source>zexiumについて</source>
+        <translation>zexiumについて</translation>
     </message>
     <message>
         <location filename="../ui/src/window_manager.cpp" line="45"/>
@@ -2146,8 +2146,8 @@
     <name>MainWindow</name>
     <message>
         <location filename="../ui/qml/MainWindow.qml" line="61"/>
-        <source>AviQtl - プレビュー</source>
-        <translation>AviQtl - プレビュー</translation>
+        <source>zexium - プレビュー</source>
+        <translation>zexium - プレビュー</translation>
     </message>
     <message>
         <location filename="../ui/qml/MainWindow.qml" line="96"/>
@@ -2406,16 +2406,16 @@
     </message>
     <message>
         <location filename="../ui/qml/PackageManagerWindow.qml" line="24"/>
-        <source>AviQtl アップデート</source>
-        <translation>AviQtl アップデート</translation>
+        <source>zexium アップデート</source>
+        <translation>zexium アップデート</translation>
     </message>
     <message>
         <location filename="../ui/qml/PackageManagerWindow.qml" line="25"/>
-        <source>新しいバージョンのAviQtl (%1) が利用可能です。
+        <source>新しいバージョンのzexium (%1) が利用可能です。
 ダウンロードURL: %2
 
 アプリケーションを再起動して適用してください。</source>
-        <translation>新しいバージョンのAviQtl (%1) が利用可能です。
+        <translation>新しいバージョンのzexium (%1) が利用可能です。
 ダウンロードURL: %2
 
 アプリケーションを再起動して適用してください。</translation>
@@ -2569,8 +2569,8 @@
     <name>ProjectLauncherWindow</name>
     <message>
         <location filename="../ui/qml/ProjectLauncherWindow.qml" line="12"/>
-        <source>AviQtl - プロジェクトランチャー</source>
-        <translation>AviQtl - プロジェクトランチャー</translation>
+        <source>zexium - プロジェクトランチャー</source>
+        <translation>zexium - プロジェクトランチャー</translation>
     </message>
     <message>
         <location filename="../ui/qml/ProjectLauncherWindow.qml" line="47"/>
@@ -3071,8 +3071,8 @@
 <context>
     <name>SplashWindow</name>
     <message>
-        <source>AviQtl を起動中...</source>
-        <translation type="vanished">AviQtl を起動中...</translation>
+        <source>zexium を起動中...</source>
+        <translation type="vanished">zexium を起動中...</translation>
     </message>
 </context>
 <context>

@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace AviQtl::Scripting {
+namespace zexium::Scripting {
 
 auto LuaHost::instance() -> LuaHost & {
     static LuaHost inst;
@@ -135,4 +135,4 @@ auto LuaHost::evaluate(const std::string &expression, double time, int index, do
     return result;
 }
 
-} // namespace AviQtl::Scripting
+} // namespace zexium::Scripting

@@ -2,15 +2,15 @@
 #include "effect_model.hpp"
 #include <QTest>
 
-using namespace AviQtl::UI;
+using namespace zexium::UI;
 
 namespace {
 
-auto makeClip(int id, int layer, int start, int duration, int sceneId, const QList<QObject *> &effects) -> QVariantMap {
+auto makeClip(int id, int layer, int start, int duration, int sceneId, const QList<QObject *> &effects, const QString &type = QStringLiteral("rect")) -> QVariantMap {
     return {
         {QStringLiteral("id"), id},
         {QStringLiteral("sceneId"), sceneId},
-        {QStringLiteral("type"), QStringLiteral("rect")},
+        {QStringLiteral("type"), type},
         {QStringLiteral("layer"), layer},
         {QStringLiteral("startFrame"), start},
         {QStringLiteral("durationFrames"), duration},
@@ -83,6 +83,47 @@ class TestCompositeSnapshot : public QObject {
         QCOMPARE(snapshot.groups[1].layer, 8);
         QCOMPARE(snapshot.groups[1].layerCount, 3);
         QCOMPARE(snapshot.groups[1].transform.x, 5.0F);
+    }
+
+    void classifiesClipKindFromType() {
+        QCOMPARE(clipKindOf(QStringLiteral("image")), ClipKind::Image);
+        QCOMPARE(clipKindOf(QStringLiteral("video")), ClipKind::Video);
+        QCOMPARE(clipKindOf(QStringLiteral("text")), ClipKind::Text);
+        QCOMPARE(clipKindOf(QStringLiteral("rect")), ClipKind::Other);
+    }
+
+    void mapsBlendModeNames() {
+        QCOMPARE(blendModeIndex(QStringLiteral("通常")), 0);
+        QCOMPARE(blendModeIndex(QStringLiteral("乗算")), 2);
+        QCOMPARE(blendModeIndex(QStringLiteral("輝度")), 15);
+        QCOMPARE(blendModeIndex(QStringLiteral("未知")), 0);
+    }
+
+    void readsPivotBlendAndBackfaceFromTransform() {
+        EffectModel transform(QStringLiteral("transform"), QStringLiteral("T"), QStringLiteral("effect"), {}, {{"cx", 3}, {"cy", 4}, {"cz", 5}, {"blendMode", QStringLiteral("スクリーン")}, {"backfaceVisible", false}});
+        const QVariantList clips{makeClip(1, 0, 0, 10, 0, {&transform}, QStringLiteral("image"))};
+
+        const ClipSnapshot &snapshot = buildCompositeSnapshot(makeSource(clips, {}, 0, 0)).clips.front();
+        QCOMPARE(snapshot.kind, ClipKind::Image);
+        QCOMPARE(snapshot.transform.cx, 3.0F);
+        QCOMPARE(snapshot.transform.cz, 5.0F);
+        QCOMPARE(snapshot.transform.blendMode, 1);
+        QVERIFY(!snapshot.transform.backfaceVisible);
+    }
+
+    void readsTextStyleOnlyForTextClips() {
+        EffectModel text(QStringLiteral("text"), QStringLiteral("T"), QStringLiteral("object"), {}, {{"text", QStringLiteral("abc")}, {"fontSize", 32}, {"fontBold", true}, {"outlineEnabled", true}, {"color", QStringLiteral("#ff0000")}, {"bgEnabled", true}});
+        const QVariantList textClips{makeClip(1, 0, 0, 10, 0, {&text}, QStringLiteral("text"))};
+        const TextStyle &style = buildCompositeSnapshot(makeSource(textClips, {}, 0, 0)).clips.front().text;
+        QCOMPARE(style.text, QStringLiteral("abc"));
+        QCOMPARE(style.fontSize, 32.0F);
+        QVERIFY(style.bold);
+        QVERIFY(style.outlineEnabled);
+        QVERIFY(style.backgroundEnabled);
+        QCOMPARE(style.color, QColor(255, 0, 0));
+
+        const QVariantList imageClips{makeClip(2, 0, 0, 10, 0, {&text}, QStringLiteral("image"))};
+        QCOMPARE(buildCompositeSnapshot(makeSource(imageClips, {}, 0, 0)).clips.front().text, TextStyle{});
     }
 
     void effectModelsOfIgnoresInvalidEntries() {

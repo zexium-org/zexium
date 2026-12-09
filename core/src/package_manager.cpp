@@ -12,7 +12,7 @@
 #include <QTimer>
 #include <QXmlStreamReader>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 namespace {
 QString getInstalledPackagesPath() {
@@ -159,14 +159,14 @@ void PackageManager::loadCachedPackages() {
                 QVariantMap p = pVal.toObject().toVariantMap();
                 const QString id = p.value(QStringLiteral("id")).toString();
 
-                if (id == QStringLiteral("org.aviqtl.app")) {
-                    p[QStringLiteral("installed_version")] = QString::fromUtf8(AviQtl::VERSION_STRING);
-                    p[QStringLiteral("latest_version")] = QString::fromUtf8(AviQtl::VERSION_STRING);
+                if (id == QStringLiteral("org.zexium.app")) {
+                    p[QStringLiteral("installed_version")] = QString::fromUtf8(zexium::VERSION_STRING);
+                    p[QStringLiteral("latest_version")] = QString::fromUtf8(zexium::VERSION_STRING);
                 } else if (installed.contains(id)) {
                     p[QStringLiteral("installed_version")] = installed.value(id).toMap().value(QStringLiteral("version"));
                 }
 
-                if (id != QStringLiteral("org.aviqtl.app")) {
+                if (id != QStringLiteral("org.zexium.app")) {
                     const QString feedUrl = p.value(QStringLiteral("release_feed")).toString();
                     if (!feedUrl.isEmpty()) {
                         const QString feedFileName = QStringLiteral("feed_") + QString::fromLatin1(QCryptographicHash::hash(feedUrl.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".xml");
@@ -226,7 +226,7 @@ void PackageManager::refreshRepositories() {
     emit packageListChanged();
 
     QVariantMap installed = loadInstalledPackagesFromFile();
-    installed.insert(QStringLiteral("org.aviqtl.app"), QVariantMap{{QStringLiteral("version"), QString::fromUtf8(AviQtl::VERSION_STRING)}});
+    installed.insert(QStringLiteral("org.zexium.app"), QVariantMap{{QStringLiteral("version"), QString::fromUtf8(zexium::VERSION_STRING)}});
 
     setStatus(tr("リポジトリを同期中..."));
     setProgress(0.0);
@@ -264,16 +264,16 @@ void PackageManager::refreshRepositories() {
                         QVariantMap p = pVal.toObject().toVariantMap();
                         const QString id = p.value("id").toString();
 
-                        if (id == QStringLiteral("org.aviqtl.app")) {
-                            p["installed_version"] = QString::fromUtf8(AviQtl::VERSION_STRING);
+                        if (id == QStringLiteral("org.zexium.app")) {
+                            p["installed_version"] = QString::fromUtf8(zexium::VERSION_STRING);
                         } else if (installed.contains(id)) {
                             p["installed_version"] = installed.value(id).toMap().value("version");
                         }
 
                         if (p.contains(QStringLiteral("version"))) {
                             QString jsonVer = p.value(QStringLiteral("version")).toString();
-                            if (id == QStringLiteral("org.aviqtl.app") && compareVersions(jsonVer, QString::fromUtf8(AviQtl::VERSION_STRING)) <= 0) {
-                                p[QStringLiteral("latest_version")] = QString::fromUtf8(AviQtl::VERSION_STRING);
+                            if (id == QStringLiteral("org.zexium.app") && compareVersions(jsonVer, QString::fromUtf8(zexium::VERSION_STRING)) <= 0) {
+                                p[QStringLiteral("latest_version")] = QString::fromUtf8(zexium::VERSION_STRING);
                             } else {
                                 p[QStringLiteral("latest_version")] = jsonVer;
                             }
@@ -355,8 +355,8 @@ void PackageManager::updatePackageLatestVersion(const QString &id, const QString
             if (latest.startsWith('v'))
                 latest.remove(0, 1);
 
-            if (id == QStringLiteral("org.aviqtl.app") && compareVersions(latest, QString::fromUtf8(AviQtl::VERSION_STRING)) <= 0) {
-                latest = QString::fromUtf8(AviQtl::VERSION_STRING);
+            if (id == QStringLiteral("org.zexium.app") && compareVersions(latest, QString::fromUtf8(zexium::VERSION_STRING)) <= 0) {
+                latest = QString::fromUtf8(zexium::VERSION_STRING);
             }
 
             if (item.value(QStringLiteral("latest_version")).toString() != latest || latest.isEmpty()) {
@@ -534,9 +534,9 @@ void PackageManager::installPackage(const QString &packageId, const QString &ass
         info[QStringLiteral("version")] = versionToInstall;
         installed[packageId] = info;
 
-        if (packageId == QStringLiteral("org.aviqtl.app")) {
+        if (packageId == QStringLiteral("org.zexium.app")) {
             emit selfUpdateAvailable(versionToInstall, downloadUrl);
-            setStatus(tr("AviQtlのアップデートがダウンロード可能です。再起動して適用してください。"));
+            setStatus(tr("zexiumのアップデートがダウンロード可能です。再起動して適用してください。"));
             return;
         }
 
@@ -567,7 +567,7 @@ void PackageManager::installPackage(const QString &packageId, const QString &ass
 }
 
 void PackageManager::removePackage(const QString &packageId) {
-    if (m_isBusy || packageId == QStringLiteral("org.aviqtl.app"))
+    if (m_isBusy || packageId == QStringLiteral("org.zexium.app"))
         return;
 
     setBusy(true);
@@ -616,7 +616,7 @@ QVariantList PackageManager::getInstalledPackages() const {
     QVariantList list;
     QVariantMap installed = loadInstalledPackagesFromFile();
 
-    installed.insert(QStringLiteral("org.aviqtl.app"), QVariantMap{{QStringLiteral("version"), QString::fromUtf8(AviQtl::VERSION_STRING)}});
+    installed.insert(QStringLiteral("org.zexium.app"), QVariantMap{{QStringLiteral("version"), QString::fromUtf8(zexium::VERSION_STRING)}});
 
     for (auto it = installed.begin(); it != installed.end(); ++it) {
         QVariantMap pkg;
@@ -664,4 +664,4 @@ void PackageManager::processUpgradeQueue() {
     installPackage(nextPackageId);
 }
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

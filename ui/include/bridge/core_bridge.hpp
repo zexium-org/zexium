@@ -4,7 +4,7 @@
 #include <atomic>
 #include <cstdint>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 class CoreBridge : public QObject {
     Q_OBJECT
@@ -48,4 +48,4 @@ class CoreBridge : public QObject {
     std::atomic<bool> m_isPlaying{false};
 };
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

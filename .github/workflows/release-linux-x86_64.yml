@@ -58,8 +58,8 @@ jobs:
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AviQtl-Arch-Linux-x86_64
-          path: dist/AviQtl-Arch-Linux-x86_64.zip
+          name: zexium-Arch-Linux-x86_64
+          path: dist/zexium-Arch-Linux-x86_64.zip
           retention-days: 1
           if-no-files-found: error
 
@@ -71,17 +71,17 @@ jobs:
         with:
           server_url: https://codeberg.org
           token: ${{ secrets.CODEBERG_TOKEN }}
-          repository: taisho-guy/AviQtl
+          repository: taisho-guy/zexium
           draft: false
           prerelease: ${{ env.IS_PRERELEASE }}
           tag_name: ${{ github.ref_name }}
           name: ${{ env.RELEASE_NAME }}
           body: ""
           files: |
-            dist/AviQtl-Arch-Linux-x86_64.zip
+            dist/zexium-Arch-Linux-x86_64.zip
 
       - name: Delete GitHub Actions Artifact
         if: success()
         uses: geekyeggo/delete-artifact@v5
         with:
-          name: AviQtl-Arch-Linux-x86_64
+          name: zexium-Arch-Linux-x86_64

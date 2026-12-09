@@ -14,7 +14,7 @@ Q_DECLARE_LOGGING_CATEGORY(lcComputeRenderNode)
 
 QT_FORWARD_DECLARE_CLASS(QQuickWindow)
 
-namespace AviQtl::UI::Effects {
+namespace zexium::UI::Effects {
 
 class ComputeRenderNode final : public QSGRenderNode {
   public:
@@ -80,4 +80,4 @@ class ComputeRenderNode final : public QSGRenderNode {
     int m_workGroupZ = 1;
 };
 
-} // namespace AviQtl::UI::Effects
+} // namespace zexium::UI::Effects

@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "common" as Common
 
-Common.AviQtlWindow {
+Common.zexiumWindow {
     id: root
 
     width: 450

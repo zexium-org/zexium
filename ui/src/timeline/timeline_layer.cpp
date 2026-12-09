@@ -3,7 +3,7 @@
 #include <QDebug>
 #include <bitset>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 auto TimelineService::isLayerLocked(int layer) const -> bool { return currentScene()->lockedLayers.contains(layer); }
 
@@ -33,4 +33,4 @@ void TimelineService::setLayerStateInternal(int sceneId, int layer, bool value, 
     emit layerStateChanged(layer);
 }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

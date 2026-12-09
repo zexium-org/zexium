@@ -9,7 +9,7 @@
 #include <QQuickItemGrabResult>
 #include <QTimer>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 TimelineExportManager::TimelineExportManager(TimelineController *controller, QObject *parent) : QObject(parent), m_controller(controller) {}
 
@@ -20,7 +20,7 @@ TimelineExportManager::~TimelineExportManager() {
     }
 }
 
-void TimelineExportManager::exportVideoAsync(const AviQtl::Core::VideoEncoder::Config &config) {
+void TimelineExportManager::exportVideoAsync(const zexium::Core::VideoEncoder::Config &config) {
     if (m_exporting.load()) {
         return;
     }
@@ -33,17 +33,17 @@ void TimelineExportManager::exportVideoAsync(const AviQtl::Core::VideoEncoder::C
 
 void TimelineExportManager::cancelExport() { m_cancelRequested = true; }
 
-void TimelineExportManager::runExport(const AviQtl::Core::VideoEncoder::Config &config) {
+void TimelineExportManager::runExport(const zexium::Core::VideoEncoder::Config &config) {
     m_exporting = true;
 
-    AviQtl::Core::VideoEncoder encoder;
+    zexium::Core::VideoEncoder encoder;
     if (!encoder.open(config)) {
         emit exportFinished(false, tr("エンコーダーの初期化に失敗しました"));
         m_exporting = false;
         return;
     }
-    const int sr = AviQtl::Core::SettingsManager::instance().value(QStringLiteral("defaultProjectSampleRate"), 48000).toInt();
-    const int ch = AviQtl::Core::SettingsManager::instance().value(QStringLiteral("audioChannels"), 2).toInt();
+    const int sr = zexium::Core::SettingsManager::instance().value(QStringLiteral("defaultProjectSampleRate"), 48000).toInt();
+    const int ch = zexium::Core::SettingsManager::instance().value(QStringLiteral("audioChannels"), 2).toInt();
     encoder.addAudioStream(sr, ch);
 
     const double fps = m_controller->project()->fps();
@@ -60,7 +60,7 @@ void TimelineExportManager::runExport(const AviQtl::Core::VideoEncoder::Config &
         QMetaObject::invokeMethod(view, [view] -> void { view->setProperty("exportMode", true); }, Qt::BlockingQueuedConnection);
     }
 
-    auto &exportSettings = AviQtl::Core::SettingsManager::instance();
+    auto &exportSettings = zexium::Core::SettingsManager::instance();
     const int grabTimeout = exportSettings.value(QStringLiteral("exportFrameGrabTimeoutMs"), 2000).toInt();
     const int progInterval = exportSettings.value(QStringLiteral("exportProgressInterval"), 5).toInt();
 
@@ -107,4 +107,4 @@ cleanup:
     m_exporting = false;
 }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

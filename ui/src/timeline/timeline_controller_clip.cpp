@@ -11,7 +11,7 @@
 #include <QtGlobal>
 #include <algorithm>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 static int getControlLayerCount(const ClipData &clip) {
     static const QList<QLatin1String> kControlEffectIds = {
@@ -201,7 +201,7 @@ auto TimelineController::activeObjectType() const -> QString { return m_selectio
 void TimelineController::createObject(const QString &type, int startFrame, int layer) {
     if (m_timeline != nullptr) {
         int actualFrame = m_timeline->createClip(type, startFrame, layer);
-        int duration = AviQtl::Core::SettingsManager::instance().value(QStringLiteral("defaultClipDuration"), 100).toInt();
+        int duration = zexium::Core::SettingsManager::instance().value(QStringLiteral("defaultClipDuration"), 100).toInt();
         setCursorFrame(actualFrame + duration);
     }
 }
@@ -254,7 +254,7 @@ auto TimelineController::clips() const -> QVariantList {
         map.insert(QStringLiteral("layer"), clip.layer);
         map.insert(QStringLiteral("clipByUpperObject"), clip.clipByUpperObject);
 
-        auto meta = AviQtl::Core::EffectRegistry::instance().getEffect(clip.type);
+        auto meta = zexium::Core::EffectRegistry::instance().getEffect(clip.type);
         map.insert(QStringLiteral("name"), !meta.name.isEmpty() ? meta.name : clip.type);
         if (!meta.qmlSource.isEmpty()) {
             map.insert(QStringLiteral("qmlSource"), meta.qmlSource);
@@ -361,7 +361,7 @@ int TimelineController::clampedDuration(int clipId, int newStart, int requestedD
     int duration = requestedDuration;
 
     if (clip->type == QLatin1String("video")) {
-        auto *vid = qobject_cast<AviQtl::Core::VideoDecoder *>(m_mediaManager->decoderForClip(clipId));
+        auto *vid = qobject_cast<zexium::Core::VideoDecoder *>(m_mediaManager->decoderForClip(clipId));
         if ((vid != nullptr) && vid->isReady()) {
             int startVideoFrame = 0;
             double speed = 100.0;
@@ -402,7 +402,7 @@ int TimelineController::clampedDuration(int clipId, int newStart, int requestedD
             }
         }
     } else if (clip->type == QLatin1String("audio")) {
-        auto *aud = qobject_cast<AviQtl::Core::AudioDecoder *>(m_mediaManager->decoderForClip(clipId));
+        auto *aud = qobject_cast<zexium::Core::AudioDecoder *>(m_mediaManager->decoderForClip(clipId));
         if ((aud != nullptr) && aud->isReady()) {
             double startTime = 0.0;
             double speed = 100.0;
@@ -538,7 +538,7 @@ void TimelineController::cutEffect(int clipId, int effectIndex) {
 }
 
 void TimelineController::addAudioPlugin(int clipId, const QString &pluginId) {
-    auto plugin = AviQtl::Engine::Plugin::AudioPluginManager::instance().createPlugin(pluginId);
+    auto plugin = zexium::Engine::Plugin::AudioPluginManager::instance().createPlugin(pluginId);
     if (plugin) {
         qInfo() << "Adding audio plugin:" << plugin->name() << "to clip" << clipId;
         m_mediaManager->audioMixer()->getChain(clipId).add(std::move(plugin));
@@ -580,7 +580,7 @@ auto TimelineController::getWaveformPeaks(int clipId, int pixelWidth, int displa
         return {};
     }
 
-    auto *decoder = qobject_cast<AviQtl::Core::AudioDecoder *>((m_mediaManager != nullptr) ? m_mediaManager->decoderForClip(clipId) : nullptr);
+    auto *decoder = qobject_cast<zexium::Core::AudioDecoder *>((m_mediaManager != nullptr) ? m_mediaManager->decoderForClip(clipId) : nullptr);
     if ((decoder == nullptr) || !decoder->isReady()) {
         return QVariantList(pixelWidth, 0.0);
     }
@@ -749,4 +749,4 @@ void TimelineController::cutSelectedClips() {
 
 void TimelineController::deleteSelectedClips() { requestDelete(-1); }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

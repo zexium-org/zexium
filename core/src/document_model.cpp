@@ -1,7 +1,7 @@
 #include "document_model.hpp"
 #include <algorithm>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 DocumentModel &DocumentModel::instance() {
     static DocumentModel inst;
@@ -80,4 +80,4 @@ void DocumentModel::removeClip(int sceneId, int clipId) {
     }
 }
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

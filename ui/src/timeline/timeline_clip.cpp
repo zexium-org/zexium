@@ -8,16 +8,16 @@
 #include <algorithm>
 #include <utility>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 int TimelineService::createClip(const QString &type, int startFrame, int layer) {
     int id = m_nextClipId++;
     QString clipName = type;
-    auto meta = AviQtl::Core::EffectRegistry::instance().getEffect(type);
+    auto meta = zexium::Core::EffectRegistry::instance().getEffect(type);
     if (!meta.name.isEmpty()) {
         clipName = meta.name;
     }
-    const int duration = AviQtl::Core::SettingsManager::instance().value(QStringLiteral("defaultClipDuration"), 100).toInt();
+    const int duration = zexium::Core::SettingsManager::instance().value(QStringLiteral("defaultClipDuration"), 100).toInt();
     int safeFrame = findVacantFrame(layer, startFrame, duration, -1);
     m_undoStack->push(new AddClipCommand(this, id, type, safeFrame, layer, clipName));
     return safeFrame;
@@ -32,7 +32,7 @@ void TimelineService::createClipInternal(int clipId, const QString &type, int st
         return;
     }
 
-    const int defaultDuration = AviQtl::Core::SettingsManager::instance().settings().value(QStringLiteral("defaultClipDuration"), 100).toInt();
+    const int defaultDuration = zexium::Core::SettingsManager::instance().settings().value(QStringLiteral("defaultClipDuration"), 100).toInt();
     int safeStartFrame = findVacantFrame(layer, startFrame, defaultDuration, -1);
 
     ClipData newClip;
@@ -951,4 +951,4 @@ int TimelineService::findVacantFrameForClipboard(int requestedFrame, int layerOf
     return safeFrame;
 }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

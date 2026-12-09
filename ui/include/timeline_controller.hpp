@@ -16,17 +16,17 @@
 #include <memory>
 #include <vector>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 class VideoFrameStore;
 }
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 class TimelineController : public QObject {
     Q_OBJECT
 
-    Q_PROPERTY(AviQtl::UI::ProjectService *project READ project CONSTANT)
-    Q_PROPERTY(AviQtl::UI::TransportService *transport READ transport CONSTANT)
-    Q_PROPERTY(AviQtl::UI::SelectionService *selection READ selection CONSTANT)
+    Q_PROPERTY(zexium::UI::ProjectService *project READ project CONSTANT)
+    Q_PROPERTY(zexium::UI::TransportService *transport READ transport CONSTANT)
+    Q_PROPERTY(zexium::UI::SelectionService *selection READ selection CONSTANT)
     Q_PROPERTY(int cursorFrame READ cursorFrame WRITE setCursorFrame NOTIFY cursorFrameChanged)
 
     Q_PROPERTY(double timelineScale READ timelineScale WRITE setTimelineScale NOTIFY timelineScaleChanged)
@@ -47,7 +47,7 @@ class TimelineController : public QObject {
   public:
     explicit TimelineController(QObject *parent = nullptr);
 
-    void setVideoFrameStore(AviQtl::Core::VideoFrameStore *store);
+    void setVideoFrameStore(zexium::Core::VideoFrameStore *store);
 
     Q_INVOKABLE void setCompositeView(QQuickItem *view) { m_compositeView = view; }
     QQuickItem *compositeView() const { return m_compositeView; }
@@ -255,4 +255,4 @@ class TimelineController : public QObject {
 
     mutable int m_cachedTimelineDuration = 300;
 };
-} // namespace AviQtl::UI
+} // namespace zexium::UI

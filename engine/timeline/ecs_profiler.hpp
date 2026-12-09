@@ -1,10 +1,10 @@
 #pragma once
-#ifdef AVIQTL_PROFILE
+#ifdef zexium_PROFILE
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 
-namespace AviQtl::Engine::Timeline {
+namespace zexium::Engine::Timeline {
 
 struct ECSProfiler {
     std::atomic<uint64_t> commitCount{0};
@@ -34,11 +34,11 @@ struct ECSTimerScope {
     std::chrono::steady_clock::time_point m_start;
 };
 
-} // namespace AviQtl::Engine::Timeline
+} // namespace zexium::Engine::Timeline
 
-#define ECS_PROF_INC(counter) AviQtl::Engine::Timeline::ECSProfiler::instance().counter.fetch_add(1, std::memory_order_relaxed)
-#define ECS_PROF_ADD(counter, val) AviQtl::Engine::Timeline::ECSProfiler::instance().counter.fetch_add(static_cast<uint64_t>(val), std::memory_order_relaxed)
-#define ECS_TIMER_SCOPE(counter) AviQtl::Engine::Timeline::ECSTimerScope _ecs_timer_##counter##_(AviQtl::Engine::Timeline::ECSProfiler::instance().counter)
+#define ECS_PROF_INC(counter) zexium::Engine::Timeline::ECSProfiler::instance().counter.fetch_add(1, std::memory_order_relaxed)
+#define ECS_PROF_ADD(counter, val) zexium::Engine::Timeline::ECSProfiler::instance().counter.fetch_add(static_cast<uint64_t>(val), std::memory_order_relaxed)
+#define ECS_TIMER_SCOPE(counter) zexium::Engine::Timeline::ECSTimerScope _ecs_timer_##counter##_(zexium::Engine::Timeline::ECSProfiler::instance().counter)
 
 #else
 #define ECS_PROF_INC(counter) ((void)0)

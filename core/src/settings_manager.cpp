@@ -8,7 +8,7 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 namespace {
 auto getDefaultPluginPaths(const QString &type, const QStringList &envVars, const QStringList &defaultDirs) -> QStringList {
@@ -55,10 +55,10 @@ SettingsManager::SettingsManager(QObject *parent) : QObject(parent) {
         {"pluginEnableJSFX", true},
         {"pluginPathsJSFX", getDefaultPluginPaths(QStringLiteral("jsfx"), {}, {})},
         {"pluginEnableEffects", true},
-        {"pluginPathsEffects", getDefaultPluginPaths(QStringLiteral("effects"), {QStringLiteral("AVIQTL_EFFECTS_PATH")}, {})},
+        {"pluginPathsEffects", getDefaultPluginPaths(QStringLiteral("effects"), {QStringLiteral("zexium_EFFECTS_PATH")}, {})},
         {"pluginEnableObjects", true},
-        {"pluginPathsObjects", getDefaultPluginPaths(QStringLiteral("objects"), {QStringLiteral("AVIQTL_OBJECTS_PATH")}, {})},
-        {"packageRepositoryUrls", QStringList{QStringLiteral("https://codeberg.org/taisho-guy/AviQtl/raw/branch/main/repos/AviQtl.json")}},
+        {"pluginPathsObjects", getDefaultPluginPaths(QStringLiteral("objects"), {QStringLiteral("zexium_OBJECTS_PATH")}, {})},
+        {"packageRepositoryUrls", QStringList{QStringLiteral("https://codeberg.org/taisho-guy/zexium/raw/branch/main/repos/zexium.json")}},
         {"maxImageSize", 8192},
         {"cacheSize", 512},
         {"undoCount", 32},
@@ -161,7 +161,7 @@ auto SettingsManager::defaultShortcutSettings() -> QVariantMap {
 
 auto SettingsManager::getSettingsFilePath() -> QString {
     QString exeDir = QCoreApplication::applicationDirPath();
-    QString portablePath = exeDir + QLatin1String("/aviqtl_settings.json");
+    QString portablePath = exeDir + QLatin1String("/zexium_settings.json");
 
     QFile file(portablePath);
     if (file.exists()) {
@@ -252,4 +252,4 @@ auto SettingsManager::shortcut(const QString &actionId, const QString &fallbackV
     return value.isEmpty() ? fallbackValue : value;
 }
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

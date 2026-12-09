@@ -68,7 +68,7 @@ function CHECKS.qml(options)
     if not tool or #paths == 0 then return true end
     local imports = { unpack(options.imports) }
     imports[#imports + 1] = options["build-dir"] .. "/qml"
-    imports[#imports + 1] = options["build-dir"] .. "/AviQtl"
+    imports[#imports + 1] = options["build-dir"] .. "/zexium"
     local command = tool
     for _, path in ipairs(imports) do command = command .. " -I " .. sys.quote(path) end
     return sys.batch(command, paths, "", sys.try)

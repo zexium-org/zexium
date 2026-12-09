@@ -13,7 +13,7 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 ImageDecoder::ImageDecoder(int clipId, const QUrl &source, VideoFrameStore *store, QObject *parent) : MediaDecoder(clipId, source, parent), m_store(store) {}
 
@@ -160,4 +160,4 @@ void ImageDecoder::decodeImage(const QString &path) {
     avformat_close_input(&fmtCtx);
 }
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

@@ -1,5 +1,5 @@
-#ifndef AVIQTL_COLOR_GLSL
-#define AVIQTL_COLOR_GLSL
+#ifndef zexium_COLOR_GLSL
+#define zexium_COLOR_GLSL
 
 vec3 rgb2hsv(vec3 c) {
     vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);

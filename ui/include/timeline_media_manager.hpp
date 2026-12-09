@@ -6,17 +6,17 @@
 #include <QPointer>
 #include <QUrl>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 class MediaDecoder;
 class VideoDecoder;
 class ImageDecoder;
 class VideoFrameStore;
-} // namespace AviQtl::Core
-namespace AviQtl::Engine {
+} // namespace zexium::Core
+namespace zexium::Engine {
 class AudioMixer;
 }
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 class TimelineController;
 
 class TimelineMediaManager : public QObject {
@@ -24,7 +24,7 @@ class TimelineMediaManager : public QObject {
   public:
     explicit TimelineMediaManager(TimelineController *controller, QObject *parent = nullptr);
 
-    void setVideoFrameStore(AviQtl::Core::VideoFrameStore *store);
+    void setVideoFrameStore(zexium::Core::VideoFrameStore *store);
     void updateMediaDecoders();
     void onPlayingChanged();
     void onCurrentFrameChanged();
@@ -33,22 +33,22 @@ class TimelineMediaManager : public QObject {
     void requestVideoFrame(int clipId, int relFrame);
     void requestImageLoad(int clipId, const QString &path);
 
-    AviQtl::Engine::AudioMixer *audioMixer() const { return m_audioMixer; }
+    zexium::Engine::AudioMixer *audioMixer() const { return m_audioMixer; }
 
-    AviQtl::Core::MediaDecoder *decoderForClip(int clipId) const { return m_decoders.value(clipId, nullptr); }
+    zexium::Core::MediaDecoder *decoderForClip(int clipId) const { return m_decoders.value(clipId, nullptr); }
 
   signals:
     void frameUpdated(int clipId);
 
   private:
     static QUrl getClipSourceUrl(const ClipData &clip);
-    void updateVideoClipFrame(AviQtl::Core::VideoDecoder *vid, const ClipData *clip, int relFrame);
+    void updateVideoClipFrame(zexium::Core::VideoDecoder *vid, const ClipData *clip, int relFrame);
     int sceneIdForClip(int clipId) const;
 
     TimelineController *m_controller;
-    QPointer<AviQtl::Engine::AudioMixer> m_audioMixer;
-    AviQtl::Core::VideoFrameStore *m_videoFrameStore = nullptr;
-    QHash<int, QPointer<AviQtl::Core::MediaDecoder>> m_decoders;
-    QHash<int, QPointer<AviQtl::Core::ImageDecoder>> m_imageDecoders;
+    QPointer<zexium::Engine::AudioMixer> m_audioMixer;
+    zexium::Core::VideoFrameStore *m_videoFrameStore = nullptr;
+    QHash<int, QPointer<zexium::Core::MediaDecoder>> m_decoders;
+    QHash<int, QPointer<zexium::Core::ImageDecoder>> m_imageDecoders;
 };
-} // namespace AviQtl::UI
+} // namespace zexium::UI

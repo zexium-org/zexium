@@ -3,7 +3,7 @@
 #include <QtConcurrent>
 #include <algorithm>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 AudioDecoder::AudioDecoder(int clipId, const QUrl &source, QObject *parent) : MediaDecoder(clipId, source, parent) {}
 
@@ -353,4 +353,4 @@ auto AudioDecoder::totalDurationSec() const -> double {
 
 void AudioDecoder::setPlaying(bool playing) { m_isPlaying.store(playing, std::memory_order_release); }
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

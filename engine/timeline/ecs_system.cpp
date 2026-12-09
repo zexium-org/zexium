@@ -6,20 +6,20 @@
 #include <cassert>
 #include <cmath>
 
-namespace AviQtl::Engine::Timeline {
+namespace zexium::Engine::Timeline {
 
-void ECS::runCommandSystem(AviQtl::UI::CoreBridge &bridge) {
-    AviQtl::UI::CoreBridge::Command cmd;
+void ECS::runCommandSystem(zexium::UI::CoreBridge &bridge) {
+    zexium::UI::CoreBridge::Command cmd;
     while (bridge.dequeueCommand(cmd)) {
         switch (cmd.type) {
-        case AviQtl::UI::CoreBridge::CommandType::Seek:
+        case zexium::UI::CoreBridge::CommandType::Seek:
             m_currentFrame = cmd.value;
             bridge.notifyFrameAdvanced(m_currentFrame);
             break;
-        case AviQtl::UI::CoreBridge::CommandType::Play:
+        case zexium::UI::CoreBridge::CommandType::Play:
             m_isPlaying = true;
             break;
-        case AviQtl::UI::CoreBridge::CommandType::Pause:
+        case zexium::UI::CoreBridge::CommandType::Pause:
             m_isPlaying = false;
             break;
         }
@@ -176,4 +176,4 @@ auto ECS::isRenderGraphDirty() const -> bool { return m_buffers[m_editIndex].ren
 
 void ECS::markRenderGraphClean() { m_buffers[m_editIndex].renderGraphDirty = false; }
 
-} // namespace AviQtl::Engine::Timeline
+} // namespace zexium::Engine::Timeline

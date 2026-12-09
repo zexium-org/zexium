@@ -9,7 +9,7 @@
 #include <QVariantMap>
 #include <cstdint>
 
-namespace AviQtl::UI::Effects {
+namespace zexium::UI::Effects {
 
 class ComputeRenderNode;
 
@@ -82,4 +82,4 @@ class ComputeEffect : public QQuickItem {
     bool m_autoWorkGroup = true;
 };
 
-} // namespace AviQtl::UI::Effects
+} // namespace zexium::UI::Effects

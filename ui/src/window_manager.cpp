@@ -9,7 +9,7 @@
 #include <QQuickWindow>
 #include <QtQml>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 WindowManager::WindowManager(QObject *parent) : QObject(parent) {}
 
@@ -30,25 +30,25 @@ static void ensureWindowCreated(QQmlEngine *engine, QHash<QString, QPointer<QQui
     bool maximized = geo.value("maximized", false).toBool();
 
     if (id == QStringLiteral("main")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/MainWindow.qml"), WindowManager::tr("AviQtl メインプレビュー"), get("width", 640), get("height", 480), get("x", 100), get("y", 100), true, maximized);
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/MainWindow.qml"), WindowManager::tr("zexium メインプレビュー"), get("width", 640), get("height", 480), get("x", 100), get("y", 100), true, maximized);
     } else if (id == QStringLiteral("timeline")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/TimelineWindow.qml"), WindowManager::tr("タイムライン"), get("width", 1280), get("height", 300), get("x", 100), get("y", 600), true, maximized);
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/TimelineWindow.qml"), WindowManager::tr("タイムライン"), get("width", 1280), get("height", 300), get("x", 100), get("y", 600), true, maximized);
     } else if (id == QStringLiteral("projectSettings")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/ProjectSettingsWindow.qml"), WindowManager::tr("プロジェクト設定"), get("width", 450), get("height", 250), get("x", 800), get("y", 100), false, maximized);
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/ProjectSettingsWindow.qml"), WindowManager::tr("プロジェクト設定"), get("width", 450), get("height", 250), get("x", 800), get("y", 100), false, maximized);
     } else if (id == QStringLiteral("objectSettings")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/SettingDialog.qml"), WindowManager::tr("オブジェクト設定"), get("width", 400), get("height", 600), get("x", 800), get("y", 420), false, maximized);
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/SettingDialog.qml"), WindowManager::tr("オブジェクト設定"), get("width", 400), get("height", 600), get("x", 800), get("y", 420), false, maximized);
     } else if (id == QStringLiteral("systemSettings")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/SystemSettingsWindow.qml"), WindowManager::tr("環境設定"), get("width", 600), get("height", 500), get("x", 200), get("y", 200), false, maximized);
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/SystemSettingsWindow.qml"), WindowManager::tr("環境設定"), get("width", 600), get("height", 500), get("x", 200), get("y", 200), false, maximized);
     } else if (id == QStringLiteral("about")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/AboutWindow.qml"), WindowManager::tr("AviQtlについて"), get("width", 400), get("height", 250), get("x", 400), get("y", 300), false, maximized);
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/AboutWindow.qml"), WindowManager::tr("zexiumについて"), get("width", 400), get("height", 250), get("x", 400), get("y", 300), false, maximized);
     } else if (id == QStringLiteral("sceneSettings")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/SceneSettingsWindow.qml"), WindowManager::tr("シーン設定"), get("width", 450), get("height", 300), get("x", 300), get("y", 200), false, maximized);
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/SceneSettingsWindow.qml"), WindowManager::tr("シーン設定"), get("width", 450), get("height", 300), get("x", 300), get("y", 200), false, maximized);
     } else if (id == QStringLiteral("export")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/ExportDialog.qml"), WindowManager::tr("メディアの書き出し"), get("width", 620), get("height", 580), get("x", 240), get("y", 160), false, maximized);
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/ExportDialog.qml"), WindowManager::tr("メディアの書き出し"), get("width", 620), get("height", 580), get("x", 240), get("y", 160), false, maximized);
     } else if (id == QStringLiteral("easingConfig")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/common/EasingConfigWindow.qml"), WindowManager::tr("補間設定"), get("width", 820), get("height", 540), get("x", 420), get("y", 180), false, maximized);
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/common/EasingConfigWindow.qml"), WindowManager::tr("補間設定"), get("width", 820), get("height", 540), get("x", 420), get("y", 180), false, maximized);
     } else if (id == QStringLiteral("packageManager")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/PackageManagerWindow.qml"), WindowManager::tr("パッケージマネージャー"), get("width", 600), get("height", 400), get("x", 500), get("y", 300), false,
+        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/PackageManagerWindow.qml"), WindowManager::tr("パッケージマネージャー"), get("width", 600), get("height", 400), get("x", 500), get("y", 300), false,
                                               maximized);
     } else {
         qWarning() << "[WindowManager] Unknown lazy window id:" << id;
@@ -82,7 +82,7 @@ void WindowManager::showLauncher(QQmlEngine *engine) {
         return;
     }
 
-    QQmlComponent component(m_engine, QUrl(QStringLiteral("qrc:/qt/qml/AviQtl/ui/qml/ProjectLauncherWindow.qml")));
+    QQmlComponent component(m_engine, QUrl(QStringLiteral("qrc:/qt/qml/zexium/ui/qml/ProjectLauncherWindow.qml")));
     if (component.status() != QQmlComponent::Ready) {
         qWarning() << "ProjectLauncherWindow コンポーネントエラー:" << component.errorString();
         return;
@@ -270,4 +270,4 @@ auto WindowManager::objectSettingsVisible() const -> bool { return isVisible(QSt
 void WindowManager::setObjectSettingsVisible(bool v) { setVisible(QStringLiteral("objectSettings"), v); }
 auto WindowManager::systemSettingsVisible() const -> bool { return isVisible(QStringLiteral("systemSettings")); }
 void WindowManager::setSystemSettingsVisible(bool v) { setVisible(QStringLiteral("systemSettings"), v); }
-} // namespace AviQtl::UI
+} // namespace zexium::UI

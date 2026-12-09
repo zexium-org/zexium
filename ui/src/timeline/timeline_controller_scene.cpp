@@ -5,7 +5,7 @@
 #include "transport_service.hpp"
 #include <QtGlobal>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 auto TimelineController::scenes() const -> QVariantList { return m_timeline->scenes(); }
 
@@ -37,7 +37,7 @@ auto TimelineController::getSceneClips(int sceneId) const -> QVariantList {
         map.insert(QStringLiteral("layer"), clip.layer);
         map.insert(QStringLiteral("clipByUpperObject"), clip.clipByUpperObject);
 
-        auto meta = AviQtl::Core::EffectRegistry::instance().getEffect(clip.type);
+        auto meta = zexium::Core::EffectRegistry::instance().getEffect(clip.type);
         if (!meta.qmlSource.isEmpty()) {
             map.insert(QStringLiteral("qmlSource"), meta.qmlSource);
         }
@@ -92,4 +92,4 @@ void TimelineController::updateViewport(double x, double y) {
     Q_UNUSED(y)
 }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

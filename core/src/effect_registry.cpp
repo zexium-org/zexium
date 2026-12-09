@@ -12,10 +12,10 @@
 #include <QSet>
 #include <QUrl>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 namespace {
-constexpr const char *kMetadataTranslationContext = "AviQtl::Core::EffectRegistry";
+constexpr const char *kMetadataTranslationContext = "zexium::Core::EffectRegistry";
 
 auto translatedMetadataString(const QString &source) -> QString {
     if (source.isEmpty()) {
@@ -174,4 +174,4 @@ void EffectRegistry::loadEffectsFromDirectory(const QString &path) {
     qDebug().noquote() << "[EffectRegistry]" << dir.dirName() << "→" << loadedCount << "個";
 }
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

@@ -1,4 +1,4 @@
-import AviQtl
+import zexium
 import QtQuick
 
 BaseEffect {

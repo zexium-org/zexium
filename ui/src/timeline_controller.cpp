@@ -22,7 +22,7 @@
 #include <QtGlobal>
 #include <algorithm>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 TimelineController::TimelineController(QObject *parent) : QObject(parent) {
     initializeServices();
@@ -30,7 +30,7 @@ TimelineController::TimelineController(QObject *parent) : QObject(parent) {
 
     m_selection->select(-1, QVariantMap());
     syncTimelineToDocumentModel();
-    AviQtl::Engine::Timeline::BakeController::instance().bake(currentSceneId(), m_transport->currentFrame());
+    zexium::Engine::Timeline::BakeController::instance().bake(currentSceneId(), m_transport->currentFrame());
     updateClipActiveState();
     invalidateTimelineDuration();
     m_transport->setTotalFrames(timelineDuration());
@@ -50,7 +50,7 @@ void TimelineController::setupConnections() {
     connect(
         m_timeline, &TimelineService::clipsChanged, this,
         [this]() -> void {
-            AviQtl::Engine::Timeline::BakeController::instance().bake(currentSceneId(), m_transport->currentFrame());
+            zexium::Engine::Timeline::BakeController::instance().bake(currentSceneId(), m_transport->currentFrame());
             emit clipsChanged();
             m_mediaManager->updateMediaDecoders();
             m_mediaManager->onCurrentFrameChanged();
@@ -116,7 +116,7 @@ void TimelineController::onCurrentFrameChanged() {
     updateActiveClipsList();
 }
 
-void TimelineController::setVideoFrameStore(AviQtl::Core::VideoFrameStore *store) {
+void TimelineController::setVideoFrameStore(zexium::Core::VideoFrameStore *store) {
     qDebug() << "TimelineController: VideoFrameStore set. Updating decoders...";
     m_mediaManager->setVideoFrameStore(store);
 }
@@ -140,12 +140,12 @@ void TimelineController::setTimelineScale(double scale) {
 
 void TimelineController::updateActiveClipsList() {
     syncTimelineToDocumentModel();
-    AviQtl::Engine::Timeline::BakeController::instance().bake(currentSceneId(), m_transport->currentFrame());
+    zexium::Engine::Timeline::BakeController::instance().bake(currentSceneId(), m_transport->currentFrame());
 }
 
 void TimelineController::invalidateTimelineDuration() {
     int oldVal = m_cachedTimelineDuration;
-    const auto *scene = AviQtl::Core::DocumentModel::instance().findScene(currentSceneId());
+    const auto *scene = zexium::Core::DocumentModel::instance().findScene(currentSceneId());
     if (scene) {
         int maxEnd = 0;
         const auto &sceneClips = m_timeline->clips(currentSceneId());
@@ -202,10 +202,10 @@ bool TimelineController::hasUnsavedChanges() const {
 }
 
 void TimelineController::syncTimelineToDocumentModel() {
-    auto &doc = AviQtl::Core::DocumentModel::instance();
+    auto &doc = zexium::Core::DocumentModel::instance();
     QSignalBlocker blocker(&doc);
 
-    AviQtl::Core::ProjectSettings projSettings;
+    zexium::Core::ProjectSettings projSettings;
     if (m_project) {
         projSettings.defaultSceneWidth = m_project->width();
         projSettings.defaultSceneHeight = m_project->height();
@@ -232,7 +232,7 @@ void TimelineController::syncTimelineToDocumentModel() {
     }
 
     for (const auto &uiScene : uiScenes) {
-        AviQtl::Core::SceneSettings sceneSettings;
+        zexium::Core::SceneSettings sceneSettings;
         sceneSettings.id = uiScene.id;
         sceneSettings.name = uiScene.name;
         sceneSettings.width = uiScene.width;
@@ -248,9 +248,9 @@ void TimelineController::syncTimelineToDocumentModel() {
             sceneSettings.hiddenLayers.push_back(layer);
         }
 
-        std::vector<AviQtl::Core::Clip> coreClips;
+        std::vector<zexium::Core::Clip> coreClips;
         for (const auto &uiClip : uiScene.clips) {
-            AviQtl::Core::Clip clip;
+            zexium::Core::Clip clip;
             clip.id = uiClip.id;
             clip.sceneId = uiClip.sceneId;
             clip.type = uiClip.type;
@@ -263,7 +263,7 @@ void TimelineController::syncTimelineToDocumentModel() {
                 if (!uiEff)
                     continue;
 
-                AviQtl::Core::Effect effect;
+                zexium::Core::Effect effect;
                 effect.id = uiEff->id();
                 effect.enabled = uiEff->isEnabled();
                 effect.params = uiEff->params();
@@ -271,12 +271,12 @@ void TimelineController::syncTimelineToDocumentModel() {
                 QVariantMap tracks = uiEff->keyframeTracks();
                 for (auto it = tracks.begin(); it != tracks.end(); ++it) {
                     const QString &paramName = it.key();
-                    std::vector<AviQtl::Core::Keyframe> kfs;
+                    std::vector<zexium::Core::Keyframe> kfs;
 
                     QVariantList flatPoints = uiEff->keyframeListForUi(paramName);
                     for (const auto &ptVar : std::as_const(flatPoints)) {
                         QVariantMap ptMap = ptVar.toMap();
-                        AviQtl::Core::Keyframe kf;
+                        zexium::Core::Keyframe kf;
                         kf.frame = ptMap.value(QStringLiteral("frame")).toInt();
                         kf.value = static_cast<float>(ptMap.value(QStringLiteral("value")).toDouble());
                         kf.interpolation = ptMap.value(QStringLiteral("interp"), QStringLiteral("linear")).toString();
@@ -310,4 +310,4 @@ void TimelineController::syncTimelineToDocumentModel() {
     emit doc.structureChanged();
 }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

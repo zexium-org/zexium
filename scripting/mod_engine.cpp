@@ -5,14 +5,14 @@
 #include <QMetaObject>
 #include <QVariant>
 
-namespace AviQtl::Scripting {
+namespace zexium::Scripting {
 
-static AviQtl::UI::TimelineController *g_ctrl = nullptr;
+static zexium::UI::TimelineController *g_ctrl = nullptr;
 
 extern "C" {
 static void api_log(const char *msg) {
     if (g_ctrl != nullptr) {
-        AviQtl::UI::TimelineController::log(QString::fromUtf8(msg));
+        zexium::UI::TimelineController::log(QString::fromUtf8(msg));
     }
 }
 static void api_transport_play() {
@@ -107,7 +107,7 @@ static HostApiTable g_hostApi = {.log = api_log,
 
 static auto _checkCtrl(lua_State *L) -> int {
     if (g_ctrl == nullptr) {
-        lua_pushstring(L, "[AviQtlAPI] controller not ready");
+        lua_pushstring(L, "[zexiumAPI] controller not ready");
         lua_error(L);
     }
     return 0;
@@ -342,101 +342,101 @@ void ModEngine::initialize(void *ecsPtr) {
     luaL_openlibs(L);
 
     lua_pushlightuserdata(L, ecsPtr);
-    lua_setglobal(L, "AVIQTL_CORE_PTR");
-    qInfo() << "[ModEngine] LuaJIT initialized. Core pointer registered as AVIQTL_CORE_PTR";
+    lua_setglobal(L, "zexium_CORE_PTR");
+    qInfo() << "[ModEngine] LuaJIT initialized. Core pointer registered as zexium_CORE_PTR";
 }
 
 void ModEngine::registerController(void *controller) {
-    g_ctrl = static_cast<AviQtl::UI::TimelineController *>(controller);
+    g_ctrl = static_cast<zexium::UI::TimelineController *>(controller);
     if (L != nullptr) {
-        _registerAviQtlAPI();
+        _registerzexiumAPI();
 
         lua_pushlightuserdata(L, &g_hostApi);
-        lua_setglobal(L, "AVIQTL_HOST_API");
+        lua_setglobal(L, "zexium_HOST_API");
     }
 }
 
-void ModEngine::_registerAviQtlAPI() {
-    lua_register(L, "aviqtl_transport_play", l_transport_play);
-    lua_register(L, "aviqtl_transport_pause", l_transport_pause);
-    lua_register(L, "aviqtl_transport_toggle", l_transport_toggle);
-    lua_register(L, "aviqtl_transport_seek", l_transport_seek);
-    lua_register(L, "aviqtl_transport_get_frame", l_transport_get_frame);
-    lua_register(L, "aviqtl_transport_is_playing", l_transport_is_playing);
-    lua_register(L, "aviqtl_clip_create", l_clip_create);
-    lua_register(L, "aviqtl_clip_delete", l_clip_delete);
-    lua_register(L, "aviqtl_clip_update", l_clip_update);
-    lua_register(L, "aviqtl_clip_select", l_clip_select);
-    lua_register(L, "aviqtl_clip_split", l_clip_split);
-    lua_register(L, "aviqtl_clip_copy", l_clip_copy);
-    lua_register(L, "aviqtl_clip_cut", l_clip_cut);
-    lua_register(L, "aviqtl_clip_paste", l_clip_paste);
-    lua_register(L, "aviqtl_clip_list", l_clip_list);
-    lua_register(L, "aviqtl_effect_add", l_effect_add);
-    lua_register(L, "aviqtl_effect_remove", l_effect_remove);
-    lua_register(L, "aviqtl_effect_set_param", l_effect_set_param);
-    lua_register(L, "aviqtl_project_width", l_project_get_width);
-    lua_register(L, "aviqtl_project_height", l_project_get_height);
-    lua_register(L, "aviqtl_project_fps", l_project_get_fps);
-    lua_register(L, "aviqtl_project_save", l_project_save);
-    lua_register(L, "aviqtl_project_load", l_project_load);
-    lua_register(L, "aviqtl_undo", l_undo);
-    lua_register(L, "aviqtl_redo", l_redo);
-    lua_register(L, "aviqtl_scene_create", l_scene_create);
-    lua_register(L, "aviqtl_scene_remove", l_scene_remove);
-    lua_register(L, "aviqtl_scene_switch", l_scene_switch);
-    lua_register(L, "aviqtl_command_begin_group", l_command_begin_group);
-    lua_register(L, "aviqtl_command_end_group", l_command_end_group);
+void ModEngine::_registerzexiumAPI() {
+    lua_register(L, "zexium_transport_play", l_transport_play);
+    lua_register(L, "zexium_transport_pause", l_transport_pause);
+    lua_register(L, "zexium_transport_toggle", l_transport_toggle);
+    lua_register(L, "zexium_transport_seek", l_transport_seek);
+    lua_register(L, "zexium_transport_get_frame", l_transport_get_frame);
+    lua_register(L, "zexium_transport_is_playing", l_transport_is_playing);
+    lua_register(L, "zexium_clip_create", l_clip_create);
+    lua_register(L, "zexium_clip_delete", l_clip_delete);
+    lua_register(L, "zexium_clip_update", l_clip_update);
+    lua_register(L, "zexium_clip_select", l_clip_select);
+    lua_register(L, "zexium_clip_split", l_clip_split);
+    lua_register(L, "zexium_clip_copy", l_clip_copy);
+    lua_register(L, "zexium_clip_cut", l_clip_cut);
+    lua_register(L, "zexium_clip_paste", l_clip_paste);
+    lua_register(L, "zexium_clip_list", l_clip_list);
+    lua_register(L, "zexium_effect_add", l_effect_add);
+    lua_register(L, "zexium_effect_remove", l_effect_remove);
+    lua_register(L, "zexium_effect_set_param", l_effect_set_param);
+    lua_register(L, "zexium_project_width", l_project_get_width);
+    lua_register(L, "zexium_project_height", l_project_get_height);
+    lua_register(L, "zexium_project_fps", l_project_get_fps);
+    lua_register(L, "zexium_project_save", l_project_save);
+    lua_register(L, "zexium_project_load", l_project_load);
+    lua_register(L, "zexium_undo", l_undo);
+    lua_register(L, "zexium_redo", l_redo);
+    lua_register(L, "zexium_scene_create", l_scene_create);
+    lua_register(L, "zexium_scene_remove", l_scene_remove);
+    lua_register(L, "zexium_scene_switch", l_scene_switch);
+    lua_register(L, "zexium_command_begin_group", l_command_begin_group);
+    lua_register(L, "zexium_command_end_group", l_command_end_group);
 
-    const char *aviqtl_table = R"(
-aviqtl = {
+    const char *zexium_table = R"(
+zexium = {
     transport = {
-        play       = aviqtl_transport_play,
-        pause      = aviqtl_transport_pause,
-        toggle     = aviqtl_transport_toggle,
-        seek       = aviqtl_transport_seek,
-        get_frame  = aviqtl_transport_get_frame,
-        is_playing = aviqtl_transport_is_playing,
+        play       = zexium_transport_play,
+        pause      = zexium_transport_pause,
+        toggle     = zexium_transport_toggle,
+        seek       = zexium_transport_seek,
+        get_frame  = zexium_transport_get_frame,
+        is_playing = zexium_transport_is_playing,
     },
     clip = {
-        create = aviqtl_clip_create,
-        delete = aviqtl_clip_delete,
-        update = aviqtl_clip_update,
-        select = aviqtl_clip_select,
-        split  = aviqtl_clip_split,
-        copy   = aviqtl_clip_copy,
-        cut    = aviqtl_clip_cut,
-        paste  = aviqtl_clip_paste,
-        list   = aviqtl_clip_list,
+        create = zexium_clip_create,
+        delete = zexium_clip_delete,
+        update = zexium_clip_update,
+        select = zexium_clip_select,
+        split  = zexium_clip_split,
+        copy   = zexium_clip_copy,
+        cut    = zexium_clip_cut,
+        paste  = zexium_clip_paste,
+        list   = zexium_clip_list,
     },
     effect = {
-        add       = aviqtl_effect_add,
-        remove    = aviqtl_effect_remove,
-        set_param = aviqtl_effect_set_param,
+        add       = zexium_effect_add,
+        remove    = zexium_effect_remove,
+        set_param = zexium_effect_set_param,
     },
     project = {
-        width        = aviqtl_project_width,
-        height       = aviqtl_project_height,
-        fps          = aviqtl_project_fps,
-        save         = aviqtl_project_save,
-        load         = aviqtl_project_load,
+        width        = zexium_project_width,
+        height       = zexium_project_height,
+        fps          = zexium_project_fps,
+        save         = zexium_project_save,
+        load         = zexium_project_load,
     },
     scene = {
-        create = aviqtl_scene_create,
-        remove = aviqtl_scene_remove,
-        switch = aviqtl_scene_switch,
+        create = zexium_scene_create,
+        remove = zexium_scene_remove,
+        switch = zexium_scene_switch,
     },
     command = {
-        begin_group = aviqtl_command_begin_group,
-        end_group = aviqtl_command_end_group,
+        begin_group = zexium_command_begin_group,
+        end_group = zexium_command_end_group,
     },
-    undo = aviqtl_undo,
-    redo = aviqtl_redo,
+    undo = zexium_undo,
+    redo = zexium_redo,
 }
 )";
-    luaL_dostring(L, aviqtl_table);
+    luaL_dostring(L, zexium_table);
 
-    qInfo() << "[ModEngine] AviQtl Lua API registered.";
+    qInfo() << "[ModEngine] zexium Lua API registered.";
 }
 
 void ModEngine::loadPlugins() {
@@ -465,7 +465,7 @@ void ModEngine::onUpdate() {
     if (L == nullptr) {
         return;
     }
-    lua_getglobal(L, "AviQtlUpdateHook");
+    lua_getglobal(L, "zexiumUpdateHook");
     if (lua_isfunction(L, -1)) {
         if (lua_pcall(L, 0, 0, 0) != 0) {
             qCritical() << "[ModEngine] Hook Error:" << lua_tostring(L, -1);
@@ -476,4 +476,4 @@ void ModEngine::onUpdate() {
     }
 }
 
-} // namespace AviQtl::Scripting
+} // namespace zexium::Scripting

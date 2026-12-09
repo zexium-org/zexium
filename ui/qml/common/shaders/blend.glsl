@@ -1,5 +1,5 @@
-#ifndef AVIQTL_BLEND_GLSL
-#define AVIQTL_BLEND_GLSL
+#ifndef zexium_BLEND_GLSL
+#define zexium_BLEND_GLSL
 
 
 vec3 blendNormal(vec3 base, vec3 blend) {

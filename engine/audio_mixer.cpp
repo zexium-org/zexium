@@ -8,10 +8,10 @@
 #include <algorithm>
 #include <vector>
 
-namespace AviQtl::Engine {
+namespace zexium::Engine {
 
 AudioMixer::AudioMixer(QObject *parent) : QObject(parent) {
-    int sampleRate = AviQtl::Core::SettingsManager::instance().value(QStringLiteral("_runtime_projectSampleRate"), 48000).toInt();
+    int sampleRate = zexium::Core::SettingsManager::instance().value(QStringLiteral("_runtime_projectSampleRate"), 48000).toInt();
     m_format.setSampleRate(sampleRate);
     m_format.setChannelCount(2);
     m_format.setSampleFormat(QAudioFormat::Float);
@@ -68,7 +68,7 @@ AudioMixer::~AudioMixer() {
     }
 }
 
-void AudioMixer::registerDecoder(int clipId, AviQtl::Core::AudioDecoder *decoder) { m_decoders[clipId] = decoder; }
+void AudioMixer::registerDecoder(int clipId, zexium::Core::AudioDecoder *decoder) { m_decoders[clipId] = decoder; }
 
 void AudioMixer::unregisterDecoder(int clipId) { m_decoders.erase(clipId); }
 
@@ -219,4 +219,4 @@ auto AudioMixer::getChain(int clipId) -> Plugin::AudioPluginChain & {
 
 void AudioMixer::clearChain(int clipId) { m_chains.remove(clipId); }
 
-} // namespace AviQtl::Engine
+} // namespace zexium::Engine

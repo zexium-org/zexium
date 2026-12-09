@@ -10,7 +10,7 @@
 #include <cmath>
 #include <functional>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 using EasingFunction = std::function<double(double, const std::vector<double> &, const QVariantMap &)>;
 
@@ -192,8 +192,8 @@ class EffectModel : public QObject {
                  double c5 = (2.0 * M_PI) / period;
                  if (t == 0.0) return 0.0;
                  if (t == 1.0) return 1.0;
-                 return t < 0.5 
-                    ? -(a * std::pow(2.0, 20.0 * t - 10.0) * std::sin((20.0 * t - 11.125) * c5)) / 2.0 
+                 return t < 0.5
+                    ? -(a * std::pow(2.0, 20.0 * t - 10.0) * std::sin((20.0 * t - 11.125) * c5)) / 2.0
                     : (a * std::pow(2.0, -20.0 * t + 10.0) * std::sin((20.0 * t - 11.125) * c5)) / 2.0 + 1.0;
              }},
             {QStringLiteral("ease_out_in_elastic"),
@@ -211,14 +211,14 @@ class EffectModel : public QObject {
             {QStringLiteral("ease_in_bounce"), [](double t, const auto &, const auto &) { return 1.0 - easeOutBounce(1.0 - t); }},
             {QStringLiteral("ease_in_out_bounce"),
              [](double t, const auto &, const auto &) {
-                 return t < 0.5 
-                    ? (1.0 - easeOutBounce(1.0 - 2.0 * t)) / 2.0 
+                 return t < 0.5
+                    ? (1.0 - easeOutBounce(1.0 - 2.0 * t)) / 2.0
                     : (1.0 + easeOutBounce(2.0 * t - 1.0)) / 2.0;
              }},
             {QStringLiteral("ease_out_in_bounce"),
              [](double t, const auto &, const auto &) {
-                 return t < 0.5 
-                    ? easeOutBounce(2.0 * t) / 2.0 
+                 return t < 0.5
+                    ? easeOutBounce(2.0 * t) / 2.0
                     : (1.0 - easeOutBounce(1.0 - 2.0 * (t - 0.5))) / 2.0 + 0.5;
              }},
             {QStringLiteral("custom"), [](double x, const auto &p, const auto &) {
@@ -681,7 +681,7 @@ class EffectModel : public QObject {
         if (strVal.startsWith(QStringLiteral("="))) {
             std::string expr = strVal.mid(1).toStdString();
             double time = (fps > 0.0) ? frame / fps : 0.0;
-            return AviQtl::Scripting::LuaHost::instance().evaluate(expr, time, 0, baseValue.toDouble());
+            return zexium::Scripting::LuaHost::instance().evaluate(expr, time, 0, baseValue.toDouble());
         }
 
         return baseValue;
@@ -718,4 +718,4 @@ class EffectModel : public QObject {
     mutable int m_lastDuration = -1;
     mutable QHash<QString, QVariantList> m_resolvedCache;
 };
-} // namespace AviQtl::UI
+} // namespace zexium::UI

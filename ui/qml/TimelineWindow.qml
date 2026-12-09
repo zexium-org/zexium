@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "common" as Common
 import "timeline"
 
-Common.AviQtlWindow {
+Common.zexiumWindow {
     id: timelineWindow
 
     property var settings: SettingsManager.settings
@@ -186,7 +186,7 @@ Common.AviQtlWindow {
 
                                     }
 
-                                    contentItem: Common.AviQtlIcon {
+                                    contentItem: Common.zexiumIcon {
                                         iconName: "close_line"
                                         size: 14
                                         color: parent.hovered ? parent.palette.highlight : tabBtn._contrastColor
@@ -224,7 +224,7 @@ Common.AviQtlWindow {
 
                 }
 
-                contentItem: Common.AviQtlIcon {
+                contentItem: Common.zexiumIcon {
                     iconName: "add_line"
                     size: 20
                     color: parent.hovered ? parent.palette.highlight : parent.palette.text

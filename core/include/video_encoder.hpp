@@ -22,7 +22,7 @@ struct AVAudioFifo;
 struct AVBufferRef;
 }
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 class VideoEncoder : public QObject {
     Q_OBJECT
@@ -98,4 +98,4 @@ class VideoEncoder : public QObject {
     void cleanup();
 };
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

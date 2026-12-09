@@ -7,7 +7,7 @@
 
 class QNetworkAccessManager;
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 class PackageManager : public QObject {
     Q_OBJECT
@@ -75,4 +75,4 @@ class PackageManager : public QObject {
     QQueue<QString> m_upgradeQueue;
 };
 
-} // namespace AviQtl::Core
+} // namespace zexium::Core

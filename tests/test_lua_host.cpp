@@ -2,7 +2,7 @@
 #include <QTest>
 #include <cmath>
 
-using namespace AviQtl::Scripting;
+using namespace zexium::Scripting;
 
 class TestLuaHost : public QObject {
     Q_OBJECT

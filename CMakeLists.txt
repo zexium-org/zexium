@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.0)
-project(AviQtl LANGUAGES CXX C)
+project(zexium LANGUAGES CXX C)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml)
@@ -106,53 +106,53 @@ endforeach()
 list(REMOVE_ITEM CORE_SOURCES "${CMAKE_SOURCE_DIR}/core/src/compute_effect.cpp")
 list(REMOVE_ITEM CORE_HEADERS "${CMAKE_SOURCE_DIR}/core/include/compute_effect.hpp")
 
-add_library(AviQtl_Core STATIC ${CORE_SOURCES} ${CORE_HEADERS})
-target_include_directories(AviQtl_Core PUBLIC core/include ${CMAKE_SOURCE_DIR})
-target_link_libraries(AviQtl_Core PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Concurrent Qt6::Network Qt6::Multimedia Qt6::Qml PkgConfig::FFMPEG PkgConfig::LUAJIT)
+add_library(zexium_Core STATIC ${CORE_SOURCES} ${CORE_HEADERS})
+target_include_directories(zexium_Core PUBLIC core/include ${CMAKE_SOURCE_DIR})
+target_link_libraries(zexium_Core PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Concurrent Qt6::Network Qt6::Multimedia Qt6::Qml PkgConfig::FFMPEG PkgConfig::LUAJIT)
 
-# Define version macros for AviQtl_Core
+# Define version macros for zexium_Core
 # These will be used by core/include/version.hpp
-if(NOT DEFINED AVIQTL_VERSION_MAJOR)
-    set(AVIQTL_VERSION_MAJOR 0)
+if(NOT DEFINED zexium_VERSION_MAJOR)
+    set(zexium_VERSION_MAJOR 0)
 endif()
-if(NOT DEFINED AVIQTL_VERSION_MINOR)
-    set(AVIQTL_VERSION_MINOR 0)
+if(NOT DEFINED zexium_VERSION_MINOR)
+    set(zexium_VERSION_MINOR 0)
 endif()
-if(NOT DEFINED AVIQTL_VERSION_PATCH)
-    set(AVIQTL_VERSION_PATCH 0)
+if(NOT DEFINED zexium_VERSION_PATCH)
+    set(zexium_VERSION_PATCH 0)
 endif()
-if(NOT DEFINED AVIQTL_VERSION_STRING)
-    set(AVIQTL_VERSION_STRING "0.0.0")
+if(NOT DEFINED zexium_VERSION_STRING)
+    set(zexium_VERSION_STRING "0.0.0")
 endif()
-if(NOT DEFINED AVIQTL_VERSION_CODENAME)
-    set(AVIQTL_VERSION_CODENAME "Unstable")
+if(NOT DEFINED zexium_VERSION_CODENAME)
+    set(zexium_VERSION_CODENAME "Unstable")
 endif()
 
-target_compile_definitions(AviQtl_Core PUBLIC
-    AVIQTL_VERSION_MAJOR=${AVIQTL_VERSION_MAJOR}
-    AVIQTL_VERSION_MINOR=${AVIQTL_VERSION_MINOR}
-    AVIQTL_VERSION_PATCH=${AVIQTL_VERSION_PATCH}
-    AVIQTL_VERSION_STRING="${AVIQTL_VERSION_STRING}"
-    AVIQTL_VERSION_CODENAME="${AVIQTL_VERSION_CODENAME}"
+target_compile_definitions(zexium_Core PUBLIC
+    zexium_VERSION_MAJOR=${zexium_VERSION_MAJOR}
+    zexium_VERSION_MINOR=${zexium_VERSION_MINOR}
+    zexium_VERSION_PATCH=${zexium_VERSION_PATCH}
+    zexium_VERSION_STRING="${zexium_VERSION_STRING}"
+    zexium_VERSION_CODENAME="${zexium_VERSION_CODENAME}"
 )
 
 # --- Module: Engine ---
 file(GLOB_RECURSE ENGINE_SOURCES "engine/*.cpp")
 file(GLOB_RECURSE ENGINE_HEADERS "engine/*.hpp")
-add_library(AviQtl_Engine STATIC ${ENGINE_SOURCES} ${ENGINE_HEADERS})
-target_include_directories(AviQtl_Engine PUBLIC engine ${CARLA_INCLUDE_DIRS})
+add_library(zexium_Engine STATIC ${ENGINE_SOURCES} ${ENGINE_HEADERS})
+target_include_directories(zexium_Engine PUBLIC engine ${CARLA_INCLUDE_DIRS})
 if(WIN32)
-    target_link_libraries(AviQtl_Engine PUBLIC AviQtl_Core Qt6::Qml Qt6::Quick ${CARLA_LIBRARIES})
+    target_link_libraries(zexium_Engine PUBLIC zexium_Core Qt6::Qml Qt6::Quick ${CARLA_LIBRARIES})
 else()
-    target_link_libraries(AviQtl_Engine PUBLIC AviQtl_Core Qt6::Qml Qt6::Quick PkgConfig::CARLA)
+    target_link_libraries(zexium_Engine PUBLIC zexium_Core Qt6::Qml Qt6::Quick PkgConfig::CARLA)
 endif()
 
 # --- Module: Scripting ---
 file(GLOB SCRIPTING_SOURCES "scripting/*.cpp")
 file(GLOB SCRIPTING_HEADERS "scripting/*.hpp")
-add_library(AviQtl_Scripting STATIC ${SCRIPTING_SOURCES} ${SCRIPTING_HEADERS})
-target_include_directories(AviQtl_Scripting PUBLIC scripting)
-target_link_libraries(AviQtl_Scripting PUBLIC AviQtl_Core Qt6::Qml Qt6::Quick PkgConfig::LUAJIT)
+add_library(zexium_Scripting STATIC ${SCRIPTING_SOURCES} ${SCRIPTING_HEADERS})
+target_include_directories(zexium_Scripting PUBLIC scripting)
+target_link_libraries(zexium_Scripting PUBLIC zexium_Core Qt6::Qml Qt6::Quick PkgConfig::LUAJIT)
 
 # --- Module: UI (Bridge & Controllers) ---
 file(GLOB_RECURSE UI_SOURCES "ui/src/*.cpp")
@@ -168,14 +168,14 @@ set(COMPOSITE_RENDERER_ITEM_FILES
 list(REMOVE_ITEM UI_SOURCES "${CMAKE_SOURCE_DIR}/ui/src/composite_renderer_item.cpp")
 list(REMOVE_ITEM UI_HEADERS "${CMAKE_SOURCE_DIR}/ui/include/composite_renderer_item.hpp")
 
-add_library(AviQtl_UI STATIC ${UI_SOURCES} ${UI_HEADERS})
-target_include_directories(AviQtl_UI PUBLIC ui/include)
-target_link_libraries(AviQtl_UI PUBLIC AviQtl_Engine AviQtl_Scripting Qt6::Quick Qt6::QuickControls2 Qt6::Quick3D Qt6::Multimedia Qt6::Svg Qt6::Core5Compat Qt6::GuiPrivate Vulkan::Vulkan)
+add_library(zexium_UI STATIC ${UI_SOURCES} ${UI_HEADERS})
+target_include_directories(zexium_UI PUBLIC ui/include)
+target_link_libraries(zexium_UI PUBLIC zexium_Engine zexium_Scripting Qt6::Quick Qt6::QuickControls2 Qt6::Quick3D Qt6::Multimedia Qt6::Svg Qt6::Core5Compat Qt6::GuiPrivate Vulkan::Vulkan)
 
 # --- QML Resources & Module ---
 # effects と objects は外部モジュールとして実行時に読み込むため、QMLモジュール（バイナリ埋め込み）から除外
-file(GLOB_RECURSE QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} 
-    "ui/qml/*.qml" 
+file(GLOB_RECURSE QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    "ui/qml/*.qml"
     "ui/qml/*.js"
 )
 list(FILTER QML_FILES EXCLUDE REGEX "ui/qml/(effects|objects)/.*")
@@ -184,8 +184,8 @@ list(FILTER QML_FILES EXCLUDE REGEX "ui/qml/(effects|objects)/.*")
 file(GLOB_RECURSE COMMON_SHADERS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ui/qml/common/shaders/*.glsl")
 
 # --- QML Module (Attached to UI Module) ---
-qt_add_qml_module(AviQtl_UI
-    URI "AviQtl"
+qt_add_qml_module(zexium_UI
+    URI "zexium"
     VERSION 1.0
     RESOURCE_PREFIX "/qt/qml"
     SOURCES
@@ -205,7 +205,7 @@ foreach(DIR "effects" "objects" "common/shaders")
     foreach(SH ${SHADERS})
         get_filename_component(SH_FILE_NAME ${SH} NAME)
         get_filename_component(SH_EXT ${SH} EXT)
-        
+
         set(OUTPUT_QSB "${CMAKE_BINARY_DIR}/${DIR}/${SH_FILE_NAME}.qsb")
         list(APPEND EXTERNAL_QSB_FILES ${OUTPUT_QSB})
 
@@ -225,67 +225,67 @@ foreach(DIR "effects" "objects" "common/shaders")
 endforeach()
 
 # シェーダー生成をビルドプロセスに含めるためのダミーターゲット
-add_custom_target(AviQtl_ExternalShaders ALL DEPENDS ${EXTERNAL_QSB_FILES})
+add_custom_target(zexium_ExternalShaders ALL DEPENDS ${EXTERNAL_QSB_FILES})
 
 # --- Executable ---
-set(AVIQTL_EXECUTABLE_SOURCES
+set(zexium_EXECUTABLE_SOURCES
     core/src/main.cpp
     ui/resources.qrc
 )
 
 if(WIN32)
-    list(APPEND AVIQTL_EXECUTABLE_SOURCES assets/windows/aviqtl.rc)
+    list(APPEND zexium_EXECUTABLE_SOURCES assets/windows/zexium.rc)
 endif()
 
-qt_add_executable(AviQtl
-    ${AVIQTL_EXECUTABLE_SOURCES}
+qt_add_executable(zexium
+    ${zexium_EXECUTABLE_SOURCES}
 )
 
 if(APPLE)
-    set_target_properties(AviQtl PROPERTIES
+    set_target_properties(zexium PROPERTIES
         MACOSX_BUNDLE TRUE
-        MACOSX_BUNDLE_BUNDLE_NAME "AviQtl"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "org.aviqtl.AviQtl"
+        MACOSX_BUNDLE_BUNDLE_NAME "zexium"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "org.zexium.zexium"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     )
 endif()
 
 # 外部シェーダー生成の依存関係を登録
-add_dependencies(AviQtl AviQtl_ExternalShaders)
+add_dependencies(zexium zexium_ExternalShaders)
 
-target_link_libraries(AviQtl PRIVATE AviQtl_UI)
+target_link_libraries(zexium PRIVATE zexium_UI)
 
 # --- Translation ---
-file(GLOB TS_FILES "i18n/AviQtl_*.ts")
+file(GLOB TS_FILES "i18n/zexium_*.ts")
 if(TS_FILES)
-    qt_add_translations(AviQtl TS_FILES ${TS_FILES})
-    add_dependencies(AviQtl AviQtl_lupdate AviQtl_lrelease)
+    qt_add_translations(zexium TS_FILES ${TS_FILES})
+    add_dependencies(zexium zexium_lupdate zexium_lrelease)
     set(QM_FILES "")
     foreach(TS_FILE ${TS_FILES})
         get_filename_component(TS_NAME "${TS_FILE}" NAME_WE)
         list(APPEND QM_FILES "${CMAKE_BINARY_DIR}/${TS_NAME}.qm")
     endforeach()
     if(APPLE)
-        set(AVIQTL_I18N_OUTPUT_DIR "$<TARGET_BUNDLE_DIR:AviQtl>/Contents/Resources/i18n")
+        set(zexium_I18N_OUTPUT_DIR "$<TARGET_BUNDLE_DIR:zexium>/Contents/Resources/i18n")
     else()
-        set(AVIQTL_I18N_OUTPUT_DIR "$<TARGET_FILE_DIR:AviQtl>/i18n")
+        set(zexium_I18N_OUTPUT_DIR "$<TARGET_FILE_DIR:zexium>/i18n")
     endif()
-    add_custom_command(TARGET AviQtl POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${AVIQTL_I18N_OUTPUT_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${QM_FILES} "${AVIQTL_I18N_OUTPUT_DIR}"
+    add_custom_command(TARGET zexium POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${zexium_I18N_OUTPUT_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${QM_FILES} "${zexium_I18N_OUTPUT_DIR}"
         VERBATIM
     )
 endif()
 
 # --- Platform Specific ---
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    target_link_options(AviQtl PRIVATE "-rdynamic")
-    target_link_libraries(AviQtl PRIVATE Qt6::WaylandClient)
+    target_link_options(zexium PRIVATE "-rdynamic")
+    target_link_libraries(zexium PRIVATE Qt6::WaylandClient)
 endif()
 
 # --- Compile Options ---
-target_compile_options(AviQtl PRIVATE
+target_compile_options(zexium PRIVATE
     $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:GNU>>: -Wall -Wextra -Wpedantic -Wno-unused-parameter>
     $<$<CXX_COMPILER_ID:Clang>: -fcolor-diagnostics -Wno-nullability-extension -Wno-deprecated-declarations -Wno-non-virtual-dtor>
 )

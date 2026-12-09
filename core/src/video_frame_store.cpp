@@ -4,13 +4,14 @@
 #include <QPointer>
 #include <QThread>
 
-namespace AviQtl::Core {
+namespace zexium::Core {
 
 VideoFrameStore::VideoFrameStore(QObject *parent) : QObject(parent) {}
 
 void VideoFrameStore::setFrame(const QString &key, const QImage &frame) {
     QMutexLocker locker(&m_mutex);
     m_frames.insert(key, frame);
+    ++m_generations[key];
 }
 
 void VideoFrameStore::setFrameSafe(const QString &key, const QImage &frame) {
@@ -29,6 +30,7 @@ void VideoFrameStore::setVideoFrameSafe(const QString &key, const QVideoFrame &f
     {
         QMutexLocker locker(&m_mutex);
         m_lastVideoFrames.insert(key, frame);
+        ++m_generations[key];
 
         auto it = m_sinks.find(key);
         if (it != m_sinks.end() && !it.value().isNull()) {
@@ -100,6 +102,7 @@ void VideoFrameStore::invalidateFrame(const QString &key) {
     QMutexLocker locker(&m_mutex);
     m_frames.remove(key);
     m_lastVideoFrames.remove(key);
+    ++m_generations[key];
 }
 
 void VideoFrameStore::invalidateScene(int sceneId) {
@@ -126,6 +129,12 @@ void VideoFrameStore::invalidateScene(int sceneId) {
             ++it;
         }
     }
+
+    for (auto it = m_generations.begin(); it != m_generations.end(); ++it) {
+        if (it.key().startsWith(prefix)) {
+            ++it.value();
+        }
+    }
 }
 
 void VideoFrameStore::clear() {
@@ -136,6 +145,9 @@ void VideoFrameStore::clear() {
     QMutexLocker locker(&m_mutex);
     m_frames.clear();
     m_lastVideoFrames.clear();
+    for (auto it = m_generations.begin(); it != m_generations.end(); ++it) {
+        ++it.value();
+    }
 }
 
 auto VideoFrameStore::frame(const QString &key) const -> QImage {
@@ -143,4 +155,14 @@ auto VideoFrameStore::frame(const QString &key) const -> QImage {
     return m_frames.value(key);
 }
 
-} // namespace AviQtl::Core
+auto VideoFrameStore::videoFrame(const QString &key) const -> QVideoFrame {
+    QMutexLocker locker(&m_mutex);
+    return m_lastVideoFrames.value(key);
+}
+
+auto VideoFrameStore::generation(const QString &key) const -> quint64 {
+    QMutexLocker locker(&m_mutex);
+    return m_generations.value(key, 0);
+}
+
+} // namespace zexium::Core

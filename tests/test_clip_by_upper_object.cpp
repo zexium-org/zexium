@@ -8,7 +8,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-using namespace AviQtl::UI;
+using namespace zexium::UI;
 
 class TestClipByUpperObject : public QObject {
     Q_OBJECT
@@ -72,30 +72,30 @@ class TestClipByUpperObject : public QObject {
 
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        const QString path = dir.filePath(QStringLiteral("project.aviqtl"));
+        const QString path = dir.filePath(QStringLiteral("project.zexium"));
         QString error;
-        QVERIFY2(AviQtl::Core::ProjectSerializer::save(path, &timeline, &project, &error), qPrintable(error));
+        QVERIFY2(zexium::Core::ProjectSerializer::save(path, &timeline, &project, &error), qPrintable(error));
 
         SelectionService loadedSelection;
         TimelineService loadedTimeline(&loadedSelection);
         ProjectService loadedProject;
-        QVERIFY2(AviQtl::Core::ProjectSerializer::load(path, &loadedTimeline, &loadedProject, &error), qPrintable(error));
+        QVERIFY2(zexium::Core::ProjectSerializer::load(path, &loadedTimeline, &loadedProject, &error), qPrintable(error));
 
         QCOMPARE(loadedTimeline.clipByUpperObject(1), true);
     }
 
     void serializerSkipsMissingEffects() {
-        AviQtl::Core::EffectMetadata meta;
+        zexium::Core::EffectMetadata meta;
         meta.id = QStringLiteral("compat.present.effect");
         meta.name = QStringLiteral("Present Effect");
         meta.kind = QStringLiteral("effect");
         meta.categories = {QStringLiteral("Compat")};
         meta.qmlSource = QStringLiteral("PresentEffect.qml");
-        AviQtl::Core::EffectRegistry::instance().registerEffect(meta);
+        zexium::Core::EffectRegistry::instance().registerEffect(meta);
 
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        const QString path = dir.filePath(QStringLiteral("project-with-missing-effect.aviqtl"));
+        const QString path = dir.filePath(QStringLiteral("project-with-missing-effect.zexium"));
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write(R"JSON({
@@ -149,7 +149,7 @@ class TestClipByUpperObject : public QObject {
         TimelineService loadedTimeline(&loadedSelection);
         ProjectService loadedProject;
         QString error;
-        QVERIFY2(AviQtl::Core::ProjectSerializer::load(path, &loadedTimeline, &loadedProject, &error), qPrintable(error));
+        QVERIFY2(zexium::Core::ProjectSerializer::load(path, &loadedTimeline, &loadedProject, &error), qPrintable(error));
 
         QCOMPARE(loadedTimeline.clips().size(), 1);
         QCOMPARE(loadedTimeline.clips().first().effects.size(), 1);

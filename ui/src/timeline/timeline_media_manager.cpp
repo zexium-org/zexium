@@ -10,11 +10,11 @@
 #include <algorithm>
 #include <cmath>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
-TimelineMediaManager::TimelineMediaManager(TimelineController *controller, QObject *parent) : QObject(parent), m_controller(controller), m_audioMixer(new AviQtl::Engine::AudioMixer(this)) {}
+TimelineMediaManager::TimelineMediaManager(TimelineController *controller, QObject *parent) : QObject(parent), m_controller(controller), m_audioMixer(new zexium::Engine::AudioMixer(this)) {}
 
-void TimelineMediaManager::setVideoFrameStore(AviQtl::Core::VideoFrameStore *store) {
+void TimelineMediaManager::setVideoFrameStore(zexium::Core::VideoFrameStore *store) {
     m_videoFrameStore = store;
     updateMediaDecoders();
 }
@@ -44,15 +44,15 @@ void TimelineMediaManager::onCurrentFrameChanged() {
             continue;
         }
 
-        if (auto *vid = qobject_cast<AviQtl::Core::VideoDecoder *>(it.value())) {
+        if (auto *vid = qobject_cast<zexium::Core::VideoDecoder *>(it.value())) {
             updateVideoClipFrame(vid, clip, nextFrame - clip->startFrame);
         }
 
-        if (auto *img = qobject_cast<AviQtl::Core::ImageDecoder *>(it.value())) {
+        if (auto *img = qobject_cast<zexium::Core::ImageDecoder *>(it.value())) {
             img->seek(0);
         }
 
-        if (auto *aud = qobject_cast<AviQtl::Core::AudioDecoder *>(it.value())) {
+        if (auto *aud = qobject_cast<zexium::Core::AudioDecoder *>(it.value())) {
             const int relFrame = nextFrame - clip->startFrame;
             const double relTime = static_cast<double>(relFrame) / fps;
             double audioTime = 0.0;
@@ -138,7 +138,7 @@ void TimelineMediaManager::updateMediaDecoders() {
                 auto it = m_decoders.find(clip.id);
                 if (it != m_decoders.end()) {
                     auto decoder = it.value();
-                    if (qobject_cast<AviQtl::Core::AudioDecoder *>(decoder) != nullptr) {
+                    if (qobject_cast<zexium::Core::AudioDecoder *>(decoder) != nullptr) {
                         m_audioMixer->unregisterDecoder(clip.id);
                     }
                     if (decoder) {
@@ -151,10 +151,10 @@ void TimelineMediaManager::updateMediaDecoders() {
 
             auto itExisting = m_decoders.find(clip.id);
             if (itExisting != m_decoders.end()) {
-                AviQtl::Core::MediaDecoder *existingDecoder = itExisting.value();
+                zexium::Core::MediaDecoder *existingDecoder = itExisting.value();
                 if (existingDecoder != nullptr) {
                     if (existingDecoder->source() != sourceUrl) {
-                        if (qobject_cast<AviQtl::Core::AudioDecoder *>(existingDecoder) != nullptr) {
+                        if (qobject_cast<zexium::Core::AudioDecoder *>(existingDecoder) != nullptr) {
                             m_audioMixer->unregisterDecoder(clip.id);
                         }
                         existingDecoder->deleteLater();
@@ -167,20 +167,20 @@ void TimelineMediaManager::updateMediaDecoders() {
                 }
             }
 
-            AviQtl::Core::MediaDecoder *decoder = nullptr;
+            zexium::Core::MediaDecoder *decoder = nullptr;
             if (clip.type == QStringLiteral("video")) {
                 if (m_videoFrameStore == nullptr) {
                     continue;
                 }
-                decoder = new AviQtl::Core::VideoDecoder(clip.id, sourceUrl, m_videoFrameStore, this);
+                decoder = new zexium::Core::VideoDecoder(clip.id, sourceUrl, m_videoFrameStore, this);
             } else if (clip.type == QStringLiteral("image")) {
                 if (m_videoFrameStore == nullptr) {
                     continue;
                 }
-                decoder = new AviQtl::Core::ImageDecoder(clip.id, sourceUrl, m_videoFrameStore, this);
+                decoder = new zexium::Core::ImageDecoder(clip.id, sourceUrl, m_videoFrameStore, this);
             } else if (clip.type == QStringLiteral("audio")) {
-                decoder = new AviQtl::Core::AudioDecoder(clip.id, sourceUrl, this);
-                if (auto *audioDecoder = qobject_cast<AviQtl::Core::AudioDecoder *>(decoder)) {
+                decoder = new zexium::Core::AudioDecoder(clip.id, sourceUrl, this);
+                if (auto *audioDecoder = qobject_cast<zexium::Core::AudioDecoder *>(decoder)) {
                     m_audioMixer->registerDecoder(clip.id, audioDecoder);
                 }
             }
@@ -188,11 +188,11 @@ void TimelineMediaManager::updateMediaDecoders() {
             if (decoder != nullptr) {
                 m_decoders.insert(clip.id, decoder);
                 int cid = clip.id;
-                connect(decoder, &AviQtl::Core::MediaDecoder::ready, this, [this, cid]() -> void { emit frameUpdated(cid); });
+                connect(decoder, &zexium::Core::MediaDecoder::ready, this, [this, cid]() -> void { emit frameUpdated(cid); });
 
-                if (auto *vid = qobject_cast<AviQtl::Core::VideoDecoder *>(decoder)) {
-                    connect(decoder, &AviQtl::Core::MediaDecoder::frameReady, this, [this, cid](int) -> void { emit frameUpdated(cid); });
-                    connect(vid, &AviQtl::Core::VideoDecoder::videoMetaReady, this, [this, cid](int totalFrameCount, double sourceFps) -> void {
+                if (auto *vid = qobject_cast<zexium::Core::VideoDecoder *>(decoder)) {
+                    connect(decoder, &zexium::Core::MediaDecoder::frameReady, this, [this, cid](int) -> void { emit frameUpdated(cid); });
+                    connect(vid, &zexium::Core::VideoDecoder::videoMetaReady, this, [this, cid](int totalFrameCount, double sourceFps) -> void {
                         const auto *clip = m_controller->timeline()->findClipById(cid);
                         if (!clip || clip->type != QStringLiteral("video")) {
                             return;
@@ -237,7 +237,7 @@ void TimelineMediaManager::updateMediaDecoders() {
 
     for (auto it = m_decoders.begin(); it != m_decoders.end();) {
         if (!currentClipIds.contains(it.key())) {
-            if (qobject_cast<AviQtl::Core::AudioDecoder *>(it.value()) != nullptr) {
+            if (qobject_cast<zexium::Core::AudioDecoder *>(it.value()) != nullptr) {
                 m_audioMixer->unregisterDecoder(it.key());
             }
             if (m_videoFrameStore != nullptr) {
@@ -253,7 +253,7 @@ void TimelineMediaManager::updateMediaDecoders() {
     }
 }
 
-void TimelineMediaManager::updateVideoClipFrame(AviQtl::Core::VideoDecoder *vid, const ClipData *clip, int relFrame) {
+void TimelineMediaManager::updateVideoClipFrame(zexium::Core::VideoDecoder *vid, const ClipData *clip, int relFrame) {
     if ((vid == nullptr) || (clip == nullptr) || (m_controller == nullptr) || (m_controller->project() == nullptr)) {
         return;
     }
@@ -313,7 +313,7 @@ void TimelineMediaManager::requestVideoFrame(int clipId, int relFrame) {
         return;
     }
 
-    auto *vid = qobject_cast<AviQtl::Core::VideoDecoder *>(decoderForClip(clipId));
+    auto *vid = qobject_cast<zexium::Core::VideoDecoder *>(decoderForClip(clipId));
     if (vid == nullptr) {
         return;
     }
@@ -335,10 +335,10 @@ void TimelineMediaManager::requestImageLoad(int clipId, const QString &path) {
         }
     }
 
-    auto *decoder = new AviQtl::Core::ImageDecoder(clipId, url, m_videoFrameStore, this);
-    connect(decoder, &AviQtl::Core::MediaDecoder::ready, this, [this, clipId]() -> void { emit frameUpdated(clipId); });
+    auto *decoder = new zexium::Core::ImageDecoder(clipId, url, m_videoFrameStore, this);
+    connect(decoder, &zexium::Core::MediaDecoder::ready, this, [this, clipId]() -> void { emit frameUpdated(clipId); });
     m_imageDecoders.insert(clipId, decoder);
     decoder->load();
 }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

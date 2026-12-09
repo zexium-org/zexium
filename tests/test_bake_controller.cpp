@@ -6,8 +6,8 @@
 #include <QTest>
 #include <bitset>
 
-using namespace AviQtl::Core;
-using namespace AviQtl::Engine::Timeline;
+using namespace zexium::Core;
+using namespace zexium::Engine::Timeline;
 
 class TestBakeController : public QObject {
     Q_OBJECT

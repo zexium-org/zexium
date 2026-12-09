@@ -12,11 +12,11 @@ end
 local function configure(cfg)
     local args = {
         "cmake", "--preset", cfg.preset,
-        "-DAVIQTL_VERSION_MAJOR=" .. cfg.version_major,
-        "-DAVIQTL_VERSION_MINOR=" .. cfg.version_minor,
-        "-DAVIQTL_VERSION_PATCH=" .. cfg.version_patch,
-        "-DAVIQTL_VERSION_STRING=" .. cfg.version,
-        "-DAVIQTL_VERSION_CODENAME=" .. cfg.codename,
+        "-Dzexium_VERSION_MAJOR=" .. cfg.version_major,
+        "-Dzexium_VERSION_MINOR=" .. cfg.version_minor,
+        "-Dzexium_VERSION_PATCH=" .. cfg.version_patch,
+        "-Dzexium_VERSION_STRING=" .. cfg.version,
+        "-Dzexium_VERSION_CODENAME=" .. cfg.codename,
     }
     sys.run(sys.join(args))
 end
@@ -31,7 +31,7 @@ function M.build(cfg)
     icons()
     configure(cfg)
     local cmake_build = "cmake --build --preset " .. cfg.preset
-    sys.run(cmake_build .. " --target AviQtl_lupdate")
+    sys.run(cmake_build .. " --target zexium_lupdate")
     sys.run(cmake_build .. " -j " .. sys.cpu_count())
 
     sys.remove(cfg.output_dir)

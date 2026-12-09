@@ -6,7 +6,7 @@
 #include <QVariant>
 #include <bitset>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 using ClipID = int;
 
@@ -63,4 +63,4 @@ struct SceneData {
     bool enableSnap = true;
     int magneticSnapRange = 10;
 };
-} // namespace AviQtl::UI
+} // namespace zexium::UI

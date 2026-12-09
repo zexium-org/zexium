@@ -8,13 +8,13 @@
 #include <algorithm>
 #include <utility>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 TimelineService::TimelineService(SelectionService *selection, QObject *parent) : QObject(parent), m_undoStack(new QUndoStack(this)), m_selection(selection) {
     SceneData rootScene;
     rootScene.id = 0;
     rootScene.name = QObject::tr("ルート");
-    const auto &settings = AviQtl::Core::SettingsManager::instance().settings();
+    const auto &settings = zexium::Core::SettingsManager::instance().settings();
     rootScene.width = settings.value(QStringLiteral("defaultProjectWidth"), 1920).toInt();
     rootScene.height = settings.value(QStringLiteral("defaultProjectHeight"), 1080).toInt();
     rootScene.fps = settings.value(QStringLiteral("defaultProjectFps"), 60.0).toDouble();
@@ -41,4 +41,4 @@ TimelineService::~TimelineService() {
 void TimelineService::undo() { m_undoStack->undo(); }
 void TimelineService::redo() { m_undoStack->redo(); }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

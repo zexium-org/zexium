@@ -2,7 +2,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
-using namespace AviQtl::UI;
+using namespace zexium::UI;
 
 class TestProjectService : public QObject {
     Q_OBJECT

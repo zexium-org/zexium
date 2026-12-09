@@ -2,7 +2,7 @@
 #include <QString>
 #include <QTest>
 
-using namespace AviQtl::Core;
+using namespace zexium::Core;
 
 class TestEffectRegistry : public QObject {
     Q_OBJECT

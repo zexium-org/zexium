@@ -4,7 +4,7 @@
 #include <QFileInfo>
 #include <QUrl>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 Workspace::Workspace(QObject *parent) : QObject(parent) {}
 
@@ -42,7 +42,7 @@ QVariantList Workspace::tabs() const {
     return list;
 }
 
-void Workspace::setVideoFrameStore(AviQtl::Core::VideoFrameStore *store) {
+void Workspace::setVideoFrameStore(zexium::Core::VideoFrameStore *store) {
     m_videoFrameStore = store;
     for (auto *tc : m_timelines) {
         tc->setVideoFrameStore(store);
@@ -98,4 +98,4 @@ void Workspace::loadProject(const QString &fileUrl) {
 
 void Workspace::onTabStateChanged() { emit tabsChanged(); }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

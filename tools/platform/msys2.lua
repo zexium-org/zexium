@@ -12,7 +12,7 @@ for _, name in ipairs({
     PACKAGES[#PACKAGES + 1] = "mingw-w64-ucrt-x86_64-" .. name
 end
 
-local M = { archive_name = "AviQtl-MSYS2-UCRT64-x86_64", executable = "AviQtl.exe" }
+local M = { archive_name = "zexium-MSYS2-UCRT64-x86_64", executable = "zexium.exe" }
 
 function M.install(cfg)
     if os.getenv("MSYSTEM") ~= "UCRT64" then error("run inside MSYS2 UCRT64", 0) end

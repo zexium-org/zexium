@@ -4,7 +4,7 @@
 #include <QTimer>
 #include <cmath>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 class TransportService : public QObject {
     Q_OBJECT
@@ -107,4 +107,4 @@ class TransportService : public QObject {
 
     QTimer *m_timer;
 };
-} // namespace AviQtl::UI
+} // namespace zexium::UI

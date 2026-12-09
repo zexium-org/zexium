@@ -3,7 +3,7 @@
 #include <lua.hpp>
 #include <string>
 
-namespace AviQtl::Scripting {
+namespace zexium::Scripting {
 
 class LuaHost {
   public:
@@ -21,4 +21,4 @@ class LuaHost {
     LuaHost &operator=(const LuaHost &) = delete;
 };
 
-} // namespace AviQtl::Scripting
+} // namespace zexium::Scripting

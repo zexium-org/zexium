@@ -1,7 +1,7 @@
 #include "transport_service.hpp"
 #include <QElapsedTimer>
 
-namespace AviQtl::UI {
+namespace zexium::UI {
 
 TransportService::TransportService(QObject *parent) : QObject(parent), m_timer(new QTimer(this)) {
     m_clock.start();
@@ -61,4 +61,4 @@ void TransportService::onTick() {
 
 void TransportService::updateTimerInterval(double fps) { setFps(fps); }
 
-} // namespace AviQtl::UI
+} // namespace zexium::UI

@@ -5,15 +5,15 @@
     <name>AboutWindow</name>
     <message>
         <location filename="../ui/qml/AboutWindow.qml" line="9"/>
-        <source>AviQtlについて</source>
-        <translation>About AviQtl</translation>
+        <source>zexiumについて</source>
+        <translation>About zexium</translation>
     </message>
     <message>
         <location filename="../ui/qml/AboutWindow.qml" line="67"/>
-        <source>AviQtl は AviUtl ではありません。
+        <source>zexium は AviUtl ではありません。
 
 このソフトウェアは GNU Affero General Public License Version 3 に基づいて公開されています。</source>
-        <translation>AviQtl is not AviUtl.
+        <translation>zexium is not AviUtl.
 
 This software is released under the GNU Affero General Public License Version 3.</translation>
     </message>
@@ -32,7 +32,7 @@ This software is released under the GNU Affero General Public License Version 3.
     </message>
 </context>
 <context>
-    <name>AviQtl::Core::EffectRegistry</name>
+    <name>zexium::Core::EffectRegistry</name>
     <message>
         <location filename="../core/src/effect_metadata_i18n.cpp" line="7"/>
         <source>%</source>
@@ -1140,7 +1140,7 @@ This software is released under the GNU Affero General Public License Version 3.
     </message>
 </context>
 <context>
-    <name>AviQtl::Core::PackageManager</name>
+    <name>zexium::Core::PackageManager</name>
     <message>
         <location filename="../core/src/package_manager.cpp" line="104"/>
         <source>待機中</source>
@@ -1235,8 +1235,8 @@ This software is released under the GNU Affero General Public License Version 3.
     </message>
     <message>
         <location filename="../core/src/package_manager.cpp" line="539"/>
-        <source>AviQtlのアップデートがダウンロード可能です。再起動して適用してください。</source>
-        <translation>An AviQtl update is available. Please restart to apply.</translation>
+        <source>zexiumのアップデートがダウンロード可能です。再起動して適用してください。</source>
+        <translation>An zexium update is available. Please restart to apply.</translation>
     </message>
     <message>
         <location filename="../core/src/package_manager.cpp" line="574"/>
@@ -1250,7 +1250,7 @@ This software is released under the GNU Affero General Public License Version 3.
     </message>
 </context>
 <context>
-    <name>AviQtl::UI::TimelineController</name>
+    <name>zexium::UI::TimelineController</name>
     <message>
         <location filename="../ui/src/timeline/timeline_controller_clip.cpp" line="86"/>
         <source>プロパティ変更: %1</source>
@@ -1283,7 +1283,7 @@ This software is released under the GNU Affero General Public License Version 3.
     </message>
 </context>
 <context>
-    <name>AviQtl::UI::TimelineExportManager</name>
+    <name>zexium::UI::TimelineExportManager</name>
     <message>
         <location filename="../ui/src/timeline/timeline_export_manager.cpp" line="41"/>
         <source>エンコーダーの初期化に失敗しました</source>
@@ -1301,7 +1301,7 @@ This software is released under the GNU Affero General Public License Version 3.
     </message>
 </context>
 <context>
-    <name>AviQtl::UI::TimelineService</name>
+    <name>zexium::UI::TimelineService</name>
     <message>
         <location filename="../ui/src/timeline/timeline_clip.cpp" line="103"/>
         <source>レイヤーを上に挿入</source>
@@ -1324,11 +1324,11 @@ This software is released under the GNU Affero General Public License Version 3.
     </message>
 </context>
 <context>
-    <name>AviQtl::UI::WindowManager</name>
+    <name>zexium::UI::WindowManager</name>
     <message>
         <location filename="../ui/src/window_manager.cpp" line="33"/>
-        <source>AviQtl メインプレビュー</source>
-        <translation>AviQtl Main Preview</translation>
+        <source>zexium メインプレビュー</source>
+        <translation>zexium Main Preview</translation>
     </message>
     <message>
         <location filename="../ui/src/window_manager.cpp" line="35"/>
@@ -1352,8 +1352,8 @@ This software is released under the GNU Affero General Public License Version 3.
     </message>
     <message>
         <location filename="../ui/src/window_manager.cpp" line="43"/>
-        <source>AviQtlについて</source>
-        <translation>About AviQtl</translation>
+        <source>zexiumについて</source>
+        <translation>About zexium</translation>
     </message>
     <message>
         <location filename="../ui/src/window_manager.cpp" line="45"/>
@@ -2146,8 +2146,8 @@ This software is released under the GNU Affero General Public License Version 3.
     <name>MainWindow</name>
     <message>
         <location filename="../ui/qml/MainWindow.qml" line="61"/>
-        <source>AviQtl - プレビュー</source>
-        <translation>AviQtl - Preview</translation>
+        <source>zexium - プレビュー</source>
+        <translation>zexium - Preview</translation>
     </message>
     <message>
         <location filename="../ui/qml/MainWindow.qml" line="96"/>
@@ -2406,16 +2406,16 @@ Save before continuing?</translation>
     </message>
     <message>
         <location filename="../ui/qml/PackageManagerWindow.qml" line="24"/>
-        <source>AviQtl アップデート</source>
-        <translation>AviQtl Update</translation>
+        <source>zexium アップデート</source>
+        <translation>zexium Update</translation>
     </message>
     <message>
         <location filename="../ui/qml/PackageManagerWindow.qml" line="25"/>
-        <source>新しいバージョンのAviQtl (%1) が利用可能です。
+        <source>新しいバージョンのzexium (%1) が利用可能です。
 ダウンロードURL: %2
 
 アプリケーションを再起動して適用してください。</source>
-        <translation>A new version of AviQtl (%1) is available.
+        <translation>A new version of zexium (%1) is available.
 Download URL: %2
 
 Please restart the application to apply.</translation>
@@ -2573,8 +2573,8 @@ Please restart the application to apply.</translation>
     <name>ProjectLauncherWindow</name>
     <message>
         <location filename="../ui/qml/ProjectLauncherWindow.qml" line="12"/>
-        <source>AviQtl - プロジェクトランチャー</source>
-        <translation>AviQtl - Project Launcher</translation>
+        <source>zexium - プロジェクトランチャー</source>
+        <translation>zexium - Project Launcher</translation>
     </message>
     <message>
         <location filename="../ui/qml/ProjectLauncherWindow.qml" line="47"/>
@@ -2928,8 +2928,8 @@ Please restart the application to apply.</translation>
         <translation type="obsolete">Object Settings</translation>
     </message>
     <message>
-        <source>AviQtlについて</source>
-        <translation type="obsolete">About AviQtl</translation>
+        <source>zexiumについて</source>
+        <translation type="obsolete">About zexium</translation>
     </message>
     <message>
         <source>シーン設定</source>
@@ -3131,8 +3131,8 @@ Please restart the application to apply.</translation>
 <context>
     <name>SplashWindow</name>
     <message>
-        <source>AviQtl を起動中...</source>
-        <translation type="vanished">Launching AviQtl...</translation>
+        <source>zexium を起動中...</source>
+        <translation type="vanished">Launching zexium...</translation>
     </message>
 </context>
 <context>

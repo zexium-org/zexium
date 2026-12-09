@@ -1,0 +1,70 @@
+#version 430
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0, rgba16f) uniform writeonly image2D outImage;
+layout(binding = 1) uniform sampler2D plane0;
+layout(binding = 2) uniform sampler2D plane1;
+layout(binding = 3) uniform sampler2D plane2;
+layout(std140, binding = 4) uniform Params {
+    ivec4 info;  // width, height, mode, premultiplied
+    vec4 range;  // codeScale, yMin, yRange, cMid
+    vec4 extra;  // cRange, matrix709, unused, unused
+};
+
+const int MODE_RGBA8 = 0;
+const int MODE_RGBA16 = 1;
+const int MODE_NV12 = 2;
+const int MODE_YUV420P = 3;
+const int MODE_P010 = 4;
+
+vec3 srgbToLinear(vec3 c) {
+    vec3 low = c / 12.92;
+    vec3 high = pow((c + 0.055) / 1.055, vec3(2.4));
+    return mix(high, low, vec3(lessThanEqual(c, vec3(0.04045))));
+}
+
+vec3 ycbcrToRgb(float y, float cb, float cr) {
+    float yn = (y * range.x - range.y) / range.z;
+    float u = (cb * range.x - range.w) / extra.x;
+    float v = (cr * range.x - range.w) / extra.x;
+    vec3 rgb = extra.y > 0.5
+        ? vec3(yn + 1.5748 * v, yn - 0.1873 * u - 0.4681 * v, yn + 1.8556 * u)
+        : vec3(yn + 1.402 * v, yn - 0.3441 * u - 0.7141 * v, yn + 1.772 * u);
+    return clamp(rgb, 0.0, 1.0);
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= info.x || p.y >= info.y)
+        return;
+
+    int mode = info.z;
+    vec4 c;
+    if (mode == MODE_RGBA8) {
+        c = texelFetch(plane0, p, 0);
+        if (info.w != 0 && c.a > 0.0)
+            c.rgb /= c.a;
+    } else if (mode == MODE_RGBA16) {
+        vec2 rg = texelFetch(plane0, ivec2(p.x * 2, p.y), 0).rg;
+        vec2 ba = texelFetch(plane0, ivec2(p.x * 2 + 1, p.y), 0).rg;
+        c = vec4(rg, ba);
+    } else {
+        ivec2 cp = p / 2;
+        float y = texelFetch(plane0, p, 0).r;
+        float cb;
+        float cr;
+        if (mode == MODE_NV12 || mode == MODE_P010) {
+            vec2 uv = texelFetch(plane1, cp, 0).rg;
+            cb = uv.x;
+            cr = uv.y;
+        } else {
+            cb = texelFetch(plane1, cp, 0).r;
+            cr = texelFetch(plane2, cp, 0).r;
+        }
+        c = vec4(ycbcrToRgb(y, cb, cr), 1.0);
+    }
+
+    vec3 linear = srgbToLinear(clamp(c.rgb, 0.0, 1.0));
+    imageStore(outImage, p, vec4(linear * c.a, c.a));
+}

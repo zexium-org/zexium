@@ -7,7 +7,7 @@
 #include <atomic>
 #include <memory>
 
-namespace AviQtl::Engine::Plugin {
+namespace zexium::Engine::Plugin {
 
 struct PluginInfo {
     QString id;
@@ -53,4 +53,4 @@ class AudioPluginManager : public QObject {
     QHash<QString, PluginInfo> m_pluginMap;
 };
 
-} // namespace AviQtl::Engine::Plugin
+} // namespace zexium::Engine::Plugin
