@@ -1,0 +1,222 @@
+#include <zexium/engine/audio_mixer.hpp>
+#include <zexium/core/audio_decoder.hpp>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/engine/timeline/ecs.hpp>
+#include <QAudioFormat>
+#include <QDebug>
+#include <QMediaDevices>
+#include <algorithm>
+#include <vector>
+
+namespace zexium::Engine {
+
+AudioMixer::AudioMixer(QObject *parent) : QObject(parent) {
+    int sampleRate = zexium::Core::SettingsManager::instance().value(QStringLiteral("_runtime_projectSampleRate"), 48000).toInt();
+    m_format.setSampleRate(sampleRate);
+    m_format.setChannelCount(2);
+    m_format.setSampleFormat(QAudioFormat::Float);
+
+    const auto *state = Timeline::ECS::instance().getSnapshot();
+    if (state != nullptr) {
+        const auto &audioStates = state->audioStates;
+        for (const auto &audio : audioStates) {
+            if (!m_chains.contains(audio.clipId)) {
+                m_chains.insert(audio.clipId, std::make_shared<Plugin::AudioPluginChain>());
+            }
+        }
+    }
+
+    for (const auto &[clipId, decoder] : m_decoders) {
+        registerDecoder(clipId, decoder);
+    }
+
+    QAudioDevice device = QMediaDevices::defaultAudioOutput();
+    if (!device.isFormatSupported(m_format)) {
+        qWarning() << "Default audio format not supported, using preferred format.";
+        m_format = device.preferredFormat();
+    }
+
+    m_audioSink = std::make_unique<QAudioSink>(device, m_format);
+    m_audioSink->setBufferSize(static_cast<qsizetype>(static_cast<std::size_t>(sampleRate) * 2 * sizeof(float) / 10));
+    m_audioOutput = m_audioSink->start();
+    if (m_audioOutput == nullptr) {
+        qWarning() << "[AudioMixer] Failed to start audio output! Device:" << device.description();
+    }
+}
+
+void AudioMixer::setSampleRate(int sampleRate) {
+    if (m_format.sampleRate() == sampleRate) {
+        return;
+    }
+
+    qDebug() << "[AudioMixer] Changing sample rate to" << sampleRate;
+    m_format.setSampleRate(sampleRate);
+
+    if (m_audioSink) {
+        m_audioSink->stop();
+    }
+
+    QAudioDevice device = QMediaDevices::defaultAudioOutput();
+    m_audioSink = std::make_unique<QAudioSink>(device, m_format);
+    m_audioSink->setBufferSize(sampleRate * 2 * sizeof(float) / 10);
+    m_audioOutput = m_audioSink->start();
+}
+
+AudioMixer::~AudioMixer() {
+    if (m_audioSink) {
+        m_audioSink->stop();
+    }
+}
+
+void AudioMixer::registerDecoder(int clipId, zexium::Core::AudioDecoder *decoder) { m_decoders[clipId] = decoder; }
+
+void AudioMixer::unregisterDecoder(int clipId) { m_decoders.erase(clipId); }
+
+auto AudioMixer::isReady() const -> bool {
+    for (const auto &[id, decoder] : m_decoders) {
+        if ((decoder == nullptr) || !decoder->isReady()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+auto AudioMixer::mix(int currentFrame, double fps, int samplesPerFrame) -> std::vector<float> {
+    std::size_t newSize = static_cast<std::size_t>(samplesPerFrame) * 2;
+    if (newSize != static_cast<std::size_t>(m_lastSamplesPerFrame) * 2) {
+        m_masterBuffer.assign(newSize, 0.0F);
+        m_lastSamplesPerFrame = samplesPerFrame;
+    } else {
+        std::fill(m_masterBuffer.begin(), m_masterBuffer.end(), 0.0F);
+    }
+    auto &masterBuffer = m_masterBuffer;
+
+    const auto *state = Timeline::ECS::instance().getSnapshot();
+    if (state == nullptr) {
+        return masterBuffer;
+    }
+    const auto &audioStates = state->audioStates;
+    for (const auto &audio : audioStates) {
+        int clipId = audio.clipId;
+        if (audio.mute) {
+            continue;
+        }
+        auto decIt = m_decoders.find(clipId);
+        if (decIt == m_decoders.end()) {
+            continue;
+        }
+
+        if (currentFrame < audio.startFrame || currentFrame >= audio.startFrame + audio.durationFrames) {
+            continue;
+        }
+
+        double startTime = static_cast<double>(currentFrame - audio.startFrame) / fps;
+        auto lastFrameIt = m_clipLastFrame.find(clipId);
+        if (lastFrameIt != m_clipLastFrame.end() && currentFrame == lastFrameIt.value() + 1) {
+            auto phaseIt = m_clipPhase.find(clipId);
+            if (phaseIt != m_clipPhase.end()) {
+                startTime = phaseIt.value();
+            }
+        } else {
+            m_clipPhase[clipId] = startTime;
+        }
+        m_clipLastFrame[clipId] = currentFrame;
+
+        auto *decoder = decIt->second;
+
+        if (std::abs(m_playbackSpeed - 1.0) > 0.01) {
+            int neededSamples = static_cast<int>(std::ceil(samplesPerFrame * m_playbackSpeed)) + 2;
+            std::vector<float> rawSamples = decoder->getSamples(startTime, neededSamples * 2);
+
+            if (!rawSamples.empty()) {
+                m_clipSamples.resize(static_cast<std::size_t>(samplesPerFrame) * 2);
+                int availableSrcSamples = static_cast<int>(rawSamples.size() / 2);
+
+                for (int i = 0; i < samplesPerFrame; ++i) {
+                    double srcIdx = i * m_playbackSpeed;
+                    int idx0 = static_cast<int>(srcIdx);
+                    int idx1 = idx0 + 1;
+
+                    if (idx0 >= availableSrcSamples) {
+                        idx0 = availableSrcSamples - 1;
+                    }
+                    if (idx1 >= availableSrcSamples) {
+                        idx1 = availableSrcSamples - 1;
+                    }
+                    idx0 = std::max(idx0, 0);
+                    idx1 = std::max(idx1, 0);
+
+                    double t = srcIdx - idx0;
+
+                    m_clipSamples[static_cast<std::size_t>(i) * 2] = static_cast<float>((rawSamples[static_cast<std::size_t>(idx0) * 2] * (1.0 - t)) + (rawSamples[static_cast<std::size_t>(idx1) * 2] * t));
+                    m_clipSamples[(static_cast<std::size_t>(i) * 2) + 1] = static_cast<float>((rawSamples.at((static_cast<std::size_t>(idx0) * 2) + 1) * (1.0 - t)) + (rawSamples.at((static_cast<std::size_t>(idx1) * 2) + 1) * t));
+                }
+            }
+            m_clipPhase[clipId] = startTime + ((static_cast<double>(samplesPerFrame) / m_format.sampleRate()) * m_playbackSpeed);
+        } else {
+            int neededSamples = samplesPerFrame;
+            m_clipSamples = decoder->getSamples(startTime, neededSamples * 2);
+            m_clipPhase[clipId] = startTime + (static_cast<double>(samplesPerFrame) / m_format.sampleRate());
+        }
+
+        auto chainIt = m_chains.find(clipId);
+        if (chainIt != m_chains.end()) {
+            chainIt.value()->process(m_clipSamples.data(), samplesPerFrame);
+        }
+
+        float leftVol = audio.volume * (audio.pan <= 0 ? 1.0F : 1.0F - audio.pan);
+        float rightVol = audio.volume * (audio.pan >= 0 ? 1.0F : 1.0F + audio.pan);
+
+        for (size_t i = 0; i < m_clipSamples.size() && i < masterBuffer.size(); i += 2) {
+            masterBuffer[i] += m_clipSamples[i] * leftVol;
+            if (i + 1 < m_clipSamples.size()) {
+                masterBuffer[i + 1] += m_clipSamples[i + 1] * rightVol;
+            }
+        }
+    }
+    return masterBuffer;
+}
+
+void AudioMixer::processFrame(int currentFrame, double fps, int samplesPerFrame) {
+    if (m_audioOutput == nullptr) {
+        return;
+    }
+
+    if (m_lastFrame != -1 && currentFrame < m_lastFrame) {
+        reset();
+        if (m_audioOutput == nullptr) {
+            return;
+        }
+    }
+    m_lastFrame = currentFrame;
+
+    int outputSamples = samplesPerFrame;
+    if (m_playbackSpeed > 0.0) {
+        outputSamples = static_cast<int>(samplesPerFrame / m_playbackSpeed);
+    }
+
+    std::vector<float> buffer = mix(currentFrame, fps, outputSamples);
+    m_audioOutput->write(reinterpret_cast<const char *>(buffer.data()), static_cast<qint64>(buffer.size() * sizeof(float)));
+}
+
+void AudioMixer::reset() {
+    if (m_audioSink) {
+        m_audioSink->stop();
+        m_audioSink->reset();
+        m_audioOutput = m_audioSink->start();
+    }
+    m_clipPhase.clear();
+    m_clipLastFrame.clear();
+}
+
+auto AudioMixer::getChain(int clipId) -> Plugin::AudioPluginChain & {
+    auto it = m_chains.find(clipId);
+    if (it == m_chains.end()) {
+        it = m_chains.insert(clipId, std::make_shared<Plugin::AudioPluginChain>());
+    }
+    return *it.value();
+}
+
+void AudioMixer::clearChain(int clipId) { m_chains.remove(clipId); }
+
+} // namespace zexium::Engine

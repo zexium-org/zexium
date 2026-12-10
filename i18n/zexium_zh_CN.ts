@@ -1392,92 +1392,92 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="10"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="10"/>
         <source>クリップ追加: %1</source>
         <translation>添加片段：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="17"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="17"/>
         <source>クリップ移動: %1</source>
         <translation>移动片段：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="23"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="23"/>
         <source>上のオブジェクトでクリッピング</source>
         <translation>用上方对象裁剪</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="23"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="23"/>
         <source>上のオブジェクトでクリッピング解除</source>
         <translation>取消用上方对象裁剪</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="30"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="30"/>
         <source>パラメータ変更: %1 - %2</source>
         <translation>参数更改：%1 - %2</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="49"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="49"/>
         <source>エフェクト追加: %1</source>
         <translation>添加效果：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="55"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="55"/>
         <source>エフェクト削除: %1</source>
         <translation>删除效果：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="68"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="68"/>
         <source>エフェクト順序変更</source>
         <translation>更改效果顺序</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="80"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="80"/>
         <source>オーディオプラグイン順序変更</source>
         <translation>更改音频插件顺序</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="86"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="86"/>
         <source>エフェクト有効/無効切り替え</source>
         <translation>切换效果启用/禁用</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="92"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="92"/>
         <source>オーディオプラグイン有効/無効切り替え</source>
         <translation>切换音频插件启用/禁用</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="99"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="99"/>
         <source>エフェクト貼り付け</source>
         <translation>粘贴效果</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="105"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="105"/>
         <source>レイヤーロック</source>
         <translation>锁定图层</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="105"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="105"/>
         <source>ロック解除</source>
         <translation>解除锁定</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="105"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="105"/>
         <source>レイヤー非表示</source>
         <translation>隐藏图层</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="105"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="105"/>
         <source>レイヤー表示</source>
         <translation>显示图层</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="106"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="106"/>
         <source>%1: レイヤー %2</source>
         <translation>%1：图层 %2</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="112"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="112"/>
         <source>クリップ分割: %1</source>
         <translation>分割片段：%1</translation>
     </message>
@@ -1486,93 +1486,93 @@
         <translation type="vanished">删除片段：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="186"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="186"/>
         <source>切り取り: %1</source>
         <translation>剪切：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="197"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="197"/>
         <source>貼り付け: %1</source>
         <translation>粘贴：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="208"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="208"/>
         <source>キーフレーム設定: %1</source>
         <translation>设置关键帧：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="235"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="235"/>
         <source>キーフレーム削除: %1 [%2]</source>
         <translation>删除关键帧：%1 [%2]</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="242"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="242"/>
         <source>キーフレーム移動: %1 [%2 -&gt; %3]</source>
         <translation>移动关键帧：%1 [%2 -&gt; %3]</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="247"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="247"/>
         <source>シーン追加: %1</source>
         <translation>添加场景：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="258"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="258"/>
         <source>シーン削除: %1</source>
         <translation>删除场景：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_commands.cpp" line="264"/>
+        <location filename="../modules/ui/src/timeline/timeline_commands.cpp" line="264"/>
         <source>シーン設定変更: %1</source>
         <translation>场景设置更改：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_scene.cpp" line="70"/>
-        <location filename="../ui/src/timeline_service.cpp" line="16"/>
+        <location filename="../modules/ui/src/timeline/timeline_scene.cpp" line="70"/>
+        <location filename="../modules/ui/src/timeline_service.cpp" line="16"/>
         <source>ルート</source>
         <translation>根</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="206"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="206"/>
         <source>複数クリップ絶対移動: %1</source>
         <translation>绝对移动多个片段：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="262"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="262"/>
         <source>複数クリップ移動: %1</source>
         <translation>移动多个片段：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="318"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="318"/>
         <source>複数クリップ変形: %1</source>
         <translation>变换多个片段：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="615"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="615"/>
         <source>クリップ削除</source>
         <translation>删除片段</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="615"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="615"/>
         <source>複数クリップ削除: %1</source>
         <translation>删除多个片段：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="755"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="755"/>
         <source>複数クリップ分割: %1</source>
         <translation>分割多个片段：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="802"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="802"/>
         <source>複数クリップ貼り付け: %1</source>
         <translation>粘贴多个片段：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_effect.cpp" line="107"/>
+        <location filename="../modules/ui/src/timeline/timeline_effect.cpp" line="107"/>
         <source>エフェクト削除 (%1件)</source>
         <translation>删除效果（%1 项）</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_effect.cpp" line="251"/>
+        <location filename="../modules/ui/src/timeline/timeline_effect.cpp" line="251"/>
         <source>エフェクト順序変更 (%1件)</source>
         <translation>更改效果顺序（%1 项）</translation>
     </message>
@@ -2274,1107 +2274,1107 @@
 <context>
     <name>zexium::Core::EffectRegistry</name>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="7"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="7"/>
         <source>%</source>
         <translation>%</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="8"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="8"/>
         <source>arc</source>
         <translation>弧形</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="9"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="9"/>
         <source>Audio Files (*.wav *.mp3 *.aac *.m4a *.flac *.ogg)</source>
         <translation>音频文件 (*.wav *.mp3 *.aac *.m4a *.flac *.ogg)</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="10"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="10"/>
         <source>Block Size</source>
         <translation>块大小</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="11"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="11"/>
         <source>Direction</source>
         <translation>方向</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="12"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="12"/>
         <source>donut</source>
         <translation>圆环</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="13"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="13"/>
         <source>f</source>
         <translation>帧</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="14"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="14"/>
         <source>Glitch</source>
         <translation>故障效果</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="15"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="15"/>
         <source>Horizontal</source>
         <translation>水平</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="16"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="16"/>
         <source>Max Luma</source>
         <translation>最大亮度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="17"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="17"/>
         <source>Min Luma</source>
         <translation>最小亮度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="18"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="18"/>
         <source>Mix</source>
         <translation>混合</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="19"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="19"/>
         <source>pie</source>
         <translation>扇形</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="20"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="20"/>
         <source>Pixel Sorter</source>
         <translation>像素排序</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="21"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="21"/>
         <source>polygon</source>
         <translation>多边形</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="22"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="22"/>
         <source>Reverse</source>
         <translation>反向</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="23"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="23"/>
         <source>s</source>
         <translation>秒</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="24"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="24"/>
         <source>star</source>
         <translation>星形</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="25"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="25"/>
         <source>Stylize</source>
         <translation>风格化</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="26"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="26"/>
         <source>Vertical</source>
         <translation>垂直</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="27"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="27"/>
         <source>Video Files (*.mp4 *.mov *.avi *.mkv *.webm *.wmv)</source>
         <translation>视频文件 (*.mp4 *.mov *.avi *.mkv *.webm *.wmv)</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="28"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="28"/>
         <source>X</source>
         <translation>X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="29"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="29"/>
         <source>Xずれ</source>
         <translation>X 偏移</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="30"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="30"/>
         <source>Xの強さ</source>
         <translation>X 强度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="31"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="31"/>
         <source>X軸回転</source>
         <translation>X 轴旋转</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="32"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="32"/>
         <source>Y</source>
         <translation>Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="33"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="33"/>
         <source>Yずれ</source>
         <translation>Y 偏移</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="34"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="34"/>
         <source>Yの強さ</source>
         <translation>Y 强度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="35"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="35"/>
         <source>Y軸回転</source>
         <translation>Y 轴旋转</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="36"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="36"/>
         <source>Z</source>
         <translation>Z</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="37"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="37"/>
         <source>Z軸回転</source>
         <translation>Z 轴旋转</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="38"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="38"/>
         <source>オーディオ設定</source>
         <translation>音频设置</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="39"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="39"/>
         <source>オーバーレイ</source>
         <translation>叠加</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="40"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="40"/>
         <source>オフセット</source>
         <translation>偏移</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="41"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="41"/>
         <source>カメラ制御</source>
         <translation>摄像机控制</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="42"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="42"/>
         <source>カウンター</source>
         <translation>计数器</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="43"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="43"/>
         <source>カラー</source>
         <translation>颜色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="44"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="44"/>
         <source>カスタムオブジェクト</source>
         <translation>自定义物件</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="45"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="45"/>
         <source>グラデーション</source>
         <translation>渐变</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="46"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="46"/>
         <source>グラデ種類</source>
         <translation>渐变类型</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="47"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="47"/>
         <source>グラデ色2</source>
         <translation>渐变色 2</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="48"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="48"/>
         <source>クリッピング</source>
         <translation>裁剪</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="49"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="49"/>
         <source>グループ制御</source>
         <translation>组控制</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="50"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="50"/>
         <source>コントラスト</source>
         <translation>对比度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="51"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="51"/>
         <source>サイズ</source>
         <translation>大小</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="52"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="52"/>
         <source>サイズ固定</source>
         <translation>固定大小</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="53"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="53"/>
         <source>サンプル数</source>
         <translation>采样数</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="54"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="54"/>
         <source>シーン</source>
         <translation>场景</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="55"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="55"/>
         <source>シーンオブジェクト</source>
         <translation>场景对象</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="56"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="56"/>
         <source>シャッタースピード</source>
         <translation>快门速度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="57"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="57"/>
         <source>スクリーン</source>
         <translation>滤色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="58"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="58"/>
         <source>その他</source>
         <translation>其他</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="59"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="59"/>
         <source>ソフトライト</source>
         <translation>柔光</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="60"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="60"/>
         <source>テキスト</source>
         <translation>文本</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="61"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="61"/>
         <source>ドロップシャドウ</source>
         <translation>投影</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="62"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="62"/>
         <source>ハードライト</source>
         <translation>强光</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="63"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="63"/>
         <source>パン</source>
         <translation>声像</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="64"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="64"/>
         <source>ファイル</source>
         <translation>文件</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="65"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="65"/>
         <source>ファイルパス</source>
         <translation>文件路径</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="66"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="66"/>
         <source>フォント</source>
         <translation>字体</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="67"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="67"/>
         <source>フレームバッファ</source>
         <translation>帧缓冲</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="68"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="68"/>
         <source>フレーム直接指定</source>
         <translation>直接指定帧</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="69"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="69"/>
         <source>フレーム番号</source>
         <translation>帧编号</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="70"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="70"/>
         <source>フレーム</source>
         <translation>帧</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="71"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="71"/>
         <source>フレア</source>
         <translation>光晕</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="72"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="72"/>
         <source>ぼかし</source>
         <translation>模糊</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="73"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="73"/>
         <source>ミュート</source>
         <translation>静音</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="74"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="74"/>
         <source>メディア</source>
         <translation>媒体</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="75"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="75"/>
         <source>メディア/音声</source>
         <translation>媒体/音频</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="76"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="76"/>
         <source>モーションブラー</source>
         <translation>运动模糊</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="77"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="77"/>
         <source>モザイク</source>
         <translation>马赛克</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="78"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="78"/>
         <source>ライティング</source>
         <translation>光照</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="79"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="79"/>
         <source>ランダムシード</source>
         <translation>随机种子</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="80"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="80"/>
         <source>レンズブラー</source>
         <translation>镜头模糊</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="81"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="81"/>
         <source>レンズフレア</source>
         <translation>镜头光晕</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="82"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="82"/>
         <source>ロール</source>
         <translation>滚转</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="83"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="83"/>
         <source>右</source>
         <translation>右</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="84"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="84"/>
         <source>影X</source>
         <translation>阴影 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="85"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="85"/>
         <source>影Y</source>
         <translation>阴影 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="86"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="86"/>
         <source>影の不透明度</source>
         <translation>阴影不透明度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="87"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="87"/>
         <source>影色</source>
         <translation>阴影颜色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="88"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="88"/>
         <source>影有効</source>
         <translation>启用阴影</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="89"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="89"/>
         <source>縁の色</source>
         <translation>边框颜色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="90"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="90"/>
         <source>縁取り色</source>
         <translation>描边颜色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="91"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="91"/>
         <source>縁取り幅</source>
         <translation>描边宽度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="92"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="92"/>
         <source>縁取り有効</source>
         <translation>启用描边</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="93"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="93"/>
         <source>縁幅</source>
         <translation>边框宽度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="94"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="94"/>
         <source>横回数</source>
         <translation>横向次数</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="95"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="95"/>
         <source>横間隔</source>
         <translation>横向间隔</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="96"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="96"/>
         <source>音声</source>
         <translation>音频</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="97"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="97"/>
         <source>音量</source>
         <translation>音量</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="98"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="98"/>
         <source>下</source>
         <translation>下</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="99"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="99"/>
         <source>下位レイヤーをクリア</source>
         <translation>清除下方图层</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="100"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="100"/>
         <source>加算</source>
         <translation>相加</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="101"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="101"/>
         <source>画像</source>
         <translation>图像</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="102"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="102"/>
         <source>画像ファイル (*.png *.jpg *.jpeg *.bmp *.gif *.tiff *.webp)</source>
         <translation>图像文件 (*.png *.jpg *.jpeg *.bmp *.gif *.tiff *.webp)</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="103"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="103"/>
         <source>画像ループ</source>
         <translation>图像循环</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="104"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="104"/>
         <source>回転X</source>
         <translation>旋转 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="105"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="105"/>
         <source>回転Y</source>
         <translation>旋转 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="106"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="106"/>
         <source>回転Z</source>
         <translation>旋转 Z</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="107"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="107"/>
         <source>回転速度</source>
         <translation>旋转速度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="108"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="108"/>
         <source>開始フレーム</source>
         <translation>起始帧</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="109"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="109"/>
         <source>開始フレーム＋再生速度</source>
         <translation>起始帧＋播放速度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="110"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="110"/>
         <source>開始時間</source>
         <translation>开始时间</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="111"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="111"/>
         <source>開始時間＋再生速度</source>
         <translation>开始时间＋播放速度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="112"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="112"/>
         <source>開始X</source>
         <translation>起点 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="113"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="113"/>
         <source>開始Y</source>
         <translation>起点 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="114"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="114"/>
         <source>開始値</source>
         <translation>起始值</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="115"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="115"/>
         <source>拡散</source>
         <translation>扩散</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="116"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="116"/>
         <source>拡散光</source>
         <translation>扩散光</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="117"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="117"/>
         <source>拡大率</source>
         <translation>缩放率</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="118"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="118"/>
         <source>角丸</source>
         <translation>圆角</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="119"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="119"/>
         <source>角度</source>
         <translation>角度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="120"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="120"/>
         <source>基本</source>
         <translation>基本</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="121"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="121"/>
         <source>基本エフェクト</source>
         <translation>基本效果</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="122"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="122"/>
         <source>輝度</source>
         <translation>亮度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="123"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="123"/>
         <source>境界ぼかし</source>
         <translation>边界模糊</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="124"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="124"/>
         <source>強さ</source>
         <translation>强度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="125"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="125"/>
         <source>減算</source>
         <translation>相减</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="126"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="126"/>
         <source>光の強さ</source>
         <translation>光强度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="127"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="127"/>
         <source>光斑数</source>
         <translation>光斑数</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="128"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="128"/>
         <source>行間隔</source>
         <translation>行间距</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="129"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="129"/>
         <source>高さ</source>
         <translation>高度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="130"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="130"/>
         <source>合成モード</source>
         <translation>混合模式</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="131"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="131"/>
         <source>左</source>
         <translation>左</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="132"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="132"/>
         <source>差の絶対値</source>
         <translation>差值绝对值</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="133"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="133"/>
         <source>再生モード</source>
         <translation>播放模式</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="134"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="134"/>
         <source>再生速度</source>
         <translation>播放速度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="135"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="135"/>
         <source>彩度</source>
         <translation>饱和度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="136"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="136"/>
         <source>指定時間</source>
         <translation>指定时间</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="137"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="137"/>
         <source>視野角</source>
         <translation>视野角</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="138"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="138"/>
         <source>時間直接指定</source>
         <translation>直接指定时间</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="139"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="139"/>
         <source>斜めクリッピング</source>
         <translation>斜向裁剪</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="140"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="140"/>
         <source>斜体</source>
         <translation>斜体</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="141"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="141"/>
         <source>小数桁</source>
         <translation>小数位数</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="142"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="142"/>
         <source>種類</source>
         <translation>类型</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="143"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="143"/>
         <source>縦横比</source>
         <translation>宽高比</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="144"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="144"/>
         <source>縦回数</source>
         <translation>纵向次数</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="145"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="145"/>
         <source>縦間隔</source>
         <translation>纵向间隔</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="146"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="146"/>
         <source>初期回転 (°)</source>
         <translation>初始旋转 (°)</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="147"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="147"/>
         <source>上</source>
         <translation>上</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="148"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="148"/>
         <source>乗算</source>
         <translation>正片叠底</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="149"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="149"/>
         <source>色</source>
         <translation>颜色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="150"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="150"/>
         <source>色ずれ</source>
         <translation>色差</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="151"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="151"/>
         <source>色相</source>
         <translation>色相</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="152"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="152"/>
         <source>色調補正</source>
         <translation>色调校正</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="153"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="153"/>
         <source>色反転</source>
         <translation>反色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="154"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="154"/>
         <source>振動</source>
         <translation>振动</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="155"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="155"/>
         <source>図形</source>
         <translation>图形</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="156"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="156"/>
         <source>制御</source>
         <translation>控制</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="157"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="157"/>
         <source>星</source>
         <translation>星</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="158"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="158"/>
         <source>青ずれX</source>
         <translation>蓝色偏移 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="159"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="159"/>
         <source>青ずれY</source>
         <translation>蓝色偏移 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="160"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="160"/>
         <source>赤ずれX</source>
         <translation>红色偏移 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="161"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="161"/>
         <source>赤ずれY</source>
         <translation>红色偏移 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="162"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="162"/>
         <source>線形</source>
         <translation>线性</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="163"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="163"/>
         <source>接頭辞</source>
         <translation>前缀</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="164"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="164"/>
         <source>接尾辞</source>
         <translation>后缀</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="165"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="165"/>
         <source>雪</source>
         <translation>雪</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="166"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="166"/>
         <source>扇型</source>
         <translation>扇形</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="167"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="167"/>
         <source>速度</source>
         <translation>速度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="168"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="168"/>
         <source>値</source>
         <translation>值</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="169"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="169"/>
         <source>太字</source>
         <translation>粗体</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="170"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="170"/>
         <source>対象レイヤー数</source>
         <translation>目标图层数</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="171"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="171"/>
         <source>中心X</source>
         <translation>中心 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="172"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="172"/>
         <source>中心Y</source>
         <translation>中心 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="173"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="173"/>
         <source>中心Z</source>
         <translation>中心 Z</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="174"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="174"/>
         <source>中心の位置を変更</source>
         <translation>更改中心位置</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="175"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="175"/>
         <source>注視X</source>
         <translation>注视 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="176"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="176"/>
         <source>注視Y</source>
         <translation>注视 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="177"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="177"/>
         <source>注視Z</source>
         <translation>注视 Z</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="178"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="178"/>
         <source>通常</source>
         <translation>正常</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="179"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="179"/>
         <source>塗り色</source>
         <translation>填充色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="180"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="180"/>
         <source>透明度の境界をぼかす</source>
         <translation>模糊透明边界</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="181"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="181"/>
         <source>動画</source>
         <translation>视频</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="182"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="182"/>
         <source>内径 (%)</source>
         <translation>内径 (%)</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="183"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="183"/>
         <source>破線:間隔</source>
         <translation>虚线：间隔</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="184"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="184"/>
         <source>破線:線長</source>
         <translation>虚线：线长</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="185"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="185"/>
         <source>背景角丸</source>
         <translation>背景圆角</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="186"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="186"/>
         <source>背景色</source>
         <translation>背景颜色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="187"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="187"/>
         <source>背景有効</source>
         <translation>启用背景</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="188"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="188"/>
         <source>背景余白X</source>
         <translation>背景边距 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="189"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="189"/>
         <source>背景余白Y</source>
         <translation>背景边距 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="190"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="190"/>
         <source>配置 (1:左 2:右 4:中)</source>
         <translation>对齐 (1:左 2:右 4:中)</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="191"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="191"/>
         <source>反転配置</source>
         <translation>交替翻转</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="192"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="192"/>
         <source>半径</source>
         <translation>半径</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="193"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="193"/>
         <source>範囲</source>
         <translation>范围</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="194"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="194"/>
         <source>比較（暗）</source>
         <translation>变暗</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="195"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="195"/>
         <source>比較（明）</source>
         <translation>变亮</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="196"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="196"/>
         <source>標準</source>
         <translation>标准</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="197"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="197"/>
         <source>標準描画</source>
         <translation>标准绘制</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="198"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="198"/>
         <source>品質(サンプル数)</source>
         <translation>质量（采样数）</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="199"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="199"/>
         <source>不透明度</source>
         <translation>不透明度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="200"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="200"/>
         <source>幅</source>
         <translation>宽度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="201"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="201"/>
         <source>表示形式</source>
         <translation>显示形式</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="202"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="202"/>
         <source>秒</source>
         <translation>秒</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="203"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="203"/>
         <source>文字間隔</source>
         <translation>字间距</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="204"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="204"/>
         <source>文字色</source>
         <translation>文字颜色</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="205"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="205"/>
         <source>変形/クロップ</source>
         <translation>变形/裁剪</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="206"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="206"/>
         <source>辺/頂点数</source>
         <translation>边/顶点数</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="207"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="207"/>
         <source>放射ブラー</source>
         <translation>径向模糊</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="208"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="208"/>
         <source>放射状</source>
         <translation>径向</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="209"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="209"/>
         <source>方向ブラー</source>
         <translation>方向模糊</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="210"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="210"/>
         <source>本数</source>
         <translation>条数</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="211"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="211"/>
         <source>明るさ</source>
         <translation>亮度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="212"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="212"/>
         <source>裏面を表示</source>
         <translation>显示背面</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="213"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="213"/>
         <source>緑ずれX</source>
         <translation>绿色偏移 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="214"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="214"/>
         <source>緑ずれY</source>
         <translation>绿色偏移 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="215"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="215"/>
         <source>ライン(移動軌跡)</source>
         <translation>线（移动轨迹）</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="216"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="216"/>
         <source>ランダム</source>
         <translation>随机</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="217"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="217"/>
         <source>雨</source>
         <translation>雨</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="218"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="218"/>
         <source>矢印</source>
         <translation>箭头</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="219"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="219"/>
         <source>終了X</source>
         <translation>终点 X</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="220"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="220"/>
         <source>終了Y</source>
         <translation>终点 Y</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="221"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="221"/>
         <source>終了値</source>
         <translation>结束值</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="222"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="222"/>
         <source>個数</source>
         <translation>数量</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="223"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="223"/>
         <source>広がり</source>
         <translation>扩散</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="224"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="224"/>
         <source>桁数</source>
         <translation>位数</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="225"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="225"/>
         <source>最小長</source>
         <translation>最小长度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="226"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="226"/>
         <source>最大長</source>
         <translation>最大长度</translation>
     </message>
     <message>
-        <location filename="../core/src/effect_metadata_i18n.cpp" line="227"/>
+        <location filename="../modules/core/src/effect_metadata_i18n.cpp" line="227"/>
         <source>多角形</source>
         <translation>多边形</translation>
     </message>
@@ -3382,109 +3382,109 @@
 <context>
     <name>zexium::Core::PackageManager</name>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="104"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="104"/>
         <source>待機中</source>
         <translation>等待中</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="199"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="199"/>
         <source>キャッシュからパッケージをロードしました（更新を確認するには「同期」を押してください）</source>
         <translation>已从缓存加载软件包（按「同步」检查更新）</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="231"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="231"/>
         <source>リポジトリを同期中...</source>
         <translation>正在同步仓库...</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="310"/>
-        <location filename="../core/src/package_manager.cpp" line="336"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="310"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="336"/>
         <source>同期完了</source>
         <translation>同步完成</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="407"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="407"/>
         <source>利用可能なファイルを検索中...</source>
         <translation>正在搜索可用文件...</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="419"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="419"/>
         <source>リポジトリURLの形式が正しくありません。</source>
         <translation>仓库 URL 格式不正确。</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="433"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="433"/>
         <source>サポートされていないリポジトリホストです。</source>
         <translation>不受支持的仓库主机。</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="491"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="491"/>
         <source>ダウンロード可能なファイルが見つかりませんでした。</source>
         <translation>未找到可下载的文件。</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="524"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="524"/>
         <source>パッケージのインストール中: %1</source>
         <translation>正在安装软件包：%1</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="645"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="645"/>
         <source>アップグレード可能なパッケージはありません。</source>
         <translation>没有可升级的软件包。</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="650"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="650"/>
         <source>すべてのパッケージをアップグレード中...</source>
         <translation>正在升级所有软件包...</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="657"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="657"/>
         <source>すべてのアップグレードが完了しました</source>
         <translation>所有升级已完成</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="663"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="663"/>
         <source>パッケージをアップグレード中: %1</source>
         <translation>正在升级软件包：%1</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="385"/>
-        <location filename="../core/src/package_manager.cpp" line="511"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="385"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="511"/>
         <source>パッケージが見つかりません: %1</source>
         <translation>未找到软件包：%1</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="402"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="402"/>
         <source>パッケージのリポジトリURLを特定できません。</source>
         <translation>无法识别软件包的仓库 URL。</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="443"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="443"/>
         <source>リリース情報の取得に失敗しました (%1): %2</source>
         <translation>发布信息获取失败 (%1): %2</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="516"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="516"/>
         <source>ダウンロードURLが指定されていません。アセット情報を取得してください。</source>
         <translation>未指定下载 URL。请先获取资产信息。</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="529"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="529"/>
         <source>インストール完了: %1</source>
         <translation>安装完成：%1</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="539"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="539"/>
         <source>zexiumのアップデートがダウンロード可能です。再起動して適用してください。</source>
         <translation>zexium 有可用更新。请重启以应用。</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="574"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="574"/>
         <source>パッケージを削除中: %1</source>
         <translation>正在删除软件包：%1</translation>
     </message>
     <message>
-        <location filename="../core/src/package_manager.cpp" line="597"/>
+        <location filename="../modules/core/src/package_manager.cpp" line="597"/>
         <source>削除完了: %1</source>
         <translation>删除完成：%1</translation>
     </message>
@@ -3492,32 +3492,32 @@
 <context>
     <name>zexium::UI::TimelineController</name>
     <message>
-        <location filename="../ui/src/timeline/timeline_controller_clip.cpp" line="86"/>
+        <location filename="../modules/ui/src/timeline/timeline_controller_clip.cpp" line="86"/>
         <source>プロパティ変更: %1</source>
         <translation>属性更改：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_controller_clip.cpp" line="128"/>
+        <location filename="../modules/ui/src/timeline/timeline_controller_clip.cpp" line="128"/>
         <source>開始フレーム変更</source>
         <translation>起始帧更改</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_controller_clip.cpp" line="145"/>
+        <location filename="../modules/ui/src/timeline/timeline_controller_clip.cpp" line="145"/>
         <source>長さ変更</source>
         <translation>长度更改</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_controller_clip.cpp" line="162"/>
+        <location filename="../modules/ui/src/timeline/timeline_controller_clip.cpp" line="162"/>
         <source>レイヤー変更</source>
         <translation>图层更改</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_controller_clip.cpp" line="344"/>
+        <location filename="../modules/ui/src/timeline/timeline_controller_clip.cpp" line="344"/>
         <source>複数クリップリサイズ: %1</source>
         <translation>调整多个片段大小：%1</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_controller_project.cpp" line="61"/>
+        <location filename="../modules/ui/src/timeline/timeline_controller_project.cpp" line="61"/>
         <source>保存先のファイルパスが不明です</source>
         <translation>保存目标文件路径未知</translation>
     </message>
@@ -3525,27 +3525,27 @@
 <context>
     <name>zexium::UI::TimelineExportManager</name>
     <message>
-        <location filename="../ui/src/timeline/timeline_export_manager.cpp" line="75"/>
+        <location filename="../modules/ui/src/timeline/timeline_export_manager.cpp" line="75"/>
         <source>エンコーダーの初期化に失敗しました</source>
         <translation>编码器初始化失败</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_export_manager.cpp" line="94"/>
+        <location filename="../modules/ui/src/timeline/timeline_export_manager.cpp" line="94"/>
         <source>レンダリングエンジンの初期化に失敗しました</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_export_manager.cpp" line="106"/>
+        <location filename="../modules/ui/src/timeline/timeline_export_manager.cpp" line="106"/>
         <source>キャンセルされました</source>
         <translation>已取消</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_export_manager.cpp" line="118"/>
+        <location filename="../modules/ui/src/timeline/timeline_export_manager.cpp" line="118"/>
         <source>フレームの描画に失敗しました</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_export_manager.cpp" line="135"/>
+        <location filename="../modules/ui/src/timeline/timeline_export_manager.cpp" line="135"/>
         <source>書き出し完了</source>
         <translation>导出完成</translation>
     </message>
@@ -3553,22 +3553,22 @@
 <context>
     <name>zexium::UI::TimelineService</name>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="103"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="103"/>
         <source>レイヤーを上に挿入</source>
         <translation>向上插入图层</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="103"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="103"/>
         <source>レイヤーを下に挿入</source>
         <translation>向下插入图层</translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="124"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="124"/>
         <source>レイヤーをまとめて下へ移動</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/src/timeline/timeline_clip.cpp" line="124"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="124"/>
         <source>レイヤーをまとめて上へ移動</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3576,52 +3576,52 @@
 <context>
     <name>zexium::UI::WindowManager</name>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="33"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="33"/>
         <source>zexium メインプレビュー</source>
         <translation>zexium 主预览</translation>
     </message>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="35"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="35"/>
         <source>タイムライン</source>
         <translation>时间线</translation>
     </message>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="37"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="37"/>
         <source>プロジェクト設定</source>
         <translation>项目设置</translation>
     </message>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="39"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="39"/>
         <source>オブジェクト設定</source>
         <translation>对象设置</translation>
     </message>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="41"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="41"/>
         <source>環境設定</source>
         <translation>首选项</translation>
     </message>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="43"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="43"/>
         <source>zexiumについて</source>
         <translation>关于 zexium</translation>
     </message>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="45"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="45"/>
         <source>シーン設定</source>
         <translation>场景设置</translation>
     </message>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="47"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="47"/>
         <source>メディアの書き出し</source>
         <translation>导出媒体</translation>
     </message>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="49"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="49"/>
         <source>補間設定</source>
         <translation>插值设置</translation>
     </message>
     <message>
-        <location filename="../ui/src/window_manager.cpp" line="51"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="51"/>
         <source>パッケージマネージャー</source>
         <translation>软件包管理器</translation>
     </message>

@@ -1,0 +1,73 @@
+include_guard(GLOBAL)
+
+foreach(_list core engine scripting ui qml shaders app)
+    include("${CMAKE_SOURCE_DIR}/cmake/sources/${_list}.cmake")
+endforeach()
+
+# --- Module: Core ---
+zexium_add_module(Core
+    SOURCES ${ZEXIUM_CORE_SOURCES}
+    HEADERS ${ZEXIUM_CORE_HEADERS}
+    PUBLIC_INCLUDES modules/core/include
+    PUBLIC_LINKS Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Concurrent Qt6::Network Qt6::Multimedia Qt6::Qml
+                 PkgConfig::FFMPEG PkgConfig::LUAJIT
+)
+zexium_apply_version(zexium_Core)
+# 層の逆流（V4: project_serializer -> ui）。解消時に削除
+# ui ヘッダ経由で script を推移的に参照（V2: effect_model -> lua_host）
+target_include_directories(zexium_Core PRIVATE modules/ui/include modules/script/include)
+
+# --- Module: Engine ---
+zexium_add_module(Engine
+    SOURCES ${ZEXIUM_ENGINE_SOURCES}
+    HEADERS ${ZEXIUM_ENGINE_HEADERS}
+    PUBLIC_INCLUDES modules/engine/include ${CARLA_INCLUDE_DIRS}
+    PUBLIC_LINKS zexium_Core Qt6::Qml Qt6::Quick ${ZEXIUM_CARLA_LINKS}
+)
+# 層の逆流（V5: ecs_system -> ui/bridge）。解消時に削除
+target_include_directories(zexium_Engine PRIVATE modules/ui/include)
+
+# --- Module: Scripting ---
+zexium_add_module(Scripting
+    SOURCES ${ZEXIUM_SCRIPTING_SOURCES}
+    HEADERS ${ZEXIUM_SCRIPTING_HEADERS}
+    PUBLIC_INCLUDES modules/script/include
+    PUBLIC_LINKS zexium_Core Qt6::Qml Qt6::Quick PkgConfig::LUAJIT
+)
+# 層の逆流（V3: mod_engine -> ui）。解消時に削除
+# ui ヘッダ経由で engine を推移的に参照（timeline_controller -> audio_mixer）
+target_include_directories(zexium_Scripting PRIVATE modules/ui/include modules/engine/include)
+
+# --- Module: UI (Bridge & Controllers) ---
+zexium_add_module(UI
+    SOURCES ${ZEXIUM_UI_SOURCES}
+    HEADERS ${ZEXIUM_UI_HEADERS}
+    PUBLIC_INCLUDES modules/ui/include
+    PUBLIC_LINKS zexium_Engine zexium_Scripting
+                 Qt6::Quick Qt6::QuickControls2 Qt6::Quick3D Qt6::Multimedia Qt6::Svg Qt6::Core5Compat Qt6::GuiPrivate
+                 Vulkan::Vulkan
+)
+# qmltyperegistrar はヘッダをファイル名のみで include する
+target_include_directories(zexium_UI PRIVATE modules/ui/include/zexium/ui)
+
+# --- QML Module (Attached to UI Module) ---
+qt_add_qml_module(zexium_UI
+    URI "zexium"
+    VERSION 1.0
+    RESOURCE_PREFIX "/qt/qml"
+    SOURCES ${ZEXIUM_UI_QML_MODULE_SOURCES}
+    QML_FILES ${ZEXIUM_QML_FILES}
+)
+
+# --- External Assets: Shaders ---
+# effects と objects は実行時ロード。.qsb を出力し、tools/assets.lua が収集する。
+zexium_compile_shaders(OUT _qsb_effects DIR "effects"        SOURCES ${ZEXIUM_SHADERS_EFFECTS})
+zexium_compile_shaders(OUT _qsb_objects DIR "objects"        SOURCES ${ZEXIUM_SHADERS_OBJECTS})
+zexium_compile_shaders(OUT _qsb_common  DIR "common/shaders" SOURCES ${ZEXIUM_SHADERS_COMMON})
+add_custom_target(zexium_ExternalShaders ALL DEPENDS ${_qsb_effects} ${_qsb_objects} ${_qsb_common})
+
+# --- ソースリスト整合検査 (明示リストとディスク上のファイルの差分で失敗) ---
+add_custom_target(zexium_verify_sources ALL
+    COMMAND ${CMAKE_COMMAND} -DZEXIUM_ROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/VerifySources.cmake
+    VERBATIM
+)

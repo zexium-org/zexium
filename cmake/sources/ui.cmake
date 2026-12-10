@@ -1,0 +1,80 @@
+# 明示ソースリスト（GLOB 禁止）。追加・削除はこのファイルで行う。整合は zexium_verify_sources が検査する。
+# UI_DEPENDENT 分（core から付け替えられたファイル）は P3 で core から解消する。
+
+set(ZEXIUM_UI_SOURCES
+    modules/ui/src/bridge/core_bridge.cpp
+    modules/ui/src/composite_pipeline.cpp
+    modules/ui/src/composite_plan.cpp
+    modules/ui/src/composite_snapshot.cpp
+    modules/ui/src/effect_snapshot.cpp
+    modules/ui/src/fullscreen_triangle.cpp
+    modules/ui/src/input_texture_cache.cpp
+    modules/ui/src/offscreen_compositor.cpp
+    modules/ui/src/param_reader.cpp
+    modules/ui/src/project_service.cpp
+    modules/ui/src/render_effect.cpp
+    modules/ui/src/selection_service.cpp
+    modules/ui/src/shader_loader.cpp
+    modules/ui/src/text_rasterizer.cpp
+    modules/ui/src/timeline/timeline_clip.cpp
+    modules/ui/src/timeline/timeline_commands.cpp
+    modules/ui/src/timeline/timeline_controller_clip.cpp
+    modules/ui/src/timeline/timeline_controller_export.cpp
+    modules/ui/src/timeline/timeline_controller_project.cpp
+    modules/ui/src/timeline/timeline_controller_scene.cpp
+    modules/ui/src/timeline/timeline_effect.cpp
+    modules/ui/src/timeline/timeline_export_manager.cpp
+    modules/ui/src/timeline/timeline_layer.cpp
+    modules/ui/src/timeline/timeline_media_manager.cpp
+    modules/ui/src/timeline/timeline_scene.cpp
+    modules/ui/src/timeline_controller.cpp
+    modules/ui/src/timeline_service.cpp
+    modules/ui/src/transport_service.cpp
+    modules/ui/src/window_manager.cpp
+    modules/ui/src/workspace.cpp
+    modules/ui/src/compute_render_node.cpp
+    modules/ui/src/video_frame_provider.cpp
+    modules/ui/src/video_frame_store.cpp
+    modules/ui/src/image_decoder.cpp
+    modules/ui/src/video_decoder.cpp
+)
+
+set(ZEXIUM_UI_HEADERS
+    modules/ui/include/zexium/ui/bridge/core_bridge.hpp
+    modules/ui/include/zexium/ui/commands.hpp
+    modules/ui/include/zexium/ui/composite_pipeline.hpp
+    modules/ui/include/zexium/ui/composite_plan.hpp
+    modules/ui/include/zexium/ui/composite_snapshot.hpp
+    modules/ui/include/zexium/ui/effect_snapshot.hpp
+    modules/ui/include/zexium/ui/fullscreen_triangle.hpp
+    modules/ui/include/zexium/ui/input_texture_cache.hpp
+    modules/ui/include/zexium/ui/offscreen_compositor.hpp
+    modules/ui/include/zexium/ui/param_reader.hpp
+    modules/ui/include/zexium/ui/project_service.hpp
+    modules/ui/include/zexium/ui/render_effect.hpp
+    modules/ui/include/zexium/ui/selection_service.hpp
+    modules/ui/include/zexium/ui/shader_loader.hpp
+    modules/ui/include/zexium/ui/text_rasterizer.hpp
+    modules/ui/include/zexium/ui/text_style.hpp
+    modules/ui/include/zexium/ui/timeline_controller.hpp
+    modules/ui/include/zexium/ui/timeline_export_manager.hpp
+    modules/ui/include/zexium/ui/timeline_media_manager.hpp
+    modules/ui/include/zexium/ui/timeline_service.hpp
+    modules/ui/include/zexium/ui/timeline_types.hpp
+    modules/ui/include/zexium/ui/transport_service.hpp
+    modules/ui/include/zexium/ui/window_manager.hpp
+    modules/ui/include/zexium/ui/workspace.hpp
+    modules/ui/include/zexium/ui/compute_render_node.hpp
+    modules/ui/include/zexium/ui/video_frame_provider.hpp
+    modules/ui/include/zexium/ui/video_frame_store.hpp
+    modules/ui/include/zexium/ui/effect_model.hpp
+    modules/ui/include/zexium/ui/image_decoder.hpp
+    modules/ui/include/zexium/ui/video_decoder.hpp
+)
+
+set(ZEXIUM_UI_QML_MODULE_SOURCES
+    modules/ui/src/compute_effect.cpp
+    modules/ui/include/zexium/ui/compute_effect.hpp
+    modules/ui/src/composite_renderer_item.cpp
+    modules/ui/include/zexium/ui/composite_renderer_item.hpp
+)

@@ -117,7 +117,7 @@ end
 local function include_dirs()
     local seen, result = {}, {}
     for _, path in ipairs(sources({ "hpp" })) do
-        local dir = path:match("^(.*)/") or "."
+        local dir = path:match("^(.*/include)/zexium/") or path:match("^(.*)/") or "."
         if not seen[dir] then
             seen[dir] = true
             result[#result + 1] = dir
