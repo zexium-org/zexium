@@ -1,5 +1,4 @@
 #pragma once
-#include <zexium/script/lua_host.hpp>
 #include <QColor>
 #include <QHash>
 #include <QObject>
@@ -9,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <zexium/script/lua_host.hpp>
 
 namespace zexium::UI {
 

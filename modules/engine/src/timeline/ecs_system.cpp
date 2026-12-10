@@ -1,10 +1,10 @@
-#include <zexium/engine/timeline/ecs.hpp>
-#include <zexium/engine/timeline/ecs_profiler.hpp>
-#include <zexium/engine/plugin/audio_plugin_manager.hpp>
-#include <zexium/ui/bridge/core_bridge.hpp>
 #include <QDebug>
 #include <cassert>
 #include <cmath>
+#include <zexium/engine/plugin/audio_plugin_manager.hpp>
+#include <zexium/engine/timeline/ecs.hpp>
+#include <zexium/engine/timeline/ecs_profiler.hpp>
+#include <zexium/ui/bridge/core_bridge.hpp>
 
 namespace zexium::Engine::Timeline {
 

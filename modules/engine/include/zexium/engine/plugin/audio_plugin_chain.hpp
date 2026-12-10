@@ -1,8 +1,8 @@
 #pragma once
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/engine/plugin/audio_plugin_host.hpp>
 #include <memory>
 #include <vector>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/engine/plugin/audio_plugin_host.hpp>
 
 namespace zexium::Engine::Plugin {
 

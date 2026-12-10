@@ -1,10 +1,10 @@
-#include <zexium/ui/offscreen_compositor.hpp>
-#include <zexium/ui/composite_pipeline.hpp>
-#include <zexium/ui/composite_plan.hpp>
-#include <zexium/ui/input_texture_cache.hpp>
 #include <QLoggingCategory>
 #include <QVulkanInstance>
 #include <rhi/qrhi_platform.h>
+#include <zexium/ui/composite_pipeline.hpp>
+#include <zexium/ui/composite_plan.hpp>
+#include <zexium/ui/input_texture_cache.hpp>
+#include <zexium/ui/offscreen_compositor.hpp>
 
 namespace zexium::UI {
 

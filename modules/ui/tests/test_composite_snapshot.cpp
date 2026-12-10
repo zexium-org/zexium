@@ -1,6 +1,6 @@
+#include <QTest>
 #include <zexium/ui/composite_snapshot.hpp>
 #include <zexium/ui/effect_model.hpp>
-#include <QTest>
 
 using namespace zexium::UI;
 

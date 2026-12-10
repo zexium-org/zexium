@@ -1,7 +1,7 @@
-#include <zexium/ui/commands.hpp>
-#include <zexium/ui/timeline_service.hpp>
 #include <QDebug>
 #include <bitset>
+#include <zexium/ui/commands.hpp>
+#include <zexium/ui/timeline_service.hpp>
 
 namespace zexium::UI {
 

@@ -1,8 +1,8 @@
-#include <zexium/ui/video_frame_store.hpp>
 #include <QDebug>
 #include <QMetaObject>
 #include <QPointer>
 #include <QThread>
+#include <zexium/ui/video_frame_store.hpp>
 
 namespace zexium::Core {
 

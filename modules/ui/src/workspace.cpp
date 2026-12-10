@@ -1,8 +1,8 @@
-#include <zexium/ui/workspace.hpp>
-#include <zexium/core/package_manager.hpp>
-#include <zexium/core/version.hpp>
 #include <QFileInfo>
 #include <QUrl>
+#include <zexium/core/package_manager.hpp>
+#include <zexium/core/version.hpp>
+#include <zexium/ui/workspace.hpp>
 
 namespace zexium::UI {
 

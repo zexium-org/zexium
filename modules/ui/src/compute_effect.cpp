@@ -1,5 +1,3 @@
-#include <zexium/ui/compute_effect.hpp>
-#include <zexium/ui/compute_render_node.hpp>
 #include <QDebug>
 #include <QLoggingCategory>
 #include <QMetaObject>
@@ -12,6 +10,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <zexium/ui/compute_effect.hpp>
+#include <zexium/ui/compute_render_node.hpp>
 
 namespace zexium::UI::Effects {
 

@@ -1,4 +1,3 @@
-#include <zexium/core/effect_registry.hpp>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
@@ -11,6 +10,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
+#include <zexium/core/effect_registry.hpp>
 
 namespace zexium::Core {
 

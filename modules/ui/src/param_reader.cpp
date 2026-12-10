@@ -1,5 +1,5 @@
-#include <zexium/ui/param_reader.hpp>
 #include <zexium/ui/effect_model.hpp>
+#include <zexium/ui/param_reader.hpp>
 
 namespace zexium::UI {
 

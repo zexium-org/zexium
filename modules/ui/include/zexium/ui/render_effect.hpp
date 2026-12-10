@@ -1,5 +1,4 @@
 #pragma once
-#include <zexium/ui/effect_snapshot.hpp>
 #include <QSize>
 #include <array>
 #include <map>
@@ -11,6 +10,7 @@
 #include <tuple>
 #include <unordered_map>
 #include <vector>
+#include <zexium/ui/effect_snapshot.hpp>
 
 namespace zexium::UI {
 

@@ -1,6 +1,6 @@
-#include <zexium/ui/effect_model.hpp>
 #include <QSignalSpy>
 #include <QTest>
+#include <zexium/ui/effect_model.hpp>
 
 using namespace zexium::UI;
 

@@ -1,7 +1,7 @@
-#include <zexium/core/media_decoder.hpp>
 #include <QSignalSpy>
 #include <QTest>
 #include <QUrl>
+#include <zexium/core/media_decoder.hpp>
 
 using namespace zexium::Core;
 

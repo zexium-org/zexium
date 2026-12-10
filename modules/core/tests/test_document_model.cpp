@@ -1,6 +1,6 @@
-#include <zexium/core/document_model.hpp>
 #include <QSignalSpy>
 #include <QTest>
+#include <zexium/core/document_model.hpp>
 
 using namespace zexium::Core;
 

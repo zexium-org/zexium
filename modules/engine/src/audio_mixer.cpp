@@ -1,12 +1,12 @@
-#include <zexium/engine/audio_mixer.hpp>
-#include <zexium/core/audio_decoder.hpp>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/engine/timeline/ecs.hpp>
 #include <QAudioFormat>
 #include <QDebug>
 #include <QMediaDevices>
 #include <algorithm>
 #include <vector>
+#include <zexium/core/audio_decoder.hpp>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/engine/audio_mixer.hpp>
+#include <zexium/engine/timeline/ecs.hpp>
 
 namespace zexium::Engine {
 

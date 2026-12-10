@@ -1,5 +1,4 @@
 #pragma once
-#include <zexium/ui/composite_snapshot.hpp>
 #include <QPointF>
 #include <QSize>
 #include <array>
@@ -7,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <vector>
+#include <zexium/ui/composite_snapshot.hpp>
 
 namespace zexium::UI {
 

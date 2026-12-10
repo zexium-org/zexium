@@ -1,8 +1,8 @@
-#include <zexium/ui/shader_loader.hpp>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QLoggingCategory>
+#include <zexium/ui/shader_loader.hpp>
 
 namespace zexium::UI {
 

@@ -1,15 +1,15 @@
+#include <QtGlobal>
+#include <algorithm>
 #include <zexium/core/audio_decoder.hpp>
-#include <zexium/ui/commands.hpp>
 #include <zexium/core/effect_registry.hpp>
-#include <zexium/engine/plugin/audio_plugin_manager.hpp>
-#include <zexium/ui/selection_service.hpp>
 #include <zexium/core/settings_manager.hpp>
+#include <zexium/engine/plugin/audio_plugin_manager.hpp>
+#include <zexium/ui/commands.hpp>
+#include <zexium/ui/selection_service.hpp>
 #include <zexium/ui/timeline_controller.hpp>
 #include <zexium/ui/timeline_service.hpp>
 #include <zexium/ui/transport_service.hpp>
 #include <zexium/ui/video_decoder.hpp>
-#include <QtGlobal>
-#include <algorithm>
 
 namespace zexium::UI {
 

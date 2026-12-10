@@ -1,6 +1,6 @@
-#include <zexium/core/effect_registry.hpp>
 #include <QString>
 #include <QTest>
+#include <zexium/core/effect_registry.hpp>
 
 using namespace zexium::Core;
 

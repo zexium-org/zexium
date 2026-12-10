@@ -1,6 +1,6 @@
-#include <zexium/core/theme_controller.hpp>
 #include <QSignalSpy>
 #include <QTest>
+#include <zexium/core/theme_controller.hpp>
 
 using namespace zexium::Core;
 

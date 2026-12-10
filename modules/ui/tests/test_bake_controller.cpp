@@ -1,10 +1,10 @@
+#include <QSignalSpy>
+#include <QTest>
+#include <bitset>
 #include <zexium/core/document_model.hpp>
 #include <zexium/core/settings_manager.hpp>
 #include <zexium/engine/timeline/bake_controller.hpp>
 #include <zexium/engine/timeline/ecs.hpp>
-#include <QSignalSpy>
-#include <QTest>
-#include <bitset>
 
 using namespace zexium::Core;
 using namespace zexium::Engine::Timeline;

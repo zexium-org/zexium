@@ -1,8 +1,8 @@
 #pragma once
-#include <zexium/core/media_decoder.hpp>
 #include <QFuture>
 #include <QUrl>
 #include <QVideoFrame>
+#include <zexium/core/media_decoder.hpp>
 
 namespace zexium::Core {
 

@@ -1,6 +1,6 @@
-#include <zexium/ui/composite_plan.hpp>
 #include <QTest>
 #include <cmath>
+#include <zexium/ui/composite_plan.hpp>
 
 using namespace zexium::UI;
 

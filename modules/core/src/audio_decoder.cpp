@@ -1,7 +1,7 @@
-#include <zexium/core/audio_decoder.hpp>
 #include <QDebug>
 #include <QtConcurrent>
 #include <algorithm>
+#include <zexium/core/audio_decoder.hpp>
 
 namespace zexium::Core {
 

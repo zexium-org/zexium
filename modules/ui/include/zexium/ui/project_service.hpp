@@ -1,6 +1,6 @@
 #pragma once
-#include <zexium/core/settings_manager.hpp>
 #include <QObject>
+#include <zexium/core/settings_manager.hpp>
 
 namespace zexium::UI {
 

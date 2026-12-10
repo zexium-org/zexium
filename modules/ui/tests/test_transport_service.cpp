@@ -1,6 +1,6 @@
-#include <zexium/ui/transport_service.hpp>
 #include <QSignalSpy>
 #include <QTest>
+#include <zexium/ui/transport_service.hpp>
 
 using namespace zexium::UI;
 

@@ -1,4 +1,11 @@
 #pragma once
+#include <QObject>
+#include <QPoint>
+#include <QPointer>
+#include <QQuickItem>
+#include <QVariant>
+#include <memory>
+#include <vector>
 #include <zexium/engine/audio_mixer.hpp>
 #include <zexium/ui/effect_model.hpp>
 #include <zexium/ui/project_service.hpp>
@@ -8,13 +15,6 @@
 #include <zexium/ui/timeline_service.hpp>
 #include <zexium/ui/timeline_types.hpp>
 #include <zexium/ui/transport_service.hpp>
-#include <QObject>
-#include <QPoint>
-#include <QPointer>
-#include <QQuickItem>
-#include <QVariant>
-#include <memory>
-#include <vector>
 
 namespace zexium::Core {
 class VideoFrameStore;

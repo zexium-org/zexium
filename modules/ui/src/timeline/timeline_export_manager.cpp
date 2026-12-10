@@ -1,14 +1,14 @@
-#include <zexium/ui/timeline_export_manager.hpp>
-#include <zexium/ui/composite_renderer_item.hpp>
-#include <zexium/engine/audio_mixer.hpp>
-#include <zexium/ui/offscreen_compositor.hpp>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/ui/timeline_controller.hpp>
-#include <zexium/core/video_encoder.hpp>
 #include <QQuickItem>
 #include <QThread>
 #include <memory>
 #include <optional>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/core/video_encoder.hpp>
+#include <zexium/engine/audio_mixer.hpp>
+#include <zexium/ui/composite_renderer_item.hpp>
+#include <zexium/ui/offscreen_compositor.hpp>
+#include <zexium/ui/timeline_controller.hpp>
+#include <zexium/ui/timeline_export_manager.hpp>
 
 namespace zexium::UI {
 

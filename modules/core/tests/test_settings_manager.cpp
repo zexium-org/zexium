@@ -1,6 +1,6 @@
-#include <zexium/core/settings_manager.hpp>
 #include <QSignalSpy>
 #include <QTest>
+#include <zexium/core/settings_manager.hpp>
 
 using namespace zexium::Core;
 

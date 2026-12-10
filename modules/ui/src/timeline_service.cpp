@@ -1,12 +1,12 @@
-#include <zexium/ui/timeline_service.hpp>
-#include <zexium/ui/commands.hpp>
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/ui/selection_service.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <QDebug>
 #include <QPoint>
 #include <algorithm>
 #include <utility>
+#include <zexium/core/effect_registry.hpp>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/ui/commands.hpp>
+#include <zexium/ui/selection_service.hpp>
+#include <zexium/ui/timeline_service.hpp>
 
 namespace zexium::UI {
 

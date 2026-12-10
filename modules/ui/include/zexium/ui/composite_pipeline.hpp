@@ -1,12 +1,12 @@
 #pragma once
-#include <zexium/ui/composite_plan.hpp>
-#include <zexium/ui/render_effect.hpp>
 #include <QColor>
 #include <array>
 #include <map>
 #include <memory>
 #include <rhi/qrhi.h>
 #include <span>
+#include <zexium/ui/composite_plan.hpp>
+#include <zexium/ui/render_effect.hpp>
 
 namespace zexium::UI {
 

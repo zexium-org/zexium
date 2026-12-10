@@ -1,11 +1,11 @@
-#include <zexium/ui/input_texture_cache.hpp>
-#include <zexium/ui/shader_loader.hpp>
-#include <zexium/ui/text_rasterizer.hpp>
-#include <zexium/ui/video_frame_store.hpp>
 #include <QLoggingCategory>
 #include <QScopeGuard>
 #include <algorithm>
 #include <unordered_set>
+#include <zexium/ui/input_texture_cache.hpp>
+#include <zexium/ui/shader_loader.hpp>
+#include <zexium/ui/text_rasterizer.hpp>
+#include <zexium/ui/video_frame_store.hpp>
 
 using namespace Qt::StringLiterals;
 

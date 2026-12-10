@@ -1,6 +1,3 @@
-#include <zexium/ui/window_manager.hpp>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/ui/workspace.hpp>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QQmlComponent>
@@ -8,6 +5,9 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QtQml>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/ui/window_manager.hpp>
+#include <zexium/ui/workspace.hpp>
 
 namespace zexium::UI {
 

@@ -1,9 +1,9 @@
-#include <zexium/engine/timeline/bake_controller.hpp>
-#include <zexium/core/document_model.hpp>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/engine/timeline/ecs.hpp>
 #include <algorithm>
 #include <bitset>
+#include <zexium/core/document_model.hpp>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/engine/timeline/bake_controller.hpp>
+#include <zexium/engine/timeline/ecs.hpp>
 
 namespace zexium::Engine::Timeline {
 

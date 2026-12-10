@@ -1,10 +1,10 @@
-#include <zexium/ui/render_effect.hpp>
-#include <zexium/ui/fullscreen_triangle.hpp>
-#include <zexium/ui/shader_loader.hpp>
 #include <QLoggingCategory>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <zexium/ui/fullscreen_triangle.hpp>
+#include <zexium/ui/render_effect.hpp>
+#include <zexium/ui/shader_loader.hpp>
 
 using namespace Qt::StringLiterals;
 

@@ -1,6 +1,6 @@
-#include <zexium/engine/plugin/audio_plugin_chain.hpp>
 #include <QTest>
 #include <vector>
+#include <zexium/engine/plugin/audio_plugin_chain.hpp>
 
 using namespace zexium::Engine::Plugin;
 

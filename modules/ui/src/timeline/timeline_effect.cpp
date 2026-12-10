@@ -1,9 +1,9 @@
-#include <zexium/ui/commands.hpp>
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/ui/selection_service.hpp>
-#include <zexium/ui/timeline_service.hpp>
 #include <QDebug>
 #include <algorithm>
+#include <zexium/core/effect_registry.hpp>
+#include <zexium/ui/commands.hpp>
+#include <zexium/ui/selection_service.hpp>
+#include <zexium/ui/timeline_service.hpp>
 
 namespace zexium::UI {
 

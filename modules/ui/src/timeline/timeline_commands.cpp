@@ -1,7 +1,7 @@
-#include <zexium/ui/commands.hpp>
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/ui/timeline_service.hpp>
 #include <QObject>
+#include <zexium/core/effect_registry.hpp>
+#include <zexium/ui/commands.hpp>
+#include <zexium/ui/timeline_service.hpp>
 
 namespace zexium::UI {
 

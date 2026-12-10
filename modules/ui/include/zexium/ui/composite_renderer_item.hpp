@@ -1,12 +1,12 @@
 #pragma once
-#include <zexium/ui/composite_snapshot.hpp>
-#include <zexium/ui/video_frame_store.hpp>
 #include <QPointer>
 #include <QQuickRhiItem>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtQmlIntegration>
 #include <memory>
+#include <zexium/ui/composite_snapshot.hpp>
+#include <zexium/ui/video_frame_store.hpp>
 
 namespace zexium::UI {
 

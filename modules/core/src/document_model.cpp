@@ -1,5 +1,5 @@
-#include <zexium/core/document_model.hpp>
 #include <algorithm>
+#include <zexium/core/document_model.hpp>
 
 namespace zexium::Core {
 

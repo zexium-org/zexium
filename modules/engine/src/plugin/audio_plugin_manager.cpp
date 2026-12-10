@@ -1,5 +1,3 @@
-#include <zexium/engine/plugin/audio_plugin_manager.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
@@ -15,6 +13,8 @@
 #include <cstring>
 #include <utility>
 #include <vector>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/engine/plugin/audio_plugin_manager.hpp>
 
 #include <CarlaNativePlugin.h>
 

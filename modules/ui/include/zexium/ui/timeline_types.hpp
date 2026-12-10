@@ -1,10 +1,10 @@
 #pragma once
-#include <zexium/ui/effect_model.hpp>
 #include <QList>
 #include <QSet>
 #include <QString>
 #include <QVariant>
 #include <bitset>
+#include <zexium/ui/effect_model.hpp>
 
 namespace zexium::UI {
 

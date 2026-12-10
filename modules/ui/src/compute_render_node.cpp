@@ -1,4 +1,3 @@
-#include <zexium/ui/compute_render_node.hpp>
 #include <QColor>
 #include <QCoreApplication>
 #include <QFile>
@@ -9,6 +8,7 @@
 #include <cstring>
 #include <rhi/qrhi.h>
 #include <rhi/qshaderdescription.h>
+#include <zexium/ui/compute_render_node.hpp>
 
 Q_LOGGING_CATEGORY(lcComputeRenderNode, "zexium.compute_render_node")
 

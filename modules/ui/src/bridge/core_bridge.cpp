@@ -1,5 +1,5 @@
-#include <zexium/ui/bridge/core_bridge.hpp>
 #include <QMetaObject>
+#include <zexium/ui/bridge/core_bridge.hpp>
 
 namespace zexium::UI {
 

@@ -1,9 +1,9 @@
 #pragma once
-#include <zexium/core/ffmpeg_video_buffer.hpp>
-#include <zexium/core/media_decoder.hpp>
 #include <QCache>
 #include <QFuture>
 #include <QVideoFrame>
+#include <zexium/core/ffmpeg_video_buffer.hpp>
+#include <zexium/core/media_decoder.hpp>
 
 extern "C" {
 struct AVFormatContext;

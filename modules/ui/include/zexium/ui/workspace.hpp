@@ -1,9 +1,9 @@
 #pragma once
-#include <zexium/ui/timeline_controller.hpp>
-#include <zexium/ui/video_frame_store.hpp>
 #include <QList>
 #include <QObject>
 #include <QVariantList>
+#include <zexium/ui/timeline_controller.hpp>
+#include <zexium/ui/video_frame_store.hpp>
 
 namespace zexium::UI {
 

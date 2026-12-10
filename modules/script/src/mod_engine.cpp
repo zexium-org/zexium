@@ -1,9 +1,9 @@
-#include <zexium/script/mod_engine.hpp>
-#include <zexium/ui/timeline_controller.hpp>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QMetaObject>
 #include <QVariant>
+#include <zexium/script/mod_engine.hpp>
+#include <zexium/ui/timeline_controller.hpp>
 
 namespace zexium::Scripting {
 

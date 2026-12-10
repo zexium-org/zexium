@@ -1,4 +1,3 @@
-#include <zexium/core/settings_manager.hpp>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
@@ -7,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
+#include <zexium/core/settings_manager.hpp>
 
 namespace zexium::Core {
 

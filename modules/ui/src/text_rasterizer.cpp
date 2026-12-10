@@ -1,4 +1,3 @@
-#include <zexium/ui/text_rasterizer.hpp>
 #include <QFont>
 #include <QFontMetricsF>
 #include <QPainter>
@@ -6,6 +5,7 @@
 #include <QStringList>
 #include <algorithm>
 #include <cmath>
+#include <zexium/ui/text_rasterizer.hpp>
 
 namespace zexium::UI {
 

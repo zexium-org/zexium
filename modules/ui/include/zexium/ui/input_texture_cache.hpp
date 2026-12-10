@@ -1,5 +1,4 @@
 #pragma once
-#include <zexium/ui/composite_snapshot.hpp>
 #include <QVideoFrame>
 #include <array>
 #include <memory>
@@ -7,6 +6,7 @@
 #include <rhi/qrhi.h>
 #include <span>
 #include <unordered_map>
+#include <zexium/ui/composite_snapshot.hpp>
 
 namespace zexium::Core {
 class VideoFrameStore;

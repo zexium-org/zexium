@@ -1,6 +1,6 @@
-#include <zexium/ui/selection_service.hpp>
 #include <QSignalSpy>
 #include <QTest>
+#include <zexium/ui/selection_service.hpp>
 
 using namespace zexium::UI;
 

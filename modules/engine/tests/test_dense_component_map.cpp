@@ -1,5 +1,5 @@
-#include <zexium/engine/timeline/ecs.hpp>
 #include <QTest>
+#include <zexium/engine/timeline/ecs.hpp>
 
 using namespace zexium::Engine::Timeline;
 

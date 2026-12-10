@@ -1,5 +1,5 @@
-#include <zexium/ui/text_rasterizer.hpp>
 #include <QTest>
+#include <zexium/ui/text_rasterizer.hpp>
 
 using namespace zexium::UI;
 

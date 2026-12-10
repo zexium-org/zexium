@@ -1,6 +1,6 @@
 #pragma once
-#include <zexium/ui/timeline_service.hpp>
 #include <QUndoCommand>
+#include <zexium/ui/timeline_service.hpp>
 
 namespace zexium::UI {
 

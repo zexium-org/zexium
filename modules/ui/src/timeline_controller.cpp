@@ -1,19 +1,3 @@
-#include <zexium/ui/timeline_controller.hpp>
-#include <zexium/core/audio_decoder.hpp>
-#include <zexium/ui/commands.hpp>
-#include <zexium/core/document_model.hpp>
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/engine/plugin/audio_plugin_manager.hpp>
-#include <zexium/engine/timeline/bake_controller.hpp>
-#include <zexium/core/project_serializer.hpp>
-#include <zexium/ui/project_service.hpp>
-#include <zexium/script/lua_host.hpp>
-#include <zexium/ui/selection_service.hpp>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/ui/timeline_service.hpp>
-#include <zexium/ui/transport_service.hpp>
-#include <zexium/ui/video_decoder.hpp>
-#include <zexium/ui/video_frame_store.hpp>
 #include <QFile>
 #include <QSet>
 #include <QSignalBlocker>
@@ -21,6 +5,22 @@
 #include <QUrl>
 #include <QtGlobal>
 #include <algorithm>
+#include <zexium/core/audio_decoder.hpp>
+#include <zexium/core/document_model.hpp>
+#include <zexium/core/effect_registry.hpp>
+#include <zexium/core/project_serializer.hpp>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/engine/plugin/audio_plugin_manager.hpp>
+#include <zexium/engine/timeline/bake_controller.hpp>
+#include <zexium/script/lua_host.hpp>
+#include <zexium/ui/commands.hpp>
+#include <zexium/ui/project_service.hpp>
+#include <zexium/ui/selection_service.hpp>
+#include <zexium/ui/timeline_controller.hpp>
+#include <zexium/ui/timeline_service.hpp>
+#include <zexium/ui/transport_service.hpp>
+#include <zexium/ui/video_decoder.hpp>
+#include <zexium/ui/video_frame_store.hpp>
 
 namespace zexium::UI {
 

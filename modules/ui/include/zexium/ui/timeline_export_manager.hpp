@@ -1,10 +1,10 @@
 #pragma once
-#include <zexium/core/video_encoder.hpp>
 #include <QObject>
 #include <QPointer>
 #include <QString>
 #include <QThread>
 #include <atomic>
+#include <zexium/core/video_encoder.hpp>
 
 namespace zexium::Core {
 class VideoEncoder;

@@ -1,11 +1,11 @@
 #pragma once
-#include <zexium/ui/timeline_types.hpp>
 #include <QObject>
 #include <QPoint>
 #include <QPointer>
 #include <QSet>
 #include <QUndoStack>
 #include <memory>
+#include <zexium/ui/timeline_types.hpp>
 
 namespace zexium::UI {
 class SelectionService;

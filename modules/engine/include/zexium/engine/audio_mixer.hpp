@@ -1,5 +1,4 @@
 #pragma once
-#include <zexium/engine/plugin/audio_plugin_chain.hpp>
 #include <QAudioFormat>
 #include <QAudioSink>
 #include <QHash>
@@ -8,6 +7,7 @@
 #include <QPointer>
 #include <memory>
 #include <unordered_map>
+#include <zexium/engine/plugin/audio_plugin_chain.hpp>
 
 namespace zexium::Core {
 class AudioDecoder;

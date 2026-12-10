@@ -1,12 +1,12 @@
+#include <QFile>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
 #include <zexium/core/effect_registry.hpp>
 #include <zexium/core/project_serializer.hpp>
 #include <zexium/ui/project_service.hpp>
 #include <zexium/ui/selection_service.hpp>
 #include <zexium/ui/timeline_service.hpp>
-#include <QFile>
-#include <QSignalSpy>
-#include <QTemporaryDir>
-#include <QTest>
 
 using namespace zexium::UI;
 

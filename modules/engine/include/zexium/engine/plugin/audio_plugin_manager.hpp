@@ -1,11 +1,11 @@
 #pragma once
-#include <zexium/engine/plugin/audio_plugin_host.hpp>
 #include <QHash>
 #include <QMutex>
 #include <QObject>
 #include <QVariantList>
 #include <atomic>
 #include <memory>
+#include <zexium/engine/plugin/audio_plugin_host.hpp>
 
 namespace zexium::Engine::Plugin {
 

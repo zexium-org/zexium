@@ -1,7 +1,7 @@
-#include <zexium/core/media_decoder.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <QMetaObject>
 #include <utility>
+#include <zexium/core/media_decoder.hpp>
+#include <zexium/core/settings_manager.hpp>
 
 namespace zexium::Core {
 

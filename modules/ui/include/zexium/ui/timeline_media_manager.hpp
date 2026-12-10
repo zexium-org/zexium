@@ -1,10 +1,10 @@
 #pragma once
-#include <zexium/core/media_decoder.hpp>
-#include <zexium/ui/timeline_types.hpp>
 #include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QUrl>
+#include <zexium/core/media_decoder.hpp>
+#include <zexium/ui/timeline_types.hpp>
 
 namespace zexium::Core {
 class MediaDecoder;

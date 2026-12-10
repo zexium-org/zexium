@@ -1,11 +1,11 @@
 #pragma once
-#include <zexium/ui/effect_snapshot.hpp>
-#include <zexium/ui/text_style.hpp>
 #include <QList>
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
 #include <vector>
+#include <zexium/ui/effect_snapshot.hpp>
+#include <zexium/ui/text_style.hpp>
 
 namespace zexium::UI {
 

@@ -1,8 +1,8 @@
+#include <QDebug>
+#include <zexium/core/settings_manager.hpp>
 #include <zexium/ui/commands.hpp>
 #include <zexium/ui/selection_service.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <zexium/ui/timeline_service.hpp>
-#include <QDebug>
 
 namespace zexium::UI {
 

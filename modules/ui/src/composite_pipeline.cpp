@@ -1,12 +1,12 @@
-#include <zexium/ui/composite_pipeline.hpp>
-#include <zexium/ui/fullscreen_triangle.hpp>
-#include <zexium/ui/input_texture_cache.hpp>
-#include <zexium/ui/shader_loader.hpp>
 #include <QLoggingCategory>
 #include <QMatrix4x4>
 #include <QVector4D>
 #include <algorithm>
 #include <utility>
+#include <zexium/ui/composite_pipeline.hpp>
+#include <zexium/ui/fullscreen_triangle.hpp>
+#include <zexium/ui/input_texture_cache.hpp>
+#include <zexium/ui/shader_loader.hpp>
 
 using namespace Qt::StringLiterals;
 

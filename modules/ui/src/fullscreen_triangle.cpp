@@ -1,6 +1,6 @@
-#include <zexium/ui/fullscreen_triangle.hpp>
 #include <QMatrix4x4>
 #include <QVector4D>
+#include <zexium/ui/fullscreen_triangle.hpp>
 
 namespace zexium::UI {
 

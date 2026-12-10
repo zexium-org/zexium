@@ -1,6 +1,6 @@
 #pragma once
-#include <zexium/ui/text_style.hpp>
 #include <QImage>
+#include <zexium/ui/text_style.hpp>
 
 namespace zexium::UI {
 

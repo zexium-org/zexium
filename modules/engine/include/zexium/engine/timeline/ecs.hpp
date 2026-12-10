@@ -1,6 +1,6 @@
 #pragma once
-#include <zexium/engine/timeline/ecs_profiler.hpp>
 #include <cstdint>
+#include <zexium/engine/timeline/ecs_profiler.hpp>
 
 namespace zexium::ECS {
 

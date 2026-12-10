@@ -1,9 +1,9 @@
+#include <QtGlobal>
 #include <zexium/core/effect_registry.hpp>
 #include <zexium/ui/selection_service.hpp>
 #include <zexium/ui/timeline_controller.hpp>
 #include <zexium/ui/timeline_service.hpp>
 #include <zexium/ui/transport_service.hpp>
-#include <QtGlobal>
 
 namespace zexium::UI {
 

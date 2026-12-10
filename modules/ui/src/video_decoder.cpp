@@ -1,7 +1,3 @@
-#include <zexium/ui/video_decoder.hpp>
-#include <zexium/core/document_model.hpp>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/ui/video_frame_store.hpp>
 #include <QDebug>
 #include <QPointer>
 #include <QVideoFrame>
@@ -10,6 +6,10 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <zexium/core/document_model.hpp>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/ui/video_decoder.hpp>
+#include <zexium/ui/video_frame_store.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>

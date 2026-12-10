@@ -1,9 +1,3 @@
-#include <zexium/core/project_serializer.hpp>
-#include <zexium/ui/project_service.hpp>
-#include <zexium/ui/timeline_service.hpp>
-#include <zexium/ui/effect_model.hpp>
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <QDebug>
 #include <QFile>
 #include <QJsonArray>
@@ -11,6 +5,12 @@
 #include <QJsonObject>
 #include <QUrl>
 #include <algorithm>
+#include <zexium/core/effect_registry.hpp>
+#include <zexium/core/project_serializer.hpp>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/ui/effect_model.hpp>
+#include <zexium/ui/project_service.hpp>
+#include <zexium/ui/timeline_service.hpp>
 
 namespace zexium::Core {
 

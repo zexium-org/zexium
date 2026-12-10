@@ -9,13 +9,13 @@
 #include <QTranslator>
 #include <QUrl>
 
-#include <zexium/ui/compute_effect.hpp>
 #include <zexium/core/effect_registry.hpp>
 #include <zexium/core/package_manager.hpp>
 #include <zexium/core/settings_manager.hpp>
 #include <zexium/core/theme_controller.hpp>
 #include <zexium/core/version.hpp>
 #include <zexium/core/video_encoder.hpp>
+#include <zexium/ui/compute_effect.hpp>
 #include <zexium/ui/video_frame_provider.hpp>
 #include <zexium/ui/video_frame_store.hpp>
 

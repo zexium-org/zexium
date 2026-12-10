@@ -1,6 +1,3 @@
-#include <zexium/core/package_manager.hpp>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/core/version.hpp>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -11,6 +8,9 @@
 #include <QNetworkReply>
 #include <QTimer>
 #include <QXmlStreamReader>
+#include <zexium/core/package_manager.hpp>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/core/version.hpp>
 
 namespace zexium::Core {
 

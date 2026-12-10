@@ -1,9 +1,9 @@
-#include <zexium/ui/composite_renderer_item.hpp>
-#include <zexium/ui/composite_pipeline.hpp>
-#include <zexium/ui/effect_model.hpp>
-#include <zexium/ui/input_texture_cache.hpp>
 #include <QLoggingCategory>
 #include <rhi/qrhi.h>
+#include <zexium/ui/composite_pipeline.hpp>
+#include <zexium/ui/composite_renderer_item.hpp>
+#include <zexium/ui/effect_model.hpp>
+#include <zexium/ui/input_texture_cache.hpp>
 
 namespace zexium::UI {
 

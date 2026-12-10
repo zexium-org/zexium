@@ -1,15 +1,15 @@
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/engine/plugin/audio_plugin_manager.hpp>
-#include <zexium/core/project_serializer.hpp>
-#include <zexium/ui/project_service.hpp>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/ui/timeline_controller.hpp>
-#include <zexium/ui/timeline_service.hpp>
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QSet>
 #include <QUrl>
+#include <zexium/core/effect_registry.hpp>
+#include <zexium/core/project_serializer.hpp>
+#include <zexium/core/settings_manager.hpp>
+#include <zexium/engine/plugin/audio_plugin_manager.hpp>
+#include <zexium/ui/project_service.hpp>
+#include <zexium/ui/timeline_controller.hpp>
+#include <zexium/ui/timeline_service.hpp>
 
 namespace zexium::UI {
 

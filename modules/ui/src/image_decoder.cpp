@@ -1,10 +1,10 @@
-#include <zexium/ui/image_decoder.hpp>
-#include <zexium/core/ffmpeg_video_buffer.hpp>
-#include <zexium/ui/video_frame_store.hpp>
 #include <QDebug>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 #include <QtConcurrent>
+#include <zexium/core/ffmpeg_video_buffer.hpp>
+#include <zexium/ui/image_decoder.hpp>
+#include <zexium/ui/video_frame_store.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>

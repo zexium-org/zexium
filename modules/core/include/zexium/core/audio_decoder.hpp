@@ -1,10 +1,10 @@
 #pragma once
 
-#include <zexium/core/media_decoder.hpp>
 #include <QFuture>
 #include <atomic>
 #include <mutex>
 #include <vector>
+#include <zexium/core/media_decoder.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>

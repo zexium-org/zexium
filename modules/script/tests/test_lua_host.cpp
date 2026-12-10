@@ -1,6 +1,6 @@
-#include <zexium/script/lua_host.hpp>
 #include <QTest>
 #include <cmath>
+#include <zexium/script/lua_host.hpp>
 
 using namespace zexium::Scripting;
 
