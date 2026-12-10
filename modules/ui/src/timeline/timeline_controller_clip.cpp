@@ -1,9 +1,9 @@
 #include <QtGlobal>
 #include <algorithm>
-#include <zexium/core/audio_decoder.hpp>
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <zexium/engine/plugin/audio_plugin_manager.hpp>
+#include <zexium/legacy/audio_decoder.hpp>
+#include <zexium/legacy/effect_registry.hpp>
+#include <zexium/legacy/settings_manager.hpp>
 #include <zexium/ui/commands.hpp>
 #include <zexium/ui/selection_service.hpp>
 #include <zexium/ui/timeline_controller.hpp>

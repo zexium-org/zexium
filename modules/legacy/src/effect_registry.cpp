@@ -10,7 +10,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
-#include <zexium/core/effect_registry.hpp>
+#include <zexium/legacy/effect_registry.hpp>
 
 namespace zexium::Core {
 

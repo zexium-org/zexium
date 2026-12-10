@@ -1,5 +1,5 @@
 #include <QtGlobal>
-#include <zexium/core/effect_registry.hpp>
+#include <zexium/legacy/effect_registry.hpp>
 #include <zexium/ui/selection_service.hpp>
 #include <zexium/ui/timeline_controller.hpp>
 #include <zexium/ui/timeline_service.hpp>

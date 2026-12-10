@@ -3,10 +3,10 @@
 #include <QMediaDevices>
 #include <algorithm>
 #include <vector>
-#include <zexium/core/audio_decoder.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <zexium/engine/audio_mixer.hpp>
 #include <zexium/engine/timeline/ecs.hpp>
+#include <zexium/legacy/audio_decoder.hpp>
+#include <zexium/legacy/settings_manager.hpp>
 
 namespace zexium::Engine {
 

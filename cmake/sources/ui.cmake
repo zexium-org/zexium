@@ -1,5 +1,4 @@
 # 明示ソースリスト（GLOB 禁止）。追加・削除はこのファイルで行う。整合は zexium_verify_sources が検査する。
-# UI_DEPENDENT 分（core から付け替えられたファイル）は P3 で core から解消する。
 
 set(ZEXIUM_UI_SOURCES
     modules/ui/src/bridge/core_bridge.cpp
@@ -37,6 +36,9 @@ set(ZEXIUM_UI_SOURCES
     modules/ui/src/video_frame_store.cpp
     modules/ui/src/image_decoder.cpp
     modules/ui/src/video_decoder.cpp
+    modules/ui/src/legacy/document_convert.cpp
+    modules/ui/src/legacy/document_model.cpp
+    modules/ui/src/legacy/project_serializer.cpp
 )
 
 set(ZEXIUM_UI_HEADERS
@@ -67,7 +69,10 @@ set(ZEXIUM_UI_HEADERS
     modules/ui/include/zexium/ui/compute_render_node.hpp
     modules/ui/include/zexium/ui/video_frame_provider.hpp
     modules/ui/include/zexium/ui/video_frame_store.hpp
-    modules/ui/include/zexium/ui/effect_model.hpp
+    modules/ui/include/zexium/ui/legacy/document_convert.hpp
+    modules/ui/include/zexium/ui/legacy/document_model.hpp
+    modules/ui/include/zexium/ui/legacy/effect_model.hpp
+    modules/ui/include/zexium/ui/legacy/project_serializer.hpp
     modules/ui/include/zexium/ui/image_decoder.hpp
     modules/ui/include/zexium/ui/video_decoder.hpp
 )

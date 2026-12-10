@@ -1,4 +1,4 @@
-#include <zexium/core/settings_manager.hpp>
+#include <zexium/legacy/settings_manager.hpp>
 #include <zexium/ui/timeline_controller.hpp>
 #include <zexium/ui/timeline_service.hpp>
 

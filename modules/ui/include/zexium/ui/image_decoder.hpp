@@ -2,7 +2,7 @@
 #include <QFuture>
 #include <QUrl>
 #include <QVideoFrame>
-#include <zexium/core/media_decoder.hpp>
+#include <zexium/legacy/media_decoder.hpp>
 
 namespace zexium::Core {
 

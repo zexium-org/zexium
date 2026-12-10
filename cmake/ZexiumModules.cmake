@@ -1,28 +1,33 @@
 include_guard(GLOBAL)
 
-foreach(_list core engine scripting ui qml shaders app)
+foreach(_list core legacy engine scripting ui qml shaders app)
     include("${CMAKE_SOURCE_DIR}/cmake/sources/${_list}.cmake")
 endforeach()
 
-# --- Module: Core ---
+# --- Module: Core (Qt 非依存) ---
 zexium_add_module(Core
     SOURCES ${ZEXIUM_CORE_SOURCES}
     HEADERS ${ZEXIUM_CORE_HEADERS}
     PUBLIC_INCLUDES modules/core/include
-    PUBLIC_LINKS Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Concurrent Qt6::Network Qt6::Multimedia Qt6::Qml
-                 PkgConfig::FFMPEG PkgConfig::LUAJIT
 )
 zexium_apply_version(zexium_Core)
-# 層の逆流（V4: project_serializer -> ui）。解消時に削除
-# ui ヘッダ経由で script を推移的に参照（V2: effect_model -> lua_host）
-target_include_directories(zexium_Core PRIVATE modules/ui/include modules/script/include)
+zexium_assert_qt_free(zexium_Core)
+
+# --- Module: Legacy（旧 core の Qt / FFmpeg 依存実装。P5〜P7 で解体）---
+zexium_add_module(Legacy
+    SOURCES ${ZEXIUM_LEGACY_SOURCES}
+    HEADERS ${ZEXIUM_LEGACY_HEADERS}
+    PUBLIC_INCLUDES modules/legacy/include
+    PUBLIC_LINKS zexium_Core Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Concurrent Qt6::Network Qt6::Multimedia Qt6::Qml
+                 PkgConfig::FFMPEG
+)
 
 # --- Module: Engine ---
 zexium_add_module(Engine
     SOURCES ${ZEXIUM_ENGINE_SOURCES}
     HEADERS ${ZEXIUM_ENGINE_HEADERS}
     PUBLIC_INCLUDES modules/engine/include ${CARLA_INCLUDE_DIRS}
-    PUBLIC_LINKS zexium_Core Qt6::Qml Qt6::Quick ${ZEXIUM_CARLA_LINKS}
+    PUBLIC_LINKS zexium_Legacy Qt6::Qml Qt6::Quick ${ZEXIUM_CARLA_LINKS}
 )
 # 層の逆流（V5: ecs_system -> ui/bridge）。解消時に削除
 target_include_directories(zexium_Engine PRIVATE modules/ui/include)
@@ -32,7 +37,7 @@ zexium_add_module(Scripting
     SOURCES ${ZEXIUM_SCRIPTING_SOURCES}
     HEADERS ${ZEXIUM_SCRIPTING_HEADERS}
     PUBLIC_INCLUDES modules/script/include
-    PUBLIC_LINKS zexium_Core Qt6::Qml Qt6::Quick PkgConfig::LUAJIT
+    PUBLIC_LINKS zexium_Legacy Qt6::Qml Qt6::Quick PkgConfig::LUAJIT
 )
 # 層の逆流（V3: mod_engine -> ui）。解消時に削除
 # ui ヘッダ経由で engine を推移的に参照（timeline_controller -> audio_mixer）
@@ -43,7 +48,7 @@ zexium_add_module(UI
     SOURCES ${ZEXIUM_UI_SOURCES}
     HEADERS ${ZEXIUM_UI_HEADERS}
     PUBLIC_INCLUDES modules/ui/include
-    PUBLIC_LINKS zexium_Engine zexium_Scripting
+    PUBLIC_LINKS zexium_Legacy zexium_Engine zexium_Scripting
                  Qt6::Quick Qt6::QuickControls2 Qt6::Quick3D Qt6::Multimedia Qt6::Svg Qt6::Core5Compat Qt6::GuiPrivate
                  Vulkan::Vulkan
 )

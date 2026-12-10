@@ -1,5 +1,5 @@
 foreach(_name
-        effect_model bake_controller selection_service project_service transport_service
+        effect_model document_model document_convert bake_controller selection_service project_service transport_service
         clip_by_upper_object composite_snapshot composite_plan effect_snapshot)
     zexium_add_test(NAME ${_name} SOURCES test_${_name}.cpp LINKS zexium_UI)
 endforeach()

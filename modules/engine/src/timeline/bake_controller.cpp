@@ -1,9 +1,9 @@
 #include <algorithm>
 #include <bitset>
-#include <zexium/core/document_model.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <zexium/engine/timeline/bake_controller.hpp>
 #include <zexium/engine/timeline/ecs.hpp>
+#include <zexium/legacy/settings_manager.hpp>
+#include <zexium/ui/legacy/document_model.hpp>
 
 namespace zexium::Engine::Timeline {
 
@@ -15,7 +15,7 @@ BakeController &BakeController::instance() {
 }
 
 void BakeController::bake(int sceneId, int currentFrame) {
-    const auto *scene = zexium::Core::DocumentModel::instance().findScene(sceneId);
+    const auto *scene = zexium::Core::DocumentModel::instance().findScene(zexium::Core::SceneId{sceneId});
     if (!scene)
         return;
 
@@ -27,31 +27,24 @@ void BakeController::bake(int sceneId, int currentFrame) {
     std::bitset<MAX_CLIP_ID> aliveFlags;
 
     for (const auto &clip : scene->clips) {
-        if (clip.id < 0 || clip.id >= MAX_CLIP_ID)
+        const int clipId = clip.id.value();
+        if (clipId < 0 || clipId >= MAX_CLIP_ID)
             continue;
 
-        bool shouldBake = false;
-        if (isFullBake) {
-            shouldBake = true;
-        } else {
-            const int start = clip.startFrame;
-            const int end = clip.startFrame + clip.durationFrames;
-            const int rangeStart = currentFrame - prefetch;
-            const int rangeEnd = currentFrame + prefetch;
-            if (start <= rangeEnd && end >= rangeStart) {
-                shouldBake = true;
-            }
-        }
+        const int start = clip.start.value();
+        const int duration = clip.duration.value();
+        const int end = start + duration;
+        const bool shouldBake = isFullBake || (start <= currentFrame + prefetch && end >= currentFrame - prefetch);
+        if (!shouldBake)
+            continue;
 
-        if (shouldBake) {
-            aliveFlags.set(static_cast<std::size_t>(clip.id));
+        aliveFlags.set(static_cast<std::size_t>(clipId));
 
-            const double relTime = static_cast<double>(std::max(0, currentFrame - clip.startFrame));
-            ECS::instance().updateClipState(clip.id, clip.layer, relTime, clip.startFrame, clip.durationFrames);
+        const double relTime = static_cast<double>(std::max(0, currentFrame - start));
+        ECS::instance().updateClipState(clipId, clip.layer.value(), relTime, start, duration);
 
-            if (clip.type == QStringLiteral("audio") || clip.type == QStringLiteral("video")) {
-                ECS::instance().updateAudioClipState(clip.id, clip.startFrame, clip.durationFrames, 1.0f, 0.0f, false);
-            }
+        if (clip.type == "audio" || clip.type == "video") {
+            ECS::instance().updateAudioClipState(clipId, start, duration, 1.0f, 0.0f, false);
         }
     }
 

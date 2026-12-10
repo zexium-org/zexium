@@ -1,7 +1,7 @@
 #include <QDebug>
 #include <span>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/core/video_encoder.hpp>
+#include <zexium/legacy/settings_manager.hpp>
+#include <zexium/legacy/video_encoder.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>

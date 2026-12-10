@@ -38,3 +38,13 @@ function(zexium_add_module NAME)
     endif()
     zexium_apply_warnings(${target})
 endfunction()
+
+# Qt 非依存モジュールの直接リンクに Qt が含まれていれば構成時に失敗させる（PLAN §10）。
+function(zexium_assert_qt_free TARGET)
+    get_target_property(_links ${TARGET} LINK_LIBRARIES)
+    foreach(_lib IN LISTS _links)
+        if(_lib MATCHES "^Qt[0-9]*::")
+            message(FATAL_ERROR "${TARGET} must be Qt-free but links ${_lib}")
+        endif()
+    endforeach()
+endfunction()

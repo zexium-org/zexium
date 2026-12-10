@@ -4,7 +4,7 @@
 #include <QString>
 #include <QThread>
 #include <atomic>
-#include <zexium/core/video_encoder.hpp>
+#include <zexium/legacy/video_encoder.hpp>
 
 namespace zexium::Core {
 class VideoEncoder;

@@ -6,7 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
-#include <zexium/core/settings_manager.hpp>
+#include <zexium/legacy/settings_manager.hpp>
 
 namespace zexium::Core {
 

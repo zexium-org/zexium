@@ -8,9 +8,9 @@
 #include <QNetworkReply>
 #include <QTimer>
 #include <QXmlStreamReader>
-#include <zexium/core/package_manager.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <zexium/core/version.hpp>
+#include <zexium/legacy/package_manager.hpp>
+#include <zexium/legacy/settings_manager.hpp>
 
 namespace zexium::Core {
 

@@ -5,7 +5,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QtQml>
-#include <zexium/core/settings_manager.hpp>
+#include <zexium/legacy/settings_manager.hpp>
 #include <zexium/ui/window_manager.hpp>
 #include <zexium/ui/workspace.hpp>
 

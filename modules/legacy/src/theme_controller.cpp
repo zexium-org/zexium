@@ -1,7 +1,7 @@
 #include <QGuiApplication>
 #include <QStyleHints>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/core/theme_controller.hpp>
+#include <zexium/legacy/settings_manager.hpp>
+#include <zexium/legacy/theme_controller.hpp>
 
 namespace zexium::Core {
 

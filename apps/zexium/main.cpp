@@ -9,12 +9,12 @@
 #include <QTranslator>
 #include <QUrl>
 
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/core/package_manager.hpp>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/core/theme_controller.hpp>
 #include <zexium/core/version.hpp>
-#include <zexium/core/video_encoder.hpp>
+#include <zexium/legacy/effect_registry.hpp>
+#include <zexium/legacy/package_manager.hpp>
+#include <zexium/legacy/settings_manager.hpp>
+#include <zexium/legacy/theme_controller.hpp>
+#include <zexium/legacy/video_encoder.hpp>
 #include <zexium/ui/compute_effect.hpp>
 #include <zexium/ui/video_frame_provider.hpp>
 #include <zexium/ui/video_frame_store.hpp>

@@ -2,9 +2,9 @@
 #include <QThread>
 #include <memory>
 #include <optional>
-#include <zexium/core/settings_manager.hpp>
-#include <zexium/core/video_encoder.hpp>
 #include <zexium/engine/audio_mixer.hpp>
+#include <zexium/legacy/settings_manager.hpp>
+#include <zexium/legacy/video_encoder.hpp>
 #include <zexium/ui/composite_renderer_item.hpp>
 #include <zexium/ui/offscreen_compositor.hpp>
 #include <zexium/ui/timeline_controller.hpp>

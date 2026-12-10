@@ -3,7 +3,7 @@
 #include <cmath>
 #include <zexium/ui/composite_plan.hpp>
 #include <zexium/ui/composite_snapshot.hpp>
-#include <zexium/ui/effect_model.hpp>
+#include <zexium/ui/legacy/effect_model.hpp>
 
 using namespace zexium::UI;
 using namespace Qt::StringLiterals;

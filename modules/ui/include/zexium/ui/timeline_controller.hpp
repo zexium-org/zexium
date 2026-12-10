@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 #include <zexium/engine/audio_mixer.hpp>
-#include <zexium/ui/effect_model.hpp>
+#include <zexium/ui/legacy/effect_model.hpp>
 #include <zexium/ui/project_service.hpp>
 #include <zexium/ui/selection_service.hpp>
 #include <zexium/ui/timeline_export_manager.hpp>

@@ -13,8 +13,8 @@
 #include <cstring>
 #include <utility>
 #include <vector>
-#include <zexium/core/settings_manager.hpp>
 #include <zexium/engine/plugin/audio_plugin_manager.hpp>
+#include <zexium/legacy/settings_manager.hpp>
 
 #include <CarlaNativePlugin.h>
 

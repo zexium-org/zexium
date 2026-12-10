@@ -2,8 +2,8 @@
 #include <rhi/qrhi.h>
 #include <zexium/ui/composite_pipeline.hpp>
 #include <zexium/ui/composite_renderer_item.hpp>
-#include <zexium/ui/effect_model.hpp>
 #include <zexium/ui/input_texture_cache.hpp>
+#include <zexium/ui/legacy/effect_model.hpp>
 
 namespace zexium::UI {
 

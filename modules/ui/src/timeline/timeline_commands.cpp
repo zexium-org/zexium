@@ -1,5 +1,5 @@
 #include <QObject>
-#include <zexium/core/effect_registry.hpp>
+#include <zexium/legacy/effect_registry.hpp>
 #include <zexium/ui/commands.hpp>
 #include <zexium/ui/timeline_service.hpp>
 

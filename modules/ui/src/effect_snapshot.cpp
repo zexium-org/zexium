@@ -2,8 +2,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <zexium/ui/effect_model.hpp>
 #include <zexium/ui/effect_snapshot.hpp>
+#include <zexium/ui/legacy/effect_model.hpp>
 #include <zexium/ui/param_reader.hpp>
 
 using namespace Qt::StringLiterals;

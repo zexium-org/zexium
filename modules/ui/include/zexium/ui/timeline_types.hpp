@@ -4,7 +4,7 @@
 #include <QString>
 #include <QVariant>
 #include <bitset>
-#include <zexium/ui/effect_model.hpp>
+#include <zexium/ui/legacy/effect_model.hpp>
 
 namespace zexium::UI {
 

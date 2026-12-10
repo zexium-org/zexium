@@ -1,10 +1,10 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <bitset>
-#include <zexium/core/document_model.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <zexium/engine/timeline/bake_controller.hpp>
 #include <zexium/engine/timeline/ecs.hpp>
+#include <zexium/legacy/settings_manager.hpp>
+#include <zexium/ui/legacy/document_model.hpp>
 
 using namespace zexium::Core;
 using namespace zexium::Engine::Timeline;
@@ -29,25 +29,25 @@ class TestBakeController : public QObject {
     }
 
     void fullBakeAllClips() {
-        SceneSettings scene;
-        scene.id = 1;
-        scene.name = QStringLiteral("Test Scene");
+        Scene scene;
+        scene.id = SceneId{1};
+        scene.name = "Test Scene";
 
         Clip c1;
-        c1.id = 10;
-        c1.layer = 2;
-        c1.startFrame = 0;
-        c1.durationFrames = 100;
-        c1.type = QStringLiteral("video");
-        scene.clips.push_back(c1);
+        c1.id = ClipId{10};
+        c1.layer = LayerIndex{2};
+        c1.start = FrameIndex{0};
+        c1.duration = FrameCount{100};
+        c1.type = "video";
+        QVERIFY(scene.clips.insert(c1));
 
         Clip c2;
-        c2.id = 20;
-        c2.layer = 3;
-        c2.startFrame = 50;
-        c2.durationFrames = 150;
-        c2.type = QStringLiteral("audio");
-        scene.clips.push_back(c2);
+        c2.id = ClipId{20};
+        c2.layer = LayerIndex{3};
+        c2.start = FrameIndex{50};
+        c2.duration = FrameCount{150};
+        c2.type = "audio";
+        QVERIFY(scene.clips.insert(c2));
 
         DocumentModel::instance().addScene(scene);
 
@@ -73,15 +73,15 @@ class TestBakeController : public QObject {
         SettingsManager::instance().setValue(QStringLiteral("bakeStrategy"), QStringLiteral("OnDemand"));
         SettingsManager::instance().setValue(QStringLiteral("onDemandPrefetchFrames"), 10);
 
-        SceneSettings scene;
-        scene.id = 2;
+        Scene scene;
+        scene.id = SceneId{2};
 
         Clip c;
-        c.id = 5;
-        c.startFrame = 40;
-        c.durationFrames = 30;
-        c.type = QStringLiteral("video");
-        scene.clips.push_back(c);
+        c.id = ClipId{5};
+        c.start = FrameIndex{40};
+        c.duration = FrameCount{30};
+        c.type = "video";
+        QVERIFY(scene.clips.insert(c));
 
         DocumentModel::instance().addScene(scene);
 
@@ -95,15 +95,15 @@ class TestBakeController : public QObject {
         SettingsManager::instance().setValue(QStringLiteral("bakeStrategy"), QStringLiteral("OnDemand"));
         SettingsManager::instance().setValue(QStringLiteral("onDemandPrefetchFrames"), 10);
 
-        SceneSettings scene;
-        scene.id = 3;
+        Scene scene;
+        scene.id = SceneId{3};
 
         Clip c;
-        c.id = 6;
-        c.startFrame = 0;
-        c.durationFrames = 20;
-        c.type = QStringLiteral("video");
-        scene.clips.push_back(c);
+        c.id = ClipId{6};
+        c.start = FrameIndex{0};
+        c.duration = FrameCount{20};
+        c.type = "video";
+        QVERIFY(scene.clips.insert(c));
 
         DocumentModel::instance().addScene(scene);
 
@@ -114,15 +114,15 @@ class TestBakeController : public QObject {
     }
 
     void clipIdOutOfRangeIgnored() {
-        SceneSettings scene;
-        scene.id = 4;
+        Scene scene;
+        scene.id = SceneId{4};
 
         Clip c;
-        c.id = MAX_CLIP_ID + 10;
-        c.startFrame = 0;
-        c.durationFrames = 100;
-        c.type = QStringLiteral("video");
-        scene.clips.push_back(c);
+        c.id = ClipId{MAX_CLIP_ID + 10};
+        c.start = FrameIndex{0};
+        c.duration = FrameCount{100};
+        c.type = "video";
+        QVERIFY(scene.clips.insert(c));
 
         DocumentModel::instance().addScene(scene);
 
@@ -133,16 +133,16 @@ class TestBakeController : public QObject {
     }
 
     void removesDeadClips() {
-        SceneSettings scene;
-        scene.id = 5;
+        Scene scene;
+        scene.id = SceneId{5};
 
         Clip c1;
-        c1.id = 30;
-        c1.layer = 0;
-        c1.startFrame = 0;
-        c1.durationFrames = 100;
-        c1.type = QStringLiteral("video");
-        scene.clips.push_back(c1);
+        c1.id = ClipId{30};
+        c1.layer = LayerIndex{0};
+        c1.start = FrameIndex{0};
+        c1.duration = FrameCount{100};
+        c1.type = "video";
+        QVERIFY(scene.clips.insert(c1));
 
         DocumentModel::instance().addScene(scene);
         BakeController::instance().bake(5, 0);
@@ -152,7 +152,7 @@ class TestBakeController : public QObject {
             QVERIFY(state.transforms.contains(30));
         }
 
-        DocumentModel::instance().removeClip(5, 30);
+        DocumentModel::instance().removeClip(SceneId{5}, ClipId{30});
         BakeController::instance().bake(5, 0);
 
         {
@@ -164,16 +164,16 @@ class TestBakeController : public QObject {
     void triggerRebakeOnStructureChanged() {
         QObject::connect(&DocumentModel::instance(), SIGNAL(structureChanged()), &BakeController::instance(), SLOT(onStructureChanged()));
 
-        SceneSettings scene;
-        scene.id = 6;
+        Scene scene;
+        scene.id = SceneId{6};
 
         Clip c;
-        c.id = 40;
-        c.layer = 0;
-        c.startFrame = 0;
-        c.durationFrames = 100;
-        c.type = QStringLiteral("video");
-        scene.clips.push_back(c);
+        c.id = ClipId{40};
+        c.layer = LayerIndex{0};
+        c.start = FrameIndex{0};
+        c.duration = FrameCount{100};
+        c.type = "video";
+        QVERIFY(scene.clips.insert(c));
 
         DocumentModel::instance().addScene(scene);
         BakeController::instance().bake(6, 0);
@@ -186,12 +186,12 @@ class TestBakeController : public QObject {
         QSignalSpy spy(&DocumentModel::instance(), &DocumentModel::structureChanged);
 
         Clip c2;
-        c2.id = 41;
-        c2.layer = 1;
-        c2.startFrame = 10;
-        c2.durationFrames = 50;
-        c2.type = QStringLiteral("video");
-        DocumentModel::instance().addClip(6, c2);
+        c2.id = ClipId{41};
+        c2.layer = LayerIndex{1};
+        c2.start = FrameIndex{10};
+        c2.duration = FrameCount{50};
+        c2.type = "video";
+        DocumentModel::instance().addClip(SceneId{6}, c2);
 
         auto &state = ECS::instance().editState();
         QVERIFY(state.transforms.contains(40));
@@ -199,16 +199,16 @@ class TestBakeController : public QObject {
     }
 
     void relTimeComputation() {
-        SceneSettings scene;
-        scene.id = 7;
+        Scene scene;
+        scene.id = SceneId{7};
 
         Clip c;
-        c.id = 50;
-        c.layer = 0;
-        c.startFrame = 20;
-        c.durationFrames = 100;
-        c.type = QStringLiteral("video");
-        scene.clips.push_back(c);
+        c.id = ClipId{50};
+        c.layer = LayerIndex{0};
+        c.start = FrameIndex{20};
+        c.duration = FrameCount{100};
+        c.type = "video";
+        QVERIFY(scene.clips.insert(c));
 
         DocumentModel::instance().addScene(scene);
         BakeController::instance().bake(7, 40);

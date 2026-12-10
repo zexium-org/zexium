@@ -5,15 +5,16 @@
 #include <QUrl>
 #include <QtGlobal>
 #include <algorithm>
-#include <zexium/core/audio_decoder.hpp>
-#include <zexium/core/document_model.hpp>
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/core/project_serializer.hpp>
-#include <zexium/core/settings_manager.hpp>
 #include <zexium/engine/plugin/audio_plugin_manager.hpp>
 #include <zexium/engine/timeline/bake_controller.hpp>
+#include <zexium/legacy/audio_decoder.hpp>
+#include <zexium/legacy/effect_registry.hpp>
+#include <zexium/legacy/settings_manager.hpp>
 #include <zexium/script/lua_host.hpp>
 #include <zexium/ui/commands.hpp>
+#include <zexium/ui/legacy/document_convert.hpp>
+#include <zexium/ui/legacy/document_model.hpp>
+#include <zexium/ui/legacy/project_serializer.hpp>
 #include <zexium/ui/project_service.hpp>
 #include <zexium/ui/selection_service.hpp>
 #include <zexium/ui/timeline_controller.hpp>
@@ -145,7 +146,7 @@ void TimelineController::updateActiveClipsList() {
 
 void TimelineController::invalidateTimelineDuration() {
     int oldVal = m_cachedTimelineDuration;
-    const auto *scene = zexium::Core::DocumentModel::instance().findScene(currentSceneId());
+    const auto *scene = zexium::Core::DocumentModel::instance().findScene(zexium::Core::SceneId{currentSceneId()});
     if (scene) {
         int maxEnd = 0;
         const auto &sceneClips = m_timeline->clips(currentSceneId());
@@ -222,88 +223,24 @@ void TimelineController::syncTimelineToDocumentModel() {
     for (const auto &s : uiScenes)
         incomingSceneIds.insert(s.id);
 
-    QSet<int> existingDocSceneIds;
-    for (const auto &s : doc.scenes())
-        existingDocSceneIds.insert(s.id);
-
-    for (int id : existingDocSceneIds) {
-        if (!incomingSceneIds.contains(id))
-            doc.removeScene(id);
+    std::vector<zexium::Core::SceneId> staleSceneIds;
+    for (const auto &scene : doc.scenes()) {
+        if (!incomingSceneIds.contains(scene.id.value()))
+            staleSceneIds.push_back(scene.id);
     }
+    for (const auto id : staleSceneIds)
+        doc.removeScene(id);
 
     for (const auto &uiScene : uiScenes) {
-        zexium::Core::SceneSettings sceneSettings;
-        sceneSettings.id = uiScene.id;
-        sceneSettings.name = uiScene.name;
-        sceneSettings.width = uiScene.width;
-        sceneSettings.height = uiScene.height;
-        sceneSettings.fps = uiScene.fps;
-        sceneSettings.enableSnap = uiScene.enableSnap;
-        sceneSettings.gridMode = uiScene.gridMode;
-
-        for (int layer : uiScene.lockedLayers) {
-            sceneSettings.lockedLayers.push_back(layer);
+        zexium::Core::Scene scene = toCoreScene(uiScene);
+        const zexium::Core::SceneId sceneId = scene.id;
+        if (doc.findScene(sceneId) == nullptr) {
+            doc.addScene(std::move(scene));
+            continue;
         }
-        for (int layer : uiScene.hiddenLayers) {
-            sceneSettings.hiddenLayers.push_back(layer);
-        }
-
-        std::vector<zexium::Core::Clip> coreClips;
-        for (const auto &uiClip : uiScene.clips) {
-            zexium::Core::Clip clip;
-            clip.id = uiClip.id;
-            clip.sceneId = uiClip.sceneId;
-            clip.type = uiClip.type;
-            clip.layer = uiClip.layer;
-            clip.startFrame = uiClip.startFrame;
-            clip.durationFrames = uiClip.durationFrames;
-            clip.params = uiClip.params;
-
-            for (const auto *uiEff : uiClip.effects) {
-                if (!uiEff)
-                    continue;
-
-                zexium::Core::Effect effect;
-                effect.id = uiEff->id();
-                effect.enabled = uiEff->isEnabled();
-                effect.params = uiEff->params();
-
-                QVariantMap tracks = uiEff->keyframeTracks();
-                for (auto it = tracks.begin(); it != tracks.end(); ++it) {
-                    const QString &paramName = it.key();
-                    std::vector<zexium::Core::Keyframe> kfs;
-
-                    QVariantList flatPoints = uiEff->keyframeListForUi(paramName);
-                    for (const auto &ptVar : std::as_const(flatPoints)) {
-                        QVariantMap ptMap = ptVar.toMap();
-                        zexium::Core::Keyframe kf;
-                        kf.frame = ptMap.value(QStringLiteral("frame")).toInt();
-                        kf.value = static_cast<float>(ptMap.value(QStringLiteral("value")).toDouble());
-                        kf.interpolation = ptMap.value(QStringLiteral("interp"), QStringLiteral("linear")).toString();
-                        kf.bzx1 = static_cast<float>(ptMap.value(QStringLiteral("bzx1"), 0.33).toDouble());
-                        kf.bzy1 = static_cast<float>(ptMap.value(QStringLiteral("bzy1"), 0.0).toDouble());
-                        kf.bzx2 = static_cast<float>(ptMap.value(QStringLiteral("bzx2"), 0.66).toDouble());
-                        kf.bzy2 = static_cast<float>(ptMap.value(QStringLiteral("bzy2"), 1.0).toDouble());
-                        kf.expression = ptMap.value(QStringLiteral("expression")).toString();
-                        kfs.push_back(kf);
-                    }
-
-                    effect.keyframes[paramName] = std::move(kfs);
-                }
-
-                clip.effects.push_back(std::move(effect));
-            }
-
-            coreClips.push_back(std::move(clip));
-        }
-
-        if (existingDocSceneIds.contains(uiScene.id)) {
-            doc.updateSceneSettings(sceneSettings);
-            doc.setClips(uiScene.id, std::move(coreClips));
-        } else {
-            sceneSettings.clips = std::move(coreClips);
-            doc.addScene(sceneSettings);
-        }
+        auto clips = std::move(scene.clips);
+        doc.updateSceneSettings(std::move(scene));
+        doc.setClips(sceneId, std::move(clips));
     }
 
     blocker.unblock();

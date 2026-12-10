@@ -1,9 +1,9 @@
 #include <algorithm>
 #include <cmath>
-#include <zexium/core/audio_decoder.hpp>
-#include <zexium/core/effect_registry.hpp>
-#include <zexium/core/media_decoder.hpp>
 #include <zexium/engine/audio_mixer.hpp>
+#include <zexium/legacy/audio_decoder.hpp>
+#include <zexium/legacy/effect_registry.hpp>
+#include <zexium/legacy/media_decoder.hpp>
 #include <zexium/ui/image_decoder.hpp>
 #include <zexium/ui/timeline_controller.hpp>
 #include <zexium/ui/timeline_media_manager.hpp>
