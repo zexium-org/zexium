@@ -1,0 +1,1 @@
+zexium_add_pure_test(NAME features_app_feature SOURCES test_app_feature.cpp LINKS zexium_Features zexium_TcaTesting)

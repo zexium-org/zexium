@@ -9,6 +9,8 @@
 #include <QTranslator>
 #include <QUrl>
 
+#include "composition_root.hpp"
+
 #include <zexium/core/version.hpp>
 #include <zexium/legacy/effect_registry.hpp>
 #include <zexium/legacy/package_manager.hpp>
@@ -25,6 +27,7 @@
 #include <zexium/ui/workspace.hpp>
 
 #include <zexium/engine/plugin/audio_plugin_manager.hpp>
+#include <zexium/features/app/action.hpp>
 #include <zexium/script/mod_engine.hpp>
 
 extern "C" {
@@ -72,6 +75,9 @@ auto main(int argc, char *argv[]) -> int {
     QApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
     QApplication::setApplicationName(QStringLiteral("zexium"));
+
+    Application::CompositionRoot root;
+    root.store().send(Features::App::AppStarted{});
     av_log_set_callback(zexium_ffmpeg_log_callback);
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/assets/icon.svg")));
 

@@ -1,0 +1,1 @@
+zexium_add_pure_test(NAME clients_setting_value SOURCES test_setting_value.cpp LINKS zexium_Clients)

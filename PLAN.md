@@ -375,7 +375,7 @@ legacy と TCA を共存させ、機能単位（垂直スライス）で置換�
 | D5 | コレクションの永続データ構造（immer 等） | 初版は自前 `IdentifiedVector`。計測で問題が出た場合のみ導入 |
 | D6 | Qt 非依存モジュールのテストフレームワーク | doctest（ヘッダオンリー） |
 | D7 | Carla の扱い | `live/audio` の任意バックエンド（`ZEXIUM_AUDIO_BACKEND_CARLA`）。無効時は `NullPluginHost` |
-| D8 | `aviqtl_context.hpp`（旧名称の痕跡、シングルトン） | 未使用であれば削除。P5 で使用箇所を確認 |
+| D8 | `aviqtl_context.hpp`（旧名称の痕跡、シングルトン） | 解決（P5）: リポジトリに該当ファイルと `Context::instance()` は存在しない。対応不要 |
 | D9 | ディレクトリ名 `modules/` | 承認なら採用 |
 
 ---
@@ -399,3 +399,59 @@ legacy と TCA を共存させ、機能単位（垂直スライス）で置換�
 ## 15. 次アクション
 
 D1〜D9 の方針確定後、P1（`cmake/` 基盤と各モジュールの `CMakeLists.txt`）から実装ファイルを出力する。
+
+---
+
+## 16. P5 確定事項
+
+### 16.1 追加モジュール
+
+| モジュール | 名前空間 | 内容 | Qt |
+|---|---|---|---|
+| `clients` | `zexium::Clients` | `Scheduler`（= `Tca::Executor`）、`PlaybackClock`、`SettingsStorageClient`、`SettingValue`、`unimplemented<F>()` | 非依存 |
+| `features` | `zexium::Features::App` | `AppFeature`（`State`、`Action`、`Feature`）。ルート Reducer の骨格 | 非依存 |
+| `live/system` | `zexium::LiveSystem` | `makePlaybackClock()`（steady_clock、ドリフトなし、欠落周期を飛ばす） | 非依存 |
+| `live/qt` | `zexium::LiveQt` | `QtScheduler`（QThreadPool + イベントループ）、`makeSettingsStorage()`、`resolveSettingsPath()` | Qt Core |
+| `apps/zexium` | `zexium::Application` | `CompositionRoot`（`QtScheduler` と `Store<Features::App::Feature>` を所有） | — |
+
+名前空間は実装済みの `zexium::Tca`、`zexium::Core` に合わせて PascalCase とする（§4.3 の小文字表記を置換）。`Qt` は Qt 自身の名前空間と衝突するため `LiveQt` とする。
+
+### 16.2 Client の規約
+
+- Client は `std::function` を持つ構造体。`virtual` 不使用。
+- テスト既定値は `testValue()`。全操作が `unimplemented<F>(name)`（呼び出し時に名前を出力して異常終了）。テストは必要な操作だけを差し替える。
+- ブロッキング操作（`PlaybackClock::run`、`SettingsStorageClient::load/save`）は `Effect::run` の補助スレッドからのみ呼ぶ。
+- 失敗は `std::expected<_, XError>`。Reducer が `…Failed` Action へ写す。
+- `SettingsStorageClient` は旧 `SettingsManager` と同一のファイルと JSON 形式を使う。P6 で `SettingsManager` を削除するまで、旧実装が唯一の書き込み主体。
+
+### 16.3 破棄順の契約
+
+`CompositionRoot` の宣言順は `QtScheduler`、`Store`。破棄は逆順。
+
+1. `Store` の破棄が `RunnerCore::close()` を呼び、実行中 Effect の取り消しフラグを立てる。
+2. `QtScheduler` の破棄が `QThreadPool::waitForDone()` で補助スレッドの完了を待つ。
+3. `QObject` コンテキストの破棄が、キュー済みの `post` とタイマを破棄する。
+
+補助スレッドのブロッキング処理は `Send::cancelled()` を周期的に確認する。確認しない処理は 2 で破棄を遅延させる。
+
+### 16.4 シングルトン廃止方針
+
+| 項目 | 決定 |
+|---|---|
+| 新規追加 | 禁止。`static X& instance()` を含む新規コードは受け付けない |
+| 依存の取得 | 合成ルートが生成し、`Dependencies` へ登録。Reducer が Effect へ値で渡す |
+| 共存期間 | 既存 13 件は移行フェーズまで残す。新規コード（`clients`、`features`、`live`）からは参照しない |
+| 検査 | P11 で `tools/check.lua` が `static X& instance()` を検出して失敗（§10）。それまでは報告のみ |
+
+| シングルトン | 移行先 | Phase |
+|---|---|---|
+| `SettingsManager`、`ThemeController` | `SettingsFeature` + `SettingsStorageClient` | P6 |
+| `WindowManager` | `destination` 状態 + `WindowHost` | P6 |
+| `CoreBridge`、`ECS` | `TransportFeature` + `PlaybackClock`、不変スナップショット | P7、P9 |
+| `PackageManager` | `PackagesFeature` + `PackageClient` | P7 |
+| `ModEngine`、`LuaHost` | `ModsFeature` + `ScriptClient` | P7 |
+| `AudioPluginManager` | `AudioPluginClient` | P7 |
+| `BakeController`、`ECSProfiler` | `BakeClient`、`engine` の注入された計測 | P7、P9 |
+| `EffectRegistry` | `EffectRegistryClient`（P7 で `clients` へ追加） | P7 |
+| `DocumentModel` | `core::Document`（値型）+ `ProjectFeature` | P8 |
+

@@ -19,7 +19,7 @@ if(APPLE)
 endif()
 
 add_dependencies(zexium zexium_ExternalShaders zexium_verify_sources)
-target_link_libraries(zexium PRIVATE zexium_UI)
+target_link_libraries(zexium PRIVATE zexium_UI zexium_Features zexium_LiveSystem zexium_LiveQt)
 zexium_apply_warnings(zexium)
 
 # --- Translation ---

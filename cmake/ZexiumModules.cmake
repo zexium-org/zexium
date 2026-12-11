@@ -1,6 +1,6 @@
 include_guard(GLOBAL)
 
-foreach(_list core tca legacy engine scripting ui qml shaders app)
+foreach(_list core tca clients features live legacy engine scripting ui qml shaders app)
     include("${CMAKE_SOURCE_DIR}/cmake/sources/${_list}.cmake")
 endforeach()
 
@@ -20,6 +20,41 @@ zexium_add_module(Tca
     PUBLIC_INCLUDES modules/tca/include
 )
 zexium_assert_qt_free(zexium_Tca)
+
+# --- Module: Clients (Qt 非依存。Client 型とテスト値) ---
+zexium_add_module(Clients
+    SOURCES ${ZEXIUM_CLIENTS_SOURCES}
+    HEADERS ${ZEXIUM_CLIENTS_HEADERS}
+    PUBLIC_INCLUDES modules/clients/include
+    PUBLIC_LINKS zexium_Tca zexium_Core
+)
+zexium_assert_qt_free(zexium_Clients)
+
+# --- Module: Features (Qt 非依存。Reducer 群。副作用は clients 経由のみ) ---
+zexium_add_module(Features
+    SOURCES ${ZEXIUM_FEATURES_SOURCES}
+    HEADERS ${ZEXIUM_FEATURES_HEADERS}
+    PUBLIC_INCLUDES modules/features/include
+    PUBLIC_LINKS zexium_Clients zexium_Tca zexium_Core
+)
+zexium_assert_qt_free(zexium_Features)
+
+# --- Module: LiveSystem (Qt 非依存。std による Client 本番実装) ---
+zexium_add_module(LiveSystem
+    SOURCES ${ZEXIUM_LIVE_SYSTEM_SOURCES}
+    HEADERS ${ZEXIUM_LIVE_SYSTEM_HEADERS}
+    PUBLIC_INCLUDES modules/live/system/include
+    PUBLIC_LINKS zexium_Clients
+)
+zexium_assert_qt_free(zexium_LiveSystem)
+
+# --- Module: LiveQt (Qt Core による Client 本番実装) ---
+zexium_add_module(LiveQt
+    SOURCES ${ZEXIUM_LIVE_QT_SOURCES}
+    HEADERS ${ZEXIUM_LIVE_QT_HEADERS}
+    PUBLIC_INCLUDES modules/live/qt/include
+    PUBLIC_LINKS zexium_Clients Qt6::Core
+)
 
 # --- Module: Legacy（旧 core の Qt / FFmpeg 依存実装。P5〜P7 で解体）---
 zexium_add_module(Legacy
