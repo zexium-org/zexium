@@ -28,3 +28,9 @@ function(zexium_add_pure_test)
     target_link_libraries(${target} PRIVATE doctest::doctest ${ARG_LINKS})
     add_test(NAME ${ARG_NAME} COMMAND ${target})
 endfunction()
+
+# tca のテスト用ヘッダ（TestStore、TestScheduler）。本番ターゲットはリンクしない。
+add_library(zexium_TcaTesting INTERFACE)
+add_library(zexium::TcaTesting ALIAS zexium_TcaTesting)
+target_include_directories(zexium_TcaTesting INTERFACE ${CMAKE_SOURCE_DIR}/modules/tca/testing/include)
+target_link_libraries(zexium_TcaTesting INTERFACE zexium_Tca)

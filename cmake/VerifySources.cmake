@@ -1,11 +1,12 @@
 # 使用法: cmake -DZEXIUM_ROOT=<dir> -P cmake/VerifySources.cmake
 # 検査: (1) ディスク上の対象ファイルが明示リストに無い (2) 明示リストのファイルがディスクに無い
-foreach(_list core legacy engine scripting ui qml shaders app)
+foreach(_list core tca legacy engine scripting ui qml shaders app)
     include("${ZEXIUM_ROOT}/cmake/sources/${_list}.cmake")
 endforeach()
 
 set(_listed
     ${ZEXIUM_CORE_SOURCES} ${ZEXIUM_CORE_HEADERS}
+    ${ZEXIUM_TCA_SOURCES} ${ZEXIUM_TCA_HEADERS} ${ZEXIUM_TCA_TESTING_HEADERS}
     ${ZEXIUM_LEGACY_SOURCES} ${ZEXIUM_LEGACY_HEADERS}
     ${ZEXIUM_ENGINE_SOURCES} ${ZEXIUM_ENGINE_HEADERS}
     ${ZEXIUM_SCRIPTING_SOURCES} ${ZEXIUM_SCRIPTING_HEADERS}

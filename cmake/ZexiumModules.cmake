@@ -1,6 +1,6 @@
 include_guard(GLOBAL)
 
-foreach(_list core legacy engine scripting ui qml shaders app)
+foreach(_list core tca legacy engine scripting ui qml shaders app)
     include("${CMAKE_SOURCE_DIR}/cmake/sources/${_list}.cmake")
 endforeach()
 
@@ -12,6 +12,14 @@ zexium_add_module(Core
 )
 zexium_apply_version(zexium_Core)
 zexium_assert_qt_free(zexium_Core)
+
+# --- Module: Tca (Qt 非依存。依存は std のみ) ---
+zexium_add_module(Tca
+    SOURCES ${ZEXIUM_TCA_SOURCES}
+    HEADERS ${ZEXIUM_TCA_HEADERS}
+    PUBLIC_INCLUDES modules/tca/include
+)
+zexium_assert_qt_free(zexium_Tca)
 
 # --- Module: Legacy（旧 core の Qt / FFmpeg 依存実装。P5〜P7 で解体）---
 zexium_add_module(Legacy
