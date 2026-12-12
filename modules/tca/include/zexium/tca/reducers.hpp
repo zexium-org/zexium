@@ -98,4 +98,36 @@ template <ActionLike PA, StateLike PS, StateLike CS, Reducer Child>
     return IfLet<PA, PS, Child>{member, std::move(child)};
 }
 
+/// optional な Destination（std::variant）のうち、子 State を保持している間だけ子 Reducer を接続する（PLAN T8）。
+/// Destination が空、または別の選択肢を保持している間、子 Action は無視する。Child::State は Destination の選択肢にちょうど 1 つ含まれる。
+template <ActionLike PA, StateLike PS, class Destination, Reducer Child>
+    requires detail::IsVariant<Destination>
+class Presents {
+  public:
+    using State = PS;
+    using Action = PA;
+    using ChildAction = typename Child::Action;
+    Presents(std::optional<Destination> PS::*member, Child child) : m_member(member), m_child(std::move(child)) {}
+    [[nodiscard]] auto reduce(PS &state, PA action, const Dependencies &dependencies) const noexcept -> Effect<PA> {
+        auto *const childAction = std::get_if<ChildAction>(&action);
+        auto &slot = state.*m_member;
+        if (childAction == nullptr || !slot.has_value())
+            return Effect<PA>::none();
+        auto *const childState = std::get_if<typename Child::State>(&*slot);
+        if (childState == nullptr)
+            return Effect<PA>::none();
+        return m_child.reduce(*childState, std::move(*childAction), dependencies).template map<PA>(EmbedAction<PA, ChildAction>{});
+    }
+
+  private:
+    std::optional<Destination> PS::*m_member;
+    Child m_child;
+};
+
+template <ActionLike PA, StateLike PS, class Destination, Reducer Child>
+    requires detail::IsVariant<Destination>
+[[nodiscard]] auto presents(std::optional<Destination> PS::*member, Child child) -> Presents<PA, PS, Destination, Child> {
+    return Presents<PA, PS, Destination, Child>{member, std::move(child)};
+}
+
 } // namespace zexium::Tca

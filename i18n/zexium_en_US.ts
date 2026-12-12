@@ -818,7 +818,7 @@
     </message>
     <message>
         <location filename="../ui/qml/MainWindow.qml" line="123"/>
-        <location filename="../ui/qml/MainWindow.qml" line="682"/>
+        <location filename="../ui/qml/MainWindow.qml" line="678"/>
         <source>プロジェクトを開く</source>
         <translation>Open Project</translation>
     </message>
@@ -829,164 +829,164 @@
     </message>
     <message>
         <location filename="../ui/qml/MainWindow.qml" line="156"/>
-        <location filename="../ui/qml/MainWindow.qml" line="1283"/>
+        <location filename="../ui/qml/MainWindow.qml" line="1279"/>
         <source>終了</source>
         <translation>Exit</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="223"/>
+        <location filename="../ui/qml/MainWindow.qml" line="219"/>
         <source>新規シーン作成</source>
         <translation>Create New Scene</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="228"/>
+        <location filename="../ui/qml/MainWindow.qml" line="224"/>
         <source>シーン %1</source>
         <translation>Scene %1</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="238"/>
+        <location filename="../ui/qml/MainWindow.qml" line="234"/>
         <source>元に戻す</source>
         <translation>Undo</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="251"/>
+        <location filename="../ui/qml/MainWindow.qml" line="247"/>
         <source>やり直す</source>
         <translation>Redo</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="264"/>
+        <location filename="../ui/qml/MainWindow.qml" line="260"/>
         <source>再生 / 一時停止</source>
         <translation>Play / Pause</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="277"/>
+        <location filename="../ui/qml/MainWindow.qml" line="273"/>
         <source>クリップを分割</source>
         <translation>Split Clip</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="299"/>
+        <location filename="../ui/qml/MainWindow.qml" line="295"/>
         <source>現在のシーン設定...</source>
         <translation>Current Scene Settings...</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="316"/>
+        <location filename="../ui/qml/MainWindow.qml" line="312"/>
         <source>現在のシーンを削除</source>
         <translation>Delete Current Scene</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="329"/>
+        <location filename="../ui/qml/MainWindow.qml" line="325"/>
         <source>レイヤーロック切替</source>
         <translation>Toggle Layer Lock</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="344"/>
+        <location filename="../ui/qml/MainWindow.qml" line="340"/>
         <source>レイヤー表示切替</source>
         <translation>Toggle Layer Visibility</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="359"/>
+        <location filename="../ui/qml/MainWindow.qml" line="355"/>
         <source>削除</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="372"/>
+        <location filename="../ui/qml/MainWindow.qml" line="368"/>
         <source>コピー</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="385"/>
+        <location filename="../ui/qml/MainWindow.qml" line="381"/>
         <source>カット</source>
         <translation>Cut</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="398"/>
+        <location filename="../ui/qml/MainWindow.qml" line="394"/>
         <source>貼り付け</source>
         <translation>Paste</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="413"/>
+        <location filename="../ui/qml/MainWindow.qml" line="409"/>
         <source>複製</source>
         <translation>Duplicate</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="429"/>
+        <location filename="../ui/qml/MainWindow.qml" line="425"/>
         <source>1フレーム進む</source>
         <translation>Forward 1 Frame</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="442"/>
+        <location filename="../ui/qml/MainWindow.qml" line="438"/>
         <source>1フレーム戻る</source>
         <translation>Back 1 Frame</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="455"/>
+        <location filename="../ui/qml/MainWindow.qml" line="451"/>
         <source>先頭へ移動</source>
         <translation>Go to Start</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="468"/>
+        <location filename="../ui/qml/MainWindow.qml" line="464"/>
         <source>末尾へ移動</source>
         <translation>Go to End</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="481"/>
+        <location filename="../ui/qml/MainWindow.qml" line="477"/>
         <source>ズームイン</source>
         <translation>Zoom In</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="498"/>
+        <location filename="../ui/qml/MainWindow.qml" line="494"/>
         <source>ズームアウト</source>
         <translation>Zoom Out</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="515"/>
+        <location filename="../ui/qml/MainWindow.qml" line="511"/>
         <source>レイヤーを上へ移動</source>
         <translation>Move Layer Up</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="528"/>
+        <location filename="../ui/qml/MainWindow.qml" line="524"/>
         <source>レイヤーを下へ移動</source>
         <translation>Move Layer Down</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="541"/>
+        <location filename="../ui/qml/MainWindow.qml" line="537"/>
         <source>1フレーム左へ移動</source>
         <translation>Move Left 1 Frame</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="554"/>
+        <location filename="../ui/qml/MainWindow.qml" line="550"/>
         <source>1フレーム右へ移動</source>
         <translation>Move Right 1 Frame</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="565"/>
+        <location filename="../ui/qml/MainWindow.qml" line="561"/>
         <source>エラー</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="574"/>
+        <location filename="../ui/qml/MainWindow.qml" line="570"/>
         <source>保存の確認</source>
         <translation>Confirm Save</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="607"/>
+        <location filename="../ui/qml/MainWindow.qml" line="603"/>
         <source>プロジェクトに保存されていない変更があります。
 続行する前に保存しますか？</source>
         <translation>The project has unsaved changes.
 Save before continuing?</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="661"/>
+        <location filename="../ui/qml/MainWindow.qml" line="657"/>
         <source>名前を付けて保存</source>
         <translation>Save As</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="995"/>
+        <location filename="../ui/qml/MainWindow.qml" line="991"/>
         <source>速度</source>
         <translation>Speed</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="1246"/>
+        <location filename="../ui/qml/MainWindow.qml" line="1242"/>
         <source>ファイル</source>
         <translation>File</translation>
     </message>
@@ -996,7 +996,7 @@ Save before continuing?</translation>
         <translation>Export Media...</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="184"/>
+        <location filename="../ui/qml/MainWindow.qml" line="180"/>
         <source>プロジェクト設定</source>
         <translation>Project Settings</translation>
     </message>
@@ -1006,42 +1006,42 @@ Save before continuing?</translation>
         <translation>Preferences</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="1339"/>
+        <location filename="../ui/qml/MainWindow.qml" line="1335"/>
         <source>ツール</source>
         <translation>Tools</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="1342"/>
+        <location filename="../ui/qml/MainWindow.qml" line="1338"/>
         <source>パッケージマネージャー</source>
         <translation>Package Manager</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="1306"/>
+        <location filename="../ui/qml/MainWindow.qml" line="1302"/>
         <source>設定</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="1291"/>
+        <location filename="../ui/qml/MainWindow.qml" line="1287"/>
         <source>編集</source>
         <translation>Edit</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="1324"/>
+        <location filename="../ui/qml/MainWindow.qml" line="1320"/>
         <source>表示</source>
         <translation>View</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="197"/>
+        <location filename="../ui/qml/MainWindow.qml" line="193"/>
         <source>タイムラインの表示</source>
         <translation>Show Timeline</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="210"/>
+        <location filename="../ui/qml/MainWindow.qml" line="206"/>
         <source>設定ダイアログの表示</source>
         <translation>Show Settings Dialog</translation>
     </message>
     <message>
-        <location filename="../ui/qml/MainWindow.qml" line="1361"/>
+        <location filename="../ui/qml/MainWindow.qml" line="1357"/>
         <source>バージョン情報</source>
         <translation>About</translation>
     </message>
@@ -1562,7 +1562,7 @@ Please restart the application to apply.</translation>
         <translation>Split multiple clips: %1</translation>
     </message>
     <message>
-        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="802"/>
+        <location filename="../modules/ui/src/timeline/timeline_clip.cpp" line="801"/>
         <source>複数クリップ貼り付け: %1</source>
         <translation>Paste multiple clips: %1</translation>
     </message>
@@ -1795,294 +1795,294 @@ Please restart the application to apply.</translation>
 <context>
     <name>SystemSettingsWindow</name>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="15"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="14"/>
         <source>ダーク</source>
         <translation>Dark</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="15"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="14"/>
         <source>ライト</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="15"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="14"/>
         <source>システムに従う</source>
         <translation>Follow system</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="17"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="16"/>
         <source>フレーム</source>
         <translation>Frame</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="17"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="16"/>
         <source>秒</source>
         <translation>Seconds</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="19"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="18"/>
         <source>自動</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="21"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="20"/>
         <source>モノラル</source>
         <translation>Mono</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="21"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="20"/>
         <source>ステレオ</source>
         <translation>Stereo</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="24"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="23"/>
         <source>H.264 (VAAPI)</source>
         <translation>H.264 (VAAPI)</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="24"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="23"/>
         <source>HEVC (VAAPI)</source>
         <translation>HEVC (VAAPI)</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="24"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="23"/>
         <source>H.264 (CPU)</source>
         <translation>H.264 (CPU)</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="30"/>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="250"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="29"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="206"/>
         <source>新規プロジェクト</source>
         <translation>New Project</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="33"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="32"/>
         <source>プロジェクトを開く</source>
         <translation>Open Project</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="36"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="35"/>
         <source>上書き保存</source>
         <translation>Save</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="39"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="38"/>
         <source>名前を付けて保存</source>
         <translation>Save As</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="42"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="41"/>
         <source>メディアの書き出し</source>
         <translation>Export Media</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="45"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="44"/>
         <source>終了</source>
         <translation>Exit</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="48"/>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="215"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="47"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="177"/>
         <source>環境設定</source>
         <translation>Preferences</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="51"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="50"/>
         <source>元に戻す</source>
         <translation>Undo</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="54"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="53"/>
         <source>やり直す</source>
         <translation>Redo</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="57"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="56"/>
         <source>カット</source>
         <translation>Cut</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="60"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="59"/>
         <source>コピー</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="63"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="62"/>
         <source>貼り付け</source>
         <translation>Paste</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="66"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="65"/>
         <source>削除</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="69"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="68"/>
         <source>複製</source>
         <translation>Duplicate</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="72"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="71"/>
         <source>再生 / 一時停止</source>
         <translation>Play / Pause</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="75"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="74"/>
         <source>1フレーム進む</source>
         <translation>Forward 1 Frame</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="78"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="77"/>
         <source>1フレーム戻る</source>
         <translation>Back 1 Frame</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="81"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="80"/>
         <source>先頭へ移動</source>
         <translation>Go to Start</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="84"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="83"/>
         <source>末尾へ移動</source>
         <translation>Go to End</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="87"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="86"/>
         <source>ズームイン</source>
         <translation>Zoom In</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="90"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="89"/>
         <source>ズームアウト</source>
         <translation>Zoom Out</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="93"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="92"/>
         <source>タイムラインの表示</source>
         <translation>Show Timeline</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="96"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="95"/>
         <source>設定ダイアログの表示</source>
         <translation>Show Settings Dialog</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="99"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="98"/>
         <source>プロジェクト設定</source>
         <translation>Project Settings</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="102"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="101"/>
         <source>クリップを分割</source>
         <translation>Split Clip</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="105"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="104"/>
         <source>レイヤーを上へ移動</source>
         <translation>Move Layer Up</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="108"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="107"/>
         <source>レイヤーを下へ移動</source>
         <translation>Move Layer Down</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="111"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="110"/>
         <source>1フレーム左へ移動</source>
         <translation>Move Left 1 Frame</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="114"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="113"/>
         <source>1フレーム右へ移動</source>
         <translation>Move Right 1 Frame</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="117"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="116"/>
         <source>新規シーン作成</source>
         <translation>Create New Scene</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="120"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="119"/>
         <source>現在のシーン設定</source>
         <translation>Current Scene Settings</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="123"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="122"/>
         <source>現在のシーンを削除</source>
         <translation>Delete Current Scene</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="126"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="125"/>
         <source>現在のレイヤーをロック/解除</source>
         <translation>Lock/Unlock Current Layer</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="129"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="128"/>
         <source>現在のレイヤーを表示/非表示</source>
         <translation>Show/Hide Current Layer</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="234"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="190"/>
         <source>一般</source>
         <translation>General</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="238"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="194"/>
         <source>性能</source>
         <translation>Performance</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="242"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="198"/>
         <source>タイムライン</source>
         <translation>Timeline</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="246"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="202"/>
         <source>外観</source>
         <translation>Appearance</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="254"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="210"/>
         <source>書き出し</source>
         <translation>Export</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="258"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="214"/>
         <source>デコードと音声</source>
         <translation>Decode and Audio</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="262"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="218"/>
         <source>プラグイン</source>
         <translation>Plugins</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="266"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="222"/>
         <source>ショートカット</source>
         <translation>Shortcuts</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="373"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="329"/>
         <source>設定は「適用」または「OK」で保存されます</source>
         <translation>Settings are saved with “Apply” or “OK”</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="379"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="335"/>
         <source>再読込</source>
         <translation>Reload</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="384"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="340"/>
         <source>適用</source>
         <translation>Apply</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="389"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="345"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../ui/qml/SystemSettingsWindow.qml" line="398"/>
+        <location filename="../ui/qml/SystemSettingsWindow.qml" line="351"/>
         <source>閉じる</source>
         <translation>Close</translation>
     </message>
@@ -2183,77 +2183,77 @@ Please restart the application to apply.</translation>
 <context>
     <name>TimelineView</name>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="835"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="833"/>
         <source>オブジェクトを追加</source>
         <translation>Add Object</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="846"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="844"/>
         <source>元に戻す</source>
         <translation>Undo</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="847"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="845"/>
         <source>やり直す</source>
         <translation>Redo</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="848"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="846"/>
         <source>貼り付け</source>
         <translation>Paste</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="850"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="848"/>
         <source>シーン設定...</source>
         <translation>Scene Settings...</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="851"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="849"/>
         <source>プロジェクト設定...</source>
         <translation>Project Settings...</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="852"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="850"/>
         <source>環境設定...</source>
         <translation>Preferences...</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="854"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="852"/>
         <source>削除</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="855"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="853"/>
         <source>分割</source>
         <translation>Split</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="856"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="854"/>
         <source>複製</source>
         <translation type="unfinished">Duplicate</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="858"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="856"/>
         <source>切り取り</source>
         <translation>Cut</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="859"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="857"/>
         <source>コピー</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="863"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="861"/>
         <source>上のオブジェクトでクリッピング</source>
         <translation>Clip by Upper Object</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="875"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="873"/>
         <source>エフェクトを追加</source>
         <translation type="unfinished">Add Effect</translation>
     </message>
     <message>
-        <location filename="../ui/qml/timeline/TimelineView.qml" line="899"/>
+        <location filename="../ui/qml/timeline/TimelineView.qml" line="897"/>
         <source>エフェクト/オブジェクトを検索...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3517,7 +3517,7 @@ Please restart the application to apply.</translation>
         <translation>Resize multiple clips: %1</translation>
     </message>
     <message>
-        <location filename="../modules/ui/src/timeline/timeline_controller_project.cpp" line="61"/>
+        <location filename="../modules/ui/src/timeline/timeline_controller_project.cpp" line="60"/>
         <source>保存先のファイルパスが不明です</source>
         <translation>The destination file path is unknown</translation>
     </message>
@@ -3596,32 +3596,30 @@ Please restart the application to apply.</translation>
         <translation>Object Settings</translation>
     </message>
     <message>
-        <location filename="../modules/ui/src/window_manager.cpp" line="41"/>
         <source>環境設定</source>
-        <translation>Preferences</translation>
+        <translation type="vanished">Preferences</translation>
     </message>
     <message>
-        <location filename="../modules/ui/src/window_manager.cpp" line="43"/>
         <source>zexiumについて</source>
-        <translation>About zexium</translation>
+        <translation type="vanished">About zexium</translation>
     </message>
     <message>
-        <location filename="../modules/ui/src/window_manager.cpp" line="45"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="41"/>
         <source>シーン設定</source>
         <translation>Scene Settings</translation>
     </message>
     <message>
-        <location filename="../modules/ui/src/window_manager.cpp" line="47"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="43"/>
         <source>メディアの書き出し</source>
         <translation>Export Media</translation>
     </message>
     <message>
-        <location filename="../modules/ui/src/window_manager.cpp" line="49"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="45"/>
         <source>補間設定</source>
         <translation>Interpolation Settings</translation>
     </message>
     <message>
-        <location filename="../modules/ui/src/window_manager.cpp" line="51"/>
+        <location filename="../modules/ui/src/window_manager.cpp" line="47"/>
         <source>パッケージマネージャー</source>
         <translation>Package Manager</translation>
     </message>

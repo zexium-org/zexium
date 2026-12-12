@@ -6,6 +6,7 @@ set(ZEXIUM_CLIENTS_SOURCES
 )
 
 set(ZEXIUM_CLIENTS_HEADERS
+    modules/clients/include/zexium/clients/environment_client.hpp
     modules/clients/include/zexium/clients/playback_clock.hpp
     modules/clients/include/zexium/clients/scheduler.hpp
     modules/clients/include/zexium/clients/setting_value.hpp

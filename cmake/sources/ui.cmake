@@ -1,6 +1,13 @@
 # 明示ソースリスト（GLOB 禁止）。追加・削除はこのファイルで行う。整合は zexium_verify_sources が検査する。
 
 set(ZEXIUM_UI_SOURCES
+    modules/ui/src/bindings/about_facade.cpp
+    modules/ui/src/bindings/app_facade.cpp
+    modules/ui/src/bindings/legacy_settings_sync.cpp
+    modules/ui/src/bindings/setting_convert.cpp
+    modules/ui/src/bindings/system_settings_facade.cpp
+    modules/ui/src/bindings/theme_binding.cpp
+    modules/ui/src/bindings/window_host.cpp
     modules/ui/src/bridge/core_bridge.cpp
     modules/ui/src/composite_pipeline.cpp
     modules/ui/src/composite_plan.cpp
@@ -42,6 +49,14 @@ set(ZEXIUM_UI_SOURCES
 )
 
 set(ZEXIUM_UI_HEADERS
+    modules/ui/include/zexium/ui/bindings/about_facade.hpp
+    modules/ui/include/zexium/ui/bindings/app_facade.hpp
+    modules/ui/include/zexium/ui/bindings/legacy_settings_sync.hpp
+    modules/ui/include/zexium/ui/bindings/setting_convert.hpp
+    modules/ui/include/zexium/ui/bindings/store_facade.hpp
+    modules/ui/include/zexium/ui/bindings/system_settings_facade.hpp
+    modules/ui/include/zexium/ui/bindings/theme_binding.hpp
+    modules/ui/include/zexium/ui/bindings/window_host.hpp
     modules/ui/include/zexium/ui/bridge/core_bridge.hpp
     modules/ui/include/zexium/ui/commands.hpp
     modules/ui/include/zexium/ui/composite_pipeline.hpp

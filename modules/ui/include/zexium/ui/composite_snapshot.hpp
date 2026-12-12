@@ -43,7 +43,7 @@ struct ClipSnapshot {
     TransformParams transform;
     TextStyle text;
     /// 有効なフィルターエフェクト（チェーン順）。
-    std::vector<EffectSnapshot> effects;
+    std::vector<EffectSnapshot> effects{};
     /// エフェクト由来のクリップ内容の平行移動量の総和（テクスチャ px、右・下が正）。
     float offsetX = 0.0F;
     float offsetY = 0.0F;
@@ -63,7 +63,7 @@ struct CompositeSnapshot {
     int width = 0;
     int height = 0;
     int frame = 0;
-    std::vector<ClipSnapshot> clips;
+    std::vector<ClipSnapshot> clips{};
     std::vector<GroupSnapshot> groups;
 
     auto operator==(const CompositeSnapshot &) const -> bool = default;

@@ -268,8 +268,6 @@ bool ComputeRenderNode::ensurePipeline(QRhi *rhi) {
     m_renderTexture = wantedRenderTexture;
     m_error.clear();
 
-    auto *ri = m_window->rendererInterface();
-
     bool computeOk = false;
     if (!rhi->isFeatureSupported(QRhi::Compute)) {
         m_error = QStringLiteral("Compute shaders are not supported on this hardware/backend.");

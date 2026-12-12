@@ -37,10 +37,6 @@ static void ensureWindowCreated(QQmlEngine *engine, QHash<QString, QPointer<QQui
         WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/ProjectSettingsWindow.qml"), WindowManager::tr("プロジェクト設定"), get("width", 450), get("height", 250), get("x", 800), get("y", 100), false, maximized);
     } else if (id == QStringLiteral("objectSettings")) {
         WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/SettingDialog.qml"), WindowManager::tr("オブジェクト設定"), get("width", 400), get("height", 600), get("x", 800), get("y", 420), false, maximized);
-    } else if (id == QStringLiteral("systemSettings")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/SystemSettingsWindow.qml"), WindowManager::tr("環境設定"), get("width", 600), get("height", 500), get("x", 200), get("y", 200), false, maximized);
-    } else if (id == QStringLiteral("about")) {
-        WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/AboutWindow.qml"), WindowManager::tr("zexiumについて"), get("width", 400), get("height", 250), get("x", 400), get("y", 300), false, maximized);
     } else if (id == QStringLiteral("sceneSettings")) {
         WindowManager::instance().spawnWindow(engine, id, QStringLiteral("qrc:/qt/qml/zexium/ui/qml/SceneSettingsWindow.qml"), WindowManager::tr("シーン設定"), get("width", 450), get("height", 300), get("x", 300), get("y", 200), false, maximized);
     } else if (id == QStringLiteral("export")) {
@@ -197,9 +193,6 @@ void WindowManager::emitVisibilityChanged(const QString &id) {
     if (id == QStringLiteral("objectSettings")) {
         emit objectSettingsVisibleChanged();
     }
-    if (id == QStringLiteral("systemSettings")) {
-        emit systemSettingsVisibleChanged();
-    }
 }
 
 auto WindowManager::isVisible(const QString &id) const -> bool {
@@ -268,6 +261,4 @@ auto WindowManager::projectSettingsVisible() const -> bool { return isVisible(QS
 void WindowManager::setProjectSettingsVisible(bool v) { setVisible(QStringLiteral("projectSettings"), v); }
 auto WindowManager::objectSettingsVisible() const -> bool { return isVisible(QStringLiteral("objectSettings")); }
 void WindowManager::setObjectSettingsVisible(bool v) { setVisible(QStringLiteral("objectSettings"), v); }
-auto WindowManager::systemSettingsVisible() const -> bool { return isVisible(QStringLiteral("systemSettings")); }
-void WindowManager::setSystemSettingsVisible(bool v) { setVisible(QStringLiteral("systemSettings"), v); }
 } // namespace zexium::UI

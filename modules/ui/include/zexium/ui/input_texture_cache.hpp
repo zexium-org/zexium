@@ -54,7 +54,7 @@ class InputTextureCache {
         Format format = Format::Rgba8;
         QSize size;
         bool premultiplied = false;
-        std::array<PlaneData, 3> planes;
+        std::array<PlaneData, 3> planes{};
         int planeCount = 0;
     };
 

@@ -38,14 +38,14 @@ Common.ZexiumWindow {
                 Layout.fillWidth: true
 
                 Label {
-                    text: "zexium " + (typeof zexiumVersion !== "undefined" ? zexiumVersion : "")
+                    text: "zexium " + AboutFacade.version
                     font.pixelSize: 28
                     font.bold: true
                     color: palette.text
                 }
 
                 Label {
-                    text: typeof zexiumVersionCodename !== "undefined" ? zexiumVersionCodename : "Rolling Release"
+                    text: AboutFacade.codename
                     font.pixelSize: 14
                     color: palette.highlight
                     font.bold: true

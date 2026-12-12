@@ -7,8 +7,7 @@ import "settings"
 Common.ZexiumWindow {
     id: root
 
-    property var draftSettings: ({
-    })
+    readonly property var draftSettings: SystemSettingsFacade.draft
     property alias currentTabIndex: tabBar.currentIndex
     property var pluginFormats: ["LADSPA", "DSSI", "LV2", "VST2", "VST3", "CLAP", "SF2", "SFZ", "JSFX", "Effects", "Objects"]
     property var themeValues: ["Dark", "Light", "System"]
@@ -137,34 +136,7 @@ Common.ZexiumWindow {
     }
 
     function setShortcutValue(actionId, value) {
-        var next = cloneSettings(draftSettings);
-        if (!next["shortcuts"])
-            next["shortcuts"] = {
-        };
-
-        next["shortcuts"][actionId] = value;
-        draftSettings = next;
-    }
-
-    function cloneSettings(source) {
-        return JSON.parse(JSON.stringify(source || {
-        }));
-    }
-
-    function loadSettings() {
-        if (SettingsManager)
-            draftSettings = cloneSettings(SettingsManager.settings);
-        else
-            draftSettings = ({
-        });
-    }
-
-    function applySettings() {
-        if (!SettingsManager)
-            return ;
-
-        SettingsManager.settings = cloneSettings(draftSettings);
-        SettingsManager.save();
+        SystemSettingsFacade.shortcutChanged(actionId, value);
     }
 
     function valueOr(key, fallbackValue) {
@@ -172,9 +144,7 @@ Common.ZexiumWindow {
     }
 
     function setValue(key, value) {
-        var next = cloneSettings(draftSettings);
-        next[key] = value;
-        draftSettings = next;
+        SystemSettingsFacade.draftValueChanged(key, value);
     }
 
     function indexOfValue(values, targetValue, fallbackIndex) {
@@ -199,26 +169,12 @@ Common.ZexiumWindow {
     }
 
     function setPluginPathsFromText(formatName, textValue) {
-        var lines = textValue.split(/\r?\n/);
-        var paths = [];
-        for (var i = 0; i < lines.length; ++i) {
-            var path = lines[i].trim();
-            if (path.length > 0)
-                paths.push(path);
-
-        }
-        setValue("pluginPaths" + formatName, paths);
+        SystemSettingsFacade.pluginPathsEdited(formatName, textValue);
     }
 
     width: 760
     height: 680
     title: qsTr("環境設定")
-    Component.onCompleted: loadSettings()
-    onVisibleChanged: {
-        if (visible)
-            loadSettings();
-
-    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -377,26 +333,23 @@ Common.ZexiumWindow {
 
                 Button {
                     text: qsTr("再読込")
-                    onClicked: root.loadSettings()
+                    onClicked: SystemSettingsFacade.reloadTapped()
                 }
 
                 Button {
                     text: qsTr("適用")
-                    onClicked: root.applySettings()
+                    onClicked: SystemSettingsFacade.applyTapped()
                 }
 
                 Button {
                     text: qsTr("OK")
                     highlighted: true
-                    onClicked: {
-                        root.applySettings();
-                        root.hide();
-                    }
+                    onClicked: SystemSettingsFacade.okTapped()
                 }
 
                 Button {
                     text: qsTr("閉じる")
-                    onClicked: root.hide()
+                    onClicked: SystemSettingsFacade.closeTapped()
                 }
 
             }

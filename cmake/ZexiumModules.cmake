@@ -91,7 +91,7 @@ zexium_add_module(UI
     SOURCES ${ZEXIUM_UI_SOURCES}
     HEADERS ${ZEXIUM_UI_HEADERS}
     PUBLIC_INCLUDES modules/ui/include
-    PUBLIC_LINKS zexium_Legacy zexium_Engine zexium_Scripting
+    PUBLIC_LINKS zexium_Legacy zexium_Engine zexium_Scripting zexium_Features zexium_Tca
                  Qt6::Quick Qt6::QuickControls2 Qt6::Quick3D Qt6::Multimedia Qt6::Svg Qt6::Core5Compat Qt6::GuiPrivate
                  Vulkan::Vulkan
 )

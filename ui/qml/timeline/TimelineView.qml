@@ -685,9 +685,7 @@ Item {
 
                 break;
             case "view.systemsettings":
-                if (WindowManager)
-                    WindowManager.systemSettingsVisible = true;
-
+                AppFacade.systemSettingsMenuTapped();
                 break;
             default:
                 Logger.log("[TimelineView] Unknown command: " + cmd, Workspace.currentTimeline);

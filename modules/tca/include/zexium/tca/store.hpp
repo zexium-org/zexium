@@ -51,16 +51,17 @@ template <Reducer R> class Store {
     }
 
     /// 子 State への射影。Child は Action（variant）の選択肢にちょうど 1 つ含まれる。結果は Store より長く生存させない。
-    template <ActionLike Child, StateLike ChildState> [[nodiscard]] auto scope(ChildState State::*member) -> ScopedStore<ChildState, Child> { return root().template scope<Child>(member); }
+    template <ActionLike Child, StateLike ChildState> [[nodiscard]] auto scope(ChildState State::*member) -> ScopedStore<ChildState, Child> { return scoped().template scope<Child>(member); }
 
-  private:
-    [[nodiscard]] auto subscribe(std::function<void(const State &)> notify) -> Subscription { return detail::ObserverList<State>::subscribe(m_observers, std::move(notify)); }
-
-    /// this を捕捉する。寿命の証明: 返却された束縛は Store の生存中のみ使用される（scope() の契約）。
-    [[nodiscard]] auto root() -> ScopedStore<State, Action> {
+    /// 全体への射影。ルート State を読む View 層（WindowHost 等）へ渡す。結果は Store より長く生存させない。
+    /// 寿命の証明: 返却された束縛は this を捕捉し、Store の生存中のみ使用される（本契約と scope() の契約）。
+    [[nodiscard]] auto scoped() -> ScopedStore<State, Action> {
         return ScopedStore<State, Action>{typename ScopedStore<State, Action>::Binding{
             .read = [this]() -> const State & { return m_state; }, .send = [this](Action action) { send(std::move(action)); }, .subscribe = [this](std::function<void(const State &)> notify) { return subscribe(std::move(notify)); }}};
     }
+
+  private:
+    [[nodiscard]] auto subscribe(std::function<void(const State &)> notify) -> Subscription { return detail::ObserverList<State>::subscribe(m_observers, std::move(notify)); }
 
     State m_state;
     R m_reducer;

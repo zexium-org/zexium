@@ -11,7 +11,6 @@ class WindowManager : public QObject {
     Q_PROPERTY(bool timelineVisible READ timelineVisible WRITE setTimelineVisible NOTIFY timelineVisibleChanged)
     Q_PROPERTY(bool projectSettingsVisible READ projectSettingsVisible WRITE setProjectSettingsVisible NOTIFY projectSettingsVisibleChanged)
     Q_PROPERTY(bool objectSettingsVisible READ objectSettingsVisible WRITE setObjectSettingsVisible NOTIFY objectSettingsVisibleChanged)
-    Q_PROPERTY(bool systemSettingsVisible READ systemSettingsVisible WRITE setSystemSettingsVisible NOTIFY systemSettingsVisibleChanged)
 
   public:
     Q_INVOKABLE bool isVisible(const QString &id) const;
@@ -19,7 +18,6 @@ class WindowManager : public QObject {
     Q_INVOKABLE bool timelineVisible() const;
     Q_INVOKABLE bool projectSettingsVisible() const;
     Q_INVOKABLE bool objectSettingsVisible() const;
-    Q_INVOKABLE bool systemSettingsVisible() const;
     static WindowManager &instance();
     void spawnInitialWindows(QQmlEngine *engine);
     void spawnWindow(QQmlEngine *engine, const QString &id, const QString &urlStr, const QString &title, int w, int h, int x, int y, bool visible = true, bool maximized = false);
@@ -35,13 +33,11 @@ class WindowManager : public QObject {
     void setTimelineVisible(bool v);
     void setProjectSettingsVisible(bool v);
     void setObjectSettingsVisible(bool v);
-    void setSystemSettingsVisible(bool v);
 
   signals:
     void timelineVisibleChanged();
     void projectSettingsVisibleChanged();
     void objectSettingsVisibleChanged();
-    void systemSettingsVisibleChanged();
 
   private:
     explicit WindowManager(QObject *parent = nullptr);

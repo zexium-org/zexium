@@ -50,7 +50,6 @@ void addRecentProject(const QString &fileUrl, ProjectService *project) {
     }
 
     settingsManager.setValue(QStringLiteral("recentProjects"), newList);
-    settingsManager.save();
 }
 } // namespace
 

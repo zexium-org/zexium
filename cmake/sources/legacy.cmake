@@ -7,7 +7,6 @@ set(ZEXIUM_LEGACY_SOURCES
     modules/legacy/src/media_decoder.cpp
     modules/legacy/src/package_manager.cpp
     modules/legacy/src/settings_manager.cpp
-    modules/legacy/src/theme_controller.cpp
     modules/legacy/src/video_encoder.cpp
 )
 
@@ -18,6 +17,5 @@ set(ZEXIUM_LEGACY_HEADERS
     modules/legacy/include/zexium/legacy/media_decoder.hpp
     modules/legacy/include/zexium/legacy/package_manager.hpp
     modules/legacy/include/zexium/legacy/settings_manager.hpp
-    modules/legacy/include/zexium/legacy/theme_controller.hpp
     modules/legacy/include/zexium/legacy/video_encoder.hpp
 )

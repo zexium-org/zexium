@@ -14,6 +14,7 @@ set(ZEXIUM_TCA_HEADERS
     modules/tca/include/zexium/tca/effect_runner.hpp
     modules/tca/include/zexium/tca/executor.hpp
     modules/tca/include/zexium/tca/observation.hpp
+    modules/tca/include/zexium/tca/overloaded.hpp
     modules/tca/include/zexium/tca/reducer.hpp
     modules/tca/include/zexium/tca/reducers.hpp
     modules/tca/include/zexium/tca/runner_core.hpp

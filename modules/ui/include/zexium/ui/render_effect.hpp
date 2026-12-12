@@ -63,7 +63,7 @@ class EffectChain {
 
     struct UniformLayout {
         int size = 0;
-        std::vector<UniformMember> members;
+        std::vector<UniformMember> members{};
     };
 
     struct ShaderEntry {

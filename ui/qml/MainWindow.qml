@@ -169,11 +169,7 @@ ApplicationWindow {
         property string shortcutText: (SettingsManager.settings.shortcuts && SettingsManager.settings.shortcuts["app.settings"]) || "Ctrl+P"
 
         text: qsTr("環境設定")
-        onTriggered: {
-            if (WindowManager)
-                WindowManager.systemSettingsVisible = true;
-
-        }
+        onTriggered: AppFacade.systemSettingsMenuTapped()
     }
 
     Action {
@@ -1361,14 +1357,7 @@ ApplicationWindow {
                 text: qsTr("バージョン情報")
                 iconName: "information_line"
                 onTriggered: {
-                    var win = WindowManager.getWindow("about");
-                    if (win) {
-                        win.x = mainWin.x + (mainWin.width - win.width) / 2;
-                        win.y = mainWin.y + (mainWin.height - win.height) / 2;
-                        win.show();
-                        win.raise();
-                        win.requestActivate();
-                    }
+                    AppFacade.aboutMenuTapped();
                 }
             }
 

@@ -455,3 +455,44 @@ D1〜D9 の方針確定後、P1（`cmake/` 基盤と各モジュールの `CMake
 | `EffectRegistry` | `EffectRegistryClient`（P7 で `clients` へ追加） | P7 |
 | `DocumentModel` | `core::Document`（値型）+ `ProjectFeature` | P8 |
 
+
+---
+
+## 17. P6 確定事項
+
+### 17.1 追加と変更
+
+| 層 | 内容 |
+|---|---|
+| `tca` | `Presents`（`presents<PA>(&PS::destination, Child{})`）、`Overloaded`、`Store::scoped()`（ルート全体の `ScopedStore`） |
+| `clients` | `EnvironmentClient`（環境変数、ホームディレクトリ、パス区切り）。`live/qt` が `makeEnvironment()` で実装 |
+| `features/settings` | `State`（`values`、`savePhase`、`failure`）、`ValueChanged`、`DraftApplied`、`WindowGeometryRecorded`、`SaveFinished`、`SaveFailed`。`defaultSettings`、`initialState`、`theme()`、`windowGeometry()` |
+| `features/system_settings` | 編集中の設定 `draft` を更新する Reducer。確定と破棄は親が処理 |
+| `features/about` | `State{version, codename}`。閉じる操作は親が処理 |
+| `features/app` | `State::destination`（`std::variant<About, SystemSettings>`）。`AboutMenuTapped`、`SystemSettingsMenuTapped`、`DestinationDismissed` |
+| `ui/bindings` | `StoreFacade`（基底）、`AppFacade`、`AboutFacade`、`SystemSettingsFacade`、`WindowHost`、`ThemeBinding`、`LegacySettingsSync`、`setting_convert` |
+
+### 17.2 決定
+
+| 項目 | 決定 | 理由 |
+|---|---|---|
+| 設定の初期読み込み | 合成ルートが同期的に読み、`initialState` へ反映。`loadRequested` Action は持たない | 起動直後の同期読み取り（`splashSize` 等）が、非同期読み込み完了を待てない |
+| 保存の直列化 | `SavePhase`（idle、inFlight、inFlightWithPending）。実行中の要求は 1 件に畳み、完了時に最新値で再保存 | 古い内容が新しい内容を上書きする競合の防止 |
+| 実行時専用キー | キーが `_` で始まる値は状態に保持し、保存しない（旧仕様を維持） | `_runtime_projectSampleRate` 等の既存利用 |
+| `SettingsManager` | 削除せず読み取りミラーへ縮小（既定値、永続化、`load`、`save`、`setSettings` を除去）。書き込みは `LegacySettingsSync` が Store の `ValueChanged` へ転送 | 読み取り側 17 ファイルは P7〜P9 の担当機能に属する。最後の読み取り側の移行時に `LegacySettingsSync` と共に削除 |
+| `ThemeController` | 削除。テーマは `theme(State)` から導出し、`ThemeBinding` が配色へ反映 | T3、§6 |
+| 提示画面 | `optional<Destination>` は 1 画面のみ。About と環境設定は同時に開かない | T8。旧実装は同時表示可 |
+| 環境設定の確定 | 編集内容は `draft` に保持。「適用」「OK」で `DraftApplied`。値が変化したキーのみ上書き | 旧実装は全体置換で、実行時専用キーを古い値で上書きしていた |
+| ウィンドウ位置 | `WindowHost` が `WindowGeometryRecorded` を送る。保存形式は旧 `windowGeometry_<id>` と同一 | 既存設定ファイルとの互換 |
+| プラグイン探索パスの区切り | `EnvironmentClient::listSeparator`（POSIX は `:`、Windows は `;`） | 旧実装は Windows でも `:` 固定 |
+
+### 17.3 挙動の差
+
+- バージョン情報画面の開発コード名は `VERSION_CODENAME`。旧実装はコンテキストプロパティ未定義のため常に "Rolling Release" を表示。
+- バージョン情報画面はメインウィンドウ中央へ配置せず、保存位置または既定位置（400, 300）に開く。
+- 環境設定とバージョン情報は同時に開かない。
+- 終了時のウィンドウ位置保存は、`aboutToQuit` で送信した保存 Effect が開始前に取り消された場合に失われる。
+
+### 17.4 残存シングルトン
+
+`SettingsManager`（ミラー）、`WindowManager`（`main`、`timeline`、`launcher` 等 P8 以降のウィンドウを担当）、その他 P5 §16.4 の表のとおり。

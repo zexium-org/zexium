@@ -8,57 +8,54 @@ class TestSettingsManager : public QObject {
     Q_OBJECT
 
   private slots:
-    void defaultValue() {
-        QVariant theme = SettingsManager::instance().value(QStringLiteral("theme"));
-        QCOMPARE(theme.toString(), QStringLiteral("Dark"));
+    void cleanup() {
+        SettingsManager::instance().setWriteSink({});
+        SettingsManager::instance().replaceSnapshot({});
     }
 
-    void defaultMaxImageSize() {
-        QVariant val = SettingsManager::instance().value(QStringLiteral("maxImageSize"));
-        QCOMPARE(val.toInt(), 8192);
-    }
+    void missingKeyReturnsDefault() { QCOMPARE(SettingsManager::instance().value(QStringLiteral("_test.missing"), QStringLiteral("fallback")).toString(), QStringLiteral("fallback")); }
 
-    void setAndGetValue() {
-        SettingsManager::instance().setValue(QStringLiteral("_test.integer"), 42);
-        QCOMPARE(SettingsManager::instance().value(QStringLiteral("_test.integer")).toInt(), 42);
-    }
-
-    void valueWithDefault() {
-        QVariant val = SettingsManager::instance().value(QStringLiteral("_test.nonexistent"), QStringLiteral("fallback"));
-        QCOMPARE(val.toString(), QStringLiteral("fallback"));
-    }
-
-    void unchangedValueNoSignal() {
+    void replaceSnapshotPublishesValuesAndEmitsOnce() {
         QSignalSpy spy(&SettingsManager::instance(), &SettingsManager::settingsChanged);
-        SettingsManager::instance().setValue(QStringLiteral("theme"), QStringLiteral("Dark"));
+        SettingsManager::instance().replaceSnapshot({{QStringLiteral("undoCount"), 32}});
+        QCOMPARE(SettingsManager::instance().value(QStringLiteral("undoCount")).toInt(), 32);
+        QCOMPARE(spy.count(), 1);
+    }
+
+    void replaceSnapshotWithSameContentDoesNotEmit() {
+        SettingsManager::instance().replaceSnapshot({{QStringLiteral("undoCount"), 32}});
+        QSignalSpy spy(&SettingsManager::instance(), &SettingsManager::settingsChanged);
+        SettingsManager::instance().replaceSnapshot({{QStringLiteral("undoCount"), 32}});
         QCOMPARE(spy.count(), 0);
     }
 
-    void changedValueEmitsSignal() {
+    void setValueWithoutSinkStoresAndEmits() {
         QSignalSpy spy(&SettingsManager::instance(), &SettingsManager::settingsChanged);
-        SettingsManager::instance().setValue(QStringLiteral("_test.signal"), QStringLiteral("A"));
+        SettingsManager::instance().setValue(QStringLiteral("_test.integer"), 42);
+        SettingsManager::instance().setValue(QStringLiteral("_test.integer"), 42);
+        QCOMPARE(SettingsManager::instance().value(QStringLiteral("_test.integer")).toInt(), 42);
         QCOMPARE(spy.count(), 1);
-
-        SettingsManager::instance().setValue(QStringLiteral("_test.signal"), QStringLiteral("B"));
-        QCOMPARE(spy.count(), 2);
     }
 
-    void shortcutsDefaultExists() {
-        QVariantMap map = SettingsManager::instance().shortcuts();
-        QVERIFY(map.contains(QStringLiteral("project.new")));
-        QVERIFY(map.contains(QStringLiteral("edit.undo")));
-        QVERIFY(map.contains(QStringLiteral("transport.playPause")));
-        QCOMPARE(map.value(QStringLiteral("project.new")).toString(), QStringLiteral("Ctrl+N"));
+    void setValueWithSinkForwardsWithoutStoring() {
+        QString forwardedKey;
+        QVariant forwardedValue;
+        SettingsManager::instance().setWriteSink([&](const QString &key, const QVariant &value) {
+            forwardedKey = key;
+            forwardedValue = value;
+        });
+        SettingsManager::instance().setValue(QStringLiteral("undoCount"), 7);
+        QCOMPARE(forwardedKey, QStringLiteral("undoCount"));
+        QCOMPARE(forwardedValue.toInt(), 7);
+        QVERIFY(!SettingsManager::instance().value(QStringLiteral("undoCount")).isValid());
     }
 
-    void shortcutLookup() {
-        QString val = SettingsManager::instance().shortcut(QStringLiteral("project.save"), QStringLiteral("fallback"));
-        QCOMPARE(val, QStringLiteral("Ctrl+S"));
-    }
-
-    void shortcutFallback() {
-        QString val = SettingsManager::instance().shortcut(QStringLiteral("_nonexistent.action"), QStringLiteral("None"));
-        QCOMPARE(val, QStringLiteral("None"));
+    void shortcutReadsSnapshotAndFallsBack() {
+        SettingsManager::instance().replaceSnapshot({{QStringLiteral("shortcuts"), QVariantMap{{QStringLiteral("project.save"), QStringLiteral("Ctrl+S")}, {QStringLiteral("edit.cut"), QString{}}}}});
+        QCOMPARE(SettingsManager::instance().shortcut(QStringLiteral("project.save"), QStringLiteral("fallback")), QStringLiteral("Ctrl+S"));
+        QCOMPARE(SettingsManager::instance().shortcut(QStringLiteral("edit.cut"), QStringLiteral("Ctrl+X")), QStringLiteral("Ctrl+X"));
+        QCOMPARE(SettingsManager::instance().shortcut(QStringLiteral("_nonexistent.action"), QStringLiteral("None")), QStringLiteral("None"));
+        QCOMPARE(SettingsManager::instance().shortcuts().size(), 2);
     }
 };
 
