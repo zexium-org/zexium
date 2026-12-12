@@ -18,9 +18,7 @@ struct ScriptClient {
     Start start;
     Update update;
 
-    [[nodiscard]] static auto testValue() -> ScriptClient {
-        return ScriptClient{.evaluate = unimplemented<Evaluate>("ScriptClient.evaluate"), .start = unimplemented<Start>("ScriptClient.start"), .update = unimplemented<Update>("ScriptClient.update")};
-    }
+    [[nodiscard]] static auto testValue() -> ScriptClient { return ScriptClient{.evaluate = unimplemented<Evaluate>("ScriptClient.evaluate"), .start = unimplemented<Start>("ScriptClient.start"), .update = unimplemented<Update>("ScriptClient.update")}; }
 };
 
 } // namespace zexium::Clients

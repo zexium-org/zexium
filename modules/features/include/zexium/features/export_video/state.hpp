@@ -23,7 +23,9 @@ struct State {
     std::optional<Outcome> outcome{};
 
     friend auto operator==(const State &, const State &) -> bool = default;
-    [[nodiscard]] auto describe() const -> std::string { return std::string{"exporting="} + (isExporting ? "true" : "false") + " done=" + std::to_string(doneFrames) + "/" + std::to_string(totalFrames) + " outcome=" + (outcome ? std::to_string(static_cast<int>(outcome->kind)) : "none"); }
+    [[nodiscard]] auto describe() const -> std::string {
+        return std::string{"exporting="} + (isExporting ? "true" : "false") + " done=" + std::to_string(doneFrames) + "/" + std::to_string(totalFrames) + " outcome=" + (outcome ? std::to_string(static_cast<int>(outcome->kind)) : "none");
+    }
 };
 
 } // namespace zexium::Features::ExportVideo

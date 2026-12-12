@@ -22,9 +22,8 @@ constexpr double kEpsilon = 0.001;
 
 /// 再生クロックを新しい区間として開始する。実行中の区間は取り消す（起点フレームの再設定に使う）。
 [[nodiscard]] auto startClock(const Tca::Dependencies &dependencies) -> Effect {
-    return Effect::run([clock = dependencies.get<Clients::PlaybackClock>()](Tca::Send<Action> send) {
-                clock.run(kTickPeriod, [&send] { return send.cancelled(); }, [&send](Clients::PlaybackClock::Duration elapsed) { send(Action{PlaybackTicked{elapsed}}); });
-            })
+    return Effect::run(
+               [clock = dependencies.get<Clients::PlaybackClock>()](Tca::Send<Action> send) { clock.run(kTickPeriod, [&send] { return send.cancelled(); }, [&send](Clients::PlaybackClock::Duration elapsed) { send(Action{PlaybackTicked{elapsed}}); }); })
         .cancellable(CancelId::playback, true);
 }
 

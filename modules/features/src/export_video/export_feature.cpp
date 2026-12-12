@@ -17,13 +17,12 @@ enum class CancelId { encode };
 /// 書き出しを補助スレッドで実行する。取り消し後の Action 投入は Store が捨てるため、結末は CancelTapped の Reducer が確定する。
 [[nodiscard]] auto encodeEffect(Clients::ExportRequest request, const Tca::Dependencies &dependencies) -> Effect {
     return Effect::run([encoder = dependencies.get<Clients::EncoderClient>(), request = std::move(request)](Tca::Send<Action> send) {
-                auto result = encoder.run(
-                    request, [&send](Clients::ExportProgress progress) { send(Action{ProgressReported{progress}}); }, [&send] { return send.cancelled(); });
-                if (result)
-                    send(Action{ExportSucceeded{}});
-                else
-                    send(Action{ExportFailed{std::move(result).error()}});
-            })
+               auto result = encoder.run(request, [&send](Clients::ExportProgress progress) { send(Action{ProgressReported{progress}}); }, [&send] { return send.cancelled(); });
+               if (result)
+                   send(Action{ExportSucceeded{}});
+               else
+                   send(Action{ExportFailed{std::move(result).error()}});
+           })
         .cancellable(CancelId::encode);
 }
 

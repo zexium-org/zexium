@@ -21,29 +21,45 @@ namespace {
     const auto subject = fromStd(state.statusSubject);
     using S = Packages::Status;
     switch (state.status) {
-    case S::idle: return translated("待機中");
-    case S::loadedFromCache: return translated("キャッシュからパッケージをロードしました（更新を確認するには「同期」を押してください）");
-    case S::syncing: return translated("リポジトリを同期中...");
-    case S::synced: return translated("同期完了");
-    case S::searchingAssets: return translated("利用可能なファイルを検索中...");
-    case S::installing: return translated("パッケージのインストール中: %1").arg(subject);
-    case S::installed: return translated("インストール完了: %1").arg(subject);
-    case S::selfUpdateReady: return translated("zexiumのアップデートがダウンロード可能です。再起動して適用してください。");
-    case S::removing: return translated("パッケージを削除中: %1").arg(subject);
-    case S::removed: return translated("削除完了: %1").arg(subject);
-    case S::upgrading: return translated("パッケージをアップグレード中: %1").arg(subject);
-    case S::nothingToUpgrade: return translated("アップグレード可能なパッケージはありません。");
-    case S::upgraded: return translated("すべてのアップグレードが完了しました");
+    case S::idle:
+        return translated("待機中");
+    case S::loadedFromCache:
+        return translated("キャッシュからパッケージをロードしました（更新を確認するには「同期」を押してください）");
+    case S::syncing:
+        return translated("リポジトリを同期中...");
+    case S::synced:
+        return translated("同期完了");
+    case S::searchingAssets:
+        return translated("利用可能なファイルを検索中...");
+    case S::installing:
+        return translated("パッケージのインストール中: %1").arg(subject);
+    case S::installed:
+        return translated("インストール完了: %1").arg(subject);
+    case S::selfUpdateReady:
+        return translated("zexiumのアップデートがダウンロード可能です。再起動して適用してください。");
+    case S::removing:
+        return translated("パッケージを削除中: %1").arg(subject);
+    case S::removed:
+        return translated("削除完了: %1").arg(subject);
+    case S::upgrading:
+        return translated("パッケージをアップグレード中: %1").arg(subject);
+    case S::nothingToUpgrade:
+        return translated("アップグレード可能なパッケージはありません。");
+    case S::upgraded:
+        return translated("すべてのアップグレードが完了しました");
     }
     return {};
 }
 
 [[nodiscard]] auto clientMessage(const Packages::Failure &failure) -> QString {
     switch (failure.clientKind.value_or(PackageError::Kind::network)) {
-    case PackageError::Kind::unsupportedHost: return translated("サポートされていないリポジトリホストです。");
-    case PackageError::Kind::malformed: return translated("リポジトリURLの形式が正しくありません。");
+    case PackageError::Kind::unsupportedHost:
+        return translated("サポートされていないリポジトリホストです。");
+    case PackageError::Kind::malformed:
+        return translated("リポジトリURLの形式が正しくありません。");
     case PackageError::Kind::network:
-    case PackageError::Kind::ioFailed: break;
+    case PackageError::Kind::ioFailed:
+        break;
     }
     return translated("リリース情報の取得に失敗しました (%1): %2").arg(QString::number(static_cast<int>(failure.clientKind.value_or(PackageError::Kind::network))), fromStd(failure.detail));
 }
@@ -51,11 +67,16 @@ namespace {
 [[nodiscard]] auto failureMessage(const Packages::Failure &failure) -> QString {
     using K = Packages::Failure::Kind;
     switch (failure.kind) {
-    case K::packageNotFound: return translated("パッケージが見つかりません: %1").arg(fromStd(failure.detail));
-    case K::missingAssetUrl: return translated("ダウンロードURLが指定されていません。アセット情報を取得してください。");
-    case K::unidentifiableRepository: return translated("パッケージのリポジトリURLを特定できません。");
-    case K::noAssets: return translated("ダウンロード可能なファイルが見つかりませんでした。");
-    case K::client: break;
+    case K::packageNotFound:
+        return translated("パッケージが見つかりません: %1").arg(fromStd(failure.detail));
+    case K::missingAssetUrl:
+        return translated("ダウンロードURLが指定されていません。アセット情報を取得してください。");
+    case K::unidentifiableRepository:
+        return translated("パッケージのリポジトリURLを特定できません。");
+    case K::noAssets:
+        return translated("ダウンロード可能なファイルが見つかりませんでした。");
+    case K::client:
+        break;
     }
     return clientMessage(failure);
 }
@@ -90,22 +111,25 @@ PackagesFacade::PackagesFacade(Store store, QObject *parent) : StoreFacade(paren
     retain(m_store.observe([](const App::State &state) { return std::pair{state.packages.status, state.packages.statusSubject}; }, [this](const auto &) { emit statusTextChanged(); }));
     retain(m_store.observe([](const App::State &state) { return state.packages.progress; }, [this](double) { emit progressChanged(); }));
     retain(m_store.observe([](const App::State &state) { return state.packages.hasUpdatesAvailable; }, [this](bool) { emit hasUpdatesAvailableChanged(); }));
-    retain(m_store.observe([](const App::State &state) { return state.packages.failure; }, [this](const std::optional<Packages::Failure> &failure) {
-        if (failure)
-            emit errorOccurred(failureMessage(*failure));
-    }));
-    retain(m_store.observe([](const App::State &state) { return state.packages.assetChoice; }, [this](const std::optional<Packages::AssetChoice> &choice) {
-        if (!choice)
-            return;
-        QVariantList assets;
-        for (const auto &asset : choice->assets)
-            assets.append(QVariantMap{{QStringLiteral("name"), fromStd(asset.name)}, {QStringLiteral("size"), static_cast<qlonglong>(asset.size)}, {QStringLiteral("url"), fromStd(asset.url)}});
-        emit assetsReady(fromStd(choice->packageId), assets);
-    }));
-    retain(m_store.observe([](const App::State &state) { return state.packages.selfUpdate; }, [this](const std::optional<Packages::SelfUpdate> &update) {
-        if (update)
-            emit selfUpdateAvailable(fromStd(update->version), fromStd(update->downloadUrl));
-    }));
+    retain(m_store.observe([](const App::State &state) { return state.packages.failure; },
+                           [this](const std::optional<Packages::Failure> &failure) {
+                               if (failure)
+                                   emit errorOccurred(failureMessage(*failure));
+                           }));
+    retain(m_store.observe([](const App::State &state) { return state.packages.assetChoice; },
+                           [this](const std::optional<Packages::AssetChoice> &choice) {
+                               if (!choice)
+                                   return;
+                               QVariantList assets;
+                               for (const auto &asset : choice->assets)
+                                   assets.append(QVariantMap{{QStringLiteral("name"), fromStd(asset.name)}, {QStringLiteral("size"), static_cast<qlonglong>(asset.size)}, {QStringLiteral("url"), fromStd(asset.url)}});
+                               emit assetsReady(fromStd(choice->packageId), assets);
+                           }));
+    retain(m_store.observe([](const App::State &state) { return state.packages.selfUpdate; },
+                           [this](const std::optional<Packages::SelfUpdate> &update) {
+                               if (update)
+                                   emit selfUpdateAvailable(fromStd(update->version), fromStd(update->downloadUrl));
+                           }));
 }
 
 auto PackagesFacade::repositories() const -> QStringList {

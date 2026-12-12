@@ -17,11 +17,13 @@ using Harness = Tca::Testing::TestStore<Feature>;
 namespace {
 
 [[nodiscard]] auto entry(std::string id, std::string indexVersion, std::string feedVersion = {}) -> PackageEntry {
-    return PackageEntry{.id = id, .displayName = "Name " + id, .type = "effect", .description = {}, .author = {}, .releaseFeed = "https://example.org/o/r/releases.atom", .repositoryUrl = {}, .indexVersion = std::move(indexVersion), .feedVersion = std::move(feedVersion)};
+    return PackageEntry{
+        .id = id, .displayName = "Name " + id, .type = "effect", .description = {}, .author = {}, .releaseFeed = "https://example.org/o/r/releases.atom", .repositoryUrl = {}, .indexVersion = std::move(indexVersion), .feedVersion = std::move(feedVersion)};
 }
 
 [[nodiscard]] auto package(std::string id, std::string installed, std::string latest) -> Package {
-    return Package{.id = id, .displayName = "Name " + id, .type = "effect", .description = {}, .author = {}, .releaseFeed = "https://example.org/o/r/releases.atom", .repositoryUrl = {}, .installedVersion = std::move(installed), .latestVersion = std::move(latest)};
+    return Package{
+        .id = id, .displayName = "Name " + id, .type = "effect", .description = {}, .author = {}, .releaseFeed = "https://example.org/o/r/releases.atom", .repositoryUrl = {}, .installedVersion = std::move(installed), .latestVersion = std::move(latest)};
 }
 
 [[nodiscard]] auto networkError() -> PackageError { return PackageError{PackageError::Kind::network, "offline"}; }
@@ -65,7 +67,9 @@ TEST_CASE("cache load resolves versions against installed packages and the feed"
     Tca::Testing::TestScheduler scheduler;
     {
         auto client = Clients::PackageClient::testValue();
-        client.loadCache = [] { return Clients::PackageClient::Result<std::pair<std::vector<PackageEntry>, std::vector<InstalledPackage>>>{std::pair{std::vector{entry("a", "1.0.0", "v1.2.0"), entry("b", "2.0.0")}, std::vector{InstalledPackage{"a", "1.0.0"}}}}; };
+        client.loadCache = [] {
+            return Clients::PackageClient::Result<std::pair<std::vector<PackageEntry>, std::vector<InstalledPackage>>>{std::pair{std::vector{entry("a", "1.0.0", "v1.2.0"), entry("b", "2.0.0")}, std::vector{InstalledPackage{"a", "1.0.0"}}}};
+        };
         Harness store{State{}, Feature{}, dependencies(std::move(client)), scheduler, failures.handler()};
         store.send(Action{CacheLoadRequested{}});
         store.receive(Action{CacheLoaded{{entry("a", "1.0.0", "v1.2.0"), entry("b", "2.0.0")}, {InstalledPackage{"a", "1.0.0"}}}}, [](State &expected) {

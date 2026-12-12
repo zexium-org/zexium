@@ -1,10 +1,10 @@
-#include <utility>
-#include <variant>
-#include <zexium/core/version.hpp>
 #include <algorithm>
 #include <string>
+#include <utility>
+#include <variant>
 #include <vector>
 #include <zexium/clients/setting_value.hpp>
+#include <zexium/core/version.hpp>
 #include <zexium/features/about/feature.hpp>
 #include <zexium/features/app/feature.hpp>
 #include <zexium/features/app/package_repositories.hpp>
@@ -136,8 +136,8 @@ using Effect = Tca::Effect<Action>;
 
 [[nodiscard]] auto makeReducer() {
     return Tca::combine(Tca::scope<Action>(&State::settings, Settings::Feature{}), Tca::scope<Action>(&State::transport, Transport::Feature{}), Tca::scope<Action>(&State::exportVideo, ExportVideo::Feature{}),
-                        Tca::scope<Action>(&State::media, Media::Feature{}), Tca::scope<Action>(&State::packages, Packages::Feature{}), Tca::scope<Action>(&State::mods, Mods::Feature{}), Tca::presents<Action>(&State::destination, SystemSettings::Feature{}), Tca::presents<Action>(&State::destination, About::Feature{}),
-                        Tca::reduce<State, Action>(&coordinate));
+                        Tca::scope<Action>(&State::media, Media::Feature{}), Tca::scope<Action>(&State::packages, Packages::Feature{}), Tca::scope<Action>(&State::mods, Mods::Feature{}),
+                        Tca::presents<Action>(&State::destination, SystemSettings::Feature{}), Tca::presents<Action>(&State::destination, About::Feature{}), Tca::reduce<State, Action>(&coordinate));
 }
 
 } // namespace

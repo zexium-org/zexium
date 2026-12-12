@@ -45,7 +45,7 @@ class TestPackageClient : public QObject {
         QVERIFY(directory.isValid());
         QFile index(directory.filePath(QStringLiteral("abc.json")));
         QVERIFY(index.open(QIODevice::WriteOnly));
-        index.write(R"({"packages":[{"id":"org.example.a","display_name":"A","type":"effect","version":"1.0.0","release_feed":"https://example.org/a/releases.atom"}]})");
+        index.write(R"({"packages":[{"id":"org.example.a","display_name":"A","type":"effect","version":"1.0.0","release_feed":"https:
         index.close();
         const QByteArray feedUrl = "https://example.org/a/releases.atom";
         const QString feedName = QStringLiteral("feed_") + QString::fromLatin1(QCryptographicHash::hash(feedUrl, QCryptographicHash::Sha1).toHex()) + QStringLiteral(".xml");

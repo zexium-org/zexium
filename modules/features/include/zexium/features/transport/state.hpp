@@ -20,7 +20,9 @@ struct State {
     int lastScrubFrame = -1;
 
     friend auto operator==(const State &, const State &) -> bool = default;
-    [[nodiscard]] auto describe() const -> std::string { return "frame=" + std::to_string(currentFrame) + " playing=" + (isPlaying ? "true" : "false") + " speed=" + std::to_string(playbackSpeed) + " fps=" + std::to_string(fps) + " total=" + std::to_string(totalFrames); }
+    [[nodiscard]] auto describe() const -> std::string {
+        return "frame=" + std::to_string(currentFrame) + " playing=" + (isPlaying ? "true" : "false") + " speed=" + std::to_string(playbackSpeed) + " fps=" + std::to_string(fps) + " total=" + std::to_string(totalFrames);
+    }
 };
 
 } // namespace zexium::Features::Transport

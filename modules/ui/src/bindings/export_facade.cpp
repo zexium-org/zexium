@@ -51,19 +51,22 @@ namespace {
 
 ExportFacade::ExportFacade(Store store, QObject *parent) : StoreFacade(parent), m_store(std::move(store)) {
     retain(m_store.observe([](const App::State &state) { return state.exportVideo.isExporting; }, [this](bool) { emit isExportingChanged(); }));
-    retain(m_store.observe([](const App::State &state) { return state.exportVideo.totalFrames; }, [this](int total) {
-        if (total > 0)
-            emit exportStarted(total);
-    }));
-    retain(m_store.observe([](const App::State &state) { return state.exportVideo.doneFrames; }, [this](int done) {
-        const int total = m_store.state().exportVideo.totalFrames;
-        if (total > 0)
-            emit exportProgressChanged(done * 100 / total, done, total);
-    }));
-    retain(m_store.observe([](const App::State &state) { return state.exportVideo.outcome; }, [this](const std::optional<ExportVideo::Outcome> &outcome) {
-        if (outcome)
-            emit exportFinished(outcome->kind == ExportVideo::Outcome::Kind::succeeded, messageOf(*outcome));
-    }));
+    retain(m_store.observe([](const App::State &state) { return state.exportVideo.totalFrames; },
+                           [this](int total) {
+                               if (total > 0)
+                                   emit exportStarted(total);
+                           }));
+    retain(m_store.observe([](const App::State &state) { return state.exportVideo.doneFrames; },
+                           [this](int done) {
+                               const int total = m_store.state().exportVideo.totalFrames;
+                               if (total > 0)
+                                   emit exportProgressChanged(done * 100 / total, done, total);
+                           }));
+    retain(m_store.observe([](const App::State &state) { return state.exportVideo.outcome; },
+                           [this](const std::optional<ExportVideo::Outcome> &outcome) {
+                               if (outcome)
+                                   emit exportFinished(outcome->kind == ExportVideo::Outcome::Kind::succeeded, messageOf(*outcome));
+                           }));
 }
 
 void ExportFacade::exportVideoAsync(const QVariantMap &config) const { m_store.send(App::Action{ExportVideo::Action{ExportVideo::ExportTapped{requestOf(config)}}}); }

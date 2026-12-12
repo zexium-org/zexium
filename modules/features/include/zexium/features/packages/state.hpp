@@ -70,7 +70,9 @@ struct State {
     std::optional<SelfUpdate> selfUpdate{};
 
     friend auto operator==(const State &, const State &) -> bool = default;
-    [[nodiscard]] auto describe() const -> std::string { return "packages=" + std::to_string(packages.size()) + " busy=" + (isBusy ? "true" : "false") + " status=" + std::to_string(static_cast<int>(status)) + " updates=" + (hasUpdatesAvailable ? "true" : "false"); }
+    [[nodiscard]] auto describe() const -> std::string {
+        return "packages=" + std::to_string(packages.size()) + " busy=" + (isBusy ? "true" : "false") + " status=" + std::to_string(static_cast<int>(status)) + " updates=" + (hasUpdatesAvailable ? "true" : "false");
+    }
 };
 
 /// 版文字列の比較。先頭の 'v' を無視し、'.' 区切りの各要素を数値（数値でなければ文字列）で比べる。a < b なら負、等しければ 0、a > b なら正。

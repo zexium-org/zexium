@@ -152,7 +152,8 @@ constexpr auto kAppPackageId = "org.zexium.app";
     info.author = toStd(login);
     for (const QJsonValue &value : release.value(QStringLiteral("assets")).toArray()) {
         const QJsonObject asset = value.toObject();
-        info.assets.push_back(Clients::PackageAsset{.name = toStd(asset.value(QStringLiteral("name")).toString()), .size = asset.value(QStringLiteral("size")).toVariant().toLongLong(), .url = toStd(asset.value(QStringLiteral("browser_download_url")).toString())});
+        info.assets.push_back(
+            Clients::PackageAsset{.name = toStd(asset.value(QStringLiteral("name")).toString()), .size = asset.value(QStringLiteral("size")).toVariant().toLongLong(), .url = toStd(asset.value(QStringLiteral("browser_download_url")).toString())});
     }
     return info;
 }
