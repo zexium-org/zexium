@@ -11,12 +11,30 @@ set(ZEXIUM_LIVE_SYSTEM_HEADERS
 
 set(ZEXIUM_LIVE_QT_SOURCES
     modules/live/qt/src/environment.cpp
+    modules/live/qt/src/package_client.cpp
     modules/live/qt/src/qt_scheduler.cpp
     modules/live/qt/src/settings_storage.cpp
 )
 
 set(ZEXIUM_LIVE_QT_HEADERS
     modules/live/qt/include/zexium/live/qt/environment.hpp
+    modules/live/qt/include/zexium/live/qt/package_client.hpp
     modules/live/qt/include/zexium/live/qt/qt_scheduler.hpp
     modules/live/qt/include/zexium/live/qt/settings_storage.hpp
+)
+
+set(ZEXIUM_LIVE_MEDIA_SOURCES
+    modules/live/media/src/media_probe.cpp
+)
+
+set(ZEXIUM_LIVE_MEDIA_HEADERS
+    modules/live/media/include/zexium/live/media/media_probe.hpp
+)
+
+set(ZEXIUM_LIVE_SCRIPT_SOURCES
+    modules/live/script/src/expression_evaluator.cpp
+)
+
+set(ZEXIUM_LIVE_SCRIPT_HEADERS
+    modules/live/script/include/zexium/live/script/expression_evaluator.hpp
 )

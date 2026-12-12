@@ -4,10 +4,17 @@
 set(ZEXIUM_FEATURES_SOURCES
     modules/features/src/about/about_feature.cpp
     modules/features/src/app/app_feature.cpp
+    modules/features/src/app/package_repositories.cpp
+    modules/features/src/export_video/export_feature.cpp
+    modules/features/src/media/media_feature.cpp
+    modules/features/src/mods/mods_feature.cpp
+    modules/features/src/packages/package_version.cpp
+    modules/features/src/packages/packages_feature.cpp
     modules/features/src/settings/defaults.cpp
     modules/features/src/settings/settings_feature.cpp
     modules/features/src/settings/window_geometry.cpp
     modules/features/src/system_settings/system_settings_feature.cpp
+    modules/features/src/transport/transport_feature.cpp
 )
 
 set(ZEXIUM_FEATURES_HEADERS
@@ -17,7 +24,20 @@ set(ZEXIUM_FEATURES_HEADERS
     modules/features/include/zexium/features/app/action.hpp
     modules/features/include/zexium/features/app/destination.hpp
     modules/features/include/zexium/features/app/feature.hpp
+    modules/features/include/zexium/features/app/package_repositories.hpp
     modules/features/include/zexium/features/app/state.hpp
+    modules/features/include/zexium/features/export_video/action.hpp
+    modules/features/include/zexium/features/export_video/feature.hpp
+    modules/features/include/zexium/features/export_video/state.hpp
+    modules/features/include/zexium/features/media/action.hpp
+    modules/features/include/zexium/features/media/feature.hpp
+    modules/features/include/zexium/features/media/state.hpp
+    modules/features/include/zexium/features/mods/action.hpp
+    modules/features/include/zexium/features/mods/feature.hpp
+    modules/features/include/zexium/features/mods/state.hpp
+    modules/features/include/zexium/features/packages/action.hpp
+    modules/features/include/zexium/features/packages/feature.hpp
+    modules/features/include/zexium/features/packages/state.hpp
     modules/features/include/zexium/features/settings/action.hpp
     modules/features/include/zexium/features/settings/defaults.hpp
     modules/features/include/zexium/features/settings/feature.hpp
@@ -27,4 +47,7 @@ set(ZEXIUM_FEATURES_HEADERS
     modules/features/include/zexium/features/system_settings/action.hpp
     modules/features/include/zexium/features/system_settings/feature.hpp
     modules/features/include/zexium/features/system_settings/state.hpp
+    modules/features/include/zexium/features/transport/action.hpp
+    modules/features/include/zexium/features/transport/feature.hpp
+    modules/features/include/zexium/features/transport/state.hpp
 )

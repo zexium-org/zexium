@@ -3,10 +3,13 @@
 set(ZEXIUM_UI_SOURCES
     modules/ui/src/bindings/about_facade.cpp
     modules/ui/src/bindings/app_facade.cpp
+    modules/ui/src/bindings/export_facade.cpp
+    modules/ui/src/bindings/packages_facade.cpp
     modules/ui/src/bindings/legacy_settings_sync.cpp
     modules/ui/src/bindings/setting_convert.cpp
     modules/ui/src/bindings/system_settings_facade.cpp
     modules/ui/src/bindings/theme_binding.cpp
+    modules/ui/src/bindings/transport_facade.cpp
     modules/ui/src/bindings/window_host.cpp
     modules/ui/src/bridge/core_bridge.cpp
     modules/ui/src/composite_pipeline.cpp
@@ -15,6 +18,7 @@ set(ZEXIUM_UI_SOURCES
     modules/ui/src/effect_snapshot.cpp
     modules/ui/src/fullscreen_triangle.cpp
     modules/ui/src/input_texture_cache.cpp
+    modules/ui/src/mod_engine.cpp
     modules/ui/src/offscreen_compositor.cpp
     modules/ui/src/param_reader.cpp
     modules/ui/src/project_service.cpp
@@ -51,13 +55,17 @@ set(ZEXIUM_UI_SOURCES
 set(ZEXIUM_UI_HEADERS
     modules/ui/include/zexium/ui/bindings/about_facade.hpp
     modules/ui/include/zexium/ui/bindings/app_facade.hpp
+    modules/ui/include/zexium/ui/bindings/export_facade.hpp
+    modules/ui/include/zexium/ui/bindings/packages_facade.hpp
     modules/ui/include/zexium/ui/bindings/legacy_settings_sync.hpp
     modules/ui/include/zexium/ui/bindings/setting_convert.hpp
     modules/ui/include/zexium/ui/bindings/store_facade.hpp
     modules/ui/include/zexium/ui/bindings/system_settings_facade.hpp
     modules/ui/include/zexium/ui/bindings/theme_binding.hpp
+    modules/ui/include/zexium/ui/bindings/transport_facade.hpp
     modules/ui/include/zexium/ui/bindings/window_host.hpp
     modules/ui/include/zexium/ui/bridge/core_bridge.hpp
+    modules/ui/include/zexium/ui/mod_engine.hpp
     modules/ui/include/zexium/ui/commands.hpp
     modules/ui/include/zexium/ui/composite_pipeline.hpp
     modules/ui/include/zexium/ui/composite_plan.hpp

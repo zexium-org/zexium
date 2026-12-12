@@ -1,1 +1,1 @@
-zexium_add_test(NAME lua_host SOURCES test_lua_host.cpp LINKS zexium_Scripting)
+zexium_add_pure_test(NAME script_expression SOURCES test_expression.cpp LINKS zexium_Scripting)

@@ -3,7 +3,7 @@
 #include <QString>
 #include <lua.hpp>
 
-namespace zexium::Scripting {
+namespace zexium::UI {
 
 struct HostApiTable {
     void (*log)(const char *msg);
@@ -31,6 +31,8 @@ struct HostApiTable {
     void (*command_end_group)();
 };
 
+/// 旧 Mod 実行系。Lua の host API は TimelineController に束縛されるため ui に置く（V3 の解消）。
+/// 起動とフック呼び出しは ModsFeature が ScriptClient 経由で駆動する。host API を Action 経由へ移すのは P8（TimelineFeature）。
 class ModEngine {
   public:
     static ModEngine &instance();
@@ -51,4 +53,4 @@ class ModEngine {
     void _registerZexiumAPI();
 };
 
-} // namespace zexium::Scripting
+} // namespace zexium::UI

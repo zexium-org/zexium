@@ -53,8 +53,26 @@ zexium_add_module(LiveQt
     SOURCES ${ZEXIUM_LIVE_QT_SOURCES}
     HEADERS ${ZEXIUM_LIVE_QT_HEADERS}
     PUBLIC_INCLUDES modules/live/qt/include
-    PUBLIC_LINKS zexium_Clients Qt6::Core
+    PUBLIC_LINKS zexium_Clients Qt6::Core Qt6::Network
 )
+
+# --- Module: LiveMedia (Qt 非依存。libavformat による MediaClient) ---
+zexium_add_module(LiveMedia
+    SOURCES ${ZEXIUM_LIVE_MEDIA_SOURCES}
+    HEADERS ${ZEXIUM_LIVE_MEDIA_HEADERS}
+    PUBLIC_INCLUDES modules/live/media/include
+    PUBLIC_LINKS zexium_Clients PkgConfig::FFMPEG
+)
+zexium_assert_qt_free(zexium_LiveMedia)
+
+# --- Module: LiveScript (Qt 非依存。式評価の ScriptClient 実装) ---
+zexium_add_module(LiveScript
+    SOURCES ${ZEXIUM_LIVE_SCRIPT_SOURCES}
+    HEADERS ${ZEXIUM_LIVE_SCRIPT_HEADERS}
+    PUBLIC_INCLUDES modules/live/script/include
+    PUBLIC_LINKS zexium_Clients zexium_Scripting
+)
+zexium_assert_qt_free(zexium_LiveScript)
 
 # --- Module: Legacy（旧 core の Qt / FFmpeg 依存実装。P5〜P7 で解体）---
 zexium_add_module(Legacy
@@ -75,16 +93,14 @@ zexium_add_module(Engine
 # 層の逆流（V5: ecs_system -> ui/bridge）。解消時に削除
 target_include_directories(zexium_Engine PRIVATE modules/ui/include)
 
-# --- Module: Scripting ---
+# --- Module: Scripting (Qt 非依存。Lua 式評価) ---
 zexium_add_module(Scripting
     SOURCES ${ZEXIUM_SCRIPTING_SOURCES}
     HEADERS ${ZEXIUM_SCRIPTING_HEADERS}
     PUBLIC_INCLUDES modules/script/include
-    PUBLIC_LINKS zexium_Legacy Qt6::Qml Qt6::Quick PkgConfig::LUAJIT
+    PUBLIC_LINKS zexium_Core PkgConfig::LUAJIT
 )
-# 層の逆流（V3: mod_engine -> ui）。解消時に削除
-# ui ヘッダ経由で engine を推移的に参照（timeline_controller -> audio_mixer）
-target_include_directories(zexium_Scripting PRIVATE modules/ui/include modules/engine/include)
+zexium_assert_qt_free(zexium_Scripting)
 
 # --- Module: UI (Bridge & Controllers) ---
 zexium_add_module(UI

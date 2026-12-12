@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 #include <zexium/core/interpolation.hpp>
-#include <zexium/script/lua_host.hpp>
+#include <zexium/script/expression.hpp>
 
 namespace zexium::UI {
 
@@ -496,7 +496,7 @@ class EffectModel : public QObject {
         if (strVal.startsWith(QStringLiteral("="))) {
             std::string expr = strVal.mid(1).toStdString();
             double time = (fps > 0.0) ? frame / fps : 0.0;
-            return zexium::Scripting::LuaHost::instance().evaluate(expr, time, 0, baseValue.toDouble());
+            return zexium::Scripting::evaluateExpression(expr, time, 0, baseValue.toDouble());
         }
 
         return baseValue;

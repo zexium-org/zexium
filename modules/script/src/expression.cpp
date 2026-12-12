@@ -1,26 +1,10 @@
-#include <QDebug>
-#include <cmath>
-#include <iostream>
+#include <cstdio>
 #include <lua.hpp>
+#include <string>
 #include <unordered_map>
-#include <vector>
-#include <zexium/script/lua_host.hpp>
+#include <zexium/script/expression.hpp>
 
 namespace zexium::Scripting {
-
-auto LuaHost::instance() -> LuaHost & {
-    static LuaHost inst;
-    return inst;
-}
-
-LuaHost::LuaHost() : L(nullptr) { initialize(); }
-
-LuaHost::~LuaHost() {
-    if (L != nullptr) {
-        lua_close(L);
-        L = nullptr;
-    }
-}
 
 static void setupLuaState(lua_State *L) {
     luaL_openlibs(L);
@@ -34,18 +18,9 @@ static void setupLuaState(lua_State *L) {
                                  "random = math.random;";
 
     if (luaL_dostring(L, math_shortcuts) != LUA_OK) {
-        qWarning() << "[LuaHost] スレッドローカルLuaステートの初期化に失敗:" << lua_tostring(L, -1);
+        std::fprintf(stderr, "[Expression] Lua 状態の初期化に失敗: %s\n", lua_tostring(L, -1));
         lua_pop(L, 1);
     }
-}
-
-void LuaHost::initialize() {
-    if (L != nullptr) {
-        lua_close(L);
-    }
-    L = luaL_newstate();
-    setupLuaState(L);
-    qDebug() << "[LuaHost] LuaJITエンジンを初期化しました (Main Thread)";
 }
 
 struct ThreadLocalLua {
@@ -75,7 +50,7 @@ struct ThreadLocalLua {
     }
 };
 
-auto LuaHost::evaluate(const std::string &expression, double time, int index, double currentValue) -> double {
+auto evaluateExpression(const std::string &expression, double time, int index, double currentValue) -> double {
     thread_local ThreadLocalLua t_lua;
     lua_State *threadL = t_lua.state;
 
@@ -105,7 +80,7 @@ auto LuaHost::evaluate(const std::string &expression, double time, int index, do
     if (it == t_lua.compiledRegistry.end()) {
         std::string code = "return " + expression;
         if (luaL_loadstring(threadL, code.c_str()) != LUA_OK) {
-            qWarning() << "[LuaHost] パースエラー:" << QString::fromStdString(expression) << "->" << lua_tostring(threadL, -1);
+            std::fprintf(stderr, "[Expression] パースエラー: %s -> %s\n", expression.c_str(), lua_tostring(threadL, -1));
             lua_pop(threadL, 1);
             return currentValue;
         }
@@ -120,7 +95,7 @@ auto LuaHost::evaluate(const std::string &expression, double time, int index, do
 
     if (ret != LUA_OK) {
         const char *errMsg = lua_tostring(threadL, -1);
-        qWarning() << "[LuaHost] 式の評価エラー:" << QString::fromStdString(expression) << "->" << errMsg;
+        std::fprintf(stderr, "[Expression] 式の評価エラー: %s -> %s\n", expression.c_str(), errMsg);
         lua_pop(threadL, 1);
         return currentValue;
     }

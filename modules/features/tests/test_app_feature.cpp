@@ -183,3 +183,86 @@ TEST_CASE("settings actions are routed to the settings reducer") {
     }
     CHECK(failures.messages.empty());
 }
+
+namespace Packages = Features::Packages;
+
+namespace {
+
+template <class C> [[nodiscard]] auto packagesAction(C child) -> Action { return Action{std::in_place_type<Packages::Action>, Packages::Action{std::move(child)}}; }
+
+[[nodiscard]] auto repositoryList(std::vector<std::string> urls) -> SettingValue {
+    Clients::SettingArray array;
+    for (auto &url : urls)
+        array.emplace_back(std::move(url));
+    return SettingValue{std::move(array)};
+}
+
+[[nodiscard]] auto stateWithRepositories(std::vector<std::string> urls) -> State {
+    State state = startedState();
+    Clients::set(state.settings.values, "packageRepositoryUrls", repositoryList(std::move(urls)));
+    return state;
+}
+
+[[nodiscard]] auto packageDependencies(StorageProbe &probe, Clients::PackageClient client) -> Tca::Dependencies { return Tca::Dependencies{}.with(probe.client()).with(std::move(client)); }
+
+} // namespace
+
+TEST_CASE("addRepositoryTapped appends a new url to the settings and saves") {
+    Failures failures;
+    StorageProbe probe;
+    Tca::Testing::TestScheduler scheduler;
+    {
+        Harness store{stateWithRepositories({"https://a"}), Feature{}, packageDependencies(probe, Clients::PackageClient::testValue()), scheduler, failures.handler()};
+        store.send(packagesAction(Packages::AddRepositoryTapped{"https://b"}), [](State &expected) {
+            Clients::set(expected.settings.values, "packageRepositoryUrls", repositoryList({"https://a", "https://b"}));
+            expected.settings.savePhase = Features::Settings::SavePhase::inFlight;
+        });
+        store.receive(settingsAction(Settings::SaveFinished{}), [](State &expected) { expected.settings.savePhase = Features::Settings::SavePhase::idle; });
+        store.send(packagesAction(Packages::AddRepositoryTapped{"https://b"}));
+        store.send(packagesAction(Packages::AddRepositoryTapped{""}));
+    }
+    CHECK(failures.messages.empty());
+    CHECK(probe.saved.size() == 1);
+}
+
+TEST_CASE("removeRepositoryTapped removes a known url and ignores an unknown one") {
+    Failures failures;
+    StorageProbe probe;
+    Tca::Testing::TestScheduler scheduler;
+    {
+        Harness store{stateWithRepositories({"https://a", "https://b"}), Feature{}, packageDependencies(probe, Clients::PackageClient::testValue()), scheduler, failures.handler()};
+        store.send(packagesAction(Packages::RemoveRepositoryTapped{"https://zzz"}));
+        store.send(packagesAction(Packages::RemoveRepositoryTapped{"https://a"}), [](State &expected) {
+            Clients::set(expected.settings.values, "packageRepositoryUrls", repositoryList({"https://b"}));
+            expected.settings.savePhase = Features::Settings::SavePhase::inFlight;
+        });
+        store.receive(settingsAction(Settings::SaveFinished{}), [](State &expected) { expected.settings.savePhase = Features::Settings::SavePhase::idle; });
+    }
+    CHECK(failures.messages.empty());
+}
+
+TEST_CASE("refreshTapped syncs the repositories stored in the settings") {
+    Failures failures;
+    StorageProbe probe;
+    Tca::Testing::TestScheduler scheduler;
+    {
+        auto client = Clients::PackageClient::testValue();
+        client.loadInstalled = []() -> Clients::PackageClient::Result<std::vector<Clients::InstalledPackage>> { return std::unexpected{Clients::PackageError{Clients::PackageError::Kind::ioFailed, "none"}}; };
+        client.fetchRepository = [](const std::string &) -> Clients::PackageClient::Result<std::vector<Clients::PackageEntry>> { return std::vector<Clients::PackageEntry>{}; };
+        Harness store{stateWithRepositories({"https://a"}), Feature{}, packageDependencies(probe, std::move(client)), scheduler, failures.handler()};
+        store.send(packagesAction(Packages::RefreshTapped{}), [](State &expected) {
+            expected.packages.isBusy = true;
+            expected.packages.status = Packages::Status::syncing;
+            expected.packages.repositoriesTotal = 1;
+        });
+        store.receive(packagesAction(Packages::RepositoryFetched{}), [](State &expected) {
+            expected.packages.repositoriesDone = 1;
+            expected.packages.progress = 1.0;
+        });
+        store.receive(packagesAction(Packages::RefreshFinished{}), [](State &expected) {
+            expected.packages.isBusy = false;
+            expected.packages.status = Packages::Status::synced;
+        });
+    }
+    CHECK(failures.messages.empty());
+}

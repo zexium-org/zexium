@@ -35,7 +35,7 @@
 #include <zexium/features/app/action.hpp>
 #include <zexium/features/app/state.hpp>
 #include <zexium/features/settings/action.hpp>
-#include <zexium/script/mod_engine.hpp>
+#include <zexium/ui/mod_engine.hpp>
 
 extern "C" {
 #include <libavutil/log.h>
@@ -127,7 +127,7 @@ auto main(int argc, char *argv[]) -> int {
     workspace->setVideoFrameStore(videoFrameStore);
     engine.rootContext()->setContextProperty(QStringLiteral("Workspace"), workspace);
 
-    auto &modEngine = Scripting::ModEngine::instance();
+    auto &modEngine = UI::ModEngine::instance();
     QObject::connect(workspace, &UI::Workspace::currentTimelineChanged, [&]() {
         if (workspace->currentTimeline()) {
             modEngine.registerController(workspace->currentTimeline());

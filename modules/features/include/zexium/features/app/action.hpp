@@ -1,8 +1,13 @@
 #pragma once
 #include <variant>
 #include <zexium/features/about/action.hpp>
+#include <zexium/features/export_video/action.hpp>
+#include <zexium/features/media/action.hpp>
+#include <zexium/features/mods/action.hpp>
+#include <zexium/features/packages/action.hpp>
 #include <zexium/features/settings/action.hpp>
 #include <zexium/features/system_settings/action.hpp>
+#include <zexium/features/transport/action.hpp>
 
 namespace zexium::Features::App {
 
@@ -26,7 +31,7 @@ struct DestinationDismissed {
     friend auto operator==(const DestinationDismissed &, const DestinationDismissed &) -> bool = default;
 };
 
-/// 子 Action（Settings、About、SystemSettings）は選択肢としてそのまま含む。
-using Action = std::variant<AppStarted, AboutMenuTapped, SystemSettingsMenuTapped, DestinationDismissed, Settings::Action, About::Action, SystemSettings::Action>;
+/// 子 Action（Settings、About、SystemSettings、Transport、ExportVideo、Media、Packages、Mods）は選択肢としてそのまま含む。
+using Action = std::variant<AppStarted, AboutMenuTapped, SystemSettingsMenuTapped, DestinationDismissed, Settings::Action, About::Action, SystemSettings::Action, Transport::Action, ExportVideo::Action, Media::Action, Packages::Action, Mods::Action>;
 
 } // namespace zexium::Features::App

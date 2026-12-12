@@ -4,15 +4,25 @@
 #include <variant>
 #include <zexium/features/about/state.hpp>
 #include <zexium/features/app/destination.hpp>
+#include <zexium/features/export_video/state.hpp>
+#include <zexium/features/media/state.hpp>
+#include <zexium/features/mods/state.hpp>
+#include <zexium/features/packages/state.hpp>
 #include <zexium/features/settings/state.hpp>
 #include <zexium/features/system_settings/state.hpp>
+#include <zexium/features/transport/state.hpp>
 
 namespace zexium::Features::App {
 
-/// ルート機能の状態。子機能 project、packages 等は P7 以降で追加する（PLAN §6）。
+/// ルート機能の状態。project 配下の機能（transport、export、media）は P8 で ProjectFeature へ移す（PLAN §6）。
 struct State {
     bool started = false;
     Settings::State settings;
+    Transport::State transport;
+    ExportVideo::State exportVideo;
+    Media::State media;
+    Packages::State packages;
+    Mods::State mods;
     std::optional<Destination> destination;
 
     friend auto operator==(const State &, const State &) -> bool = default;

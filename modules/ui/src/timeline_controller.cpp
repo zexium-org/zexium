@@ -10,7 +10,6 @@
 #include <zexium/legacy/audio_decoder.hpp>
 #include <zexium/legacy/effect_registry.hpp>
 #include <zexium/legacy/settings_manager.hpp>
-#include <zexium/script/lua_host.hpp>
 #include <zexium/ui/commands.hpp>
 #include <zexium/ui/legacy/document_convert.hpp>
 #include <zexium/ui/legacy/document_model.hpp>

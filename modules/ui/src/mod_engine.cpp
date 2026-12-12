@@ -2,12 +2,12 @@
 #include <QDebug>
 #include <QMetaObject>
 #include <QVariant>
-#include <zexium/script/mod_engine.hpp>
+#include <zexium/ui/mod_engine.hpp>
 #include <zexium/ui/timeline_controller.hpp>
 
-namespace zexium::Scripting {
+namespace zexium::UI {
 
-static zexium::UI::TimelineController *g_ctrl = nullptr;
+static TimelineController *g_ctrl = nullptr;
 
 extern "C" {
 static void api_log(const char *msg) {
@@ -476,4 +476,4 @@ void ModEngine::onUpdate() {
     }
 }
 
-} // namespace zexium::Scripting
+} // namespace zexium::UI

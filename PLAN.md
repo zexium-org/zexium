@@ -341,6 +341,11 @@ legacy と TCA を共存させ、機能単位（垂直スライス）で置換�
 | P10 | QML 分割と URI 整理。`content/` 抽出。`Zexium.Sdk` 化 | QML が 300 行以下 |
 | P11 | 検査を強制化（失敗でビルド停止）。`-Werror`、サイズ上限、`features` 禁止 API 検査を CI に導入 | CI 緑 |
 
+P7 進捗（部分完了。未ビルド・未テスト）:
+
+- 完了: 5 Feature と単体テスト、`EncoderClient`/`MediaClient`/`PackageClient`/`ScriptClient`、`LiveMedia`/`LiveScript`/`LiveQt::PackageClient`、`TransportFacade`/`ExportFacade`/`PackagesFacade`、`script` の Qt 除去（`LuaHost` 廃止、`ModEngine` を `ui` へ移動）。
+- 未完（P8 と同時）: `TransportService`、`TimelineExportManager`、`PackageManager`、`CoreBridge` の削除と QML・`main` の配線、live `EncoderClient`、`ModEngine` ホスト API、`AudioPluginClient`、`BakeClient`、`EffectRegistryClient`。
+
 順序の根拠:
 
 - P3→P4→P5 で、TCA を載せる土台（値型ドメイン、ランタイム、依存）を先に固める。
