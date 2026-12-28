@@ -32,7 +32,7 @@ members = [
     "crates/object/shader-build",
     "xtask",
     "crates/host-adapter",
-    "sdk/neoutl/0.8.11/rust",
+    "sdk/zexium/0.8.11/rust",
 ]
 resolver = "2"
 
@@ -58,7 +58,7 @@ neo-media-support = { path = "crates/media/support" }
 neo-media-swscale = { path = "crates/media/swscale" }
 neo-media-ffmpeg = { path = "crates/media/ffmpeg" }
 zexium-schema = { path = "crates/core/schema" }
-zexium-sdk = { package = "neoutl-sdk", path = "sdk/neoutl/0.8.11/rust" }
+zexium-sdk = { path = "sdk/zexium/0.8.11/rust" }
 bytemuck = "1"
 half = "2"
 serde = "1"

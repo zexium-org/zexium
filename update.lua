@@ -97,8 +97,8 @@ end
 
 local function replace_sdk_path_references(path, current_version, target_version)
     local data = read_file(path)
-    local pattern = "sdk/neoutl/" .. escape_pattern(current_version) .. "/"
-    local replacement = "sdk/neoutl/" .. target_version .. "/"
+    local pattern = "sdk/zexium/" .. escape_pattern(current_version) .. "/"
+    local replacement = "sdk/zexium/" .. target_version .. "/"
     local updated, count = data:gsub(pattern, replacement)
     if count > 0 then
         write_file(path, updated)
@@ -184,8 +184,8 @@ if not current_version then
     os.exit(1)
 end
 
-local source_dir = path_join(path_join(script_dir, "sdk/neoutl"), current_version)
-local target_dir = path_join(path_join(script_dir, "sdk/neoutl"), target_version)
+local source_dir = path_join(path_join(script_dir, "sdk/zexium"), current_version)
+local target_dir = path_join(path_join(script_dir, "sdk/zexium"), target_version)
 local sdk_index = path_join(script_dir, "sdk/README.md")
 local c_master_header = path_join(target_dir, "c/include/zexium/zexium.h")
 
@@ -242,5 +242,5 @@ assert(generated_index:find("zexium/" .. target_version .. "/rust/README.md", 1,
     "SDK index does not link to the generated version")
 
 print("4/4 done")
-print("updated SDK path: sdk/neoutl/" .. target_version)
+print("updated SDK path: sdk/zexium/" .. target_version)
 print("updated SDK index: sdk/README.md")
