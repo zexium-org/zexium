@@ -1,0 +1,43 @@
+# Zexium リファクタリング計画
+
+基準: neoutl `9149cfe`（2026-12-28監査）。main（Qt/C++）は対象外。
+順序: 0→1→3→4→5→6→2→7（C++化を後ろ倒し。境界の二度作り回避）
+
+## 現状
+- 本体src 35,027行（ui 13,439 / ecs 9,591 / renderer 5,010）、crates側はAPI+プラグイン分離済み
+- 依存逆流6箇所のみ。GUI結合は本体に閉じている
+- wgpu結合: 本体14+crates19ファイル。プラグインABIは生ポインタ
+- Carla不在。音声は別プロセス分離済み。C++化対象はFFmpegのみ
+- CIはreleaseビルドのみ（fmt/clippy/test無し）
+
+## 段0 名前空間移行
+NeoUtl→Zexium全面置換（識別子1,128箇所+SDK）。先に決定: プロジェクト形式・プラグインABI互換を切るか。
+DoD: neoutl識別子ゼロ、ビルド通過。
+
+## 段1 crates化
+逆流6箇所解消後、ecs/project/renderer/audio/extensionsをクレート化。ui/appは最後。src/削除。
+DoD: src/消滅、各クレート単独check通過、500行以上ファイルの分割方針明記。
+
+## 段3 just/lua+CI
+ngpu方式へ寄せる。CIにfmt/clippy/test追加。
+DoD: just一発で検証、CI 3OS判定。
+
+## 段4 GUI剥離+TCA+MCP（本丸）
+操作カタログを先に作り、UIとMCPが同じActionを叩く。CommandIdを土台に細粒度操作を列挙。
+DoD: GUI無しで全操作がMCP経由で実行可能（モジュール化の証明）。操作カタログ網羅テスト。
+
+## 段5 ephekta置換
+renderer+media側wgpuをephekta（一部ngpu）へ。プラグインABI生ポインタ→ngpu import設計が先。
+DoD: wgpu依存ゼロ、WARP id1332判定取得。
+
+## 段6 FFmpeg接続
+HWデコード面→ephekta受け渡し。
+DoD: RAMコピー無しでプレビュー、4K実測。
+
+## 段2 C++23化
+FFmpegクレートをC++23へ。接続面確定後に実施。
+DoD: 挙動不変、FFI境界テスト。
+
+## 段7 GUI
+contixion TCA上に構築。
+DoD: 旧GUI操作の全再現、gallery相当の鳥瞰確認。
