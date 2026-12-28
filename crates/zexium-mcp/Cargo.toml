@@ -1,0 +1,9 @@
+[package]
+name = "zexium-mcp"
+version = "0.8.11"
+edition = "2024"
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+zexium-actions.workspace = true

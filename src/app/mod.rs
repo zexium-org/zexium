@@ -1,6 +1,7 @@
 pub mod edit_session;
+pub mod session_dispatch;
 pub mod shortcuts;
-pub mod state;
+mod state;
 pub mod theme;
 pub mod update;
 

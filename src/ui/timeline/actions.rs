@@ -287,7 +287,7 @@ impl TimelineWindow {
         let mut world = world_holder.lock().unwrap();
         let docs = world.cut_objects(&ids);
         drop(world);
-        app_state::set_clipboard(state, docs);
+        let _ = app_state::reduce_session_action(state, app_state::clipboard_action(&docs));
         preview_panel.borrow_mut().refresh_total_frames(state);
     }
 
@@ -300,7 +300,7 @@ impl TimelineWindow {
         let world = world_holder.lock().unwrap();
         let docs = world.copy_objects(&ids);
         drop(world);
-        app_state::set_clipboard(state, docs);
+        let _ = app_state::reduce_session_action(state, app_state::clipboard_action(&docs));
     }
 
     pub(super) fn paste_requested(
@@ -472,7 +472,7 @@ impl TimelineWindow {
             .collect();
         let docs = world.cut_objects(ids);
         drop(world);
-        app_state::set_clipboard(state, docs);
+        let _ = app_state::reduce_session_action(state, app_state::clipboard_action(&docs));
         let world_holder = app_state::active_world(state);
         let mut world = world_holder.lock().unwrap();
         for (start, end, layer) in removed {

@@ -8,6 +8,7 @@ use egui_material_icons::{MaterialIcon, icons};
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Accent, BuiltInTheme, Button};
 use std::sync::{Arc, Mutex};
+use zexium_actions::{SettingsReducer, SystemSettingValue};
 use zexium_audio::{plugin_registry, plugin_settings};
 use zexium_ecs::{
     EcsWorld,
@@ -130,10 +131,23 @@ impl SystemSettingsWindow {
         world_holder: &Arc<Mutex<EcsWorld>>,
         mutate: impl FnOnce(&mut SystemSettingsResource),
     ) {
+        // 変更差分をSetSystemSetting Actionとして配線する（段4）。
         let mut world = world_holder.lock().unwrap();
-        let mut s = world.get_system_settings();
-        mutate(&mut s);
-        world.set_system_settings(s);
+        let before = world.get_system_settings();
+        let mut after = before.clone();
+        mutate(&mut after);
+        let mut settings = before;
+        for action in diff_system_settings(&before, &after) {
+            zexium_actions::FnSettingsReducer(|action| {
+                if let zexium_actions::SettingsAction::SetSystemSetting { key, value } = action {
+                    apply_system_setting(&mut settings, &key, value);
+                }
+            })
+            .reduce_settings(action);
+        }
+        // Action化できない複合フィールドは直接反映する。
+        settings.codec_decode_overrides = after.codec_decode_overrides;
+        world.set_system_settings(settings);
     }
 
     pub(super) fn persist_codec_overrides(&self, world_holder: &Arc<Mutex<EcsWorld>>) {
@@ -334,4 +348,72 @@ impl SystemSettingsWindow {
             );
         }
     }
+}
+
+/// SystemSettingsResourceの単項目をkey名で適用する。
+pub(super) fn apply_system_setting(
+    s: &mut SystemSettingsResource,
+    key: &str,
+    value: SystemSettingValue,
+) {
+    match (key, value) {
+        ("autosave_enabled", SystemSettingValue::Bool(v)) => s.autosave_enabled = v,
+        ("autosave_interval_sec", SystemSettingValue::Int(v)) => s.autosave_interval_sec = v,
+        ("theme_dark", SystemSettingValue::Bool(v)) => s.theme_dark = v,
+        ("theme_id", SystemSettingValue::Text(v)) => s.theme_id = v,
+        ("easing_engine_id", SystemSettingValue::Text(v)) => s.easing_engine_id = v,
+        ("ui_scale_percent", SystemSettingValue::Int(v)) => s.ui_scale_percent = v,
+        ("worker_threads", SystemSettingValue::Int(v)) => s.worker_threads = v,
+        ("audio_max_block_size", SystemSettingValue::Int(v)) => s.audio_max_block_size = v,
+        ("decode_backend", SystemSettingValue::Int(v)) => s.decode_backend = v,
+        ("default_snap", SystemSettingValue::Bool(v)) => s.default_snap = v,
+        ("magnetic_snap_range", SystemSettingValue::Int(v)) => s.magnetic_snap_range = v,
+        ("check_update_on_startup", SystemSettingValue::Bool(v)) => {
+            s.check_update_on_startup = v;
+        }
+        ("crash_reporting_enabled", SystemSettingValue::Bool(v)) => {
+            s.crash_reporting_enabled = v;
+        }
+        ("max_group_chain_depth", SystemSettingValue::Int(v)) => s.max_group_chain_depth = v,
+        ("hw_decode_extra_frames", SystemSettingValue::Int(v)) => s.hw_decode_extra_frames = v,
+        ("hw_device_type_priority", SystemSettingValue::TextList(v)) => {
+            s.hw_device_type_priority = v;
+        }
+        _ => {}
+    }
+}
+
+fn diff_system_settings(
+    before: &SystemSettingsResource,
+    after: &SystemSettingsResource,
+) -> Vec<zexium_actions::SettingsAction> {
+    use zexium_actions::SettingsAction::SetSystemSetting;
+    let mut actions = Vec::new();
+    macro_rules! diff {
+        ($field:ident, $variant:ident) => {
+            if before.$field != after.$field {
+                actions.push(SetSystemSetting {
+                    key: stringify!($field).to_owned(),
+                    value: SystemSettingValue::$variant(after.$field.clone()),
+                });
+            }
+        };
+    }
+    diff!(autosave_enabled, Bool);
+    diff!(autosave_interval_sec, Int);
+    diff!(theme_dark, Bool);
+    diff!(theme_id, Text);
+    diff!(easing_engine_id, Text);
+    diff!(ui_scale_percent, Int);
+    diff!(worker_threads, Int);
+    diff!(audio_max_block_size, Int);
+    diff!(decode_backend, Int);
+    diff!(default_snap, Bool);
+    diff!(magnetic_snap_range, Int);
+    diff!(check_update_on_startup, Bool);
+    diff!(crash_reporting_enabled, Bool);
+    diff!(max_group_chain_depth, Int);
+    diff!(hw_decode_extra_frames, Int);
+    diff!(hw_device_type_priority, TextList);
+    actions
 }

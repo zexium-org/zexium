@@ -641,9 +641,11 @@ impl PreviewPanel {
         }
         if save_and_close {
             app_state::save_session(state, index);
-            let _ = app_state::close_session(state, index);
+            let _ =
+                app_state::reduce_session_action(state, SessionAction::CloseProjectTab { index });
         } else if discard_and_close {
-            let _ = app_state::close_session(state, index);
+            let _ =
+                app_state::reduce_session_action(state, SessionAction::CloseProjectTab { index });
         } else if !cancel {
             return;
         }

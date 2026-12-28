@@ -8,6 +8,8 @@ use zexium_foundation::document::ObjectDoc;
 use zexium_project::{self, ProjectMeta};
 use zexium_renderer::RenderEngine;
 
+pub use super::session_dispatch::{clipboard_action, reduce_session_action};
+
 pub struct History {
     undo_stack: Vec<DocumentModel>,
     redo_stack: Vec<DocumentModel>,

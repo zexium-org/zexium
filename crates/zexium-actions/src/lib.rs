@@ -5,12 +5,17 @@
 
 use serde::{Deserialize, Serialize};
 
+mod catalog;
 mod preview;
 mod property;
 mod session;
 mod settings;
 mod timeline;
 
+pub use catalog::{
+    ActionCategory, AnyAction, CatalogEntry, catalog, input_schema, parse_action, parse_tool_call,
+    tool_name,
+};
 pub use preview::{
     ALL_PREVIEW_ACTION_KINDS, CameraParams, FnPreviewReducer, PreviewAction, PreviewReducer,
 };
@@ -247,6 +252,51 @@ impl From<CommandId> for Action {
 }
 
 impl Action {
+    /// 種別名を返す。
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::NewProject => "NewProject",
+            Self::OpenProject => "OpenProject",
+            Self::SaveProject => "SaveProject",
+            Self::SaveProjectAs => "SaveProjectAs",
+            Self::ExportMedia => "ExportMedia",
+            Self::Quit => "Quit",
+            Self::Undo => "Undo",
+            Self::Redo => "Redo",
+            Self::TogglePlay => "TogglePlay",
+            Self::StepFrameFwd => "StepFrameFwd",
+            Self::StepFrameBack => "StepFrameBack",
+            Self::SeekHome => "SeekHome",
+            Self::SeekEnd => "SeekEnd",
+            Self::ShowTimeline => "ShowTimeline",
+            Self::ShowProperties => "ShowProperties",
+            Self::ShowPreview => "ShowPreview",
+            Self::ShowSystemSettings => "ShowSystemSettings",
+            Self::ShowProjectSettings => "ShowProjectSettings",
+            Self::ShowSceneSettings => "ShowSceneSettings",
+            Self::ShowKeybindings => "ShowKeybindings",
+            Self::NextProjectTab => "NextProjectTab",
+            Self::PrevProjectTab => "PrevProjectTab",
+            Self::CloseProjectTab => "CloseProjectTab",
+            Self::NewScene => "NewScene",
+            Self::CloseScene => "CloseScene",
+            Self::NextScene => "NextScene",
+            Self::PrevScene => "PrevScene",
+            Self::DeleteSelected => "DeleteSelected",
+            Self::SplitAtPlayhead => "SplitAtPlayhead",
+            Self::Duplicate => "Duplicate",
+            Self::Cut => "Cut",
+            Self::Copy => "Copy",
+            Self::Paste => "Paste",
+            Self::ToggleRipple => "ToggleRipple",
+            Self::ZoomIn => "ZoomIn",
+            Self::ZoomOut => "ZoomOut",
+            Self::CutRange => "CutRange",
+            Self::CutRangeAndPack => "CutRangeAndPack",
+        }
+    }
+
     /// 対応するCommandIdを返す。
     #[must_use]
     pub const fn command_id(self) -> CommandId {

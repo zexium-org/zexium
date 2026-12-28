@@ -153,3 +153,15 @@ impl SchemaContract for crate::scene::SceneMeta {
         Self::try_from(schema)
     }
 }
+
+impl SchemaContract for crate::document::ObjectDoc {
+    type Schema = zexium_schema::ObjectDoc;
+
+    fn to_schema(&self) -> Self::Schema {
+        zexium_schema::ObjectDoc::from(self)
+    }
+
+    fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
+        Self::try_from(schema)
+    }
+}

@@ -42,7 +42,10 @@ impl DialogSet {
         if dirty {
             self.confirm_close_session = Some(index);
         } else {
-            let _ = crate::app::state::close_session(state, index);
+            let _ = crate::app::state::reduce_session_action(
+                state,
+                zexium_actions::SessionAction::CloseProjectTab { index },
+            );
         }
     }
 

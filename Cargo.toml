@@ -44,6 +44,7 @@ members = [
     "crates/zexium-renderer",
     "crates/zexium-extensions",
     "crates/zexium-actions",
+    "crates/zexium-mcp",
 ]
 resolver = "2"
 
