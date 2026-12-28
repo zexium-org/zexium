@@ -4,7 +4,7 @@ use crate::ecs::components::{
     AudioParams, KeyframeTracks, MediaSource, ObjectId, SceneId, TimeRange,
 };
 use crate::ecs::resources::{ProjectResource, SceneResource};
-use neoutl_media_runtime::MediaKind;
+use zexium_media_runtime::MediaKind;
 use shipyard::{Get, IntoIter, UniqueView, View};
 
 type AudioSelectorViews<'v> = (

@@ -10,7 +10,7 @@ pub fn next_edit_seq() -> u64 {
 }
 
 fn default_engine_id() -> String {
-    "neoutl-easing-standard".to_string()
+    "zexium-easing-standard".to_string()
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -40,7 +40,7 @@ impl Keyframe {
     }
 }
 
-impl From<&Keyframe> for neoutl_schema::Keyframe {
+impl From<&Keyframe> for zexium_schema::Keyframe {
     fn from(value: &Keyframe) -> Self {
         Self {
             frame: value.frame,
@@ -53,10 +53,10 @@ impl From<&Keyframe> for neoutl_schema::Keyframe {
     }
 }
 
-impl TryFrom<&neoutl_schema::Keyframe> for Keyframe {
+impl TryFrom<&zexium_schema::Keyframe> for Keyframe {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::Keyframe) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::Keyframe) -> Result<Self, Self::Error> {
         Ok(Self {
             frame: value.frame,
             value: value.value,
@@ -78,31 +78,31 @@ pub enum Value {
     TrackRef(i32),
 }
 
-impl From<&Value> for neoutl_schema::Value {
+impl From<&Value> for zexium_schema::Value {
     fn from(value: &Value) -> Self {
         let kind = match value {
-            Value::Number(v) => neoutl_schema::value::Kind::Number(*v),
-            Value::Bool(v) => neoutl_schema::value::Kind::Boolean(*v),
-            Value::Text(v) => neoutl_schema::value::Kind::Text(v.clone()),
-            Value::FilePath(v) => neoutl_schema::value::Kind::FilePath(v.clone()),
-            Value::Enum(v) => neoutl_schema::value::Kind::EnumValue(*v),
-            Value::TrackRef(v) => neoutl_schema::value::Kind::TrackRef(*v),
+            Value::Number(v) => zexium_schema::value::Kind::Number(*v),
+            Value::Bool(v) => zexium_schema::value::Kind::Boolean(*v),
+            Value::Text(v) => zexium_schema::value::Kind::Text(v.clone()),
+            Value::FilePath(v) => zexium_schema::value::Kind::FilePath(v.clone()),
+            Value::Enum(v) => zexium_schema::value::Kind::EnumValue(*v),
+            Value::TrackRef(v) => zexium_schema::value::Kind::TrackRef(*v),
         };
         Self { kind: Some(kind) }
     }
 }
 
-impl TryFrom<&neoutl_schema::Value> for Value {
+impl TryFrom<&zexium_schema::Value> for Value {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::Value) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::Value) -> Result<Self, Self::Error> {
         match value.kind.as_ref() {
-            Some(neoutl_schema::value::Kind::Number(v)) => Ok(Self::Number(*v)),
-            Some(neoutl_schema::value::Kind::Boolean(v)) => Ok(Self::Bool(*v)),
-            Some(neoutl_schema::value::Kind::Text(v)) => Ok(Self::Text(v.clone())),
-            Some(neoutl_schema::value::Kind::FilePath(v)) => Ok(Self::FilePath(v.clone())),
-            Some(neoutl_schema::value::Kind::EnumValue(v)) => Ok(Self::Enum(*v)),
-            Some(neoutl_schema::value::Kind::TrackRef(v)) => Ok(Self::TrackRef(*v)),
+            Some(zexium_schema::value::Kind::Number(v)) => Ok(Self::Number(*v)),
+            Some(zexium_schema::value::Kind::Boolean(v)) => Ok(Self::Bool(*v)),
+            Some(zexium_schema::value::Kind::Text(v)) => Ok(Self::Text(v.clone())),
+            Some(zexium_schema::value::Kind::FilePath(v)) => Ok(Self::FilePath(v.clone())),
+            Some(zexium_schema::value::Kind::EnumValue(v)) => Ok(Self::Enum(*v)),
+            Some(zexium_schema::value::Kind::TrackRef(v)) => Ok(Self::TrackRef(*v)),
             None => Err("missing Value kind".to_string()),
         }
     }
@@ -114,23 +114,23 @@ pub struct EffectParam {
     pub keyframes: Vec<Keyframe>,
 }
 
-impl From<&EffectParam> for neoutl_schema::EffectParam {
+impl From<&EffectParam> for zexium_schema::EffectParam {
     fn from(value: &EffectParam) -> Self {
         Self {
-            static_value: Some(neoutl_schema::Value::from(&value.static_value)),
+            static_value: Some(zexium_schema::Value::from(&value.static_value)),
             keyframes: value
                 .keyframes
                 .iter()
-                .map(neoutl_schema::Keyframe::from)
+                .map(zexium_schema::Keyframe::from)
                 .collect(),
         }
     }
 }
 
-impl TryFrom<&neoutl_schema::EffectParam> for EffectParam {
+impl TryFrom<&zexium_schema::EffectParam> for EffectParam {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::EffectParam) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::EffectParam) -> Result<Self, Self::Error> {
         Ok(Self {
             static_value: value
                 .static_value
@@ -235,7 +235,7 @@ pub struct EffectInstance {
     pub params: HashMap<String, EffectParam>,
 }
 
-impl From<&EffectInstance> for neoutl_schema::EffectInstance {
+impl From<&EffectInstance> for zexium_schema::EffectInstance {
     fn from(value: &EffectInstance) -> Self {
         Self {
             effect_id: value.effect_id.clone(),
@@ -243,16 +243,16 @@ impl From<&EffectInstance> for neoutl_schema::EffectInstance {
             params: value
                 .params
                 .iter()
-                .map(|(k, v)| (k.clone(), neoutl_schema::EffectParam::from(v)))
+                .map(|(k, v)| (k.clone(), zexium_schema::EffectParam::from(v)))
                 .collect(),
         }
     }
 }
 
-impl TryFrom<&neoutl_schema::EffectInstance> for EffectInstance {
+impl TryFrom<&zexium_schema::EffectInstance> for EffectInstance {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::EffectInstance) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::EffectInstance) -> Result<Self, Self::Error> {
         Ok(Self {
             effect_id: value.effect_id.clone(),
             enabled: value.enabled,

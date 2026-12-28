@@ -267,8 +267,8 @@ pub struct CodecDecodeOverride {
 
 fn codec_decode_override_to_schema(
     value: &CodecDecodeOverride,
-) -> neoutl_schema::CodecDecodeOverride {
-    neoutl_schema::CodecDecodeOverride {
+) -> zexium_schema::CodecDecodeOverride {
+    zexium_schema::CodecDecodeOverride {
         codec_kind: value.codec_kind.clone(),
         force_sw_decode: value.force_sw_decode,
         custom_priority_enabled: value.custom_priority_enabled,
@@ -277,7 +277,7 @@ fn codec_decode_override_to_schema(
 }
 
 fn codec_decode_override_from_schema(
-    value: &neoutl_schema::CodecDecodeOverride,
+    value: &zexium_schema::CodecDecodeOverride,
 ) -> CodecDecodeOverride {
     CodecDecodeOverride {
         codec_kind: value.codec_kind.clone(),
@@ -287,7 +287,7 @@ fn codec_decode_override_from_schema(
     }
 }
 
-impl From<&SystemSettingsResource> for neoutl_schema::SystemSettings {
+impl From<&SystemSettingsResource> for zexium_schema::SystemSettings {
     fn from(value: &SystemSettingsResource) -> Self {
         Self {
             autosave_enabled: value.autosave_enabled,
@@ -315,10 +315,10 @@ impl From<&SystemSettingsResource> for neoutl_schema::SystemSettings {
     }
 }
 
-impl TryFrom<&neoutl_schema::SystemSettings> for SystemSettingsResource {
+impl TryFrom<&zexium_schema::SystemSettings> for SystemSettingsResource {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::SystemSettings) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::SystemSettings) -> Result<Self, Self::Error> {
         Ok(Self {
             autosave_enabled: value.autosave_enabled,
             autosave_interval_sec: value.autosave_interval_sec,
@@ -355,7 +355,7 @@ impl TryFrom<&neoutl_schema::SystemSettings> for SystemSettingsResource {
     }
 }
 
-impl From<&SceneMeta> for neoutl_schema::SceneMeta {
+impl From<&SceneMeta> for zexium_schema::SceneMeta {
     fn from(value: &SceneMeta) -> Self {
         Self {
             id: value.id,
@@ -374,10 +374,10 @@ impl From<&SceneMeta> for neoutl_schema::SceneMeta {
     }
 }
 
-impl TryFrom<&neoutl_schema::SceneMeta> for SceneMeta {
+impl TryFrom<&zexium_schema::SceneMeta> for SceneMeta {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::SceneMeta) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::SceneMeta) -> Result<Self, Self::Error> {
         Ok(Self {
             id: value.id,
             name: value.name.clone(),
@@ -515,8 +515,8 @@ impl AudioPluginSettingsResource {
 
 fn plugin_catalog_entry_to_schema(
     value: &PluginCatalogEntry,
-) -> neoutl_schema::AudioPluginCatalogEntry {
-    neoutl_schema::AudioPluginCatalogEntry {
+) -> zexium_schema::AudioPluginCatalogEntry {
+    zexium_schema::AudioPluginCatalogEntry {
         format: plugin_format_to_i32(value.format),
         name: value.name.clone(),
         vendor: value.vendor.clone(),
@@ -526,7 +526,7 @@ fn plugin_catalog_entry_to_schema(
 }
 
 fn plugin_catalog_entry_from_schema(
-    value: &neoutl_schema::AudioPluginCatalogEntry,
+    value: &zexium_schema::AudioPluginCatalogEntry,
 ) -> PluginCatalogEntry {
     PluginCatalogEntry {
         format: plugin_format_from_i32(value.format),
@@ -537,7 +537,7 @@ fn plugin_catalog_entry_from_schema(
     }
 }
 
-impl From<&AudioPluginSettingsResource> for neoutl_schema::AudioPluginSettings {
+impl From<&AudioPluginSettingsResource> for zexium_schema::AudioPluginSettings {
     fn from(value: &AudioPluginSettingsResource) -> Self {
         Self {
             scan_paths: value.scan_paths.clone(),
@@ -552,10 +552,10 @@ impl From<&AudioPluginSettingsResource> for neoutl_schema::AudioPluginSettings {
     }
 }
 
-impl TryFrom<&neoutl_schema::AudioPluginSettings> for AudioPluginSettingsResource {
+impl TryFrom<&zexium_schema::AudioPluginSettings> for AudioPluginSettingsResource {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::AudioPluginSettings) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::AudioPluginSettings) -> Result<Self, Self::Error> {
         Ok(Self {
             scan_paths: value.scan_paths.clone(),
             disabled_plugin_ids: value.disabled_plugin_ids.clone(),

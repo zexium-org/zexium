@@ -1,5 +1,5 @@
 use mlua::{Lua, StdLib, Table, Value as LuaValue};
-use neoutl_shared_abi::{ParamKind, ParamRowOwned, PluginError};
+use zexium_shared_abi::{ParamKind, ParamRowOwned, PluginError};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -53,7 +53,7 @@ pub fn load_dir(dir: &Path) -> Vec<LuaEffectSource> {
         .filter_map(|path| match load(&path) {
             Ok(src) => Some(src),
             Err(err) => {
-                eprintln!("[NeoUtl] Luaエフェクト読込失敗 {}: {err}", path.display());
+                eprintln!("[Zexium] Luaエフェクト読込失敗 {}: {err}", path.display());
                 None
             }
         })

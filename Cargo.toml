@@ -1,5 +1,5 @@
 [package]
-name = "NeoUtl"
+name = "Zexium"
 version = "0.8.11"
 edition = "2024"
 
@@ -38,27 +38,27 @@ resolver = "2"
 
 [workspace.dependencies]
 maolan-host-adapter = { path = "crates/host-adapter" }
-neoutl-shared-abi = { path = "crates/core/shared-abi" }
-neoutl-color = { path = "crates/core/color" }
-neoutl-object-api = { path = "crates/object/api" }
-neoutl-effect-api = { path = "crates/effect/api" }
-neoutl-effect-lua = { path = "crates/effect/lua" }
-neoutl-lua-runtime = { path = "crates/lua-runtime" }
-neoutl-easing-api = { path = "crates/easing/api" }
-neoutl-expression-api = { path = "crates/expression/api" }
-neoutl-media-api = { path = "crates/media/api" }
-neoutl-media-runtime = { path = "crates/media/runtime" }
-neoutl-mlt-api = { path = "crates/media/mlt-api" }
-neoutl-easing-standard = { path = "crates/easing/standard" }
-neoutl-effect-shader-build = { path = "crates/effect/shader-build" }
-neoutl-object-shader-build = { path = "crates/object/shader-build" }
+zexium-shared-abi = { path = "crates/core/shared-abi" }
+zexium-color = { path = "crates/core/color" }
+zexium-object-api = { path = "crates/object/api" }
+zexium-effect-api = { path = "crates/effect/api" }
+zexium-effect-lua = { path = "crates/effect/lua" }
+zexium-lua-runtime = { path = "crates/lua-runtime" }
+zexium-easing-api = { path = "crates/easing/api" }
+zexium-expression-api = { path = "crates/expression/api" }
+zexium-media-api = { path = "crates/media/api" }
+zexium-media-runtime = { path = "crates/media/runtime" }
+zexium-mlt-api = { path = "crates/media/mlt-api" }
+zexium-easing-standard = { path = "crates/easing/standard" }
+zexium-effect-shader-build = { path = "crates/effect/shader-build" }
+zexium-object-shader-build = { path = "crates/object/shader-build" }
 neo-media-core = { path = "crates/media/core" }
 neo-media-cache = { path = "crates/media/cache" }
 neo-media-support = { path = "crates/media/support" }
 neo-media-swscale = { path = "crates/media/swscale" }
 neo-media-ffmpeg = { path = "crates/media/ffmpeg" }
-neoutl-schema = { path = "crates/core/schema" }
-neoutl-sdk = { path = "sdk/neoutl/0.8.11/rust" }
+zexium-schema = { path = "crates/core/schema" }
+zexium-sdk = { package = "neoutl-sdk", path = "sdk/neoutl/0.8.11/rust" }
 bytemuck = "1"
 half = "2"
 serde = "1"
@@ -80,22 +80,22 @@ arc-swap = "1"
 libloading = "0.9"
 
 [dependencies]
-neoutl-shared-abi.workspace = true
-neoutl-color.workspace = true
+zexium-shared-abi.workspace = true
+zexium-color.workspace = true
 bytemuck.workspace = true
 half.workspace = true
-neoutl-object-api.workspace = true
-neoutl-effect-api.workspace = true
-neoutl-effect-lua.workspace = true
-neoutl-lua-runtime.workspace = true
-neoutl-easing-api.workspace = true
-neoutl-expression-api.workspace = true
-neoutl-media-api.workspace = true
-neoutl-media-runtime.workspace = true
-neoutl-mlt-api.workspace = true
-neoutl-easing-standard.workspace = true
-neoutl-sdk.workspace = true
-neoutl-schema.workspace = true
+zexium-object-api.workspace = true
+zexium-effect-api.workspace = true
+zexium-effect-lua.workspace = true
+zexium-lua-runtime.workspace = true
+zexium-easing-api.workspace = true
+zexium-expression-api.workspace = true
+zexium-media-api.workspace = true
+zexium-media-runtime.workspace = true
+zexium-mlt-api.workspace = true
+zexium-easing-standard.workspace = true
+zexium-sdk.workspace = true
+zexium-schema.workspace = true
 prost.workspace = true
 prost-types.workspace = true
 toml.workspace = true
@@ -137,7 +137,7 @@ maolan-host-adapter.workspace = true
 [dev-dependencies]
 
 [build-dependencies]
-neoutl-object-shader-build.workspace = true
+zexium-object-shader-build.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ash = "0.38"

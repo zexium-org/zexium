@@ -1,5 +1,5 @@
 use crate::ecs::components::ParamAccess;
-use neoutl_object_api::UNIT_SIZE_PX;
+use zexium_object_api::UNIT_SIZE_PX;
 use shipyard::{Component, Unique};
 
 #[derive(Clone, Copy, Debug, Component)]
@@ -180,7 +180,7 @@ pub fn compute_global_matrix(t: &Transform) -> GlobalMatrix {
     ))
 }
 
-impl From<&Transform> for neoutl_schema::Transform {
+impl From<&Transform> for zexium_schema::Transform {
     fn from(value: &Transform) -> Self {
         Self {
             x: value.x,
@@ -199,10 +199,10 @@ impl From<&Transform> for neoutl_schema::Transform {
     }
 }
 
-impl TryFrom<&neoutl_schema::Transform> for Transform {
+impl TryFrom<&zexium_schema::Transform> for Transform {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::Transform) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::Transform) -> Result<Self, Self::Error> {
         Ok(Self {
             x: value.x,
             y: value.y,

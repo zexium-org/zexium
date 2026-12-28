@@ -62,7 +62,7 @@ impl StagingPool {
                 if *count < RING_DEPTH {
                     *count += 1;
                     return self.device.create_buffer(&wgpu::BufferDescriptor {
-                        label: Some("neoutl_staging_pool_buffer"),
+                        label: Some("zexium_staging_pool_buffer"),
                         size: class_size,
                         usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
                         mapped_at_creation: false,
@@ -139,7 +139,7 @@ impl StagingPool {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("neoutl_staging_pool_upload"),
+                label: Some("zexium_staging_pool_upload"),
             });
         encoder.copy_buffer_to_texture(
             wgpu::TexelCopyBufferInfo {

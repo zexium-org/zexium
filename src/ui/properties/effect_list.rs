@@ -9,7 +9,7 @@ use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{
     BadgeTone, Checkbox, ContextMenu, MenuItem, SegmentedButton, Select, SortableItem, SortableList,
 };
-use neoutl_shared_abi::ParamKind;
+use zexium_shared_abi::ParamKind;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -404,7 +404,7 @@ fn param_widget(
     ui: &mut egui::Ui,
     object_id: usize,
     effect_index: usize,
-    s: &neoutl_shared_abi::ParamRowOwned,
+    s: &zexium_shared_abi::ParamRowOwned,
     current: Option<&Value>,
     objects: &[TimelineData],
 ) -> Option<Value> {

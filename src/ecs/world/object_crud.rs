@@ -61,7 +61,7 @@ impl EcsWorld {
         self.world.add_component(entity, tracks);
 
         let is_audio_kind = crate::objects::loader::by_kind_id(kind_id)
-            .is_some_and(|p| p.stable_id == neoutl_object_api::AUDIO_STABLE_ID);
+            .is_some_and(|p| p.stable_id == zexium_object_api::AUDIO_STABLE_ID);
         if is_audio_kind {
             self.world.add_component(entity, AudioParams::default());
         }
@@ -246,7 +246,7 @@ impl EcsWorld {
         self.world.run(
             |media_sources: View<MediaSource>, object_ids: View<ObjectId>| {
                 if let (Ok(src), Ok(obj_id)) = (media_sources.get(entity), object_ids.get(entity)) {
-                    neoutl_media_runtime::cache::global()
+                    zexium_media_runtime::cache::global()
                         .release_instance(&src.path, obj_id.0 as u64);
                 }
             },
@@ -299,7 +299,7 @@ impl EcsWorld {
                 eprintln!(
                     "{}",
                     t!(
-                        "[NeoUtl] オブジェクト %{arg0} のプラグイン未検出、無描画で保持: stable_id=%{arg1}",
+                        "[Zexium] オブジェクト %{arg0} のプラグイン未検出、無描画で保持: stable_id=%{arg1}",
                         arg0 = format!("{}", o.id),
                         arg1 = format!("{}", o.kind_stable_id)
                     )
@@ -307,7 +307,7 @@ impl EcsWorld {
                 crate::objects::loader::UNRESOLVED_KIND_ID
             }
         };
-        let is_audio_kind = o.kind_stable_id == neoutl_object_api::AUDIO_STABLE_ID;
+        let is_audio_kind = o.kind_stable_id == zexium_object_api::AUDIO_STABLE_ID;
         let entity = self.world.add_entity((
             ObjectId(o.id),
             TimeRange {
@@ -361,7 +361,7 @@ impl EcsWorld {
         }
         if let Some(cam) = o.payload.camera {
             self.world.add_component(entity, cam);
-        } else if o.kind_stable_id == neoutl_object_api::CAMERA_STABLE_ID {
+        } else if o.kind_stable_id == zexium_object_api::CAMERA_STABLE_ID {
             self.world.add_component(entity, Camera::default());
         }
         if !o.keyframes.is_empty() {

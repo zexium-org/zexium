@@ -24,7 +24,7 @@ mod tests {
     };
     use crate::ecs::effects::EffectStack;
     use crate::ecs::types::{EffectInstance, EffectParam, Value};
-    use neoutl_media_runtime::MediaKind;
+    use zexium_media_runtime::MediaKind;
     use shipyard::{Get, ViewMut};
     use std::path::PathBuf;
 
@@ -437,25 +437,25 @@ mod tests {
         );
     }
 
-    static DUMMY_CAMERA_META: neoutl_object_api::ObjectMeta = neoutl_object_api::ObjectMeta {
-        stable_id: neoutl_object_api::CAMERA_STABLE_ID,
-        name: neoutl_object_api::StrRef::from_str("Camera"),
-        dimensionality: neoutl_object_api::Dimensionality::ThreeD,
-        property_groups: neoutl_object_api::FfiSlice::from_static(&[]),
+    static DUMMY_CAMERA_META: zexium_object_api::ObjectMeta = zexium_object_api::ObjectMeta {
+        stable_id: zexium_object_api::CAMERA_STABLE_ID,
+        name: zexium_object_api::StrRef::from_str("Camera"),
+        dimensionality: zexium_object_api::Dimensionality::ThreeD,
+        property_groups: zexium_object_api::FfiSlice::from_static(&[]),
     };
 
-    static DUMMY_LIGHT_META: neoutl_object_api::ObjectMeta = neoutl_object_api::ObjectMeta {
-        stable_id: neoutl_object_api::LIGHT_STABLE_ID,
-        name: neoutl_object_api::StrRef::from_str("Light"),
-        dimensionality: neoutl_object_api::Dimensionality::ThreeD,
-        property_groups: neoutl_object_api::FfiSlice::from_static(&[]),
+    static DUMMY_LIGHT_META: zexium_object_api::ObjectMeta = zexium_object_api::ObjectMeta {
+        stable_id: zexium_object_api::LIGHT_STABLE_ID,
+        name: zexium_object_api::StrRef::from_str("Light"),
+        dimensionality: zexium_object_api::Dimensionality::ThreeD,
+        property_groups: zexium_object_api::FfiSlice::from_static(&[]),
     };
 
-    unsafe extern "C" fn dummy_camera_meta() -> *const neoutl_object_api::ObjectMeta {
+    unsafe extern "C" fn dummy_camera_meta() -> *const zexium_object_api::ObjectMeta {
         &raw const DUMMY_CAMERA_META
     }
 
-    unsafe extern "C" fn dummy_light_meta() -> *const neoutl_object_api::ObjectMeta {
+    unsafe extern "C" fn dummy_light_meta() -> *const zexium_object_api::ObjectMeta {
         &raw const DUMMY_LIGHT_META
     }
 
@@ -463,16 +463,16 @@ mod tests {
         0
     }
 
-    unsafe extern "C" fn dummy_wgsl() -> neoutl_object_api::WgslSource {
-        neoutl_object_api::WgslSource {
+    unsafe extern "C" fn dummy_wgsl() -> zexium_object_api::WgslSource {
+        zexium_object_api::WgslSource {
             ptr: std::ptr::null(),
             len: 0,
         }
     }
 
-    unsafe extern "C" fn dummy_render(_ctx: *const neoutl_object_api::RenderContext) {}
+    unsafe extern "C" fn dummy_render(_ctx: *const zexium_object_api::RenderContext) {}
 
-    static DUMMY_CAMERA_VTABLE: neoutl_object_api::ObjectVTable = neoutl_object_api::ObjectVTable {
+    static DUMMY_CAMERA_VTABLE: zexium_object_api::ObjectVTable = zexium_object_api::ObjectVTable {
         meta: dummy_camera_meta,
         vertex_count: dummy_vertex_count,
         wgsl: dummy_wgsl,
@@ -481,7 +481,7 @@ mod tests {
         setup_accelerator: None,
     };
 
-    static DUMMY_LIGHT_VTABLE: neoutl_object_api::ObjectVTable = neoutl_object_api::ObjectVTable {
+    static DUMMY_LIGHT_VTABLE: zexium_object_api::ObjectVTable = zexium_object_api::ObjectVTable {
         meta: dummy_light_meta,
         vertex_count: dummy_vertex_count,
         wgsl: dummy_wgsl,
@@ -492,7 +492,7 @@ mod tests {
 
     fn setup_camera_kind() -> u32 {
         crate::objects::loader::register_static(
-            neoutl_object_api::CAMERA_STABLE_ID,
+            zexium_object_api::CAMERA_STABLE_ID,
             "Camera",
             &DUMMY_CAMERA_VTABLE,
         )
@@ -500,7 +500,7 @@ mod tests {
 
     fn setup_light_kind() -> u32 {
         crate::objects::loader::register_static(
-            neoutl_object_api::LIGHT_STABLE_ID,
+            zexium_object_api::LIGHT_STABLE_ID,
             "Light",
             &DUMMY_LIGHT_VTABLE,
         )
@@ -630,7 +630,7 @@ mod tests {
     fn camera_params_get_set() {
         let mut world = EcsWorld::new();
         let camera_kind =
-            crate::objects::loader::ensure_kind_id(neoutl_object_api::CAMERA_STABLE_ID);
+            crate::objects::loader::ensure_kind_id(zexium_object_api::CAMERA_STABLE_ID);
         let cam = crate::ecs::transform::Camera::for_resolution(1920.0, 1080.0);
         let cam_id = world.add_camera_object(0, 60, camera_kind, 0, cam);
 

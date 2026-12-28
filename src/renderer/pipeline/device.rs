@@ -10,7 +10,7 @@ fn mark_device_lost(reason: &str) {
     eprintln!(
         "{}",
         t!(
-            "[NeoUtl] GPUデバイスロスト検知: %{arg0}",
+            "[Zexium] GPUデバイスロスト検知: %{arg0}",
             arg0 = reason.to_string()
         )
     );

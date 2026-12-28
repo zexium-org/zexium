@@ -1,6 +1,6 @@
 use arc_swap::ArcSwap;
 use libloading::{Library, Symbol};
-use neoutl_media_api::{AudioBuffer, ENTRY_SYMBOL, EntryFn, MediaKind, MediaVTable};
+use zexium_media_api::{AudioBuffer, ENTRY_SYMBOL, EntryFn, MediaKind, MediaVTable};
 use std::{
     ffi::OsStr,
     path::{Path, PathBuf},
@@ -58,7 +58,7 @@ pub fn load_all(decoders_dir: &Path) {
                     Err(err) => eprintln!(
                         "{}",
                         t!(
-                            "[NeoUtl] デコーダ読み込み失敗 %{arg0}: %{arg1}",
+                            "[Zexium] デコーダ読み込み失敗 %{arg0}: %{arg1}",
                             arg0 = format!("{}", path.display()),
                             arg1 = format!("{}", err)
                         )
@@ -69,7 +69,7 @@ pub fn load_all(decoders_dir: &Path) {
         Err(err) => eprintln!(
             "{}",
             t!(
-                "[NeoUtl] decoders/ 読み込み失敗: %{arg0}",
+                "[Zexium] decoders/ 読み込み失敗: %{arg0}",
                 arg0 = format!("{}", err)
             )
         ),
@@ -80,7 +80,7 @@ pub fn load_all(decoders_dir: &Path) {
         eprintln!(
             "{}",
             t!(
-                "[NeoUtl] デコーダ登録: %{arg0} (%{arg1})",
+                "[Zexium] デコーダ登録: %{arg0} (%{arg1})",
                 arg0 = plugin.id.to_string(),
                 arg1 = plugin.name.to_string()
             )

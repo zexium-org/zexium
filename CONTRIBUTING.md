@@ -15,7 +15,7 @@ Clang、Rust、Git、LuaJIT、MakeFile、FFmpegをインストールしてくだ
 3. CLANG64で`pacman -S git fish mingw-w64-clang-x86_64-luajit mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-rust mingw-w64-clang-x86_64-ffmpeg mingw-w64-clang-x86_64-pkgconf mingw-w64-clang-x86_64-make mingw-w64-clang-x86_64-gcc-compat mingw-w64-clang-x86_64-vulkan-headers mingw-w64-clang-x86_64-cmake --needed`します。
 4. エディターのターミナルをMSYS2 CLANG64 fishに設定すると便利です。
 
-NeoUtlはMSVCをサポートしておりません。
+ZexiumはMSVCをサポートしておりません。
 
 </details>
 
@@ -28,7 +28,7 @@ NeoUtlはMSVCをサポートしておりません。
 ## リポジトリのクローン
 
 ```fish
-git clone "https://codeberg.org/taisho-guy/NeoUtl.git"
+git clone "https://codeberg.org/taisho-guy/Zexium.git"
 git submodule update --init --recursive
 ```
 
@@ -80,4 +80,4 @@ cargo fmt --all
 
 # その他
 
-[貢献の始め方](https://codeberg.org/taisho-guy/NeoUtl/issues/53)を参照してください。
+[貢献の始め方](https://codeberg.org/taisho-guy/Zexium/issues/53)を参照してください。

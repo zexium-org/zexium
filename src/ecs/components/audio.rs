@@ -9,7 +9,7 @@ pub struct AudioParams {
     pub mute: bool,
 }
 
-impl From<&AudioParams> for neoutl_schema::AudioParams {
+impl From<&AudioParams> for zexium_schema::AudioParams {
     fn from(value: &AudioParams) -> Self {
         Self {
             volume: value.volume,
@@ -19,10 +19,10 @@ impl From<&AudioParams> for neoutl_schema::AudioParams {
     }
 }
 
-impl TryFrom<&neoutl_schema::AudioParams> for AudioParams {
+impl TryFrom<&zexium_schema::AudioParams> for AudioParams {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::AudioParams) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::AudioParams) -> Result<Self, Self::Error> {
         Ok(Self {
             volume: value.volume,
             pan: value.pan,

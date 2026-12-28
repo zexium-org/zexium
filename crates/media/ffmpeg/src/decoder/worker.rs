@@ -60,11 +60,11 @@ pub(crate) fn run_worker<F: FnOnce(VideoMeta) + Send + 'static>(req: WorkerSpawn
         Err(e) => {
             match neo_media_support::probe(&path) {
                 Ok(_) => {
-                    eprintln!("[neoutl-video-decoder] open失敗: {e}");
+                    eprintln!("[zexium-video-decoder] open失敗: {e}");
                 }
                 Err(failure) => {
                     eprintln!(
-                        "[neoutl-video-decoder][非対応] probe判定: {} ({failure:?}) open失敗: {e}",
+                        "[zexium-video-decoder][非対応] probe判定: {} ({failure:?}) open失敗: {e}",
                         failure.message()
                     );
                 }
@@ -80,7 +80,7 @@ pub(crate) fn run_worker<F: FnOnce(VideoMeta) + Send + 'static>(req: WorkerSpawn
         let seek_lock = ctx.seek_lock.clone();
         let stop = ctx.reader_stop.clone();
         let join = std::thread::Builder::new()
-            .name("neoutl-packet-reader".into())
+            .name("zexium-packet-reader".into())
             .spawn(move || {
                 let fmt_ctx = fmt_ctx;
                 packet_reader_loop(fmt_ctx.0, stream_index, queue, seek_lock, stop)
@@ -137,7 +137,7 @@ pub(crate) fn run_worker<F: FnOnce(VideoMeta) + Send + 'static>(req: WorkerSpawn
             let mut guard = lock.lock().expect("mailbox mutex poisoned");
             if guard.target_frame.is_none() && !guard.stopped {
                 eprintln!(
-                    "[neoutl-video-decoder][診断][収束再投入] dispatched={dispatched_clamped} latest_requested={latest_clamped}"
+                    "[zexium-video-decoder][診断][収束再投入] dispatched={dispatched_clamped} latest_requested={latest_clamped}"
                 );
                 guard.target_frame = Some(latest_clamped);
                 cvar.notify_one();
@@ -203,7 +203,7 @@ fn decode_task(
         && dispatch_frame(ctx, store, clip_key, target, &ram_frame, p0xx_resources)
     {
         eprintln!(
-            "[neoutl-video-decoder][診断][decode_task終了][gop_cache即応] requested_target={requested_target} target={target}"
+            "[zexium-video-decoder][診断][decode_task終了][gop_cache即応] requested_target={requested_target} target={target}"
         );
         return;
     }
@@ -211,7 +211,7 @@ fn decode_task(
         && dispatch_frame(ctx, store, clip_key, target, &ram_frame, p0xx_resources)
     {
         eprintln!(
-            "[neoutl-video-decoder][診断][decode_task終了][ram_cache即応] requested_target={requested_target} target={target}"
+            "[zexium-video-decoder][診断][decode_task終了][ram_cache即応] requested_target={requested_target} target={target}"
         );
         return;
     }
@@ -283,7 +283,7 @@ fn decode_task(
                     ctx.hw_poisoned = true;
                     mark_hw_device_poisoned(&ctx.source_path, ctx.hw_device_type);
                     eprintln!(
-                        "[neoutl-video-decoder][診断][hw_poisoned検出] recv_ret={recv_ret} target={target} hwaccel致命的エラー、以後dec_ctx解放を禁止、backend={}除外登録",
+                        "[zexium-video-decoder][診断][hw_poisoned検出] recv_ret={recv_ret} target={target} hwaccel致命的エラー、以後dec_ctx解放を禁止、backend={}除外登録",
                         ctx.hw_device_type
                     );
                 }
@@ -299,7 +299,7 @@ fn decode_task(
             };
             let Some(decoded_index) = ctx.index.index_of_pts(pts) else {
                 eprintln!(
-                    "[neoutl-video-decoder][診断] index_of_pts不一致 pts={pts} target={target} (このフレームは破棄される)"
+                    "[zexium-video-decoder][診断] index_of_pts不一致 pts={pts} target={target} (このフレームは破棄される)"
                 );
                 continue;
             };
@@ -323,7 +323,7 @@ fn decode_task(
                             target_dispatched = true;
                         } else if ctx.gpu_device.is_none() || ctx.gpu_queue.is_none() {
                             eprintln!(
-                                "[neoutl-video-decoder][非対応] wgpuデバイス未取得、昇格スキップ"
+                                "[zexium-video-decoder][非対応] wgpuデバイス未取得、昇格スキップ"
                             );
                         }
                     }
@@ -348,7 +348,7 @@ fn decode_task(
             if frames_since_dispatch > 0 && latest_clamped != target {
                 let superseded_by = latest_clamped;
                 eprintln!(
-                    "[neoutl-video-decoder][診断][decode_task中断] requested_target={requested_target} \
+                    "[zexium-video-decoder][診断][decode_task中断] requested_target={requested_target} \
 target={target} last_decoded_frame={last_decoded_frame} superseded_by={superseded_by} \
 decoded_frame_count={}",
                     new_gop_block.frame_indices.len(),
@@ -400,7 +400,7 @@ decoded_frame_count={}",
             ));
         }
         eprintln!(
-            "[neoutl-video-decoder][診断][decode_task終了] requested_target={requested_target} \
+            "[zexium-video-decoder][診断][decode_task終了] requested_target={requested_target} \
 target={target} key_index={key_index} gop_end={gop_end} \
 last_decoded_frame={last_decoded_frame} target_dispatched={target_dispatched} \
 decoded_frame_count={decoded_count} boundary={boundary_dump}",
@@ -410,7 +410,7 @@ decoded_frame_count={decoded_count} boundary={boundary_dump}",
 
     if !target_dispatched && let Some(frame) = ctx.last_good_frame.clone() {
         eprintln!(
-            "[neoutl-video-decoder][診断][近似フレーム配信] requested_target={requested_target} target={target}"
+            "[zexium-video-decoder][診断][近似フレーム配信] requested_target={requested_target} target={target}"
         );
         store.set_frame(clip_key, requested_target, frame);
     }

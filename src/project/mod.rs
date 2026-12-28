@@ -123,14 +123,14 @@ fn sanitize_dir_name(name: &str) -> String {
     }
 }
 
-fn read_file(dir: &Path) -> Option<neoutl_schema::DocumentModel> {
+fn read_file(dir: &Path) -> Option<zexium_schema::DocumentModel> {
     let path = if recovery_is_newer(dir) {
         recovery_path(dir)
     } else {
         meta_path(dir)
     };
     let bytes = std::fs::read(path).ok()?;
-    if let Ok(model) = neoutl_schema::DocumentModel::decode(bytes.as_slice()) {
+    if let Ok(model) = zexium_schema::DocumentModel::decode(bytes.as_slice()) {
         return Some(model);
     }
     let val: serde_yaml::Value = serde_yaml::from_slice(&bytes).ok()?;
@@ -158,7 +158,7 @@ fn read_file(dir: &Path) -> Option<neoutl_schema::DocumentModel> {
     let mut scenes = Vec::new();
     if let Some(scenes_val) = val.get("scenes").and_then(|v| v.as_sequence()) {
         for s in scenes_val {
-            scenes.push(neoutl_schema::SceneMeta {
+            scenes.push(zexium_schema::SceneMeta {
                 id: s.get("id").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
                 name: s
                     .get("name")
@@ -190,7 +190,7 @@ fn read_file(dir: &Path) -> Option<neoutl_schema::DocumentModel> {
             });
         }
     }
-    Some(neoutl_schema::DocumentModel {
+    Some(zexium_schema::DocumentModel {
         schema_version: 1,
         project_name,
         audio_sample_rate,
@@ -375,14 +375,14 @@ mod tests {
     use crate::ecs::components::{AudioParams, ShapeParams, TextContent};
     use crate::ecs::transform::Transform;
     use crate::project::document::{MediaSourceDoc, ObjectDoc, ObjectPayload};
-    use neoutl_media_runtime::MediaKind;
+    use zexium_media_runtime::MediaKind;
     use std::collections::HashMap;
 
     fn sample_object(id: usize, scene_id: i32) -> ObjectDoc {
         ObjectDoc {
             id,
             scene_id,
-            kind_stable_id: "neoutl.object.text".to_string(),
+            kind_stable_id: "zexium.object.text".to_string(),
             layer: 0,
             start_frame: 0,
             end_frame: 30,
@@ -401,7 +401,7 @@ mod tests {
         ObjectDoc {
             id,
             scene_id,
-            kind_stable_id: "neoutl.object.shape".to_string(),
+            kind_stable_id: "zexium.object.shape".to_string(),
             layer: 1,
             start_frame: 30,
             end_frame: 90,
@@ -424,7 +424,7 @@ mod tests {
     #[test]
     fn roundtrip_create_load() {
         let name = format!(
-            "neoutl_test_{}",
+            "zexium_test_{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -461,10 +461,10 @@ mod tests {
         let loaded = load_document(dir.path()).unwrap();
         assert_eq!(loaded.objects.len(), 2);
         assert_eq!(loaded.objects[0].id, 1);
-        assert_eq!(loaded.objects[0].kind_stable_id, "neoutl.object.text");
+        assert_eq!(loaded.objects[0].kind_stable_id, "zexium.object.text");
         assert!(loaded.objects[0].payload.text.is_some());
         assert_eq!(loaded.objects[1].id, 2);
-        assert_eq!(loaded.objects[1].kind_stable_id, "neoutl.object.shape");
+        assert_eq!(loaded.objects[1].kind_stable_id, "zexium.object.shape");
         assert!(loaded.objects[1].payload.shape.is_some());
         assert!(loaded.objects[1].payload.media.is_some());
         assert_eq!(
@@ -537,7 +537,7 @@ mod tests {
     #[test]
     fn create_project_dir_collision_appends_suffix() {
         let name = format!(
-            "neoutl_test_collision_{}",
+            "zexium_test_collision_{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()

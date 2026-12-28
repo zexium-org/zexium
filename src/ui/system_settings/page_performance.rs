@@ -56,7 +56,7 @@ impl SystemSettingsWindow {
                 s.worker_threads = threads;
                 s.audio_max_block_size = block;
             });
-            neoutl_media_runtime::runtime::set_worker_threads(threads);
+            zexium_media_runtime::runtime::set_worker_threads(threads);
             neo_media_ffmpeg::set_decode_thread_cap(threads);
         }
     }

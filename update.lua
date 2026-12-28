@@ -118,15 +118,15 @@ end
 local function check_c_header_version(path, major, minor, patch, version)
     local data = read_file(path)
     local expected = {
-        NEOUTL_SDK_VERSION_MAJOR = major,
-        NEOUTL_SDK_VERSION_MINOR = minor,
-        NEOUTL_SDK_VERSION_PATCH = patch,
+        ZEXIUM_SDK_VERSION_MAJOR = major,
+        ZEXIUM_SDK_VERSION_MINOR = minor,
+        ZEXIUM_SDK_VERSION_PATCH = patch,
     }
     for name, value in pairs(expected) do
         local actual = data:match("#define%s+" .. name .. "%s+(%d+)")
         assert(tonumber(actual) == value, "source C SDK header has an inconsistent " .. name)
     end
-    assert(data:find('#define NEOUTL_SDK_VERSION_STRING "' .. version .. '"', 1, true),
+    assert(data:find('#define ZEXIUM_SDK_VERSION_STRING "' .. version .. '"', 1, true),
         "source C SDK header version string does not match Cargo.toml")
 end
 
@@ -138,13 +138,13 @@ local function set_c_header_version(path, major, minor, patch, version)
         data, count = data:gsub(pattern, "%1" .. tostring(value), 1)
         assert(count == 1, "missing or duplicate SDK version macro: " .. name)
     end
-    replace_macro("NEOUTL_SDK_VERSION_MAJOR", major)
-    replace_macro("NEOUTL_SDK_VERSION_MINOR", minor)
-    replace_macro("NEOUTL_SDK_VERSION_PATCH", patch)
+    replace_macro("ZEXIUM_SDK_VERSION_MAJOR", major)
+    replace_macro("ZEXIUM_SDK_VERSION_MINOR", minor)
+    replace_macro("ZEXIUM_SDK_VERSION_PATCH", patch)
     local updated, count = data:gsub(
-        '(#define%s+NEOUTL_SDK_VERSION_STRING%s+)"[^"]+"',
+        '(#define%s+ZEXIUM_SDK_VERSION_STRING%s+)"[^"]+"',
         '%1"' .. version .. '"', 1)
-    assert(count == 1, "missing NEOUTL_SDK_VERSION_STRING")
+    assert(count == 1, "missing ZEXIUM_SDK_VERSION_STRING")
     write_file(path, updated)
 end
 
@@ -187,7 +187,7 @@ end
 local source_dir = path_join(path_join(script_dir, "sdk/neoutl"), current_version)
 local target_dir = path_join(path_join(script_dir, "sdk/neoutl"), target_version)
 local sdk_index = path_join(script_dir, "sdk/README.md")
-local c_master_header = path_join(target_dir, "c/include/neoutl/neoutl.h")
+local c_master_header = path_join(target_dir, "c/include/zexium/zexium.h")
 
 if not parse_version(current_version) then
     io.stderr:write("Cargo.toml contains an invalid semantic version: " .. current_version .. "\n")
@@ -203,7 +203,7 @@ if find_version_in_cargo(path_join(source_dir, "rust/Cargo.toml")) ~= current_ve
 end
 local source_major, source_minor, source_patch = parse_version(current_version)
 check_c_header_version(
-    path_join(source_dir, "c/include/neoutl/neoutl.h"),
+    path_join(source_dir, "c/include/zexium/zexium.h"),
     source_major, source_minor, source_patch, current_version)
 if exists(target_dir) then
     io.stderr:write("target SDK directory already exists: " .. target_dir .. "\n")
@@ -235,10 +235,10 @@ assert(find_version_in_cargo(sdk_cargo) == target_version,
 assert(find_version_in_cargo(cargo_path) == target_version,
     "root Cargo.toml was not updated")
 local generated_header = read_file(c_master_header)
-assert(generated_header:find('#define NEOUTL_SDK_VERSION_STRING "' .. target_version .. '"', 1, true),
+assert(generated_header:find('#define ZEXIUM_SDK_VERSION_STRING "' .. target_version .. '"', 1, true),
     "C SDK header version string was not updated")
 local generated_index = read_file(sdk_index)
-assert(generated_index:find("neoutl/" .. target_version .. "/rust/README.md", 1, true),
+assert(generated_index:find("zexium/" .. target_version .. "/rust/README.md", 1, true),
     "SDK index does not link to the generated version")
 
 print("4/4 done")

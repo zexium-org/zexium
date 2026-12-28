@@ -1,4 +1,4 @@
-use neoutl_shared_abi::StrRef;
+use zexium_shared_abi::StrRef;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -44,7 +44,7 @@ pub struct ExpressionEngineVTable {
 unsafe impl Send for ExpressionEngineVTable {}
 unsafe impl Sync for ExpressionEngineVTable {}
 
-pub const ENTRY_SYMBOL: &[u8] = b"neoutl_expression_engine_entry\0";
+pub const ENTRY_SYMBOL: &[u8] = b"zexium_expression_engine_entry\0";
 pub type EntryFn = unsafe extern "C" fn() -> *const ExpressionEngineVTable;
 
 pub fn bind_expression_host(engine: &ExpressionEngineVTable, host: &'static ExpressionHostVTable) {
@@ -425,8 +425,8 @@ fn global_state() -> &'static Mutex<GlobalEngineState> {
 }
 
 static ENGINE_META: ExpressionEngineMeta = ExpressionEngineMeta {
-    id: StrRef::from_str("neoutl.expression.standard"),
-    name: StrRef::from_str("NeoUtl Standard Math Expression Engine"),
+    id: StrRef::from_str("zexium.expression.standard"),
+    name: StrRef::from_str("Zexium Standard Math Expression Engine"),
     version: StrRef::from_str("1.0.0"),
 };
 
@@ -490,7 +490,7 @@ pub static STANDARD_EXPRESSION_ENGINE_VTABLE: ExpressionEngineVTable = Expressio
 };
 
 #[unsafe(no_mangle)]
-pub extern "C" fn neoutl_expression_engine_entry() -> *const ExpressionEngineVTable {
+pub extern "C" fn zexium_expression_engine_entry() -> *const ExpressionEngineVTable {
     &STANDARD_EXPRESSION_ENGINE_VTABLE
 }
 

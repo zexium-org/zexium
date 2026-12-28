@@ -1,6 +1,6 @@
 use crate::easings::registry;
 use egui::{Rect, Sense, Stroke, Vec2, pos2, vec2};
-use neoutl_easing_standard::{CurveKind, curve::evaluate_kind};
+use zexium_easing_standard::{CurveKind, curve::evaluate_kind};
 use std::sync::OnceLock;
 
 const CARD_MIN_WIDTH: f32 = 84.0;

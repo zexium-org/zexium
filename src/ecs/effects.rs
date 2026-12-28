@@ -2,7 +2,7 @@ use shipyard::Component;
 
 use crate::ecs::types::{EffectInstance, EffectParam, Value};
 
-pub use neoutl_shared_abi::{ParamKind, ParamRowOwned};
+pub use zexium_shared_abi::{ParamKind, ParamRowOwned};
 
 pub fn find_effect(id: &str) -> Option<std::sync::Arc<crate::effects::EffectSource>> {
     crate::effects::loader::by_id(id)

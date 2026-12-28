@@ -31,7 +31,7 @@ pub fn spawn_watcher(
         ) {
             Ok(w) => w,
             Err(err) => {
-                eprintln!("[NeoUtl] ホットリロード監視初期化失敗: {err}");
+                eprintln!("[Zexium] ホットリロード監視初期化失敗: {err}");
                 return;
             }
         };
@@ -39,7 +39,7 @@ pub fn spawn_watcher(
         for dir in [&objects_dir, &effects_dir, &scripts_dir] {
             if let Err(err) = watcher.watch(dir, RecursiveMode::NonRecursive) {
                 eprintln!(
-                    "[NeoUtl] ホットリロード監視対象追加失敗 {}: {err}",
+                    "[Zexium] ホットリロード監視対象追加失敗 {}: {err}",
                     dir.display()
                 );
             }

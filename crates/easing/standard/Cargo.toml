@@ -1,5 +1,5 @@
 [package]
-name = "neoutl-easing-standard"
+name = "zexium-easing-standard"
 version = "0.1.0"
 edition = "2024"
 
@@ -7,8 +7,8 @@ edition = "2024"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-neoutl-easing-api.workspace = true
-neoutl-shared-abi.workspace = true
+zexium-easing-api.workspace = true
+zexium-shared-abi.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 mlua.workspace = true

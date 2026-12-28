@@ -1,6 +1,6 @@
 use egui_wgpu::wgpu;
-use neoutl_effect_api::EffectRenderContext;
-use neoutl_shared_abi::{
+use zexium_effect_api::EffectRenderContext;
+use zexium_shared_abi::{
     CacheHandle, CacheImageRef, ComputeDispatch, ResourceKind, ResourceRef, StrRef,
 };
 use std::{
@@ -34,7 +34,7 @@ pub(super) struct Bridge {
     namespace: usize,
     width: u32,
     height: u32,
-    roi: neoutl_shared_abi::Roi,
+    roi: zexium_shared_abi::Roi,
 }
 
 impl Bridge {
@@ -47,7 +47,7 @@ impl Bridge {
         namespace: usize,
         width: u32,
         height: u32,
-        roi: neoutl_shared_abi::Roi,
+        roi: zexium_shared_abi::Roi,
     ) -> Self {
         let random = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Effect Random Resource"),
@@ -157,7 +157,7 @@ impl Bridge {
                 if let Some(texture) = self.images.get(&path) {
                     return Some(texture.clone());
                 }
-                let texture = neoutl_media_runtime::cache::global()
+                let texture = zexium_media_runtime::cache::global()
                     .frame_at(&path, 0, 0, &self.device, &self.queue)
                     .ok()?;
                 self.images.insert(path, texture.clone());

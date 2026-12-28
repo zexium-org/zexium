@@ -1,5 +1,5 @@
 use egui_code_editor::{CodeEditor, ColorTheme, Syntax};
-use neoutl_easing_standard::script::evaluate_checked;
+use zexium_easing_standard::script::evaluate_checked;
 
 pub type Cache = Option<(String, Vec<[f32; 2]>)>;
 

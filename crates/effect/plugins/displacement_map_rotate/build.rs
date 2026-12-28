@@ -1,5 +1,5 @@
 fn main() {
-    neoutl_effect_shader_build::compile_effect_fragment(
+    zexium_effect_shader_build::compile_effect_fragment(
         "displacement_map_rotate",
         "slang/displacement_map_rotate.slang",
     );

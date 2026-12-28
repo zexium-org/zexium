@@ -1,4 +1,4 @@
-use neoutl_object_api::{
+use zexium_object_api::{
     DEFAULT_PROPERTY_GROUP_ID, Dimensionality, EntryFn, FfiSlice, LIGHT_STABLE_ID, ObjectMeta,
     ObjectVTable, ParamKind, ParamSchema, PropertyGroup, RenderContext, StrRef, WgslSource,
 };
@@ -43,8 +43,8 @@ static PROPERTY_GROUPS: &[PropertyGroup] = &[PropertyGroup {
 }];
 
 static META: ObjectMeta = ObjectMeta {
-    stable_id: neoutl_object_api::StrRef::from_str(LIGHT_STABLE_ID),
-    name: neoutl_object_api::StrRef::from_str("Light"),
+    stable_id: zexium_object_api::StrRef::from_str(LIGHT_STABLE_ID),
+    name: zexium_object_api::StrRef::from_str("Light"),
     dimensionality: Dimensionality::ThreeD,
     property_groups: FfiSlice::from_static(PROPERTY_GROUPS),
 };
@@ -68,20 +68,20 @@ unsafe extern "C" fn wgsl() -> WgslSource {
 
 unsafe extern "C" fn render(_ctx: *const RenderContext) {}
 unsafe extern "C" fn setup_accelerator(
-    accelerator: *const neoutl_object_api::AcceleratorHandle,
+    accelerator: *const zexium_object_api::AcceleratorHandle,
 ) -> u32 {
     if accelerator.is_null() {
         return 1;
     }
     let handle = unsafe { &*accelerator };
-    if handle.version != neoutl_object_api::AcceleratorHandle::CURRENT_VERSION {
+    if handle.version != zexium_object_api::AcceleratorHandle::CURRENT_VERSION {
         return 2;
     }
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn neoutl_object_entry_v2() -> *const ObjectVTable {
+pub unsafe extern "C" fn zexium_object_entry_v2() -> *const ObjectVTable {
     VTABLE.get_or_init(|| ObjectVTable {
         meta,
         vertex_count,
@@ -92,4 +92,4 @@ pub unsafe extern "C" fn neoutl_object_entry_v2() -> *const ObjectVTable {
     })
 }
 
-const _: EntryFn = neoutl_object_entry_v2;
+const _: EntryFn = zexium_object_entry_v2;

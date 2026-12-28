@@ -18,7 +18,7 @@ impl RenderEngine {
             eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] system.on_pre_render フック実行失敗: %{arg0}",
+                    "[Zexium] system.on_pre_render フック実行失敗: %{arg0}",
                     arg0 = format!("{err}")
                 )
             );
@@ -118,10 +118,10 @@ impl RenderEngine {
             return;
         }
         let mut media_frames: Vec<Option<wgpu::Texture>> = Vec::with_capacity(active_objects.len());
-        let mut media_color_metas: Vec<neoutl_media_api::ColorMeta> =
+        let mut media_color_metas: Vec<zexium_media_api::ColorMeta> =
             Vec::with_capacity(active_objects.len());
         {
-            let cache = neoutl_media_runtime::cache::global();
+            let cache = zexium_media_runtime::cache::global();
             for obj in active_objects {
                 let stable_id = stable_id_of(obj.kind_id);
                 let is_visual = matches!(stable_id, Some(VIDEO_STABLE_ID | IMAGE_STABLE_ID));
@@ -142,7 +142,7 @@ impl RenderEngine {
                                 eprintln!(
                                     "{}",
                                     t!(
-                                        "[NeoUtl] フレーム取得失敗 kind_id=%{arg0} clip_instance=%{arg4} path=%{arg1} frame=%{arg2}: %{arg3}",
+                                        "[Zexium] フレーム取得失敗 kind_id=%{arg0} clip_instance=%{arg4} path=%{arg1} frame=%{arg2}: %{arg3}",
                                         arg0 = format!("{}", obj.kind_id),
                                         arg1 = format!("{}", src.path.display()),
                                         arg2 = format!("{}", obj.source_frame),
@@ -154,11 +154,11 @@ impl RenderEngine {
                             }
                         }
                     } else {
-                        media_color_metas.push(neoutl_media_api::ColorMeta::default());
+                        media_color_metas.push(zexium_media_api::ColorMeta::default());
                         None
                     }
                 } else {
-                    media_color_metas.push(neoutl_media_api::ColorMeta::default());
+                    media_color_metas.push(zexium_media_api::ColorMeta::default());
                     match obj.compose_source {
                         Some(crate::ecs::systems::ComposeSource::NestedScene {
                             target_scene,
@@ -279,7 +279,7 @@ impl RenderEngine {
                     continue;
                 };
                 let meta = unsafe { &*((plugin.vtable.meta)()) };
-                if unsafe { meta.stable_id.try_as_str() } != Some(neoutl_object_api::TEXT_STABLE_ID)
+                if unsafe { meta.stable_id.try_as_str() } != Some(zexium_object_api::TEXT_STABLE_ID)
                 {
                     continue;
                 }
@@ -295,7 +295,7 @@ impl RenderEngine {
                     continue;
                 };
 
-                let text_layout = neoutl_media_runtime::text::layout(
+                let text_layout = zexium_media_runtime::text::layout(
                     &font,
                     &tc.text,
                     tc.font_size,
@@ -321,16 +321,16 @@ impl RenderEngine {
 
                 let h_align = match tc.align {
                     crate::ecs::components::TextAlign::Left => {
-                        neoutl_media_runtime::text::HAlign::Left
+                        zexium_media_runtime::text::HAlign::Left
                     }
                     crate::ecs::components::TextAlign::Center => {
-                        neoutl_media_runtime::text::HAlign::Center
+                        zexium_media_runtime::text::HAlign::Center
                     }
                     crate::ecs::components::TextAlign::Right => {
-                        neoutl_media_runtime::text::HAlign::Right
+                        zexium_media_runtime::text::HAlign::Right
                     }
                 };
-                let sections = neoutl_media_runtime::text::build_sections(
+                let sections = zexium_media_runtime::text::build_sections(
                     tc.color,
                     tc.font_size,
                     h_align,
@@ -440,7 +440,7 @@ impl RenderEngine {
                 };
 
                 let pool_tex = self.ensure_effect_object_target(pool_idx).clone();
-                let effect_roi = neoutl_shared_abi::Roi {
+                let effect_roi = zexium_shared_abi::Roi {
                     x: 0.0,
                     y: 0.0,
                     w: self.render_width as f32,

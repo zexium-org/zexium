@@ -1,11 +1,11 @@
 [package]
-name    = "neoutl-object-audio"
+name    = "zexium-object-audio"
 version = "0.0.0"
 edition = "2024"
 
 [lib]
-name       = "neoutl_object_audio"
+name       = "zexium_object_audio"
 crate-type = ["cdylib"]
 
 [dependencies]
-neoutl-object-api.workspace = true
+zexium-object-api.workspace = true

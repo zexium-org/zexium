@@ -142,7 +142,7 @@ impl VideoDecoder {
         let path = path.as_ref().to_owned();
 
         let join = std::thread::Builder::new()
-            .name("neoutl-video-decoder".into())
+            .name("zexium-video-decoder".into())
             .spawn(move || {
                 worker::run_worker(worker::WorkerSpawnRequest {
                     path,
@@ -177,7 +177,7 @@ impl VideoDecoder {
             && overwritten != frame
         {
             eprintln!(
-                "[neoutl-video-decoder][診断][seek上書き] overwritten={overwritten} new={frame}"
+                "[zexium-video-decoder][診断][seek上書き] overwritten={overwritten} new={frame}"
             );
         }
         cvar.notify_one();

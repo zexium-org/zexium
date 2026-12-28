@@ -170,7 +170,7 @@ pub(crate) fn poisoned_hw_types_for(path: &Path) -> HashSet<i32> {
 
 pub(crate) fn mark_hw_device_poisoned(path: &Path, device_type_i32: i32) {
     eprintln!(
-        "[neoutl-video-decoder][診断][hw_poisoned登録] path={} device_type={device_type_i32}",
+        "[zexium-video-decoder][診断][hw_poisoned登録] path={} device_type={device_type_i32}",
         path.display()
     );
     poisoned_hw_registry()
@@ -323,20 +323,20 @@ unsafe fn config_supports_sw_format(
         let stream_sw_format_i32 = std::mem::transmute::<sys::AVPixelFormat, i32>(stream_sw_format);
         let Some(target_sw_format) = resolve_hw_sw_format(stream_sw_format_i32) else {
             eprintln!(
-                "[neoutl-video-decoder][diag] resolve_hw_sw_format失敗 stream_sw_format={stream_sw_format_i32}"
+                "[zexium-video-decoder][diag] resolve_hw_sw_format失敗 stream_sw_format={stream_sw_format_i32}"
             );
             return false;
         };
         let want_sw_format = std::mem::transmute::<i32, sys::AVPixelFormat>(target_sw_format);
         eprintln!(
-            "[neoutl-video-decoder][diag] config_supports_sw_format開始 config_pix_fmt={:?} want_sw_format={target_sw_format}",
+            "[zexium-video-decoder][diag] config_supports_sw_format開始 config_pix_fmt={:?} want_sw_format={target_sw_format}",
             (*config).pix_fmt
         );
 
         let mut constraints = sys::av_hwdevice_get_hwframe_constraints(hw_device_ctx, ptr::null());
         if constraints.is_null() {
             eprintln!(
-                "[neoutl-video-decoder][diag] av_hwdevice_get_hwframe_constraints=NULL(制約問い合わせ失敗) config_pix_fmt={:?} → 非対応扱いとしてフォールバック",
+                "[zexium-video-decoder][diag] av_hwdevice_get_hwframe_constraints=NULL(制約問い合わせ失敗) config_pix_fmt={:?} → 非対応扱いとしてフォールバック",
                 (*config).pix_fmt
             );
             return false;
@@ -357,7 +357,7 @@ unsafe fn config_supports_sw_format(
                 p = p.add(1);
             }
             eprintln!(
-                "[neoutl-video-decoder][diag] valid_sw_formats={listed:?} want={target_sw_format} found={found}"
+                "[zexium-video-decoder][diag] valid_sw_formats={listed:?} want={target_sw_format} found={found}"
             );
             found
         };
@@ -376,21 +376,21 @@ pub(crate) unsafe fn try_init_hw_device(
     unsafe {
         let priority = hw_device_type_priority_for(codec_kind_of((*codec).id));
         let device_types = available_hw_device_types(&priority);
-        eprintln!("[neoutl-video-decoder][diag] 検出HWデバイスタイプ={device_types:?}");
+        eprintln!("[zexium-video-decoder][diag] 検出HWデバイスタイプ={device_types:?}");
         if !excluded_device_types.is_empty() {
             eprintln!(
-                "[neoutl-video-decoder][diag] poison済みのため除外するdevice_type={excluded_device_types:?}"
+                "[zexium-video-decoder][diag] poison済みのため除外するdevice_type={excluded_device_types:?}"
             );
         }
         eprintln!(
-            "[neoutl-video-decoder][diag] env LIBVA_DRIVER_NAME={:?} WAYLAND_DISPLAY={:?} DISPLAY={:?}",
+            "[zexium-video-decoder][diag] env LIBVA_DRIVER_NAME={:?} WAYLAND_DISPLAY={:?} DISPLAY={:?}",
             std::env::var("LIBVA_DRIVER_NAME"),
             std::env::var("WAYLAND_DISPLAY"),
             std::env::var("DISPLAY")
         );
         let vaapi_render_node = first_drm_render_node();
         eprintln!(
-            "[neoutl-video-decoder][diag] vaapi_render_node={:?}",
+            "[zexium-video-decoder][diag] vaapi_render_node={:?}",
             vaapi_render_node.as_ref().map(|c| c.to_string_lossy())
         );
 
@@ -426,7 +426,7 @@ pub(crate) unsafe fn try_init_hw_device(
                         0,
                     );
                     eprintln!(
-                        "[neoutl-video-decoder][diag] av_hwdevice_ctx_create device_type={device_type:?} ret={ret}"
+                        "[zexium-video-decoder][diag] av_hwdevice_ctx_create device_type={device_type:?} ret={ret}"
                     );
                     if ret == 0 {
                         let format_ok =
@@ -444,7 +444,7 @@ pub(crate) unsafe fn try_init_hw_device(
                 i += 1;
             }
         }
-        eprintln!("[neoutl-video-decoder][diag] try_init_hw_device全候補探索終了、HW初期化失敗");
+        eprintln!("[zexium-video-decoder][diag] try_init_hw_device全候補探索終了、HW初期化失敗");
         None
     }
 }

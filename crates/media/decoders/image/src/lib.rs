@@ -1,5 +1,5 @@
 use image::GenericImageView;
-use neoutl_media_api::ImageSource;
+use zexium_media_api::ImageSource;
 use std::path::Path;
 
 pub struct StaticImageDecoder {
@@ -43,7 +43,7 @@ impl ImageSource for StaticImageDecoder {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        let float_data = neoutl_color::u8_to_rgba16f(&self.rgba);
+        let float_data = zexium_color::u8_to_rgba16f(&self.rgba);
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
@@ -67,12 +67,12 @@ impl ImageSource for StaticImageDecoder {
     }
 }
 
-use neoutl_media_api::{EntryFn, MediaKind, MediaMeta, MediaVTable};
+use zexium_media_api::{EntryFn, MediaKind, MediaMeta, MediaVTable};
 
 static EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "bmp", "webp", "gif", "tiff"];
 
 static META: MediaMeta = MediaMeta {
-    id: "neoutl.media.image",
+    id: "zexium.media.image",
     name: "Static Image Decoder",
     kind: MediaKind::Image,
     extensions_ptr: EXTENSIONS.as_ptr(),
@@ -89,7 +89,7 @@ fn open_image(path: &Path) -> Result<Box<dyn ImageSource>, String> {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn neoutl_media_entry() -> *const MediaVTable {
+pub unsafe extern "C" fn zexium_media_entry() -> *const MediaVTable {
     VTABLE.get_or_init(|| MediaVTable {
         meta,
         open_video: None,
@@ -98,4 +98,4 @@ pub unsafe extern "C" fn neoutl_media_entry() -> *const MediaVTable {
     })
 }
 
-const _: EntryFn = neoutl_media_entry;
+const _: EntryFn = zexium_media_entry;

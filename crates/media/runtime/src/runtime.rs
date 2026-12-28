@@ -25,7 +25,7 @@ pub fn handle() -> tokio::runtime::Handle {
             eprintln!("[media-runtime] デコードスレッドプール起動: worker_threads={threads}");
             tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(threads)
-                .thread_name("neoutl-decode")
+                .thread_name("zexium-decode")
                 .build()
                 .expect("デコードランタイム構築失敗")
         })

@@ -25,18 +25,18 @@ pub struct ClipTarget {
     pub render_self: bool,
 }
 
-impl From<&ClipTarget> for neoutl_schema::ClipTarget {
+impl From<&ClipTarget> for zexium_schema::ClipTarget {
     fn from(value: &ClipTarget) -> Self {
         Self {
             enabled: value.enabled,
             layer_count_down: value.layer_count_down,
             layer_count_up: value.layer_count_up,
             mode: match value.mode {
-                ClipMode::Alpha => neoutl_schema::ClipMode::Alpha as i32,
-                ClipMode::AlphaInvert => neoutl_schema::ClipMode::AlphaInvert as i32,
-                ClipMode::Luminance => neoutl_schema::ClipMode::Luminance as i32,
-                ClipMode::LuminanceInvert => neoutl_schema::ClipMode::LuminanceInvert as i32,
-                ClipMode::Chroma => neoutl_schema::ClipMode::Chroma as i32,
+                ClipMode::Alpha => zexium_schema::ClipMode::Alpha as i32,
+                ClipMode::AlphaInvert => zexium_schema::ClipMode::AlphaInvert as i32,
+                ClipMode::Luminance => zexium_schema::ClipMode::Luminance as i32,
+                ClipMode::LuminanceInvert => zexium_schema::ClipMode::LuminanceInvert as i32,
+                ClipMode::Chroma => zexium_schema::ClipMode::Chroma as i32,
             },
             chroma_hue: value.chroma_hue,
             chroma_tolerance: value.chroma_tolerance,
@@ -46,20 +46,20 @@ impl From<&ClipTarget> for neoutl_schema::ClipTarget {
     }
 }
 
-impl TryFrom<&neoutl_schema::ClipTarget> for ClipTarget {
+impl TryFrom<&zexium_schema::ClipTarget> for ClipTarget {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::ClipTarget) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::ClipTarget) -> Result<Self, Self::Error> {
         Ok(Self {
             enabled: value.enabled,
             layer_count_down: value.layer_count_down,
             layer_count_up: value.layer_count_up,
             mode: match value.mode() {
-                neoutl_schema::ClipMode::Alpha => ClipMode::Alpha,
-                neoutl_schema::ClipMode::AlphaInvert => ClipMode::AlphaInvert,
-                neoutl_schema::ClipMode::Luminance => ClipMode::Luminance,
-                neoutl_schema::ClipMode::LuminanceInvert => ClipMode::LuminanceInvert,
-                neoutl_schema::ClipMode::Chroma => ClipMode::Chroma,
+                zexium_schema::ClipMode::Alpha => ClipMode::Alpha,
+                zexium_schema::ClipMode::AlphaInvert => ClipMode::AlphaInvert,
+                zexium_schema::ClipMode::Luminance => ClipMode::Luminance,
+                zexium_schema::ClipMode::LuminanceInvert => ClipMode::LuminanceInvert,
+                zexium_schema::ClipMode::Chroma => ClipMode::Chroma,
             },
             chroma_hue: value.chroma_hue,
             chroma_tolerance: value.chroma_tolerance,

@@ -18,7 +18,7 @@ pub const SYSTEM_DEFAULT_AUTOSAVE_ENABLED: bool = true;
 pub const SYSTEM_DEFAULT_AUTOSAVE_INTERVAL_SEC: i32 = 300;
 pub const SYSTEM_DEFAULT_THEME_DARK: bool = true;
 pub const SYSTEM_DEFAULT_THEME_ID: &str = "";
-pub const SYSTEM_DEFAULT_EASING_ENGINE_ID: &str = "neoutl-easing-standard";
+pub const SYSTEM_DEFAULT_EASING_ENGINE_ID: &str = "zexium-easing-standard";
 pub const SYSTEM_DEFAULT_UI_SCALE_PERCENT: i32 = 100;
 pub const SYSTEM_DEFAULT_WORKER_THREADS: i32 = 0;
 pub const SYSTEM_DEFAULT_AUDIO_MAX_BLOCK_SIZE: i32 = 4096;
@@ -40,7 +40,7 @@ pub const DECODE_BACKEND_CPU_FIXED: i32 = 2;
 
 pub const UNDO_HISTORY_LIMIT: usize = 100;
 
-pub const DECODE_RING_CAPACITY: usize = neoutl_media_api::VIDEO_TEXTURE_POOL_CAPACITY;
+pub const DECODE_RING_CAPACITY: usize = zexium_media_api::VIDEO_TEXTURE_POOL_CAPACITY;
 pub const DECODE_PREFETCH_RADIUS: i64 = 8;
 const _: () = assert!(DECODE_RING_CAPACITY as i64 > DECODE_PREFETCH_RADIUS * 2);
 

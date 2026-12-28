@@ -1,7 +1,7 @@
 [package]
-name = "neoutl-expression-api"
+name = "zexium-expression-api"
 version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-neoutl-shared-abi.workspace = true
+zexium-shared-abi.workspace = true

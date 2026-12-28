@@ -50,7 +50,7 @@ impl PluginProcess {
         } = config;
         let format_tag = format.host_format_tag()?;
         let shm_name = format!(
-            "/neoutl-plugin-{}-{}",
+            "/zexium-plugin-{}-{}",
             std::process::id(),
             instance_id.replace(['/', '\\'], "_")
         );

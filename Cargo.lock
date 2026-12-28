@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "NeoUtl"
+name = "Zexium"
 version = "0.8.11"
 dependencies = [
  "arc-swap",
@@ -25,21 +25,21 @@ dependencies = [
  "libloading 0.9.0",
  "maolan-host-adapter",
  "neo-media-ffmpeg",
- "neoutl-color",
- "neoutl-easing-api",
- "neoutl-easing-standard",
- "neoutl-effect-api",
- "neoutl-effect-lua",
- "neoutl-expression-api",
- "neoutl-lua-runtime",
- "neoutl-media-api",
- "neoutl-media-runtime",
- "neoutl-mlt-api",
- "neoutl-object-api",
- "neoutl-object-shader-build",
- "neoutl-schema",
- "neoutl-sdk",
- "neoutl-shared-abi",
+ "zexium-color",
+ "zexium-easing-api",
+ "zexium-easing-standard",
+ "zexium-effect-api",
+ "zexium-effect-lua",
+ "zexium-expression-api",
+ "zexium-lua-runtime",
+ "zexium-media-api",
+ "zexium-media-runtime",
+ "zexium-mlt-api",
+ "zexium-object-api",
+ "zexium-object-shader-build",
+ "zexium-schema",
+ "zexium-sdk",
+ "zexium-shared-abi",
  "notify",
  "pollster 1.0.1",
  "prost",
@@ -3113,9 +3113,9 @@ dependencies = [
  "neo-media-core",
  "neo-media-support",
  "neo-media-swscale",
- "neoutl-color",
- "neoutl-media-api",
- "neoutl-object-shader-build",
+ "zexium-color",
+ "zexium-media-api",
+ "zexium-object-shader-build",
  "wgpu",
 ]
 
@@ -3137,7 +3137,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "neoutl-color"
+name = "zexium-color"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
@@ -3145,270 +3145,270 @@ dependencies = [
 ]
 
 [[package]]
-name = "neoutl-easing-api"
+name = "zexium-easing-api"
 version = "0.1.0"
 dependencies = [
- "neoutl-shared-abi",
+ "zexium-shared-abi",
 ]
 
 [[package]]
-name = "neoutl-easing-standard"
+name = "zexium-easing-standard"
 version = "0.1.0"
 dependencies = [
  "mlua",
- "neoutl-easing-api",
- "neoutl-shared-abi",
+ "zexium-easing-api",
+ "zexium-shared-abi",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "neoutl-effect-api"
+name = "zexium-effect-api"
 version = "0.0.0"
 dependencies = [
- "neoutl-shared-abi",
+ "zexium-shared-abi",
 ]
 
 [[package]]
-name = "neoutl-effect-border-blur"
+name = "zexium-effect-border-blur"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-chromatic-aberration"
+name = "zexium-effect-chromatic-aberration"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-clipping"
+name = "zexium-effect-clipping"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-color-correction"
+name = "zexium-effect-color-correction"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-diagonal-clipping"
+name = "zexium-effect-diagonal-clipping"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-diffuse-light"
+name = "zexium-effect-diffuse-light"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-directional-blur"
+name = "zexium-effect-directional-blur"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-displacement-map-image"
+name = "zexium-effect-displacement-map-image"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-displacement-map-rotate"
+name = "zexium-effect-displacement-map-rotate"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-displacement-map-scale"
+name = "zexium-effect-displacement-map-scale"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-displacement-map-scene"
+name = "zexium-effect-displacement-map-scene"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-displacement-map-translate"
+name = "zexium-effect-displacement-map-translate"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-drop-shadow"
+name = "zexium-effect-drop-shadow"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-image-loop"
+name = "zexium-effect-image-loop"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-lens-blur"
+name = "zexium-effect-lens-blur"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-lua"
+name = "zexium-effect-lua"
 version = "0.0.0"
 dependencies = [
  "mlua",
- "neoutl-effect-api",
- "neoutl-shared-abi",
+ "zexium-effect-api",
+ "zexium-shared-abi",
 ]
 
 [[package]]
-name = "neoutl-effect-mask-shape"
+name = "zexium-effect-mask-shape"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-mosaic"
+name = "zexium-effect-mosaic"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-motion-blur"
+name = "zexium-effect-motion-blur"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-pixel-sorter"
+name = "zexium-effect-pixel-sorter"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-radial-blur"
+name = "zexium-effect-radial-blur"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-shader-build"
+name = "zexium-effect-shader-build"
 version = "0.0.0"
 
 [[package]]
-name = "neoutl-effect-text-outline"
+name = "zexium-effect-text-outline"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-transform"
+name = "zexium-effect-transform"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-effect-vibration"
+name = "zexium-effect-vibration"
 version = "0.0.0"
 dependencies = [
- "neoutl-effect-api",
- "neoutl-effect-shader-build",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-expression-api"
+name = "zexium-expression-api"
 version = "0.0.0"
 dependencies = [
- "neoutl-shared-abi",
+ "zexium-shared-abi",
 ]
 
 [[package]]
-name = "neoutl-lua-runtime"
+name = "zexium-lua-runtime"
 version = "0.0.0"
 dependencies = [
  "mlua",
- "neoutl-effect-lua",
- "neoutl-sdk",
- "neoutl-shared-abi",
+ "zexium-effect-lua",
+ "zexium-sdk",
+ "zexium-shared-abi",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-media-api"
+name = "zexium-media-api"
 version = "0.0.0"
 dependencies = [
  "serde",
@@ -3416,124 +3416,124 @@ dependencies = [
 ]
 
 [[package]]
-name = "neoutl-media-image-decoder"
+name = "zexium-media-image-decoder"
 version = "0.0.0"
 dependencies = [
  "bytemuck",
  "image",
- "neoutl-color",
- "neoutl-media-api",
+ "zexium-color",
+ "zexium-media-api",
  "wgpu",
 ]
 
 [[package]]
-name = "neoutl-media-runtime"
+name = "zexium-media-runtime"
 version = "0.1.0"
 dependencies = [
  "arc-swap",
  "egui-wgpu",
  "libloading 0.9.0",
  "neo-media-ffmpeg",
- "neoutl-media-api",
+ "zexium-media-api",
  "rust-i18n",
  "tokio",
  "wgpu_text",
 ]
 
 [[package]]
-name = "neoutl-media-symphonia-decoder"
+name = "zexium-media-symphonia-decoder"
 version = "0.0.0"
 dependencies = [
- "neoutl-media-api",
+ "zexium-media-api",
  "symphonia 0.6.1",
 ]
 
 [[package]]
-name = "neoutl-mlt-api"
+name = "zexium-mlt-api"
 version = "0.0.0"
 dependencies = [
- "neoutl-media-api",
+ "zexium-media-api",
  "wgpu",
 ]
 
 [[package]]
-name = "neoutl-object-api"
+name = "zexium-object-api"
 version = "0.0.0"
 dependencies = [
- "neoutl-shared-abi",
+ "zexium-shared-abi",
 ]
 
 [[package]]
-name = "neoutl-object-audio"
+name = "zexium-object-audio"
 version = "0.0.0"
 dependencies = [
- "neoutl-object-api",
+ "zexium-object-api",
 ]
 
 [[package]]
-name = "neoutl-object-camera"
+name = "zexium-object-camera"
 version = "0.0.0"
 dependencies = [
- "neoutl-object-api",
+ "zexium-object-api",
 ]
 
 [[package]]
-name = "neoutl-object-group-control"
+name = "zexium-object-group-control"
 version = "0.0.0"
 dependencies = [
- "neoutl-object-api",
+ "zexium-object-api",
 ]
 
 [[package]]
-name = "neoutl-object-image"
+name = "zexium-object-image"
 version = "0.0.0"
 dependencies = [
- "neoutl-object-api",
+ "zexium-object-api",
 ]
 
 [[package]]
-name = "neoutl-object-light"
+name = "zexium-object-light"
 version = "0.0.0"
 dependencies = [
- "neoutl-object-api",
+ "zexium-object-api",
 ]
 
 [[package]]
-name = "neoutl-object-scene"
+name = "zexium-object-scene"
 version = "0.0.0"
 dependencies = [
- "neoutl-object-api",
+ "zexium-object-api",
 ]
 
 [[package]]
-name = "neoutl-object-shader-build"
+name = "zexium-object-shader-build"
 version = "0.0.0"
 
 [[package]]
-name = "neoutl-object-shape"
+name = "zexium-object-shape"
 version = "0.0.0"
 dependencies = [
- "neoutl-object-api",
- "neoutl-object-shader-build",
+ "zexium-object-api",
+ "zexium-object-shader-build",
  "rust-i18n",
 ]
 
 [[package]]
-name = "neoutl-object-text"
+name = "zexium-object-text"
 version = "0.0.0"
 dependencies = [
- "neoutl-object-api",
+ "zexium-object-api",
 ]
 
 [[package]]
-name = "neoutl-object-video"
+name = "zexium-object-video"
 version = "0.0.0"
 dependencies = [
- "neoutl-object-api",
+ "zexium-object-api",
 ]
 
 [[package]]
-name = "neoutl-schema"
+name = "zexium-schema"
 version = "0.1.0"
 dependencies = [
  "prost",
@@ -3544,21 +3544,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "neoutl-sdk"
+name = "zexium-sdk"
 version = "0.8.11"
 dependencies = [
  "egui",
- "neoutl-easing-api",
- "neoutl-effect-api",
- "neoutl-expression-api",
- "neoutl-object-api",
- "neoutl-shared-abi",
+ "zexium-easing-api",
+ "zexium-effect-api",
+ "zexium-expression-api",
+ "zexium-object-api",
+ "zexium-shared-abi",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "neoutl-shared-abi"
+name = "zexium-shared-abi"
 version = "0.0.0"
 
 [[package]]

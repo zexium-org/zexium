@@ -1,11 +1,11 @@
 use crate::ecs::components::{ObjectId, PropertyExpressions};
 use crate::ecs::effects::EffectStack;
 use crate::ecs::transform::Transform;
-use neoutl_expression_api::{
+use zexium_expression_api::{
     ExpressionEvalContext, ExpressionHostVTable, STANDARD_EXPRESSION_ENGINE_VTABLE,
     bind_expression_host,
 };
-use neoutl_shared_abi::StrRef;
+use zexium_shared_abi::StrRef;
 use shipyard::{Get, IntoIter, View, ViewMut, World};
 use std::cell::RefCell;
 use std::collections::HashMap;

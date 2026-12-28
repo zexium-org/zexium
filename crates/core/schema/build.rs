@@ -1,6 +1,6 @@
 fn main() {
     let out_dir = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
-    let descriptor_path = out_dir.join("neoutl_descriptor.bin");
+    let descriptor_path = out_dir.join("zexium_descriptor.bin");
 
     let protoc_path = protoc_bin_vendored::protoc_bin_path().unwrap();
     unsafe {
@@ -13,11 +13,11 @@ fn main() {
     config
         .compile_protos(
             &[
-                "proto/neoutl/v1/common.proto",
-                "proto/neoutl/v1/document.proto",
-                "proto/neoutl/v1/settings.proto",
-                "proto/neoutl/v1/keymap.proto",
-                "proto/neoutl/v1/export.proto",
+                "proto/zexium/v1/common.proto",
+                "proto/zexium/v1/document.proto",
+                "proto/zexium/v1/settings.proto",
+                "proto/zexium/v1/keymap.proto",
+                "proto/zexium/v1/export.proto",
             ],
             &["proto"],
         )

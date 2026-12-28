@@ -1,8 +1,8 @@
 use arc_swap::ArcSwap;
 use libloading::{Library, Symbol};
-use neoutl_effect_api::{ENTRY_SYMBOL, EffectVTable, EntryFn};
-use neoutl_effect_lua::LuaEffectSource;
-use neoutl_shared_abi::{ParamRowOwned, PluginError};
+use zexium_effect_api::{ENTRY_SYMBOL, EffectVTable, EntryFn};
+use zexium_effect_lua::LuaEffectSource;
+use zexium_shared_abi::{ParamRowOwned, PluginError};
 use std::{
     collections::HashSet,
     ffi::OsStr,
@@ -55,10 +55,10 @@ impl EffectSource {
         }
     }
 
-    pub fn kind(&self) -> neoutl_effect_api::EffectKind {
+    pub fn kind(&self) -> zexium_effect_api::EffectKind {
         match self {
             Self::Native(plugin) => unsafe { &*((plugin.vtable.meta)()) }.kind,
-            Self::Lua(_) => neoutl_effect_api::EffectKind::Image,
+            Self::Lua(_) => zexium_effect_api::EffectKind::Image,
         }
     }
 
@@ -93,7 +93,7 @@ impl EffectSource {
     pub fn uniform_size(&self) -> u32 {
         match self {
             Self::Native(p) => unsafe { (p.vtable.uniform_size)() },
-            Self::Lua(s) => neoutl_effect_api::uniform_size_std(s.param_schema.len() as u32),
+            Self::Lua(s) => zexium_effect_api::uniform_size_std(s.param_schema.len() as u32),
         }
     }
 
@@ -103,7 +103,7 @@ impl EffectSource {
                 (p.vtable.pack_uniform)(params.as_ptr(), params.len() as u32, out.as_mut_ptr());
             },
             Self::Lua(_) => unsafe {
-                neoutl_effect_api::pack_uniform_std(
+                zexium_effect_api::pack_uniform_std(
                     params.as_ptr(),
                     params.len() as u32,
                     out.as_mut_ptr(),
@@ -114,7 +114,7 @@ impl EffectSource {
 
     pub fn setup_accelerator(
         &self,
-        handle: &neoutl_effect_api::AcceleratorHandle,
+        handle: &zexium_effect_api::AcceleratorHandle,
     ) -> Result<(), u32> {
         match self {
             Self::Native(p) => {
@@ -130,12 +130,12 @@ impl EffectSource {
     }
 }
 
-pub fn broadcast_setup_accelerator(handle: &neoutl_effect_api::AcceleratorHandle) {
+pub fn broadcast_setup_accelerator(handle: &zexium_effect_api::AcceleratorHandle) {
     let sources = registry();
     for source in sources.iter() {
         if let Err(code) = source.setup_accelerator(handle) {
             eprintln!(
-                "[NeoUtl] エフェクトプラグイン '{}' のsetup_accelerator失敗: code={code}",
+                "[Zexium] エフェクトプラグイン '{}' のsetup_accelerator失敗: code={code}",
                 source.id()
             );
         }
@@ -155,7 +155,7 @@ fn push_unique(
     if ids.insert(source.id().to_owned()) {
         sources.push(Arc::new(source));
     } else {
-        eprintln!("{}", t!("[NeoUtl] エフェクトID重複、除外: %{arg0}"));
+        eprintln!("{}", t!("[Zexium] エフェクトID重複、除外: %{arg0}"));
     }
 }
 
@@ -166,7 +166,7 @@ pub fn load_all(effects_dir: &Path, scripts_dir: &Path) {
     for plugin in load_native(effects_dir) {
         push_unique(&mut ids, &mut sources, EffectSource::Native(plugin));
     }
-    for lua_source in neoutl_effect_lua::load_dir(scripts_dir) {
+    for lua_source in zexium_effect_lua::load_dir(scripts_dir) {
         crate::infra::localization::load_plugin_catalog(&lua_source.script_path);
         push_unique(&mut ids, &mut sources, EffectSource::Lua(lua_source));
     }
@@ -180,7 +180,7 @@ pub fn load_all(effects_dir: &Path, scripts_dir: &Path) {
         eprintln!(
             "{}",
             t!(
-                "[NeoUtl] エフェクト登録: %{arg0} (%{arg1}) [%{arg2}]",
+                "[Zexium] エフェクト登録: %{arg0} (%{arg1}) [%{arg2}]",
                 arg0 = format!("{}", s.id()),
                 arg1 = format!("{}", s.name()),
                 arg2 = format!("{}", kind)
@@ -227,7 +227,7 @@ pub fn reload_one(path: &Path) -> Result<(), PluginError> {
     eprintln!(
         "{}",
         t!(
-            "[NeoUtl] エフェクト再ロード完了: %{arg0}",
+            "[Zexium] エフェクト再ロード完了: %{arg0}",
             arg0 = format!("{}", id)
         )
     );
@@ -254,7 +254,7 @@ pub fn reload_lua(sources: Vec<LuaEffectSource>) {
     eprintln!(
         "{}",
         t!(
-            "[NeoUtl] Luaエフェクト再ロード完了: %{arg0}件",
+            "[Zexium] Luaエフェクト再ロード完了: %{arg0}件",
             arg0 = format!("{}", count)
         )
     );
@@ -267,7 +267,7 @@ fn load_native(effects_dir: &Path) -> Vec<EffectPlugin> {
             eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] effects/ 読み込み失敗: %{arg0}",
+                    "[Zexium] effects/ 読み込み失敗: %{arg0}",
                     arg0 = format!("{}", err)
                 )
             );
@@ -288,7 +288,7 @@ fn load_native(effects_dir: &Path) -> Vec<EffectPlugin> {
                 eprintln!(
                     "{}",
                     t!(
-                        "[NeoUtl] エフェクト読み込み失敗 %{arg0}: %{arg1}",
+                        "[Zexium] エフェクト読み込み失敗 %{arg0}: %{arg1}",
                         arg1 = format!("{}", err)
                     )
                 );

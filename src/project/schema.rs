@@ -23,10 +23,10 @@ where
 }
 
 impl SchemaContract for crate::project::document::DocumentModel {
-    type Schema = neoutl_schema::DocumentModel;
+    type Schema = zexium_schema::DocumentModel;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::DocumentModel::from(self)
+        zexium_schema::DocumentModel::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -35,10 +35,10 @@ impl SchemaContract for crate::project::document::DocumentModel {
 }
 
 impl SchemaContract for crate::ecs::transform::Transform {
-    type Schema = neoutl_schema::Transform;
+    type Schema = zexium_schema::Transform;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::Transform::from(self)
+        zexium_schema::Transform::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -47,10 +47,10 @@ impl SchemaContract for crate::ecs::transform::Transform {
 }
 
 impl SchemaContract for crate::ecs::components::GroupControl {
-    type Schema = neoutl_schema::GroupControl;
+    type Schema = zexium_schema::GroupControl;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::GroupControl::from(self)
+        zexium_schema::GroupControl::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -59,10 +59,10 @@ impl SchemaContract for crate::ecs::components::GroupControl {
 }
 
 impl SchemaContract for crate::ecs::components::ClipTarget {
-    type Schema = neoutl_schema::ClipTarget;
+    type Schema = zexium_schema::ClipTarget;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::ClipTarget::from(self)
+        zexium_schema::ClipTarget::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -71,10 +71,10 @@ impl SchemaContract for crate::ecs::components::ClipTarget {
 }
 
 impl SchemaContract for crate::ecs::components::AudioParams {
-    type Schema = neoutl_schema::AudioParams;
+    type Schema = zexium_schema::AudioParams;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::AudioParams::from(self)
+        zexium_schema::AudioParams::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -83,10 +83,10 @@ impl SchemaContract for crate::ecs::components::AudioParams {
 }
 
 impl SchemaContract for crate::ecs::components::TextContent {
-    type Schema = neoutl_schema::TextContent;
+    type Schema = zexium_schema::TextContent;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::TextContent::from(self)
+        zexium_schema::TextContent::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -95,10 +95,10 @@ impl SchemaContract for crate::ecs::components::TextContent {
 }
 
 impl SchemaContract for crate::ecs::types::Keyframe {
-    type Schema = neoutl_schema::Keyframe;
+    type Schema = zexium_schema::Keyframe;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::Keyframe::from(self)
+        zexium_schema::Keyframe::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -107,10 +107,10 @@ impl SchemaContract for crate::ecs::types::Keyframe {
 }
 
 impl SchemaContract for crate::ecs::types::Value {
-    type Schema = neoutl_schema::Value;
+    type Schema = zexium_schema::Value;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::Value::from(self)
+        zexium_schema::Value::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -119,10 +119,10 @@ impl SchemaContract for crate::ecs::types::Value {
 }
 
 impl SchemaContract for crate::ecs::types::EffectParam {
-    type Schema = neoutl_schema::EffectParam;
+    type Schema = zexium_schema::EffectParam;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::EffectParam::from(self)
+        zexium_schema::EffectParam::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -131,10 +131,10 @@ impl SchemaContract for crate::ecs::types::EffectParam {
 }
 
 impl SchemaContract for crate::ecs::audio_plugins::PluginInstanceRef {
-    type Schema = neoutl_schema::PluginInstanceRef;
+    type Schema = zexium_schema::PluginInstanceRef;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::PluginInstanceRef::from(self)
+        zexium_schema::PluginInstanceRef::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -143,10 +143,10 @@ impl SchemaContract for crate::ecs::audio_plugins::PluginInstanceRef {
 }
 
 impl SchemaContract for crate::ecs::resources::SystemSettingsResource {
-    type Schema = neoutl_schema::SystemSettings;
+    type Schema = zexium_schema::SystemSettings;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::SystemSettings::from(self)
+        zexium_schema::SystemSettings::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -155,10 +155,10 @@ impl SchemaContract for crate::ecs::resources::SystemSettingsResource {
 }
 
 impl SchemaContract for crate::ecs::resources::AudioPluginSettingsResource {
-    type Schema = neoutl_schema::AudioPluginSettings;
+    type Schema = zexium_schema::AudioPluginSettings;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::AudioPluginSettings::from(self)
+        zexium_schema::AudioPluginSettings::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -167,10 +167,10 @@ impl SchemaContract for crate::ecs::resources::AudioPluginSettingsResource {
 }
 
 impl SchemaContract for crate::ecs::resources::SceneMeta {
-    type Schema = neoutl_schema::SceneMeta;
+    type Schema = zexium_schema::SceneMeta;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::SceneMeta::from(self)
+        zexium_schema::SceneMeta::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -179,10 +179,10 @@ impl SchemaContract for crate::ecs::resources::SceneMeta {
 }
 
 impl SchemaContract for crate::project::export::ExportPreset {
-    type Schema = neoutl_schema::ExportPreset;
+    type Schema = zexium_schema::ExportPreset;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::ExportPreset::from(self)
+        zexium_schema::ExportPreset::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -191,10 +191,10 @@ impl SchemaContract for crate::project::export::ExportPreset {
 }
 
 impl SchemaContract for crate::app::shortcuts::KeymapResource {
-    type Schema = neoutl_schema::KeymapResource;
+    type Schema = zexium_schema::KeymapResource;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::KeymapResource::from(self)
+        zexium_schema::KeymapResource::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -203,10 +203,10 @@ impl SchemaContract for crate::app::shortcuts::KeymapResource {
 }
 
 impl SchemaContract for crate::app::shortcuts::Override {
-    type Schema = neoutl_schema::Override;
+    type Schema = zexium_schema::Override;
 
     fn to_schema(&self) -> Self::Schema {
-        neoutl_schema::Override::from(self)
+        zexium_schema::Override::from(self)
     }
 
     fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
@@ -237,7 +237,7 @@ mod tests {
             objects: vec![ObjectDoc {
                 id: 1,
                 scene_id: 0,
-                kind_stable_id: "neoutl.object.text".to_string(),
+                kind_stable_id: "zexium.object.text".to_string(),
                 layer: 0,
                 start_frame: 0,
                 end_frame: 24,

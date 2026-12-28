@@ -7,7 +7,7 @@
 
 use crate::ecs::EcsWorld;
 use crate::ecs::transform::{Camera, Projection, compute_global_matrix, compute_mvp};
-use neoutl_object_api::UNIT_SIZE_PX;
+use zexium_object_api::UNIT_SIZE_PX;
 use shipyard::UniqueView;
 
 fn transform_point(m: &[f32; 16], p: [f32; 4]) -> [f32; 4] {

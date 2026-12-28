@@ -123,7 +123,7 @@ fn build_all<'a>(
     if let Some(triple) = target {
         cmd.arg("--target").arg(triple);
     }
-    const MLUA_CONSUMER_CRATES: &[&str] = &["neoutl-lua-runtime", "neoutl-effect-lua"];
+    const MLUA_CONSUMER_CRATES: &[&str] = &["zexium-lua-runtime", "zexium-effect-lua"];
     for pkg in MLUA_CONSUMER_CRATES {
         cmd.arg("-p")
             .arg(pkg)
@@ -379,7 +379,7 @@ fn main() {
             ("effects", effects.as_slice()),
             ("decoders", decoders.as_slice()),
         ],
-        &["NeoUtl"],
+        &["Zexium"],
         &lua_feature,
     );
 
@@ -395,7 +395,7 @@ fn main() {
         return;
     }
 
-    let bin_path = target_dir(&root, profile, target).join(exe_filename("NeoUtl"));
+    let bin_path = target_dir(&root, profile, target).join(exe_filename("Zexium"));
     let status = Command::new(&bin_path)
         .current_dir(&root)
         .status()

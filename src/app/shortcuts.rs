@@ -382,20 +382,20 @@ pub struct Override {
     pub binding: OwnedBinding,
 }
 
-impl From<&Override> for neoutl_schema::Override {
+impl From<&Override> for zexium_schema::Override {
     fn from(value: &Override) -> Self {
         Self {
             command: value.command as i32,
             scope: value.scope as i32,
-            binding: Some(neoutl_schema::OwnedBinding::from(&value.binding)),
+            binding: Some(zexium_schema::OwnedBinding::from(&value.binding)),
         }
     }
 }
 
-impl TryFrom<&neoutl_schema::Override> for Override {
+impl TryFrom<&zexium_schema::Override> for Override {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::Override) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::Override) -> Result<Self, Self::Error> {
         let binding = value
             .binding
             .as_ref()
@@ -404,73 +404,73 @@ impl TryFrom<&neoutl_schema::Override> for Override {
             .unwrap_or_default();
         Ok(Self {
             command: match value.command {
-                x if x == neoutl_schema::CommandId::NewProject as i32 => CommandId::NewProject,
-                x if x == neoutl_schema::CommandId::OpenProject as i32 => CommandId::OpenProject,
-                x if x == neoutl_schema::CommandId::SaveProject as i32 => CommandId::SaveProject,
-                x if x == neoutl_schema::CommandId::SaveProjectAs as i32 => {
+                x if x == zexium_schema::CommandId::NewProject as i32 => CommandId::NewProject,
+                x if x == zexium_schema::CommandId::OpenProject as i32 => CommandId::OpenProject,
+                x if x == zexium_schema::CommandId::SaveProject as i32 => CommandId::SaveProject,
+                x if x == zexium_schema::CommandId::SaveProjectAs as i32 => {
                     CommandId::SaveProjectAs
                 }
-                x if x == neoutl_schema::CommandId::ExportMedia as i32 => CommandId::ExportMedia,
-                x if x == neoutl_schema::CommandId::Quit as i32 => CommandId::Quit,
-                x if x == neoutl_schema::CommandId::Undo as i32 => CommandId::Undo,
-                x if x == neoutl_schema::CommandId::Redo as i32 => CommandId::Redo,
-                x if x == neoutl_schema::CommandId::TogglePlay as i32 => CommandId::TogglePlay,
-                x if x == neoutl_schema::CommandId::StepFrameFwd as i32 => CommandId::StepFrameFwd,
-                x if x == neoutl_schema::CommandId::StepFrameBack as i32 => {
+                x if x == zexium_schema::CommandId::ExportMedia as i32 => CommandId::ExportMedia,
+                x if x == zexium_schema::CommandId::Quit as i32 => CommandId::Quit,
+                x if x == zexium_schema::CommandId::Undo as i32 => CommandId::Undo,
+                x if x == zexium_schema::CommandId::Redo as i32 => CommandId::Redo,
+                x if x == zexium_schema::CommandId::TogglePlay as i32 => CommandId::TogglePlay,
+                x if x == zexium_schema::CommandId::StepFrameFwd as i32 => CommandId::StepFrameFwd,
+                x if x == zexium_schema::CommandId::StepFrameBack as i32 => {
                     CommandId::StepFrameBack
                 }
-                x if x == neoutl_schema::CommandId::SeekHome as i32 => CommandId::SeekHome,
-                x if x == neoutl_schema::CommandId::SeekEnd as i32 => CommandId::SeekEnd,
-                x if x == neoutl_schema::CommandId::ShowTimeline as i32 => CommandId::ShowTimeline,
-                x if x == neoutl_schema::CommandId::ShowProperties as i32 => {
+                x if x == zexium_schema::CommandId::SeekHome as i32 => CommandId::SeekHome,
+                x if x == zexium_schema::CommandId::SeekEnd as i32 => CommandId::SeekEnd,
+                x if x == zexium_schema::CommandId::ShowTimeline as i32 => CommandId::ShowTimeline,
+                x if x == zexium_schema::CommandId::ShowProperties as i32 => {
                     CommandId::ShowProperties
                 }
-                x if x == neoutl_schema::CommandId::ShowPreview as i32 => CommandId::ShowPreview,
-                x if x == neoutl_schema::CommandId::ShowSystemSettings as i32 => {
+                x if x == zexium_schema::CommandId::ShowPreview as i32 => CommandId::ShowPreview,
+                x if x == zexium_schema::CommandId::ShowSystemSettings as i32 => {
                     CommandId::ShowSystemSettings
                 }
-                x if x == neoutl_schema::CommandId::ShowProjectSettings as i32 => {
+                x if x == zexium_schema::CommandId::ShowProjectSettings as i32 => {
                     CommandId::ShowProjectSettings
                 }
-                x if x == neoutl_schema::CommandId::ShowSceneSettings as i32 => {
+                x if x == zexium_schema::CommandId::ShowSceneSettings as i32 => {
                     CommandId::ShowSceneSettings
                 }
-                x if x == neoutl_schema::CommandId::ShowKeybindings as i32 => {
+                x if x == zexium_schema::CommandId::ShowKeybindings as i32 => {
                     CommandId::ShowKeybindings
                 }
-                x if x == neoutl_schema::CommandId::NextProjectTab as i32 => {
+                x if x == zexium_schema::CommandId::NextProjectTab as i32 => {
                     CommandId::NextProjectTab
                 }
-                x if x == neoutl_schema::CommandId::PrevProjectTab as i32 => {
+                x if x == zexium_schema::CommandId::PrevProjectTab as i32 => {
                     CommandId::PrevProjectTab
                 }
-                x if x == neoutl_schema::CommandId::CloseProjectTab as i32 => {
+                x if x == zexium_schema::CommandId::CloseProjectTab as i32 => {
                     CommandId::CloseProjectTab
                 }
-                x if x == neoutl_schema::CommandId::NewScene as i32 => CommandId::NewScene,
-                x if x == neoutl_schema::CommandId::CloseScene as i32 => CommandId::CloseScene,
-                x if x == neoutl_schema::CommandId::NextScene as i32 => CommandId::NextScene,
-                x if x == neoutl_schema::CommandId::PrevScene as i32 => CommandId::PrevScene,
-                x if x == neoutl_schema::CommandId::DeleteSelected as i32 => {
+                x if x == zexium_schema::CommandId::NewScene as i32 => CommandId::NewScene,
+                x if x == zexium_schema::CommandId::CloseScene as i32 => CommandId::CloseScene,
+                x if x == zexium_schema::CommandId::NextScene as i32 => CommandId::NextScene,
+                x if x == zexium_schema::CommandId::PrevScene as i32 => CommandId::PrevScene,
+                x if x == zexium_schema::CommandId::DeleteSelected as i32 => {
                     CommandId::DeleteSelected
                 }
-                x if x == neoutl_schema::CommandId::SplitAtPlayhead as i32 => {
+                x if x == zexium_schema::CommandId::SplitAtPlayhead as i32 => {
                     CommandId::SplitAtPlayhead
                 }
-                x if x == neoutl_schema::CommandId::Duplicate as i32 => CommandId::Duplicate,
-                x if x == neoutl_schema::CommandId::Cut as i32 => CommandId::Cut,
-                x if x == neoutl_schema::CommandId::Copy as i32 => CommandId::Copy,
-                x if x == neoutl_schema::CommandId::Paste as i32 => CommandId::Paste,
-                x if x == neoutl_schema::CommandId::ToggleRipple as i32 => CommandId::ToggleRipple,
-                x if x == neoutl_schema::CommandId::ZoomIn as i32 => CommandId::ZoomIn,
-                x if x == neoutl_schema::CommandId::ZoomOut as i32 => CommandId::ZoomOut,
+                x if x == zexium_schema::CommandId::Duplicate as i32 => CommandId::Duplicate,
+                x if x == zexium_schema::CommandId::Cut as i32 => CommandId::Cut,
+                x if x == zexium_schema::CommandId::Copy as i32 => CommandId::Copy,
+                x if x == zexium_schema::CommandId::Paste as i32 => CommandId::Paste,
+                x if x == zexium_schema::CommandId::ToggleRipple as i32 => CommandId::ToggleRipple,
+                x if x == zexium_schema::CommandId::ZoomIn as i32 => CommandId::ZoomIn,
+                x if x == zexium_schema::CommandId::ZoomOut as i32 => CommandId::ZoomOut,
                 _ => CommandId::NewProject,
             },
             scope: match value.scope {
-                x if x == neoutl_schema::Scope::Global as i32 => Scope::Global,
-                x if x == neoutl_schema::Scope::Timeline as i32 => Scope::Timeline,
-                x if x == neoutl_schema::Scope::Properties as i32 => Scope::Properties,
-                x if x == neoutl_schema::Scope::Preview as i32 => Scope::Preview,
+                x if x == zexium_schema::Scope::Global as i32 => Scope::Global,
+                x if x == zexium_schema::Scope::Timeline as i32 => Scope::Timeline,
+                x if x == zexium_schema::Scope::Properties as i32 => Scope::Properties,
+                x if x == zexium_schema::Scope::Preview as i32 => Scope::Preview,
                 _ => Scope::Global,
             },
             binding,
@@ -478,7 +478,7 @@ impl TryFrom<&neoutl_schema::Override> for Override {
     }
 }
 
-impl From<&OwnedBinding> for neoutl_schema::OwnedBinding {
+impl From<&OwnedBinding> for zexium_schema::OwnedBinding {
     fn from(value: &OwnedBinding) -> Self {
         Self {
             ctrl: value.ctrl,
@@ -489,10 +489,10 @@ impl From<&OwnedBinding> for neoutl_schema::OwnedBinding {
     }
 }
 
-impl TryFrom<&neoutl_schema::OwnedBinding> for OwnedBinding {
+impl TryFrom<&zexium_schema::OwnedBinding> for OwnedBinding {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::OwnedBinding) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::OwnedBinding) -> Result<Self, Self::Error> {
         Ok(Self {
             ctrl: value.ctrl,
             shift: value.shift,
@@ -507,22 +507,22 @@ pub struct KeymapResource {
     pub overrides: Vec<Override>,
 }
 
-impl From<&KeymapResource> for neoutl_schema::KeymapResource {
+impl From<&KeymapResource> for zexium_schema::KeymapResource {
     fn from(value: &KeymapResource) -> Self {
         Self {
             overrides: value
                 .overrides
                 .iter()
-                .map(neoutl_schema::Override::from)
+                .map(zexium_schema::Override::from)
                 .collect(),
         }
     }
 }
 
-impl TryFrom<&neoutl_schema::KeymapResource> for KeymapResource {
+impl TryFrom<&zexium_schema::KeymapResource> for KeymapResource {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::KeymapResource) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::KeymapResource) -> Result<Self, Self::Error> {
         Ok(Self {
             overrides: value
                 .overrides

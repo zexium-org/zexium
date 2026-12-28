@@ -1,6 +1,6 @@
 use libloading::{Library, Symbol};
-use neoutl_easing_api::{ENTRY_SYMBOL, EasingEngineMeta, EasingEngineVTable, EntryFn, KeyframeC};
-use neoutl_shared_abi::PluginError;
+use zexium_easing_api::{ENTRY_SYMBOL, EasingEngineMeta, EasingEngineVTable, EntryFn, KeyframeC};
+use zexium_shared_abi::PluginError;
 use std::{
     ffi::OsStr,
     path::{Path, PathBuf},
@@ -44,7 +44,7 @@ pub fn load_all(easings_dir: &Path) {
     REGISTRY.get_or_init(|| {
         let mut plugins = Vec::new();
 
-        let builtin_vtable = unsafe { &*neoutl_easing_standard::neoutl_easing_engine_entry() };
+        let builtin_vtable = unsafe { &*zexium_easing_standard::zexium_easing_engine_entry() };
         let meta = unsafe { &*((builtin_vtable.meta)()) };
         let (builtin_id, builtin_name) = read_meta_strings(meta);
         plugins.push(EasingPlugin {
@@ -64,7 +64,7 @@ pub fn load_all(easings_dir: &Path) {
                 eprintln!(
                     "{}",
                     t!(
-                        "[NeoUtl] easings/ 読み込み通知: %{arg0} (組み込み標準エンジンのみ使用)",
+                        "[Zexium] easings/ 読み込み通知: %{arg0} (組み込み標準エンジンのみ使用)",
                         arg0 = format!("{}", err)
                     )
                 );
@@ -83,7 +83,7 @@ pub fn load_all(easings_dir: &Path) {
                     eprintln!(
                         "{}",
                         t!(
-                            "[NeoUtl] イージングエンジン読み込み失敗 %{arg0}: %{arg1}",
+                            "[Zexium] イージングエンジン読み込み失敗 %{arg0}: %{arg1}",
                             arg1 = format!("{}", err)
                         )
                     );
@@ -96,7 +96,7 @@ pub fn load_all(easings_dir: &Path) {
             eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] イージングエンジン登録: %{arg0} (%{arg1})",
+                    "[Zexium] イージングエンジン登録: %{arg0} (%{arg1})",
                     arg0 = plugin.id,
                     arg1 = plugin.name
                 )
@@ -114,7 +114,7 @@ pub fn by_id(id: &str) -> Option<&'static EasingPlugin> {
     registry()
         .iter()
         .find(|p| p.id == id)
-        .or_else(|| registry().iter().find(|p| p.id == "neoutl-easing-standard"))
+        .or_else(|| registry().iter().find(|p| p.id == "zexium-easing-standard"))
 }
 
 pub fn default_easings_dir() -> PathBuf {

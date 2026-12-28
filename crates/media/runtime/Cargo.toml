@@ -1,10 +1,10 @@
 [package]
-name = "neoutl-media-runtime"
+name = "zexium-media-runtime"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-neoutl-media-api.workspace = true
+zexium-media-api.workspace = true
 neo-media-ffmpeg.workspace = true
 egui-wgpu = "0.36"
 wgpu_text.workspace = true

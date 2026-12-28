@@ -21,7 +21,7 @@ pub(super) fn load_font_bytes(family: &str, bold: bool, italic: bool) -> Option<
     eprintln!(
         "{}",
         t!(
-            "[NeoUtl] フォント解決: %{arg0}",
+            "[Zexium] フォント解決: %{arg0}",
             arg0 = format!("{family} bold={bold} italic={italic}")
         )
     );

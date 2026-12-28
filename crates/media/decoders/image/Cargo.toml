@@ -1,15 +1,15 @@
 [package]
-name = "neoutl-media-image-decoder"
+name = "zexium-media-image-decoder"
 version = "0.0.0"
 edition = "2024"
 
 [lib]
-name       = "neoutl_media_image_decoder"
+name       = "zexium_media_image_decoder"
 crate-type = ["cdylib"]
 
 [dependencies]
-neoutl-media-api.workspace = true
-neoutl-color.workspace = true
+zexium-media-api.workspace = true
+zexium-color.workspace = true
 bytemuck.workspace = true
 image = "0.25"
 wgpu.workspace = true

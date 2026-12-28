@@ -1,5 +1,5 @@
 use crate::renderer::pipeline::try_create_shader_module_pub;
-use neoutl_mlt_api::{Filter, Frame, FrameImage, PropertyValue};
+use zexium_mlt_api::{Filter, Frame, FrameImage, PropertyValue};
 use std::sync::OnceLock;
 
 fn effect_bind_group_layout(device: &wgpu::Device) -> &'static wgpu::BindGroupLayout {

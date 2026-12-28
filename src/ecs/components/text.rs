@@ -24,7 +24,7 @@ pub struct TextContent {
     pub outline_color: [f32; 4],
 }
 
-impl From<&TextContent> for neoutl_schema::TextContent {
+impl From<&TextContent> for zexium_schema::TextContent {
     fn from(value: &TextContent) -> Self {
         Self {
             text: value.text.clone(),
@@ -34,9 +34,9 @@ impl From<&TextContent> for neoutl_schema::TextContent {
             bold: value.bold,
             italic: value.italic,
             align: match value.align {
-                TextAlign::Left => neoutl_schema::TextAlign::Left as i32,
-                TextAlign::Center => neoutl_schema::TextAlign::Center as i32,
-                TextAlign::Right => neoutl_schema::TextAlign::Right as i32,
+                TextAlign::Left => zexium_schema::TextAlign::Left as i32,
+                TextAlign::Center => zexium_schema::TextAlign::Center as i32,
+                TextAlign::Right => zexium_schema::TextAlign::Right as i32,
             },
             line_height: value.line_height,
             outline_width: value.outline_width,
@@ -45,10 +45,10 @@ impl From<&TextContent> for neoutl_schema::TextContent {
     }
 }
 
-impl TryFrom<&neoutl_schema::TextContent> for TextContent {
+impl TryFrom<&zexium_schema::TextContent> for TextContent {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::TextContent) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::TextContent) -> Result<Self, Self::Error> {
         let mut color = [0.0; 4];
         for (idx, v) in value.color.iter().take(4).enumerate() {
             if let Some(slot) = color.get_mut(idx) {
@@ -69,9 +69,9 @@ impl TryFrom<&neoutl_schema::TextContent> for TextContent {
             bold: value.bold,
             italic: value.italic,
             align: match value.align() {
-                neoutl_schema::TextAlign::Left => TextAlign::Left,
-                neoutl_schema::TextAlign::Center => TextAlign::Center,
-                neoutl_schema::TextAlign::Right => TextAlign::Right,
+                zexium_schema::TextAlign::Left => TextAlign::Left,
+                zexium_schema::TextAlign::Center => TextAlign::Center,
+                zexium_schema::TextAlign::Right => TextAlign::Right,
             },
             line_height: value.line_height,
             outline_width: value.outline_width,

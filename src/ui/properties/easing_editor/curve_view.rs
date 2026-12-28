@@ -1,5 +1,5 @@
 use egui::{Pos2, Rect, Vec2, pos2};
-use neoutl_easing_standard::{CurveKind, EasingPayload, ease};
+use zexium_easing_standard::{CurveKind, EasingPayload, ease};
 
 pub struct CurveView {
     origin: Pos2,

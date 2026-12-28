@@ -134,7 +134,7 @@ impl TimelineWindow {
                 let Some(path) = rfd::FileDialog::new().pick_file() else {
                     return;
                 };
-                let Some(kind) = neoutl_media_runtime::detect_kind(&path) else {
+                let Some(kind) = zexium_media_runtime::detect_kind(&path) else {
                     return;
                 };
                 app_state::snapshot_before_edit(state);
@@ -172,7 +172,7 @@ impl TimelineWindow {
                 let Some(default_target) = default_target else {
                     eprintln!(
                         "{}",
-                        tr("[NeoUtl] シーンオブジェクト追加を中止: 配置可能なシーンがありません")
+                        tr("[Zexium] シーンオブジェクト追加を中止: 配置可能なシーンがありません")
                     );
                     return;
                 };
@@ -523,7 +523,7 @@ impl TimelineWindow {
             } else {
                 eprintln!(
                     "{}",
-                    tr("[NeoUtl] シーン削除を拒否: id={id}（他シーンのSceneObjectから参照中）")
+                    tr("[Zexium] シーン削除を拒否: id={id}（他シーンのSceneObjectから参照中）")
                         .replace("{id}", &id.to_string())
                 );
             }

@@ -1,4 +1,4 @@
-use neoutl_shared_abi::PropertyWriteback;
+use zexium_shared_abi::PropertyWriteback;
 #[allow(unused_imports)]
 use shipyard::{Get, IntoIter, Unique, UniqueView, UniqueViewMut, View, ViewMut, World};
 
@@ -343,7 +343,7 @@ pub fn poll_all_effect_writebacks(world: &mut World) -> usize {
     let mut total_pushed = 0;
     const CAPACITY: usize = 16;
     let mut buffer = [PropertyWriteback {
-        key: neoutl_shared_abi::StrRef::empty(),
+        key: zexium_shared_abi::StrRef::empty(),
         value: 0.0,
         is_user_action: 0,
     }; CAPACITY];
@@ -459,7 +459,7 @@ mod tests {
             });
 
         let non_user_item = PropertyWriteback {
-            key: neoutl_shared_abi::StrRef::from_str("Gain"),
+            key: zexium_shared_abi::StrRef::from_str("Gain"),
             value: 2.5,
             is_user_action: 0,
         };
@@ -469,7 +469,7 @@ mod tests {
         assert_eq!(ecs_world.history_done_len(), 0);
 
         let user_item = PropertyWriteback {
-            key: neoutl_shared_abi::StrRef::from_str("Blur"),
+            key: zexium_shared_abi::StrRef::from_str("Blur"),
             value: 15.0,
             is_user_action: 1,
         };

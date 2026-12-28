@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use neoutl_media_api::{
+use zexium_media_api::{
     ColorMeta, DECODE_WATCHDOG_TIMEOUT, MediaKind, MediaMeta, MediaVTable, VideoSource,
 };
 
@@ -127,7 +127,7 @@ impl VideoSource for FfmpegVideoSource {
 static EXTENSIONS: &[&str] = &["mp4", "mov", "mkv", "avi", "webm", "m4v"];
 
 static META: MediaMeta = MediaMeta {
-    id: "neoutl.media.ffmpeg",
+    id: "zexium.media.ffmpeg",
     name: "FFmpeg Video Decoder",
     kind: MediaKind::Video,
     extensions_ptr: EXTENSIONS.as_ptr(),

@@ -10,7 +10,7 @@ pub struct GpuFrame {
     pub texture: wgpu::Texture,
     pub width: u32,
     pub height: u32,
-    pub color_meta: neoutl_media_api::ColorMeta,
+    pub color_meta: zexium_media_api::ColorMeta,
     cache: Arc<NeoMediaCache>,
     format: PixelFormat,
 }
@@ -20,7 +20,7 @@ impl GpuFrame {
         texture: wgpu::Texture,
         width: u32,
         height: u32,
-        color_meta: neoutl_media_api::ColorMeta,
+        color_meta: zexium_media_api::ColorMeta,
         cache: Arc<NeoMediaCache>,
         format: PixelFormat,
     ) -> Self {
@@ -126,7 +126,7 @@ impl RamFrame {
         }
     }
 
-    pub fn color_meta(&self) -> neoutl_media_api::ColorMeta {
+    pub fn color_meta(&self) -> zexium_media_api::ColorMeta {
         match self {
             RamFrame::P0xx {
                 color_matrix,
@@ -137,11 +137,11 @@ impl RamFrame {
                 color_matrix,
                 color_range,
                 ..
-            } => neoutl_media_api::ColorMeta {
+            } => zexium_media_api::ColorMeta {
                 color_matrix: *color_matrix,
                 color_range: *color_range,
             },
-            RamFrame::Rgba8 { .. } => neoutl_media_api::ColorMeta::default(),
+            RamFrame::Rgba8 { .. } => zexium_media_api::ColorMeta::default(),
         }
     }
 }

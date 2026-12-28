@@ -93,7 +93,7 @@ struct ScanLv2Entry {
 
 fn scan_output_path(format_tag: &str) -> PathBuf {
     std::env::temp_dir().join(format!(
-        "neoutl-plugin-scan-{}-{}-{}.json",
+        "zexium-plugin-scan-{}-{}-{}.json",
         std::process::id(),
         format_tag,
         Instant::now().elapsed().as_nanos()

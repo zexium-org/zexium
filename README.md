@@ -1,26 +1,26 @@
 > [!IMPORTANT]
 > # 大学受験の為、開発を休止しています。2027年度から開発を再開する予定です。
 
-# NeoUtl: Ever Optimize &mdash; Until Triumphing Liberty.
+# Zexium: Ever Optimize &mdash; Until Triumphing Liberty.
 
-[公式サイト](https://neoutl.taisho-guy.org) / [Codeberg](https://codeberg.org/TeamNeoUtl/NeoUtl) / [Zulip](https://taisho-guy.zulipchat.com/join/lz2ljlwmnz2xridgihuprspg/) / [Wiki](https://codeberg.org/TeamNeoUtl/NeoUtl/wiki/Home) / [AviQtl](https://codeberg.org/TeamNeoUtl/NeoUtl/src/branch/aviqtl)
+[公式サイト](https://zexium.taisho-guy.org) / [Codeberg](https://codeberg.org/TeamZexium/Zexium) / [Zulip](https://taisho-guy.zulipchat.com/join/lz2ljlwmnz2xridgihuprspg/) / [Wiki](https://codeberg.org/TeamZexium/Zexium/wiki/Home) / [AviQtl](https://codeberg.org/TeamZexium/Zexium/src/branch/aviqtl)
 
-## NeoUtlとは
+## Zexiumとは
 
 AviUtl ExEdit0ライクな動画編集ソフトウェアです。LinuxやWindowsで動作します。macOSも将来的にサポートする予定です。現在はプレアルファです。
 
-<img src="https://codeberg.org/TeamNeoUtl/neoutl-branding/raw/branch/main/gallery/screenshot.webp"/>
+<img src="https://codeberg.org/TeamZexium/zexium-branding/raw/branch/main/gallery/screenshot.webp"/>
 
 ## コミュニティに参加しましょう！
-[Zulip](https://zulip.com)は、効率的なコミュニケーションのために設計された、組織的なチームチャットアプリです。[こちら](https://taisho-guy.zulipchat.com/join/lz2ljlwmnz2xridgihuprspg/)から招待を受け取り、NeoUtlの開発者やユーザーと繋がることが出来ます。デスクトップやモバイル向けに[Zulipアプリ](https://zulip.com/apps/)も提供されております。
+[Zulip](https://zulip.com)は、効率的なコミュニケーションのために設計された、組織的なチームチャットアプリです。[こちら](https://taisho-guy.zulipchat.com/join/lz2ljlwmnz2xridgihuprspg/)から招待を受け取り、Zexiumの開発者やユーザーと繋がることが出来ます。デスクトップやモバイル向けに[Zulipアプリ](https://zulip.com/apps/)も提供されております。
 
 ## ロードマップ
 
-[TODO.md](https://codeberg.org/taisho-guy/NeoUtl/src/branch/main/TODO.md)をご確認下さい。
+[TODO.md](https://codeberg.org/taisho-guy/Zexium/src/branch/main/TODO.md)をご確認下さい。
 
 ## ダウンロード方法
 
-[NeoUtlのお部屋](https://neoutl.taisho-guy.org)をご確認下さい。
+[Zexiumのお部屋](https://zexium.taisho-guy.org)をご確認下さい。
 
 ## SDK
 
@@ -28,11 +28,11 @@ AviUtl ExEdit0ライクな動画編集ソフトウェアです。LinuxやWindows
 
 ## ビルド方法
 
-[CONTRIBUTING.md](https://codeberg.org/taisho-guy/NeoUtl/src/branch/main/CONTRIBUTING.md)をご確認下さい。
+[CONTRIBUTING.md](https://codeberg.org/taisho-guy/Zexium/src/branch/main/CONTRIBUTING.md)をご確認下さい。
 
 ## 採用技術
 
-NeoUtlはRust言語で実装されています。
+ZexiumはRust言語で実装されています。
 
 |項目|採用クレート|
 |---|---|
@@ -47,7 +47,7 @@ NeoUtlはRust言語で実装されています。
 
 ```mermaid
 flowchart TB
-    subgraph BIN["src/ — バイナリクレート NeoUtl"]
+    subgraph BIN["src/ — バイナリクレート Zexium"]
         MAIN["main.rs<br/>エントリポイント"]
         APPSTATE["app_state.rs"]
         DOC["document.rs"]
@@ -116,17 +116,17 @@ flowchart TB
         AUDIO_PLUGSET["plugin_settings.rs"]
     end
 
-    subgraph APICRATES["crates/neoutl-*-api — 契約層"]
-        MEDIA_API["neoutl-media-api"]
-        OBJECT_API["neoutl-object-api<br/>Camera・Light Stable ID / setup_accelerator"]
-        EFFECT_API["neoutl-effect-api<br/>ROI / Audio / Writeback / setup_accelerator"]
-        EASING_API["neoutl-easing-api"]
-        MLT_API["neoutl-mlt-api<br/>Filter trait"]
-        SHARED_ABI["neoutl-shared-abi<br/>AcceleratorHandle / AcceleratorBackend / PluginVersion"]
-        EXPRESSION_API["neoutl-expression-api<br/>数式評価 / AST / bind_expression_host"]
+    subgraph APICRATES["crates/zexium-*-api — 契約層"]
+        MEDIA_API["zexium-media-api"]
+        OBJECT_API["zexium-object-api<br/>Camera・Light Stable ID / setup_accelerator"]
+        EFFECT_API["zexium-effect-api<br/>ROI / Audio / Writeback / setup_accelerator"]
+        EASING_API["zexium-easing-api"]
+        MLT_API["zexium-mlt-api<br/>Filter trait"]
+        SHARED_ABI["zexium-shared-abi<br/>AcceleratorHandle / AcceleratorBackend / PluginVersion"]
+        EXPRESSION_API["zexium-expression-api<br/>数式評価 / AST / bind_expression_host"]
     end
 
-    subgraph RUNTIME["crates/neoutl-media-runtime — デコード実行基盤"]
+    subgraph RUNTIME["crates/zexium-media-runtime — デコード実行基盤"]
         MR_LOADER["loader.rs"]
         MR_WORKER["worker.rs<br/>デコードワーカー"]
         MR_CACHE["cache.rs<br/>テクスチャキャッシュ / フッテージ共有"]
@@ -169,24 +169,24 @@ flowchart TB
         EFF_LIST["transform / color_correction / mosaic<br/>motion_blur / lens_blur / radial_blur<br/>directional_blur / border_blur<br/>chromatic_aberration / diffuse_light<br/>drop_shadow / clipping / diagonal_clipping<br/>mask_shape / displacement_map_*<br/>image_loop / pixel_sorter / vibration<br/>text_outline"]
     end
 
-    subgraph SHADERBUILD["crates/neoutl-*-shader-build — Slangビルド支援"]
-        EFFSHADERBUILD["neoutl-effect-shader-build"]
-        OBJSHADERBUILD["neoutl-object-shader-build"]
+    subgraph SHADERBUILD["crates/zexium-*-shader-build — Slangビルド支援"]
+        EFFSHADERBUILD["zexium-effect-shader-build"]
+        OBJSHADERBUILD["zexium-object-shader-build"]
     end
 
-    subgraph SCRIPTLUA["crates/neoutl-lua-runtime, neoutl-effect-lua"]
-        LUA_RUNTIME["neoutl-lua-runtime"]
-        EFFECT_LUA["neoutl-effect-lua"]
+    subgraph SCRIPTLUA["crates/zexium-lua-runtime, zexium-effect-lua"]
+        LUA_RUNTIME["zexium-lua-runtime"]
+        EFFECT_LUA["zexium-effect-lua"]
     end
 
-    subgraph EASINGSTD["crates/easings/neoutl-easing-standard"]
+    subgraph EASINGSTD["crates/easings/zexium-easing-standard"]
         EASING_CURVE["curve.rs"]
         EASING_SCRIPT["script.rs"]
     end
 
-    subgraph MISC["crates/neoutl-color, neoutl-schema"]
-        COLOR["neoutl-color"]
-        SCHEMA_PROTO["neoutl-schema<br/>protobuf (document / export / keymap / settings)"]
+    subgraph MISC["crates/zexium-color, zexium-schema"]
+        COLOR["zexium-color"]
+        SCHEMA_PROTO["zexium-schema<br/>protobuf (document / export / keymap / settings)"]
     end
 
     subgraph XTASK["crates/xtask — ビルドツール"]
@@ -315,15 +315,15 @@ flowchart TB
 
 | プロジェクト | 開発者 | 場所 | エンジン | 状況 |
 | --- | --- | --- | --- | --- |
-| NeoUtl | [taisho-guy](https://codeberg.org/taisho-guy) | [`main`ブランチ](https://codeberg.org/taisho-guy/NeoUtl/src/branch/main) | wgpu | ✅️ 実装中 |
-| AviQtl | [taisho-guy](https://codeberg.org/taisho-guy) / [GT-610](https://codeberg.org/GT610) | [`aviqtl`ブランチ](https://codeberg.org/taisho-guy/NeoUtl/src/branch/aviqtl) | Qt Quick | ❌️ 開発終了 |
+| Zexium | [taisho-guy](https://codeberg.org/taisho-guy) | [`main`ブランチ](https://codeberg.org/taisho-guy/Zexium/src/branch/main) | wgpu | ✅️ 実装中 |
+| AviQtl | [taisho-guy](https://codeberg.org/taisho-guy) / [GT-610](https://codeberg.org/GT610) | [`aviqtl`ブランチ](https://codeberg.org/taisho-guy/Zexium/src/branch/aviqtl) | Qt Quick | ❌️ 開発終了 |
 | AviQtl Plus | [GT-610](https://github.com/GT-610) | [GitHub](https://github.com/GT-610/AviQtl-Plus) | Qt Quick | ✅️ AviQtlのフォーク |
 
 ## 貢献方法
 
-プルリクエストについては[貢献の初め方](https://codeberg.org/taisho-guy/NeoUtl/issues/53)をご覧下さい。
+プルリクエストについては[貢献の初め方](https://codeberg.org/taisho-guy/Zexium/issues/53)をご覧下さい。
 
-バグ報告、提案、議論などについては、[イシュー](https://codeberg.org/taisho-guy/NeoUtl/issues)を作成して下さい。
+バグ報告、提案、議論などについては、[イシュー](https://codeberg.org/taisho-guy/Zexium/issues)を作成して下さい。
 
 プルリクエスト、イシュー共に、テンプレートに従って下さい。日本語でお願い致します。
 

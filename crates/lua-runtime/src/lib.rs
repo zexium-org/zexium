@@ -1,7 +1,7 @@
 use mlua::{Lua, MultiValue, RegistryKey, StdLib, Table, Value as LuaValue, Variadic};
-use neoutl_effect_lua::LuaEffectSource;
-use neoutl_sdk::extension::{ScriptArgs, ScriptValue};
-use neoutl_shared_abi::PluginError;
+use zexium_effect_lua::LuaEffectSource;
+use zexium_sdk::extension::{ScriptArgs, ScriptValue};
+use zexium_shared_abi::PluginError;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -106,7 +106,7 @@ impl LuaSystem {
                 eprintln!(
                     "{}",
                     t!(
-                        "[NeoUtl] systemスクリプト実行失敗 %{arg0}: %{arg1}",
+                        "[Zexium] systemスクリプト実行失敗 %{arg0}: %{arg1}",
                         arg1 = format!("{}", err)
                     )
                 );
@@ -194,7 +194,7 @@ fn install_system_table(
         let regs = regs.clone();
         let register_effect = lua.create_function(move |_, table: Table| {
             let path = Path::new("<system.register_effect>");
-            match neoutl_effect_lua::build_effect_source(&table, path) {
+            match zexium_effect_lua::build_effect_source(&table, path) {
                 Ok(src) => {
                     regs.lock().unwrap().effects.push(src);
                     Ok(())

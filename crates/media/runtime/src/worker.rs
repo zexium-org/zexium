@@ -1,5 +1,5 @@
 use egui_wgpu::wgpu;
-use neoutl_media_api::{ColorMeta, DECODE_WATCHDOG_TIMEOUT, VideoSource};
+use zexium_media_api::{ColorMeta, DECODE_WATCHDOG_TIMEOUT, VideoSource};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -30,7 +30,7 @@ impl Drop for ActiveWorkerTokenGuard {
 }
 
 const PREFETCH_RADIUS: i64 = 8;
-pub(crate) const RING_CAPACITY: usize = neoutl_media_api::VIDEO_TEXTURE_POOL_CAPACITY;
+pub(crate) const RING_CAPACITY: usize = zexium_media_api::VIDEO_TEXTURE_POOL_CAPACITY;
 const _: () = assert!(RING_CAPACITY as i64 > PREFETCH_RADIUS * 2);
 const DECODE_PREFETCH_FAIL_THRESHOLD: i64 = 30;
 

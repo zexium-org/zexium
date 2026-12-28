@@ -6,9 +6,9 @@ use std::{
 
 const REQUIRED_EDITION: &str = "2024";
 const EDITION_EXEMPT: &[&str] = &[
-    "neoutl-shared-abi",
-    "neoutl-effect-shader-build",
-    "neoutl-object-shader-build",
+    "zexium-shared-abi",
+    "zexium-effect-shader-build",
+    "zexium-object-shader-build",
 ];
 const DEP_TABLES: &[&str] = &["dependencies", "build-dependencies", "dev-dependencies"];
 

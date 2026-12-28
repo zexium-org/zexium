@@ -1,8 +1,8 @@
 use crate::app::state::{self as app_state, SharedAppState};
 use crate::ecs::components::{MediaSource, TextAlign, TextContent};
 use crate::ecs::object_query_views::ObjectQueryViews;
-use neoutl_media_runtime::MediaKind;
-use neoutl_sdk::extension::{EditSession, EffectInfo, ObjectInfo, ProjectInfo};
+use zexium_media_runtime::MediaKind;
+use zexium_sdk::extension::{EditSession, EffectInfo, ObjectInfo, ProjectInfo};
 use shipyard::{Get, IntoIter};
 use std::path::PathBuf;
 
@@ -251,7 +251,7 @@ impl<'a> EditSession for AppEditSession<'a> {
         duration: i32,
     ) -> Result<usize, String> {
         app_state::snapshot_before_edit(self.state);
-        let kind_id = crate::objects::loader::ensure_kind_id(neoutl_object_api::TEXT_STABLE_ID);
+        let kind_id = crate::objects::loader::ensure_kind_id(zexium_object_api::TEXT_STABLE_ID);
         let world_holder = app_state::active_world(self.state);
         let mut world = world_holder.lock().unwrap();
         let text_content = TextContent {
@@ -287,12 +287,12 @@ impl<'a> EditSession for AppEditSession<'a> {
 
         let (kind, stable_id) = match ext.as_str() {
             "png" | "jpg" | "jpeg" | "webp" | "bmp" => {
-                (MediaKind::Image, neoutl_object_api::IMAGE_STABLE_ID)
+                (MediaKind::Image, zexium_object_api::IMAGE_STABLE_ID)
             }
             "wav" | "mp3" | "flac" | "aac" | "ogg" => {
-                (MediaKind::Audio, neoutl_object_api::AUDIO_STABLE_ID)
+                (MediaKind::Audio, zexium_object_api::AUDIO_STABLE_ID)
             }
-            _ => (MediaKind::Video, neoutl_object_api::VIDEO_STABLE_ID),
+            _ => (MediaKind::Video, zexium_object_api::VIDEO_STABLE_ID),
         };
 
         let kind_id = crate::objects::loader::ensure_kind_id(stable_id);

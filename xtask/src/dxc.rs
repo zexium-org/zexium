@@ -66,7 +66,7 @@ fn github_token() -> Option<String> {
 
 fn fetch_latest_release() -> Result<ReleaseInfo, String> {
     let mut req = ureq::get(RELEASES_API_URL)
-        .header("User-Agent", "NeoUtl-xtask")
+        .header("User-Agent", "Zexium-xtask")
         .header("Accept", "application/vnd.github+json");
     if let Some(token) = github_token() {
         req = req.header("Authorization", &format!("Bearer {token}"));
@@ -86,7 +86,7 @@ fn select_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
 }
 
 fn download_asset_bytes(url: &str) -> Result<Vec<u8>, String> {
-    let mut req = ureq::get(url).header("User-Agent", "NeoUtl-xtask");
+    let mut req = ureq::get(url).header("User-Agent", "Zexium-xtask");
     if let Some(token) = github_token() {
         req = req.header("Authorization", &format!("Bearer {token}"));
     }

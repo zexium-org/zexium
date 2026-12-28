@@ -7,7 +7,7 @@
 // read_writeアクセスを要求する(dead-code除去されない既知挙動)。
 // read_writeストレージテクスチャはWGSL仕様上r32uint/r32sint/r32float等の
 // 単一チャンネル32bit形式のみ許可されRgba8Unormでは使用不可なため、
-// neoutl-object-shader-build::compile_compute_wgsl側でコンパイル後の
+// zexium-object-shader-build::compile_compute_wgsl側でコンパイル後の
 // WGSLテキストに対しread_write→writeへの後処理置換を行う
 // (bit-for-bit同一のRgba8Unormテクスチャへ直接書き込むための対応、
 // neo-media-cache側のテクスチャフォーマット変更は不要)。

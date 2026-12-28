@@ -20,7 +20,7 @@ impl RenderEngine {
             eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] ホットリロード失敗（objects） %{arg0}: %{arg1}",
+                    "[Zexium] ホットリロード失敗（objects） %{arg0}: %{arg1}",
                     arg0 = format!("{}", path.display()),
                     arg1 = format!("{err}")
                 )
@@ -35,7 +35,7 @@ impl RenderEngine {
             eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] ホットリロード失敗（effects） %{arg0}: %{arg1}",
+                    "[Zexium] ホットリロード失敗（effects） %{arg0}: %{arg1}",
                     arg0 = format!("{}", path.display()),
                     arg1 = format!("{err}")
                 )
@@ -53,7 +53,7 @@ impl RenderEngine {
             eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] ホットリロード失敗（scripts） %{arg0}: %{arg1}",
+                    "[Zexium] ホットリロード失敗（scripts） %{arg0}: %{arg1}",
                     arg0 = format!("{}", self.scripts_dir.display()),
                     arg1 = format!("{err}")
                 )
@@ -67,7 +67,7 @@ impl RenderEngine {
         eprintln!(
             "{}",
             t!(
-                "[NeoUtl] scriptsホットリロード完了: %{arg0}",
+                "[Zexium] scriptsホットリロード完了: %{arg0}",
                 arg0 = format!("{}", self.scripts_dir.display())
             )
         );

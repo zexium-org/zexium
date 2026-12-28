@@ -1,4 +1,4 @@
-use neoutl_effect_api::{
+use zexium_effect_api::{
     EffectKind, EffectMeta, EffectParamSchema, EffectVTable, ParamKind, StrRef, WgslSource,
     pack_uniform_std, uniform_size_std,
 };
@@ -34,9 +34,9 @@ static META: EffectMeta = EffectMeta {
     id: StrRef::from_str("pixel_sorter"),
     name: StrRef::from_str("PixelSorter"),
     category: StrRef::from_str("Glitch"),
-    param_schema: neoutl_effect_api::FfiSlice::from_static(PARAM_SCHEMA),
+    param_schema: zexium_effect_api::FfiSlice::from_static(PARAM_SCHEMA),
     kind: EffectKind::Image,
-    author: StrRef::from_str("NeoUtl"),
+    author: StrRef::from_str("Zexium"),
     description: StrRef::empty(),
     uuid: StrRef::from_str("pixel_sorter"),
     is_dummy: 0,
@@ -61,20 +61,20 @@ unsafe extern "C" fn pack_uniform(params_ptr: *const f32, count: u32, out_ptr: *
 }
 
 unsafe extern "C" fn setup_accelerator(
-    accelerator: *const neoutl_effect_api::AcceleratorHandle,
+    accelerator: *const zexium_effect_api::AcceleratorHandle,
 ) -> u32 {
     if accelerator.is_null() {
         return 1;
     }
     let handle = unsafe { &*accelerator };
-    if handle.version != neoutl_effect_api::AcceleratorHandle::CURRENT_VERSION {
+    if handle.version != zexium_effect_api::AcceleratorHandle::CURRENT_VERSION {
         return 2;
     }
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn neoutl_effect_entry_v2() -> *const EffectVTable {
+pub unsafe extern "C" fn zexium_effect_entry_v2() -> *const EffectVTable {
     VTABLE.get_or_init(|| EffectVTable {
         meta,
         wgsl,
@@ -95,6 +95,6 @@ pub unsafe extern "C" fn neoutl_effect_entry_v2() -> *const EffectVTable {
     })
 }
 
-const _: neoutl_effect_api::EntryFn = neoutl_effect_entry_v2;
+const _: zexium_effect_api::EntryFn = zexium_effect_entry_v2;
 rust_i18n::i18n!("../../../../i18n");
 extern crate rust_i18n;

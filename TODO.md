@@ -3,7 +3,7 @@
 - [x] オブジェクト読込機構の完全モジュール化を実装
 - [x] ビルド・配置パイプラインを実装（xtask: crates/objects/*・crates/effects/*両方を動的検出・ビルド・target/{profile}/{objects,effects}/配置）
 - [x] タイムライン右クリックメニューのレジストリ動的化（プラグイン追加時にコード変更不要）
-- [x] エフェクトレジストリのモジュール化読込機構を実装（neoutl-effect-api経由のcdylibプラグインへ移行。EFFECT_REGISTRY静的配列は廃止、src/effects/loader.rsがobjects/loader.rsと同型機構でロード。ParamKind/ParamSchema等はneoutl-shared-abiへ一本化しオブジェクト側と共有）
+- [x] エフェクトレジストリのモジュール化読込機構を実装（zexium-effect-api経由のcdylibプラグインへ移行。EFFECT_REGISTRY静的配列は廃止、src/effects/loader.rsがobjects/loader.rsと同型機構でロード。ParamKind/ParamSchema等はzexium-shared-abiへ一本化しオブジェクト側と共有）
 - [x] 本体ウィンドウのメニューバー実装
 - [x] システム設定・プロジェクト設定・シーン設定を実装
 - [x] 本体ウィンドウの再生停止を実装、見た目の整理
@@ -13,13 +13,13 @@
 - [x] Ortho座標系をプロジェクト解像度ピクセル空間へ整合（NDC±aspect,±1固定によりTransform.x/yの微小操作が画面外へ即座に飛ぶ不具合を修正。properties.slintのX/Y範囲もstage-width/height基準へ変更）
 - [x] 動画・画像・音声・テキストのバックエンド・APIを実装
 - [x] 動画・画像・音声・テキストオブジェクトを実装
-  - VIDEO/IMAGE/AUDIO_STABLE_IDをneoutl-object-apiへ予約、host専有描画をTEXT_STABLE_IDと同一契約で拡張。
+  - VIDEO/IMAGE/AUDIO_STABLE_IDをzexium-object-apiへ予約、host専有描画をTEXT_STABLE_IDと同一契約で拡張。
   - MediaSourceコンポーネント・media_pipeline(media.wgsl)によりデコードはMediaCache経由でフレームテクスチャ化。
   - 音声はAudioParamsのみ保持しミキサー・波形表示は0.2.0/0.3.0へ持ち越し
 - [x] EffectStackのGPU実行機構を実装
   - compute_effect相当。
   - renderer/pipeline.rsにポストプロセスパス接続。
-  - ActiveObject.effectsを連結したチェーンをeffect_ping/pong間で順次適用し、各エフェクトのWGSLフラグメント処理・Uniformパッキングをneoutl-effect-api経由で実行
+  - ActiveObject.effectsを連結したチェーンをeffect_ping/pong間で順次適用し、各エフェクトのWGSLフラグメント処理・Uniformパッキングをzexium-effect-api経由で実行
 - [x] 動画デコードのゼロコピー実装完了
   - VideoSource::prefetch/frame_gpu契約。
   - prefetchは背景スレッドがパケット読出しのみ実行、frame_gpuはUIスレッドがデコード・GPUアップロードまで直結実行。gpuvideo-decoderはSlint WGPUConfiguration::Manual注入によるホスト単一wgpu::Device上でH.264をゼロコピー描画。
@@ -36,7 +36,7 @@
 - [x] 設定ダイアログの構成要素を型別に定義・拡充（数値・色・ファイルパス・列挙・トラック）
 - [x] 設定項目の動的な増減に対応
 - [x] プラグイン側で任意の設定UIを構築できる機構に改良
-- [x] イージングウィンドウを実装（KeyframeEditorWindow既存実装を確認・維持。区間別easing/係数は既存Keyframe.easingで対応済み。外部プラグイン化はneoutl-easing-api新設により参照実装(linear)から着手、evaluate()はO(log n)二分探索へ最適化）
+- [x] イージングウィンドウを実装（KeyframeEditorWindow既存実装を確認・維持。区間別easing/係数は既存Keyframe.easingで対応済み。外部プラグイン化はzexium-easing-api新設により参照実装(linear)から着手、evaluate()はO(log n)二分探索へ最適化）
 - [x] タイムラインのスナップ・リップル編集機能を実装
 - [x] オートセーブ・クラッシュ時のプロジェクト復元機能を実装（system_settings.rsのautosave設定項目を実処理へ接続）
 - [ ] メディアキャッシュ機構の実装完了（media/cache.rsのプロキシ・サムネイル生成）

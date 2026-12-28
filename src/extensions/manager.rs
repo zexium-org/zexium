@@ -2,7 +2,7 @@ use crate::app::state::SharedAppState;
 use crate::extensions::builtin::{QuickPaletteExtension, SubtitleImporterExtension};
 use crate::extensions::session::AppEditSession;
 use libloading::{Library, Symbol};
-use neoutl_sdk::extension::*;
+use zexium_sdk::extension::*;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_int};
 use std::path::{Path, PathBuf};
@@ -40,7 +40,7 @@ struct CCommonPluginTable {
 
 static C_HOST_TABLE: CHostAppTable = CHostAppTable {
     struct_size: std::mem::size_of::<CHostAppTable>() as c_int,
-    app_name: c"NeoUtl".as_ptr(),
+    app_name: c"Zexium".as_ptr(),
     version: 0x0008_0009,
     show_toast: Some(c_host_toast),
     log_info: Some(c_host_log_info),
@@ -49,17 +49,17 @@ static C_HOST_TABLE: CHostAppTable = CHostAppTable {
 
 unsafe extern "C" fn c_host_toast(message: *const c_char) {
     if let Some(message) = unsafe { c_string(message) } {
-        eprintln!("[NeoUtl C plugin notification] {message}");
+        eprintln!("[Zexium C plugin notification] {message}");
     }
 }
 unsafe extern "C" fn c_host_log_info(message: *const c_char) {
     if let Some(message) = unsafe { c_string(message) } {
-        eprintln!("[NeoUtl C plugin] {message}");
+        eprintln!("[Zexium C plugin] {message}");
     }
 }
 unsafe extern "C" fn c_host_log_error(message: *const c_char) {
     if let Some(message) = unsafe { c_string(message) } {
-        eprintln!("[NeoUtl C plugin error] {message}");
+        eprintln!("[Zexium C plugin error] {message}");
     }
 }
 unsafe fn c_string<'a>(value: *const c_char) -> Option<String> {
@@ -231,7 +231,7 @@ impl ExtensionManager {
         };
 
         if let Err(err) = plugin.init(&mut ctx) {
-            eprintln!("[NeoUtl] プラグイン '{}' の初期化失敗: {err}", plugin_id);
+            eprintln!("[Zexium] プラグイン '{}' の初期化失敗: {err}", plugin_id);
             return;
         }
 
@@ -251,7 +251,7 @@ impl ExtensionManager {
         for s in script_functions {
             if let Some((owner, _)) = self.registered_script_functions.get(s.name) {
                 eprintln!(
-                    "[NeoUtl] スクリプト関数 '{}' は '{}' により登録済みのため '{}' の登録を拒否",
+                    "[Zexium] スクリプト関数 '{}' は '{}' により登録済みのため '{}' の登録を拒否",
                     s.name, owner, plugin_id
                 );
                 continue;
@@ -276,7 +276,7 @@ impl ExtensionManager {
                 return Ok(());
             }
             let c_entry: Symbol<unsafe extern "C" fn() -> *const CCommonPluginTable> = lib
-                .get(b"neoutl_c_extension_entry\0")
+                .get(b"zexium_c_extension_entry\0")
                 .map_err(|e| format!("Rust/C拡張エントリシンボル未検出: {e}"))?;
             let table = c_entry();
             let plugin = CExtensionAdapter::from_table(table)?;
@@ -303,11 +303,11 @@ impl ExtensionManager {
             if is_ext {
                 if let Err(err) = self.load_native(&path) {
                     eprintln!(
-                        "[NeoUtl] ネイティブ拡張 '{}' 読み込み失敗: {err}",
+                        "[Zexium] ネイティブ拡張 '{}' 読み込み失敗: {err}",
                         path.display()
                     );
                 } else {
-                    eprintln!("[NeoUtl] ネイティブ拡張ロード完了: {}", path.display());
+                    eprintln!("[Zexium] ネイティブ拡張ロード完了: {}", path.display());
                 }
             }
         }
