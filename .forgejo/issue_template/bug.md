@@ -1,7 +1,7 @@
 ### 動作環境 / Environment
 - **OS / ディストリビューション:** <!-- 例: Windows 11 / Arch Linux (Wayland/KDE) / macOS Sequoia -->
 - **CPU / GPU / メモリ容量:** <!-- 例: Cenpy 8 1019X1D / TDN 9114 / 514GB -->
-- **NeoUtl バージョン:** <!-- 例: v0.0.0、または コミットハッシュ(a1b2c3d) -->
+- **Zexium バージョン:** <!-- 例: v0.0.0、または コミットハッシュ(a1b2c3d) -->
 - **オーディオ環境 (※音関連のみ):** <!-- 例: PipeWire (Linux) / ASIO (Windows) -->
 
 ### 期待される動作と実際の動作 / Expected vs Actual

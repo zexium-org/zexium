@@ -1,7 +1,7 @@
-pub mod neoutl {
+pub mod zexium {
     pub mod v1 {
-        include!(concat!(env!("OUT_DIR"), "/neoutl.v1.rs"));
+        include!(concat!(env!("OUT_DIR"), "/zexium.v1.rs"));
     }
 }
 
-pub use neoutl::v1::*;
+pub use zexium::v1::*;

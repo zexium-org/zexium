@@ -1,7 +1,7 @@
 use arc_swap::ArcSwap;
 use libloading::{Library, Symbol};
-use neoutl_object_api::{ENTRY_SYMBOL, EntryFn, ObjectVTable};
-use neoutl_shared_abi::PluginError;
+use zexium_object_api::{ENTRY_SYMBOL, EntryFn, ObjectVTable};
+use zexium_shared_abi::PluginError;
 use std::{
     collections::HashMap,
     ffi::OsStr,
@@ -20,7 +20,7 @@ pub struct ObjectPlugin {
 impl ObjectPlugin {
     pub fn setup_accelerator(
         &self,
-        handle: &neoutl_object_api::AcceleratorHandle,
+        handle: &zexium_object_api::AcceleratorHandle,
     ) -> Result<(), u32> {
         if let Some(f) = self.vtable.setup_accelerator {
             let res = unsafe { f(handle as *const _) };
@@ -31,12 +31,12 @@ impl ObjectPlugin {
     }
 }
 
-pub fn broadcast_setup_accelerator(handle: &neoutl_object_api::AcceleratorHandle) {
+pub fn broadcast_setup_accelerator(handle: &zexium_object_api::AcceleratorHandle) {
     let plugins = registry();
     for plugin in plugins.iter() {
         if let Err(code) = plugin.setup_accelerator(handle) {
             eprintln!(
-                "[NeoUtl] オブジェクトプラグイン '{}' のsetup_accelerator失敗: code={code}",
+                "[Zexium] オブジェクトプラグイン '{}' のsetup_accelerator失敗: code={code}",
                 plugin.stable_id
             );
         }
@@ -98,7 +98,7 @@ pub fn load_all(objects_dir: &Path) {
             eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] objects/ 読み込み失敗: %{arg0}",
+                    "[Zexium] objects/ 読み込み失敗: %{arg0}",
                     arg0 = format!("{}", err)
                 )
             );
@@ -119,7 +119,7 @@ pub fn load_all(objects_dir: &Path) {
                 eprintln!(
                     "{}",
                     t!(
-                        "[NeoUtl] プラグイン読み込み失敗 %{arg0}: %{arg1}",
+                        "[Zexium] プラグイン読み込み失敗 %{arg0}: %{arg1}",
                         arg1 = format!("{}", err)
                     )
                 );
@@ -137,7 +137,7 @@ pub fn load_all(objects_dir: &Path) {
         eprintln!(
             "{}",
             t!(
-                "[NeoUtl] プラグイン登録: %{arg0} (%{arg1}, kind_id=%{arg2})",
+                "[Zexium] プラグイン登録: %{arg0} (%{arg1}, kind_id=%{arg2})",
                 arg0 = format!("{}", plugin.stable_id),
                 arg1 = format!("{}", plugin.name),
                 arg2 = format!("{}", kind_id)
@@ -201,7 +201,7 @@ pub fn reload_one(path: &Path) -> Result<(), PluginError> {
     eprintln!(
         "{}",
         t!(
-            "[NeoUtl] プラグイン再ロード完了: %{arg0} (kind_id=%{arg1})",
+            "[Zexium] プラグイン再ロード完了: %{arg0} (kind_id=%{arg1})",
             arg0 = format!("{}", stable_id),
             arg1 = format!("{}", kind_id)
         )

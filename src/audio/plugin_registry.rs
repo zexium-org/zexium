@@ -29,7 +29,7 @@ fn log_entries(entries: &[PluginCatalogEntry]) {
         eprintln!(
             "{}",
             t!(
-                "[NeoUtl] audioプラグイン登録: %{arg0} (%{arg1}, %{arg2})",
+                "[Zexium] audioプラグイン登録: %{arg0} (%{arg1}, %{arg2})",
                 arg0 = entry.name.to_string(),
                 arg1 = format!("{:?}", entry.format),
                 arg2 = format!("{}", entry.path.display())

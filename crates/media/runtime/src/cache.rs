@@ -2,7 +2,7 @@ use super::loader;
 use super::worker::DecodeWorker;
 use super::{MediaKind, detect_kind};
 use egui_wgpu::wgpu;
-use neoutl_media_api::{AudioBuffer, ColorMeta, ImageSource, VideoSource};
+use zexium_media_api::{AudioBuffer, ColorMeta, ImageSource, VideoSource};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};

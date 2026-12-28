@@ -1,15 +1,15 @@
 [package]
-name    = "neoutl-effect-clipping"
+name    = "zexium-effect-clipping"
 version = "0.0.0"
 edition = "2024"
 
 [lib]
-name       = "neoutl_effect_clipping"
+name       = "zexium_effect_clipping"
 crate-type = ["cdylib"]
 
 [dependencies]
 rust-i18n.workspace = true
-neoutl-effect-api.workspace = true
+zexium-effect-api.workspace = true
 
 [build-dependencies]
-neoutl-effect-shader-build.workspace = true
+zexium-effect-shader-build.workspace = true

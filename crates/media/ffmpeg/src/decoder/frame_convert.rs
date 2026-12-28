@@ -49,7 +49,7 @@ pub(crate) fn convert_frame(
                 if !sw.is_null() {
                     sys::av_frame_free(&mut { sw });
                 }
-                eprintln!("[neoutl-video-decoder] av_hwframe_transfer_data失敗、フレームを破棄");
+                eprintln!("[zexium-video-decoder] av_hwframe_transfer_data失敗、フレームを破棄");
                 return None;
             }
             owned_sw_frame = sw;
@@ -148,7 +148,7 @@ pub(crate) fn convert_frame(
             }
         } else {
             eprintln!(
-                "[neoutl-video-decoder][診断] 未対応pixel_format={src_format} CPUフォールバック廃止のため破棄"
+                "[zexium-video-decoder][診断] 未対応pixel_format={src_format} CPUフォールバック廃止のため破棄"
             );
             if !owned_sw_frame.is_null() {
                 sys::av_frame_free(&mut owned_sw_frame);
@@ -181,11 +181,11 @@ pub(crate) fn compose_output_frame(
             color_range,
         } => {
             let Some(device) = shared_wgpu_device() else {
-                eprintln!("[neoutl-video-decoder][診断] P0xx合成失敗: 共有wgpuデバイス未初期化");
+                eprintln!("[zexium-video-decoder][診断] P0xx合成失敗: 共有wgpuデバイス未初期化");
                 return None;
             };
             let Some(pool) = shared_staging_pool() else {
-                eprintln!("[neoutl-video-decoder][診断] P0xx合成失敗: StagingPool未初期化");
+                eprintln!("[zexium-video-decoder][診断] P0xx合成失敗: StagingPool未初期化");
                 return None;
             };
             let resources = p0xx_resources.get_or_insert_with(|| P0xxGpuResources::new(&device));
@@ -209,7 +209,7 @@ pub(crate) fn compose_output_frame(
             ) {
                 Ok(texture) => texture,
                 Err(err) => {
-                    eprintln!("[neoutl-video-decoder][診断] P0xx合成失敗 err={err}");
+                    eprintln!("[zexium-video-decoder][診断] P0xx合成失敗 err={err}");
                     return None;
                 }
             };
@@ -232,11 +232,11 @@ pub(crate) fn compose_output_frame(
             color_range,
         } => {
             let Some(device) = shared_wgpu_device() else {
-                eprintln!("[neoutl-video-decoder][診断] Yuv420p合成失敗: 共有wgpuデバイス未初期化");
+                eprintln!("[zexium-video-decoder][診断] Yuv420p合成失敗: 共有wgpuデバイス未初期化");
                 return None;
             };
             let Some(pool) = shared_staging_pool() else {
-                eprintln!("[neoutl-video-decoder][診断] Yuv420p合成失敗: StagingPool未初期化");
+                eprintln!("[zexium-video-decoder][診断] Yuv420p合成失敗: StagingPool未初期化");
                 return None;
             };
             let resources = p0xx_resources.get_or_insert_with(|| P0xxGpuResources::new(&device));
@@ -261,7 +261,7 @@ pub(crate) fn compose_output_frame(
             ) {
                 Ok(texture) => texture,
                 Err(err) => {
-                    eprintln!("[neoutl-video-decoder][診断] Yuv420p合成失敗 err={err}");
+                    eprintln!("[zexium-video-decoder][診断] Yuv420p合成失敗 err={err}");
                     return None;
                 }
             };
@@ -281,7 +281,7 @@ pub(crate) fn compose_output_frame(
             channel_order,
         } => {
             let Some(pool) = shared_staging_pool() else {
-                eprintln!("[neoutl-video-decoder][診断] Rgba8転送失敗: StagingPool未初期化");
+                eprintln!("[zexium-video-decoder][診断] Rgba8転送失敗: StagingPool未初期化");
                 return None;
             };
             let texture = match cache.acquire_for_write_as(
@@ -292,7 +292,7 @@ pub(crate) fn compose_output_frame(
             ) {
                 Ok(texture) => texture,
                 Err(err) => {
-                    eprintln!("[neoutl-video-decoder][診断] VRAM acquire失敗 err={err:?}");
+                    eprintln!("[zexium-video-decoder][診断] VRAM acquire失敗 err={err:?}");
                     return None;
                 }
             };

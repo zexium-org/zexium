@@ -8,10 +8,10 @@ pub use curve::{
     replace_segment_kind,
 };
 
-use neoutl_easing_api::{
+use zexium_easing_api::{
     EasingEngineMeta, EasingEngineVTable, EditResultC, EditResultCode, KeyframeC,
 };
-use neoutl_shared_abi::StrRef;
+use zexium_shared_abi::StrRef;
 use serde::{Deserialize, Serialize};
 use std::ffi::c_void;
 
@@ -51,7 +51,7 @@ pub fn parse_payload(slice: &[u8]) -> EasingPayload {
     if let Ok(payload) = serde_json::from_slice::<EasingPayload>(slice) {
         return payload;
     }
-    eprintln!("[neoutl-easing-standard] ペイロード解読失敗、Linearへフォールバック");
+    eprintln!("[zexium-easing-standard] ペイロード解読失敗、Linearへフォールバック");
     EasingPayload::linear()
 }
 
@@ -145,7 +145,7 @@ fn evaluate_track(points: &[DecodedKeyframe], frame: i32, fallback: f32) -> f32 
 }
 
 static META: EasingEngineMeta = EasingEngineMeta {
-    id: StrRef::from_str("neoutl-easing-standard"),
+    id: StrRef::from_str("zexium-easing-standard"),
     name: StrRef::from_str("Standard Easing Engine"),
 };
 
@@ -295,6 +295,6 @@ static VTABLE: EasingEngineVTable = EasingEngineVTable {
 /// The returned pointer is valid for the lifetime of the process and must be
 /// treated as immutable. The caller must not free or mutate the pointed-to
 /// vtable.
-pub unsafe extern "C" fn neoutl_easing_engine_entry() -> *const EasingEngineVTable {
+pub unsafe extern "C" fn zexium_easing_engine_entry() -> *const EasingEngineVTable {
     &VTABLE
 }

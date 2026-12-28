@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use neoutl_media_api::{ColorMeta, VideoSource};
+use zexium_media_api::{ColorMeta, VideoSource};
 
 #[derive(Clone, Debug)]
 pub enum PropertyValue {

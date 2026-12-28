@@ -2,7 +2,7 @@
 name = "maolan-host-adapter"
 version = "0.1.0"
 edition = "2024"
-description = "NeoUtl adapter over maolan-plugin-host out-of-process CLAP/VST3/LV2 hosting"
+description = "Zexium adapter over maolan-plugin-host out-of-process CLAP/VST3/LV2 hosting"
 license = "BSD-2-Clause"
 
 [dependencies]

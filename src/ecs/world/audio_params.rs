@@ -31,7 +31,7 @@ impl EcsWorld {
                 .get(entity)
                 .ok()
                 .and_then(|k| crate::objects::loader::by_kind_id(k.0))
-                .is_some_and(|p| p.stable_id == neoutl_object_api::AUDIO_STABLE_ID)
+                .is_some_and(|p| p.stable_id == zexium_object_api::AUDIO_STABLE_ID)
         })
     }
 }

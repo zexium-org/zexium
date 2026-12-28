@@ -51,7 +51,7 @@ impl Drop for OpenContext {
         }
         if self.hw_poisoned {
             eprintln!(
-                "[neoutl-video-decoder][診断][hw_poisoned] dec_ctx/hw_device_ctx解放省略（ドライバクラッシュ回避、意図的リーク）"
+                "[zexium-video-decoder][診断][hw_poisoned] dec_ctx/hw_device_ctx解放省略（ドライバクラッシュ回避、意図的リーク）"
             );
             unsafe {
                 if !self.fmt_ctx.is_null() {

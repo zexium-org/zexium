@@ -1,4 +1,4 @@
-use neoutl_easing_standard::{CurveKind, CurveSegment};
+use zexium_easing_standard::{CurveKind, CurveSegment};
 
 pub const SNAP_STEP: f32 = 0.25;
 const AMP_EDGE_INSET: f32 = 0.08;
@@ -20,7 +20,7 @@ pub struct ControlPoint {
 }
 
 pub fn control_points(kind: &CurveKind) -> Vec<ControlPoint> {
-    use neoutl_easing_standard as es;
+    use zexium_easing_standard as es;
     let cp = |point, pos: [f32; 2], label: String| ControlPoint { point, pos, label };
     match kind {
         CurveKind::Bezier {
@@ -105,7 +105,7 @@ fn snap(v: f32, on: bool) -> f32 {
 }
 
 pub fn apply_drag(kind: &mut CurveKind, point: PointRef, data: (f32, f32), mods: egui::Modifiers) {
-    use neoutl_easing_standard as es;
+    use zexium_easing_standard as es;
     let (px, py) = (snap(data.0, mods.shift), snap(data.1, mods.shift));
     match (kind, point) {
         (
@@ -155,7 +155,7 @@ pub fn apply_drag(kind: &mut CurveKind, point: PointRef, data: (f32, f32), mods:
 }
 
 pub fn set_boundary(segments: &mut [CurveSegment], i: usize, x: f32, y: f32) {
-    neoutl_easing_standard::drag_anchor_x(segments, i + 1, x);
+    zexium_easing_standard::drag_anchor_x(segments, i + 1, x);
     if i + 1 < segments.len() {
         segments[i].anchor_end[1] = y;
         segments[i + 1].anchor_start[1] = y;

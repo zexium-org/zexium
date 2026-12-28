@@ -33,7 +33,7 @@ fn target_layer_mode_from_i32(mode: i32, layer: i32) -> TargetLayerMode {
     }
 }
 
-impl From<&GroupControl> for neoutl_schema::GroupControl {
+impl From<&GroupControl> for zexium_schema::GroupControl {
     fn from(value: &GroupControl) -> Self {
         Self {
             layer_count_down: value.layer_count_down,
@@ -42,7 +42,7 @@ impl From<&GroupControl> for neoutl_schema::GroupControl {
             hide_captured: value.hide_captured,
             camera: value.camera.map(|c| {
                 let (mode, layer) = target_layer_mode_to_i32(c.target_layer_mode);
-                neoutl_schema::CameraParams {
+                zexium_schema::CameraParams {
                     enabled: true,
                     pos_x: c.pos_x,
                     pos_y: c.pos_y,
@@ -65,10 +65,10 @@ impl From<&GroupControl> for neoutl_schema::GroupControl {
     }
 }
 
-impl TryFrom<&neoutl_schema::GroupControl> for GroupControl {
+impl TryFrom<&zexium_schema::GroupControl> for GroupControl {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::GroupControl) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::GroupControl) -> Result<Self, Self::Error> {
         Ok(Self {
             layer_count_down: value.layer_count_down,
             layer_count_up: value.layer_count_up,

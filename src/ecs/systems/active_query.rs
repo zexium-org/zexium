@@ -15,8 +15,8 @@ use crate::ecs::transform::{
     Camera, GlobalMatrix, Transform, compute_chained_matrix, compute_global_matrix, compute_mvp,
     compute_relative_matrix, rescale_for_source, scale_to_pixels,
 };
-use neoutl_media_runtime::MediaKind;
-use neoutl_object_api::UNIT_SIZE_PX;
+use zexium_media_runtime::MediaKind;
+use zexium_object_api::UNIT_SIZE_PX;
 use shipyard::{Get, IntoIter, UniqueView, View};
 use std::collections::HashMap;
 
@@ -50,12 +50,12 @@ type TimingGroupViews<'v> = (View<'v, TimeRemap>, View<'v, BlendMode>, View<'v, 
 
 pub(crate) fn is_camera_kind(kind_id: u32) -> bool {
     crate::objects::loader::by_kind_id(kind_id)
-        .is_some_and(|p| p.stable_id == neoutl_object_api::CAMERA_STABLE_ID)
+        .is_some_and(|p| p.stable_id == zexium_object_api::CAMERA_STABLE_ID)
 }
 
 pub(crate) fn is_light_kind(kind_id: u32) -> bool {
     crate::objects::loader::by_kind_id(kind_id)
-        .is_some_and(|p| p.stable_id == neoutl_object_api::LIGHT_STABLE_ID)
+        .is_some_and(|p| p.stable_id == zexium_object_api::LIGHT_STABLE_ID)
 }
 
 pub(crate) struct SceneContext {
@@ -323,7 +323,7 @@ pub fn get_active_objects_system_at(
                 let source_frame = media_source.as_ref().map_or(0, |m| {
                     let base = f64::from(remapped_layer_frame);
                     let ratio = if matches!(m.kind, MediaKind::Video) {
-                        let src_fps = neoutl_media_runtime::cache::global()
+                        let src_fps = zexium_media_runtime::cache::global()
                             .source_fps(&m.path)
                             .unwrap_or(f64::from(project.fps.max(1)));
                         src_fps / f64::from(project.fps.max(1))
@@ -344,7 +344,7 @@ pub fn get_active_objects_system_at(
                 let matrix = compute_global_matrix(&transform);
                                                 let source_size: Option<(f32, f32)> = match &media_source {
                     Some(src) if matches!(src.kind, MediaKind::Video | MediaKind::Image) => {
-                        neoutl_media_runtime::cache::global()
+                        zexium_media_runtime::cache::global()
                             .dimensions(&src.path)
                             .ok()
                             .map(|(w, h)| (w as f32, h as f32))
@@ -659,7 +659,7 @@ pub fn get_active_objects_system_at(
                                 .get(c.entity)
                                 .map_or(0.0, |r| f64::from(current - r.start_frame));
                             let ratio = if matches!(m.kind, MediaKind::Video) {
-                                neoutl_media_runtime::cache::global()
+                                zexium_media_runtime::cache::global()
                                     .source_fps(&m.path)
                                     .map_or(1.0, |src_fps| src_fps / f64::from(project.fps.max(1)))
                             } else {

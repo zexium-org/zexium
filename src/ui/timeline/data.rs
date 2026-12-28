@@ -25,7 +25,7 @@ impl TimelineWindow {
             .as_deref()
             .filter(|_| is_audio)
             .and_then(|path| {
-                neoutl_media_runtime::cache::global()
+                zexium_media_runtime::cache::global()
                     .load_audio(path)
                     .ok()
                     .map(|audio| {
@@ -76,15 +76,15 @@ impl TimelineWindow {
         if let Some(handle) = self.waveform_cache.get(&key) {
             return Some(handle.clone());
         }
-        let audio = neoutl_media_runtime::cache::global()
+        let audio = zexium_media_runtime::cache::global()
             .load_audio(path)
             .ok()?;
-        let asset = neoutl_media_runtime::waveform::get(path).unwrap_or_else(|| {
-            let asset = neoutl_media_runtime::waveform::build(path, &audio);
-            neoutl_media_runtime::waveform::insert(asset.clone());
+        let asset = zexium_media_runtime::waveform::get(path).unwrap_or_else(|| {
+            let asset = zexium_media_runtime::waveform::build(path, &audio);
+            zexium_media_runtime::waveform::insert(asset.clone());
             asset
         });
-        let peaks = neoutl_media_runtime::waveform::level_for_columns(&asset, 512);
+        let peaks = zexium_media_runtime::waveform::level_for_columns(&asset, 512);
         let visible_peaks = peaks.as_ref();
         let width = 512usize;
         let height = 48usize;

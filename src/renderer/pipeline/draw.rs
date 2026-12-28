@@ -14,7 +14,7 @@ impl RenderEngine {
         chain: &[(String, HashMap<String, Value>)],
         timeline_frame: i32,
         fps: u32,
-        initial_roi: neoutl_shared_abi::Roi,
+        initial_roi: zexium_shared_abi::Roi,
     ) {
         let extent = wgpu::Extent3d {
             width: self.render_width,
@@ -54,7 +54,7 @@ impl RenderEngine {
             let Some(source) = effects::loader::by_id(effect_id) else {
                 continue;
             };
-            if matches!(source.kind(), neoutl_effect_api::EffectKind::Audio) {
+            if matches!(source.kind(), zexium_effect_api::EffectKind::Audio) {
                 continue;
             }
             let schema = source.param_schema();
@@ -206,7 +206,7 @@ impl RenderEngine {
                 });
                 if status != 0 {
                     eprintln!(
-                        "[NeoUtl] effect custom_render failed: id={effect_id}, code={status}"
+                        "[Zexium] effect custom_render failed: id={effect_id}, code={status}"
                     );
                     continue;
                 }
@@ -220,7 +220,7 @@ impl RenderEngine {
                 let shader = unsafe { shader.as_slice() };
                 if !shader.is_empty() {
                     let dispatch = vtable.compute_dispatch.map_or(
-                        neoutl_shared_abi::ComputeDispatch {
+                        zexium_shared_abi::ComputeDispatch {
                             group_count_x: self.render_width.div_ceil(8),
                             group_count_y: self.render_height.div_ceil(8),
                             group_count_z: 1,
@@ -237,7 +237,7 @@ impl RenderEngine {
                     match super::effect_gpu::run_compute(bridge(), shader, &bytes, dispatch) {
                         Ok(()) => src_is_ping = !src_is_ping,
                         Err(code) => eprintln!(
-                            "[NeoUtl] effect compute_wgsl failed: id={effect_id}, code={code}"
+                            "[Zexium] effect compute_wgsl failed: id={effect_id}, code={code}"
                         ),
                     }
                     continue;
@@ -367,7 +367,7 @@ impl RenderEngine {
         };
         let vertex_count =
             vertex_count_override.unwrap_or_else(|| unsafe { (plugin.vtable.vertex_count)() });
-        let context = neoutl_object_api::RenderContext {
+        let context = zexium_object_api::RenderContext {
             version: 1,
             render_pass_ptr: (rpass as *mut wgpu::RenderPass<'_>).cast(),
             bind_group_ptr: (bind_group as *const wgpu::BindGroup).cast(),

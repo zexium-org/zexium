@@ -98,7 +98,7 @@ pub struct MediaVTable {
     pub decode_audio: Option<DecodeAudioFn>,
 }
 
-pub const ENTRY_SYMBOL: &[u8] = b"neoutl_media_entry\0";
+pub const ENTRY_SYMBOL: &[u8] = b"zexium_media_entry\0";
 pub type EntryFn = unsafe extern "C" fn() -> *const MediaVTable;
 
 #[repr(u8)]

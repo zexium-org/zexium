@@ -1,4 +1,4 @@
-use neoutl_shared_abi::StrRef;
+use zexium_shared_abi::StrRef;
 use std::os::raw::c_void;
 
 #[repr(C)]
@@ -70,5 +70,5 @@ pub struct EasingEngineVTable {
 unsafe impl Send for EasingEngineVTable {}
 unsafe impl Sync for EasingEngineVTable {}
 
-pub const ENTRY_SYMBOL: &[u8] = b"neoutl_easing_engine_entry\0";
+pub const ENTRY_SYMBOL: &[u8] = b"zexium_easing_engine_entry\0";
 pub type EntryFn = unsafe extern "C" fn() -> *const EasingEngineVTable;

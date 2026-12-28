@@ -1,4 +1,4 @@
-use neoutl_sdk::extension::*;
+use zexium_sdk::extension::*;
 
 pub struct QuickPaletteExtension {
     meta: ExtensionMetadata,
@@ -9,17 +9,17 @@ pub struct QuickPaletteExtension {
 impl QuickPaletteExtension {
     pub fn new() -> Self {
         let mut meta = ExtensionMetadata::new(
-            "neoutl.builtin.quick_palette",
+            "zexium.builtin.quick_palette",
             "クイックパレット & タイムライン自動化",
         );
-        meta.author = "NeoUtl Core Team".to_owned();
+        meta.author = "Zexium Core Team".to_owned();
         meta.description =
             "タイムラインのバッチ処理やマクロ自動化、HUD表示を提供する標準拡張プラグイン"
                 .to_owned();
         meta.version = "1.0.0".to_owned();
         Self {
             meta,
-            custom_script_input: "edit:create_text_object('Hello NeoUtl', 1, 0, 150)".to_owned(),
+            custom_script_input: "edit:create_text_object('Hello Zexium', 1, 0, 150)".to_owned(),
             last_exec_status: "待機中".to_owned(),
         }
     }
@@ -208,10 +208,10 @@ pub struct SubtitleImporterExtension {
 impl SubtitleImporterExtension {
     pub fn new() -> Self {
         let mut meta = ExtensionMetadata::new(
-            "neoutl.builtin.subtitle_importer",
+            "zexium.builtin.subtitle_importer",
             "字幕 / SRT自動インポーター",
         );
-        meta.author = "NeoUtl Core Team".to_owned();
+        meta.author = "Zexium Core Team".to_owned();
         meta.description = "SRT/VTT字幕ファイルをドラッグ＆ドロップで自動配置する拡張".to_owned();
         Self { meta }
     }

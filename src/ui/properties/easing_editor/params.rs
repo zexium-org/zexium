@@ -1,5 +1,5 @@
 use super::handles::set_boundary;
-use neoutl_easing_standard::{CurveKind, add_segment};
+use zexium_easing_standard::{CurveKind, add_segment};
 use std::ops::RangeInclusive;
 
 #[derive(Default)]

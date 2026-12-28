@@ -194,7 +194,7 @@ fn finalize_index(mut entries: Vec<FrameIndexEntry>) -> FrameIndex {
             let delta = entries[i].pts - entries[i - 1].pts;
             if delta <= 0 || delta > typical_delta.saturating_mul(3) {
                 eprintln!(
-                    "[neoutl-video-decoder][診断][index] PTS不連続検出 index={i} \
+                    "[zexium-video-decoder][診断][index] PTS不連続検出 index={i} \
 prev_index={prev} prev_pts={prev_pts} prev_is_key={prev_key} \
 curr_pts={curr_pts} curr_is_key={curr_key} delta={delta} typical_delta={typical_delta}",
                     prev = i - 1,

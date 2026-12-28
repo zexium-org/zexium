@@ -22,7 +22,7 @@ mod renderer;
 mod ui;
 fn configure_decode_runtime() {
     let system_settings = ui::system_settings::load_from_disk().unwrap_or_default();
-    neoutl_media_runtime::runtime::set_worker_threads(system_settings.worker_threads);
+    zexium_media_runtime::runtime::set_worker_threads(system_settings.worker_threads);
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     infra::localization::initialize();
@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = project::begin_runtime_session();
     let (init_done_tx, init_done_rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name("neoutl-init".into())
+        .name("zexium-init".into())
         .spawn(move || {
             configure_decode_runtime();
             objects::load_all(&objects::default_objects_dir());
@@ -41,8 +41,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &effects::default_effects_dir(),
                 &effects::default_effects_lua_dir(),
             );
-            neoutl_media_runtime::loader::load_all(
-                &neoutl_media_runtime::loader::default_decoders_dir(),
+            zexium_media_runtime::loader::load_all(
+                &zexium_media_runtime::loader::default_decoders_dir(),
             );
             easings::loader::load_all(&easings::loader::default_easings_dir());
             extensions::global_extension_manager()

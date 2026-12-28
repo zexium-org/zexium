@@ -21,7 +21,7 @@ use crate::ecs::components::ObjectId;
 use crate::ecs::history::HistoryCommand;
 use crate::ecs::systems::resolve_object_camera;
 use crate::ecs::transform::{Camera, GlobalMatrix, Transform, compute_global_matrix};
-use neoutl_object_api::UNIT_SIZE_PX;
+use zexium_object_api::UNIT_SIZE_PX;
 use shipyard::{Get, IntoIter, View, ViewMut, World};
 
 enum ActiveDrag {

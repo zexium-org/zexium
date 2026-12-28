@@ -13,7 +13,7 @@ use crate::infra::localization::effect_param_label;
 use crate::ui::ui_ext::row_style;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Checkbox, Select, Slider, TextArea};
-use neoutl_shared_abi::ParamKind;
+use zexium_shared_abi::ParamKind;
 
 pub(super) struct FloatRowCtx<'a, S: std::hash::Hash + Copy + std::fmt::Debug> {
     pub id_source: S,
@@ -326,7 +326,7 @@ pub(super) fn engine_of(track: &[crate::ecs::types::Keyframe], frame: i32) -> (S
         .iter()
         .find(|k| k.frame == frame)
         .or_else(|| track.last())
-        .map_or(("neoutl-easing-standard".into(), Vec::new()), |k| {
+        .map_or(("zexium-easing-standard".into(), Vec::new()), |k| {
             (k.engine_id.clone(), k.engine_payload.clone())
         })
 }
@@ -1032,7 +1032,7 @@ pub fn time_remap_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
         remap.keyframes.push(crate::ecs::types::Keyframe::new(
             last.0 + 30,
             last.1 + 30.0,
-            "neoutl-easing-standard".to_string(),
+            "zexium-easing-standard".to_string(),
             Vec::new(),
         ));
         remap.keyframes.sort_by_key(|k| k.frame);

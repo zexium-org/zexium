@@ -40,7 +40,7 @@ pub(crate) fn av_color_meta_to_uniform(
         sys::AVColorSpace::AVCOL_SPC_RGB | sys::AVColorSpace::AVCOL_SPC_UNSPECIFIED => 1,
         other => {
             eprintln!(
-                "[neoutl-video-decoder][診断] 未対応AVColorSpace={other:?} BT709へフォールバック"
+                "[zexium-video-decoder][診断] 未対応AVColorSpace={other:?} BT709へフォールバック"
             );
             1
         }
@@ -50,7 +50,7 @@ pub(crate) fn av_color_meta_to_uniform(
         sys::AVColorRange::AVCOL_RANGE_MPEG | sys::AVColorRange::AVCOL_RANGE_UNSPECIFIED => 0,
         other => {
             eprintln!(
-                "[neoutl-video-decoder][診断] 未対応AVColorRange={other:?} MPEGへフォールバック"
+                "[zexium-video-decoder][診断] 未対応AVColorRange={other:?} MPEGへフォールバック"
             );
             0
         }

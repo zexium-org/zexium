@@ -228,8 +228,8 @@ fn resize_render_target_updates_dimensions_and_survives_render() {
 #[test]
 fn test_broadcast_setup_accelerator_to_all_plugins() {
     let dummy_ptr = 0x1234 as *const ();
-    let handle = neoutl_shared_abi::AcceleratorHandle::new(
-        neoutl_shared_abi::AcceleratorBackend::Mock,
+    let handle = zexium_shared_abi::AcceleratorHandle::new(
+        zexium_shared_abi::AcceleratorBackend::Mock,
         dummy_ptr,
         dummy_ptr,
     );
@@ -253,7 +253,7 @@ fn test_reconfigure_accelerator_rebinds_and_renders() {
     engine.reconfigure_accelerator(
         Arc::new(new_device),
         Arc::new(new_queue),
-        neoutl_shared_abi::AcceleratorBackend::Mock,
+        zexium_shared_abi::AcceleratorBackend::Mock,
     );
 
     assert!(!is_device_lost());

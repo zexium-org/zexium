@@ -4,8 +4,8 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-neoutl-media-api.workspace = true
-neoutl-color.workspace = true
+zexium-media-api.workspace = true
+zexium-color.workspace = true
 neo-media-core.workspace = true
 neo-media-cache.workspace = true
 neo-media-support.workspace = true
@@ -16,4 +16,4 @@ libc = "0.2"
 wgpu = { workspace = true, features = ["vulkan-portability"] }
 
 [build-dependencies]
-neoutl-object-shader-build.workspace = true
+zexium-object-shader-build.workspace = true

@@ -2,7 +2,7 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-const API_BASE: &str = "https://codeberg.org/api/v1/repos/taisho-guy/NeoUtl";
+const API_BASE: &str = "https://codeberg.org/api/v1/repos/taisho-guy/Zexium";
 
 #[derive(Clone, Debug)]
 pub struct UpdateInfo {
@@ -39,21 +39,21 @@ struct ReleaseResponse {
 
 fn current_asset_name() -> Option<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("linux", "x86_64") => Some("neoutl-linux-x86_64.zip"),
-        ("linux", "aarch64") => Some("neoutl-linux-arm64.zip"),
-        ("macos", "aarch64") => Some("neoutl-macos-aarch64.zip"),
-        ("macos", "x86_64") => Some("neoutl-macos-x86_64.zip"),
-        ("windows", "x86_64") => Some("neoutl-windows-x86_64.zip"),
-        ("windows", "aarch64") => Some("neoutl-windows-arm64.zip"),
+        ("linux", "x86_64") => Some("zexium-linux-x86_64.zip"),
+        ("linux", "aarch64") => Some("zexium-linux-arm64.zip"),
+        ("macos", "aarch64") => Some("zexium-macos-aarch64.zip"),
+        ("macos", "x86_64") => Some("zexium-macos-x86_64.zip"),
+        ("windows", "x86_64") => Some("zexium-windows-x86_64.zip"),
+        ("windows", "aarch64") => Some("zexium-windows-arm64.zip"),
         _ => None,
     }
 }
 
 fn current_binary_name() -> &'static str {
     if cfg!(target_os = "windows") {
-        "NeoUtl.exe"
+        "Zexium.exe"
     } else {
-        "NeoUtl"
+        "Zexium"
     }
 }
 
@@ -150,7 +150,7 @@ fn extract_zip_archive(
 
 fn apply_update(info: &UpdateInfo, state: &Arc<Mutex<UpdateStatus>>) -> Result<(), String> {
     let tmp_dir = tempfile::Builder::new()
-        .prefix("neoutl-update")
+        .prefix("zexium-update")
         .tempdir()
         .map_err(|err| t!("一時ディレクトリ作成失敗: %{arg0}", arg0 = format!("{err}")))?;
     let archive_path: PathBuf = tmp_dir.path().join(&info.asset_name);
@@ -197,7 +197,7 @@ fn apply_update(info: &UpdateInfo, state: &Arc<Mutex<UpdateStatus>>) -> Result<(
     let extracted_binary = if cfg!(target_os = "macos") {
         tmp_dir
             .path()
-            .join("NeoUtl.app/Contents/MacOS")
+            .join("Zexium.app/Contents/MacOS")
             .join(current_binary_name())
     } else {
         tmp_dir.path().join(current_binary_name())
@@ -220,7 +220,7 @@ pub fn spawn_apply(state: Arc<Mutex<UpdateStatus>>, info: UpdateInfo) {
         let result = apply_update(&info, &state);
         if let Err(err) = &result {
             crate::infra::crash_report::capture_message(&format!(
-                "[NeoUtl][update] 自己更新失敗: {err}"
+                "[Zexium][update] 自己更新失敗: {err}"
             ));
         }
         *state.lock().unwrap() = match result {

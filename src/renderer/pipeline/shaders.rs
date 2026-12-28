@@ -171,7 +171,7 @@ pub(super) fn build_pipelines_from_registry(
             match build_pipeline(device, layout, wgsl, &plugin.name) {
                 Ok(pipelines) => Some((plugin.kind_id, (pipelines, vertex_count))),
                 Err(err) => {
-                    eprintln!("{}", t!("[NeoUtl] オブジェクトプラグインのシェーダコンパイル失敗、除外して継続: kind_id=%{arg0} name=%{arg1} 理由=%{arg2}", arg0 = format!("{}", plugin.kind_id), arg1 = format!("{}", plugin.name), arg2 = format!("{err}")));
+                    eprintln!("{}", t!("[Zexium] オブジェクトプラグインのシェーダコンパイル失敗、除外して継続: kind_id=%{arg0} name=%{arg1} 理由=%{arg2}", arg0 = format!("{}", plugin.kind_id), arg1 = format!("{}", plugin.name), arg2 = format!("{err}")));
                     None
                 }
             }
@@ -250,7 +250,7 @@ pub(super) fn build_effect_pipelines_from_registry(
                     Some((source.id().to_owned(), (pipeline, custom_vertex)))
                 },
                 Err(err) => {
-                    eprintln!("{}", t!("[NeoUtl] エフェクトのシェーダコンパイル失敗、除外して継続: id=%{arg0} name=%{arg1} 理由=%{arg2}", arg0 = format!("{}", source.id()), arg1 = format!("{}", source.name()), arg2 = format!("{err}")));
+                    eprintln!("{}", t!("[Zexium] エフェクトのシェーダコンパイル失敗、除外して継続: id=%{arg0} name=%{arg1} 理由=%{arg2}", arg0 = format!("{}", source.id()), arg1 = format!("{}", source.name()), arg2 = format!("{err}")));
                     None
                 }
             }
@@ -309,7 +309,7 @@ pub(super) fn build_reduce_mean_pipeline(
 
 pub(super) fn build_lua_compute_pipelines(
     device: &wgpu::Device,
-    defs: &[neoutl_lua_runtime::ComputeDef],
+    defs: &[zexium_lua_runtime::ComputeDef],
 ) -> HashMap<String, wgpu::ComputePipeline> {
     defs.iter()
         .filter_map(|def| {
@@ -319,7 +319,7 @@ pub(super) fn build_lua_compute_pipelines(
                 source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(def.wgsl.as_str())),
             });
             if let Some(err) = pollster::block_on(error_scope.pop()) {
-                eprintln!("{}", t!("[NeoUtl] system.register_compute シェーダコンパイル失敗、除外: id=%{arg0} 理由=%{arg1}", arg0 = format!("{}", def.id), arg1 = format!("{err}")));
+                eprintln!("{}", t!("[Zexium] system.register_compute シェーダコンパイル失敗、除外: id=%{arg0} 理由=%{arg1}", arg0 = format!("{}", def.id), arg1 = format!("{err}")));
                 return None;
             }
             let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {

@@ -1,4 +1,4 @@
-use neoutl_media_api::AudioBuffer;
+use zexium_media_api::AudioBuffer;
 use std::fs::File;
 use std::path::Path;
 use symphonia::core::audio::sample::Sample;
@@ -99,12 +99,12 @@ pub fn decode_full(path: &Path) -> Result<AudioBuffer, String> {
     })
 }
 
-use neoutl_media_api::{EntryFn, MediaKind, MediaMeta, MediaVTable};
+use zexium_media_api::{EntryFn, MediaKind, MediaMeta, MediaVTable};
 
 static EXTENSIONS: &[&str] = &["wav", "mp3", "flac", "ogg", "m4a"];
 
 static META: MediaMeta = MediaMeta {
-    id: "neoutl.media.symphonia",
+    id: "zexium.media.symphonia",
     name: "Symphonia Audio Decoder",
     kind: MediaKind::Audio,
     extensions_ptr: EXTENSIONS.as_ptr(),
@@ -121,7 +121,7 @@ fn decode_audio_entry(path: &Path) -> Result<AudioBuffer, String> {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn neoutl_media_entry() -> *const MediaVTable {
+pub unsafe extern "C" fn zexium_media_entry() -> *const MediaVTable {
     VTABLE.get_or_init(|| MediaVTable {
         meta,
         open_video: None,
@@ -130,4 +130,4 @@ pub unsafe extern "C" fn neoutl_media_entry() -> *const MediaVTable {
     })
 }
 
-const _: EntryFn = neoutl_media_entry;
+const _: EntryFn = zexium_media_entry;

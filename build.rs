@@ -4,8 +4,8 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/icon-shadowed.svg");
     println!("cargo:rerun-if-changed=assets/icon.svg");
     copy_data_themes();
-    neoutl_object_shader_build::compile_object_shader("media", "src/renderer/slang/media.slang");
-    neoutl_object_shader_build::compile_object_shader(
+    zexium_object_shader_build::compile_object_shader("media", "src/renderer/slang/media.slang");
+    zexium_object_shader_build::compile_object_shader(
         "media_video",
         "src/renderer/slang/media_video.slang",
     );

@@ -1,4 +1,4 @@
-use neoutl_object_api::{
+use zexium_object_api::{
     Dimensionality, EntryFn, ObjectMeta, ObjectVTable, ParamKind, ParamSchema, RenderContext,
     StrRef, WgslSource,
 };
@@ -49,15 +49,15 @@ static PARAM_SCHEMA: &[ParamSchema] = &[
     },
 ];
 
-static PROPERTY_GROUPS: &[neoutl_object_api::PropertyGroup] = &[neoutl_object_api::PropertyGroup {
-    group_id: neoutl_object_api::StrRef::from_str(neoutl_object_api::DEFAULT_PROPERTY_GROUP_ID),
-    schema: neoutl_object_api::FfiSlice::from_static(PARAM_SCHEMA),
+static PROPERTY_GROUPS: &[zexium_object_api::PropertyGroup] = &[zexium_object_api::PropertyGroup {
+    group_id: zexium_object_api::StrRef::from_str(zexium_object_api::DEFAULT_PROPERTY_GROUP_ID),
+    schema: zexium_object_api::FfiSlice::from_static(PARAM_SCHEMA),
 }];
 static META: ObjectMeta = ObjectMeta {
-    stable_id: neoutl_object_api::StrRef::from_str("neoutl.object.shape"),
-    name: neoutl_object_api::StrRef::from_str("Shape"),
+    stable_id: zexium_object_api::StrRef::from_str("zexium.object.shape"),
+    name: zexium_object_api::StrRef::from_str("Shape"),
     dimensionality: Dimensionality::Both,
-    property_groups: neoutl_object_api::FfiSlice::from_static(PROPERTY_GROUPS),
+    property_groups: zexium_object_api::FfiSlice::from_static(PROPERTY_GROUPS),
 };
 static VTABLE: OnceLock<ObjectVTable> = OnceLock::new();
 
@@ -75,20 +75,20 @@ unsafe extern "C" fn wgsl() -> WgslSource {
 }
 unsafe extern "C" fn render(_ctx: *const RenderContext) {}
 unsafe extern "C" fn setup_accelerator(
-    accelerator: *const neoutl_object_api::AcceleratorHandle,
+    accelerator: *const zexium_object_api::AcceleratorHandle,
 ) -> u32 {
     if accelerator.is_null() {
         return 1;
     }
     let handle = unsafe { &*accelerator };
-    if handle.version != neoutl_object_api::AcceleratorHandle::CURRENT_VERSION {
+    if handle.version != zexium_object_api::AcceleratorHandle::CURRENT_VERSION {
         return 2;
     }
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn neoutl_object_entry_v2() -> *const ObjectVTable {
+pub unsafe extern "C" fn zexium_object_entry_v2() -> *const ObjectVTable {
     VTABLE.get_or_init(|| ObjectVTable {
         meta,
         vertex_count,
@@ -99,6 +99,6 @@ pub unsafe extern "C" fn neoutl_object_entry_v2() -> *const ObjectVTable {
     })
 }
 
-const _: EntryFn = neoutl_object_entry_v2;
+const _: EntryFn = zexium_object_entry_v2;
 rust_i18n::i18n!("../../../../i18n");
 extern crate rust_i18n;

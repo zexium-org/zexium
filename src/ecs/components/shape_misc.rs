@@ -13,7 +13,7 @@ pub struct ShapeParams {
     pub extrude_depth: f32,
 }
 
-impl From<&ShapeParams> for neoutl_schema::ShapeParams {
+impl From<&ShapeParams> for zexium_schema::ShapeParams {
     fn from(value: &ShapeParams) -> Self {
         Self {
             sides: value.sides,
@@ -25,10 +25,10 @@ impl From<&ShapeParams> for neoutl_schema::ShapeParams {
     }
 }
 
-impl TryFrom<&neoutl_schema::ShapeParams> for ShapeParams {
+impl TryFrom<&zexium_schema::ShapeParams> for ShapeParams {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::ShapeParams) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::ShapeParams) -> Result<Self, Self::Error> {
         let mut fill_color = [0.0; 4];
         for (idx, v) in value.fill_color.iter().take(4).enumerate() {
             if let Some(slot) = fill_color.get_mut(idx) {
@@ -198,6 +198,6 @@ impl KeyframeTracks {
 #[derive(Clone, Debug, Component, Serialize, Deserialize)]
 pub struct MediaSource {
     pub path: std::path::PathBuf,
-    pub kind: neoutl_media_runtime::MediaKind,
+    pub kind: zexium_media_runtime::MediaKind,
     pub trim_in_frame: i64,
 }

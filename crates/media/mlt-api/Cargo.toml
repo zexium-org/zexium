@@ -1,8 +1,8 @@
 [package]
-name = "neoutl-mlt-api"
+name = "zexium-mlt-api"
 version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-neoutl-media-api.workspace = true
+zexium-media-api.workspace = true
 wgpu.workspace = true

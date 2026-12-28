@@ -13,7 +13,7 @@ use crate::infra::localization::effect_param_label;
 use curve_view::{CurveView, fmt};
 use egui::{Color32, Key, Modifiers, PointerButton, Sense, Stroke, Vec2, pos2, vec2};
 use egui_material_icons::icons;
-use neoutl_easing_standard::{
+use zexium_easing_standard::{
     ApplyMode, CurveKind, EasingPayload, ease, encode_payload, parse_payload,
 };
 use params::Edit;
@@ -1001,7 +1001,7 @@ fn graph(
         && hover_hit.is_none()
         && let (CurveKind::Normal { segments }, Some(p)) = (&mut f.payload.kind, pointer)
     {
-        neoutl_easing_standard::add_segment(segments, view.to_data(p).0.clamp(0.05, 0.95));
+        zexium_easing_standard::add_segment(segments, view.to_data(p).0.clamp(0.05, 0.95));
         f.edit.changed = true;
     }
     if response.secondary_clicked() {
@@ -1022,7 +1022,7 @@ fn graph(
             (&mut f.payload.kind, f.st.menu_data)
             && ui.button("ここに頂点を追加").clicked()
         {
-            neoutl_easing_standard::add_segment(segments, x.clamp(0.05, 0.95));
+            zexium_easing_standard::add_segment(segments, x.clamp(0.05, 0.95));
             f.edit.changed = true;
             ui.close();
         }

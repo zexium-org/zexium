@@ -68,18 +68,18 @@ fn presets_path() -> PathBuf {
         .join("export_presets.npb")
 }
 
-impl From<&ExportPreset> for neoutl_schema::ExportPreset {
+impl From<&ExportPreset> for zexium_schema::ExportPreset {
     fn from(value: &ExportPreset) -> Self {
         Self {
             name: value.name.clone(),
             codec: match value.codec {
-                ExportCodec::H264 => neoutl_schema::ExportCodec::H264 as i32,
-                ExportCodec::H265 => neoutl_schema::ExportCodec::H265 as i32,
+                ExportCodec::H264 => zexium_schema::ExportCodec::H264 as i32,
+                ExportCodec::H265 => zexium_schema::ExportCodec::H265 as i32,
             },
             backend: match value.backend {
-                EncoderBackend::Auto => neoutl_schema::EncoderBackend::Auto as i32,
-                EncoderBackend::GpuVideo => neoutl_schema::EncoderBackend::GpuVideo as i32,
-                EncoderBackend::Gstreamer => neoutl_schema::EncoderBackend::Gstreamer as i32,
+                EncoderBackend::Auto => zexium_schema::EncoderBackend::Auto as i32,
+                EncoderBackend::GpuVideo => zexium_schema::EncoderBackend::GpuVideo as i32,
+                EncoderBackend::Gstreamer => zexium_schema::EncoderBackend::Gstreamer as i32,
             },
             average_bitrate: value.average_bitrate,
             max_bitrate: value.max_bitrate,
@@ -88,22 +88,22 @@ impl From<&ExportPreset> for neoutl_schema::ExportPreset {
     }
 }
 
-impl TryFrom<neoutl_schema::ExportPreset> for ExportPreset {
+impl TryFrom<zexium_schema::ExportPreset> for ExportPreset {
     type Error = String;
 
-    fn try_from(value: neoutl_schema::ExportPreset) -> Result<Self, Self::Error> {
+    fn try_from(value: zexium_schema::ExportPreset) -> Result<Self, Self::Error> {
         let name = value.name.clone();
         let container_ext = value.container_ext.clone();
         Ok(Self {
             name,
             codec: match value.codec() {
-                neoutl_schema::ExportCodec::H264 => ExportCodec::H264,
-                neoutl_schema::ExportCodec::H265 => ExportCodec::H265,
+                zexium_schema::ExportCodec::H264 => ExportCodec::H264,
+                zexium_schema::ExportCodec::H265 => ExportCodec::H265,
             },
             backend: match value.backend() {
-                neoutl_schema::EncoderBackend::Auto => EncoderBackend::Auto,
-                neoutl_schema::EncoderBackend::GpuVideo => EncoderBackend::GpuVideo,
-                neoutl_schema::EncoderBackend::Gstreamer => EncoderBackend::Gstreamer,
+                zexium_schema::EncoderBackend::Auto => EncoderBackend::Auto,
+                zexium_schema::EncoderBackend::GpuVideo => EncoderBackend::GpuVideo,
+                zexium_schema::EncoderBackend::Gstreamer => EncoderBackend::Gstreamer,
             },
             average_bitrate: value.average_bitrate,
             max_bitrate: value.max_bitrate,
@@ -117,7 +117,7 @@ pub fn load_export_presets() -> Vec<ExportPreset> {
     let Ok(bytes) = std::fs::read(path) else {
         return default_export_presets();
     };
-    let Ok(file) = neoutl_schema::ExportPresetFile::decode(bytes.as_slice()) else {
+    let Ok(file) = zexium_schema::ExportPresetFile::decode(bytes.as_slice()) else {
         return default_export_presets();
     };
     file.presets
@@ -131,7 +131,7 @@ pub fn save_export_presets(presets: &[ExportPreset]) -> Result<(), String> {
     let path = presets_path();
     std::fs::create_dir_all(path.parent().unwrap_or_else(|| Path::new(".")))
         .map_err(|e| e.to_string())?;
-    let file = neoutl_schema::ExportPresetFile {
+    let file = zexium_schema::ExportPresetFile {
         presets: presets
             .iter()
             .map(crate::project::schema::SchemaContract::to_schema)
@@ -203,7 +203,7 @@ impl RenderQueue {
     pub fn cancel_current(&self) {
         let mut q = self.inner.lock().unwrap();
         if let Some(h) = &q.current {
-            eprintln!("[NeoUtl][export] キャンセル要求 job_id={}", h.id);
+            eprintln!("[Zexium][export] キャンセル要求 job_id={}", h.id);
             h.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
             q.state = QueueState::CancelRequested;
         }
@@ -234,7 +234,7 @@ impl RenderQueue {
                     item
                 };
                 if let Err(error) = app_state::activate_session_by_dir(&state, &next.project_dir) {
-                    eprintln!("[NeoUtl][export] キュージョブをスキップ: {error}");
+                    eprintln!("[Zexium][export] キュージョブをスキップ: {error}");
                     let mut q = inner.lock().unwrap();
                     q.current = None;
                     continue;
@@ -305,7 +305,7 @@ pub fn run(state: &SharedAppState, mut job: ExportJob) -> Result<(), String> {
         },
     )?;
     eprintln!(
-        "[NeoUtl][export] エンコーダ選択: {} (HW={})",
+        "[Zexium][export] エンコーダ選択: {} (HW={})",
         encoder.encoder_name,
         neo_media_ffmpeg::is_hw_encoder_name(&encoder.encoder_name)
     );

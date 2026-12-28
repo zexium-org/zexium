@@ -1,5 +1,5 @@
 [package]
-name    = "neoutl-lua-runtime"
+name    = "zexium-lua-runtime"
 version = "0.0.0"
 edition = "2024"
 
@@ -8,9 +8,9 @@ crate-type = ["rlib"]
 
 [dependencies]
 rust-i18n.workspace = true
-neoutl-shared-abi.workspace = true
-neoutl-effect-lua.workspace = true
-neoutl-sdk.workspace = true
+zexium-shared-abi.workspace = true
+zexium-effect-lua.workspace = true
+zexium-sdk.workspace = true
 mlua.workspace = true
 
 [features]

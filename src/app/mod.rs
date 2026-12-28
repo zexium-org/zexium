@@ -159,7 +159,7 @@ fn launch_wait_overlay(ctx: &egui::Context, name: &str) {
         });
 }
 
-pub struct NeoUtlApp {
+pub struct ZexiumApp {
     gpu: Rc<SharedGpu>,
     slot: PreviewSlot,
     launcher: LauncherPanel,
@@ -169,7 +169,7 @@ pub struct NeoUtlApp {
     stage: Stage,
 }
 
-impl NeoUtlApp {
+impl ZexiumApp {
     fn new(gpu: Rc<SharedGpu>, init_rx: std::sync::mpsc::Receiver<()>) -> Self {
         if let Some(loaded) = crate::ui::system_settings::load_from_disk() {
             crate::app::theme::restore(&loaded.theme_id);
@@ -198,7 +198,7 @@ impl NeoUtlApp {
     }
 }
 
-impl eframe::App for NeoUtlApp {
+impl eframe::App for ZexiumApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         crate::app::theme::install(&ctx);
@@ -214,7 +214,7 @@ impl eframe::App for NeoUtlApp {
         self.stage = stage;
 
         if stage == Stage::Launcher {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Title("NeoUtl".to_owned()));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title("Zexium".to_owned()));
             let blocked = self.pending_project.is_some();
             egui::CentralPanel::default().show(ui, |ui| {
                 ui.add_enabled_ui(!blocked, |ui| {
@@ -342,7 +342,7 @@ pub fn run(
         });
     let gpu_for_app = gpu.clone();
     eframe::run_native(
-        "NeoUtl",
+        "Zexium",
         options,
         Box::new(move |cc| {
             crate::app::theme::install(&cc.egui_ctx);
@@ -350,11 +350,11 @@ pub fn run(
             egui_material_icons::initialize(&cc.egui_ctx);
             egui_extras::install_image_loaders(&cc.egui_ctx);
             egui_system_fonts::set_auto(&cc.egui_ctx, egui_system_fonts::FontStyle::Sans);
-            neoutl_media_runtime::cache::global().set_redraw_handle(std::sync::Arc::new({
+            zexium_media_runtime::cache::global().set_redraw_handle(std::sync::Arc::new({
                 let ctx = cc.egui_ctx.clone();
                 move || ctx.request_repaint()
             }));
-            Ok(Box::new(NeoUtlApp::new(gpu_for_app, init_rx)))
+            Ok(Box::new(ZexiumApp::new(gpu_for_app, init_rx)))
         }),
     )?;
     Ok(())

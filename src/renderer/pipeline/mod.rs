@@ -6,7 +6,7 @@ use crate::infra::hot_reload::{self as hot_reload_crate, ReloadEvent};
 use crate::objects::{by_kind_id, registry};
 use crate::project::config;
 use egui_wgpu::wgpu;
-use neoutl_object_api::{IMAGE_STABLE_ID, UNIT_SIZE_PX, VIDEO_STABLE_ID};
+use zexium_object_api::{IMAGE_STABLE_ID, UNIT_SIZE_PX, VIDEO_STABLE_ID};
 use shipyard::EntityId;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -91,7 +91,7 @@ pub struct RenderEngine {
     media_sampler: wgpu::Sampler,
     video_pipeline: [wgpu::RenderPipeline; shaders::BLEND_VARIANT_COUNT],
     video_bind_group_layout: wgpu::BindGroupLayout,
-    lua_system: Option<neoutl_lua_runtime::LuaSystem>,
+    lua_system: Option<zexium_lua_runtime::LuaSystem>,
     lua_compute_pipelines: HashMap<String, wgpu::ComputePipeline>,
     reduce_mean_pipeline: wgpu::ComputePipeline,
     reduce_mean_bind_group_layout: wgpu::BindGroupLayout,
@@ -269,7 +269,7 @@ impl RenderEngine {
             mapped_at_creation: false,
         });
 
-        let lua_system = match neoutl_lua_runtime::LuaSystem::new() {
+        let lua_system = match zexium_lua_runtime::LuaSystem::new() {
             Ok(sys) => {
                 sys.set_script_bridge(Arc::new(|name: &str, args| {
                     crate::extensions::global_extension_manager()
@@ -284,7 +284,7 @@ impl RenderEngine {
                 eprintln!(
                     "{}",
                     t!(
-                        "[NeoUtl] LuaSystem初期化失敗、system拡張を無効化: %{arg0}",
+                        "[Zexium] LuaSystem初期化失敗、system拡張を無効化: %{arg0}",
                         arg0 = format!("{err}")
                     )
                 );
@@ -350,7 +350,7 @@ impl RenderEngine {
         &mut self,
         new_device: Arc<wgpu::Device>,
         new_queue: Arc<wgpu::Queue>,
-        backend_kind: neoutl_shared_abi::AcceleratorBackend,
+        backend_kind: zexium_shared_abi::AcceleratorBackend,
     ) {
         install_device_lost_watcher(&new_device);
         reset_device_lost();
@@ -553,7 +553,7 @@ impl RenderEngine {
         self.text_targets.clear();
         self.object_pipeline_layout = pipeline_layout;
 
-        let handle = neoutl_shared_abi::AcceleratorHandle::new(
+        let handle = zexium_shared_abi::AcceleratorHandle::new(
             backend_kind,
             Arc::as_ptr(&new_device) as *const (),
             Arc::as_ptr(&new_queue) as *const (),
@@ -674,7 +674,7 @@ impl RenderEngine {
             eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] 合成ネスト深度上限(%{arg0})到達: 非描画",
+                    "[Zexium] 合成ネスト深度上限(%{arg0})到達: 非描画",
                     arg0 = format!("{}", config::MAX_SCENE_NESTING_DEPTH)
                 )
             );
@@ -738,7 +738,7 @@ impl RenderEngine {
         eprintln!(
             "{}",
             t!(
-                "[NeoUtl] レンダーターゲット変更: %{arg0}×%{arg1}",
+                "[Zexium] レンダーターゲット変更: %{arg0}×%{arg1}",
                 arg0 = format!("{width}"),
                 arg1 = format!("{height}")
             )
@@ -800,7 +800,7 @@ impl RenderEngine {
         &self,
         index: u64,
         obj: &ActiveObject,
-        color_meta: neoutl_media_api::ColorMeta,
+        color_meta: zexium_media_api::ColorMeta,
     ) -> u32 {
         self.write_video_uniform_raw(
             index,

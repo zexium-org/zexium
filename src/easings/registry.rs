@@ -1,4 +1,4 @@
-use neoutl_easing_standard::CurveKind;
+use zexium_easing_standard::CurveKind;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -89,7 +89,7 @@ impl CurveRegistry {
                     eprintln!(
                         "{}",
                         t!(
-                            "[NeoUtl] カーブプリセット保存失敗 %{arg0}: %{arg1}",
+                            "[Zexium] カーブプリセット保存失敗 %{arg0}: %{arg1}",
                             arg0 = self.path.display().to_string(),
                             arg1 = format!("{}", err)
                         )
@@ -99,7 +99,7 @@ impl CurveRegistry {
             Err(err) => eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] カーブプリセット直列化失敗: %{arg0}",
+                    "[Zexium] カーブプリセット直列化失敗: %{arg0}",
                     arg0 = format!("{}", err)
                 )
             ),

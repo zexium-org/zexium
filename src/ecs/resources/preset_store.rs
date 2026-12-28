@@ -20,7 +20,7 @@ pub fn default_presets_dir() -> PathBuf {
     {
         if let Ok(appdata) = std::env::var("APPDATA") {
             if !appdata.is_empty() {
-                return PathBuf::from(appdata).join("neoutl").join("presets");
+                return PathBuf::from(appdata).join("zexium").join("presets");
             }
         }
     }
@@ -29,20 +29,20 @@ pub fn default_presets_dir() -> PathBuf {
     {
         if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
             if !xdg.is_empty() {
-                return PathBuf::from(xdg).join("neoutl").join("presets");
+                return PathBuf::from(xdg).join("zexium").join("presets");
             }
         }
         if let Ok(home) = std::env::var("HOME") {
             if !home.is_empty() {
                 return PathBuf::from(home)
                     .join(".config")
-                    .join("neoutl")
+                    .join("zexium")
                     .join("presets");
             }
         }
     }
 
-    PathBuf::from(".neoutl").join("presets")
+    PathBuf::from(".zexium").join("presets")
 }
 
 #[allow(dead_code)]
@@ -259,7 +259,7 @@ mod tests {
         let temp_dir = tempfile::tempdir().unwrap();
         let mut store = PresetStore::with_base_dir(temp_dir.path().to_path_buf());
 
-        let effect_uuid = "neoutl.effect.transform";
+        let effect_uuid = "zexium.effect.transform";
         assert_eq!(store.get_presets_for_effect(effect_uuid).len(), 0);
 
         let params = vec![

@@ -23,8 +23,8 @@ pub struct PluginInstanceRef {
     pub param_info: Vec<PluginParamInfo>,
 }
 
-fn param_info_to_schema(value: &PluginParamInfo) -> neoutl_schema::PluginParamInfo {
-    neoutl_schema::PluginParamInfo {
+fn param_info_to_schema(value: &PluginParamInfo) -> zexium_schema::PluginParamInfo {
+    zexium_schema::PluginParamInfo {
         id: value.id,
         name: value.name.clone(),
         symbol: value.symbol.clone(),
@@ -36,7 +36,7 @@ fn param_info_to_schema(value: &PluginParamInfo) -> neoutl_schema::PluginParamIn
     }
 }
 
-fn param_info_from_schema(value: &neoutl_schema::PluginParamInfo) -> PluginParamInfo {
+fn param_info_from_schema(value: &zexium_schema::PluginParamInfo) -> PluginParamInfo {
     PluginParamInfo {
         id: value.id,
         name: value.name.clone(),
@@ -49,7 +49,7 @@ fn param_info_from_schema(value: &neoutl_schema::PluginParamInfo) -> PluginParam
     }
 }
 
-impl From<&PluginInstanceRef> for neoutl_schema::PluginInstanceRef {
+impl From<&PluginInstanceRef> for zexium_schema::PluginInstanceRef {
     fn from(value: &PluginInstanceRef) -> Self {
         Self {
             instance_uid: value.instance_uid,
@@ -63,10 +63,10 @@ impl From<&PluginInstanceRef> for neoutl_schema::PluginInstanceRef {
     }
 }
 
-impl TryFrom<&neoutl_schema::PluginInstanceRef> for PluginInstanceRef {
+impl TryFrom<&zexium_schema::PluginInstanceRef> for PluginInstanceRef {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::PluginInstanceRef) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::PluginInstanceRef) -> Result<Self, Self::Error> {
         let format = match value.format {
             x if x == 0 => PluginFormat::Vst3,
             x if x == 1 => PluginFormat::Clap,

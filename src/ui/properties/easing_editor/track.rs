@@ -4,10 +4,10 @@ use crate::ecs::effects::EffectStack;
 use crate::ecs::history::HistoryCommand;
 use crate::ecs::track::Track;
 use crate::ecs::types::{EffectParam, Keyframe, Value};
-use neoutl_easing_standard::{EasingPayload, encode_payload};
+use zexium_easing_standard::{EasingPayload, encode_payload};
 use shipyard::{Get, IntoIter, View, ViewMut, World};
 
-pub const ENGINE_ID: &str = "neoutl-easing-standard";
+pub const ENGINE_ID: &str = "zexium-easing-standard";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TrackTarget {

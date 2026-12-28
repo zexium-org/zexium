@@ -5,8 +5,8 @@ use crate::ecs::systems::get_active_audio_system;
 use maolan_host_adapter::{
     HostError, PluginFormat, PluginHost, PluginParamInfo, default_binary_path,
 };
-use neoutl_media_api::AudioBuffer;
-use neoutl_media_runtime as media;
+use zexium_media_api::AudioBuffer;
+use zexium_media_runtime as media;
 use rodio::Source;
 use rodio::stream::{DeviceSinkBuilder, MixerDeviceSink};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -105,7 +105,7 @@ impl AudioMixer {
                 eprintln!(
                     "{}",
                     t!(
-                        "[NeoUtl] audio_mixer: 出力再構築失敗: %{arg0}",
+                        "[Zexium] audio_mixer: 出力再構築失敗: %{arg0}",
                         arg0 = err.to_string()
                     )
                 );
@@ -144,7 +144,7 @@ impl AudioMixer {
                 eprintln!(
                     "{}",
                     t!(
-                        "[NeoUtl] audio_mixer: プラグイン情報取得失敗 spec=%{arg0}: %{arg1}",
+                        "[Zexium] audio_mixer: プラグイン情報取得失敗 spec=%{arg0}: %{arg1}",
                         arg0 = spec,
                         arg1 = format!("{}", err)
                     )
@@ -242,7 +242,7 @@ impl AudioMixer {
                     eprintln!(
                         "{}",
                         t!(
-                            "[NeoUtl] audio_mixer: デコード失敗 %{arg0}: %{arg1}",
+                            "[Zexium] audio_mixer: デコード失敗 %{arg0}: %{arg1}",
                             arg0 = format!("{}", source.path.display()),
                             arg1 = err.to_string()
                         )
@@ -346,7 +346,7 @@ impl AudioMixer {
                             eprintln!(
                                 "{}",
                                 t!(
-                                    "[NeoUtl] audio_mixer: プラグイン生成失敗 spec=%{arg0}: %{arg1}",
+                                    "[Zexium] audio_mixer: プラグイン生成失敗 spec=%{arg0}: %{arg1}",
                                     arg0 = spec,
                                     arg1 = format!("{}", err)
                                 )
@@ -419,7 +419,7 @@ fn process_audio_effects(
         let crate::effects::loader::EffectSource::Native(plugin) = source.as_ref() else {
             continue;
         };
-        if matches!(source.kind(), neoutl_effect_api::EffectKind::Image) {
+        if matches!(source.kind(), zexium_effect_api::EffectKind::Image) {
             continue;
         }
         let Some(process) = plugin.vtable.process_audio else {
@@ -455,7 +455,7 @@ fn process_audio_effects(
                 )
             };
             if status != 0 {
-                eprintln!("[NeoUtl] effect process_audio failed: id={id}, code={status}");
+                eprintln!("[Zexium] effect process_audio failed: id={id}, code={status}");
             }
         }
     }
@@ -471,7 +471,7 @@ fn handle_plugin_failure_impl(spec: &str, err: &HostError) {
         eprintln!(
             "{}",
             t!(
-                "[NeoUtl] audio_mixer: 連続失敗によりブロックリスト登録 spec=%{arg0} count=%{arg1}",
+                "[Zexium] audio_mixer: 連続失敗によりブロックリスト登録 spec=%{arg0} count=%{arg1}",
                 arg0 = spec.to_string(),
                 arg1 = count.to_string()
             )

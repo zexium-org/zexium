@@ -1,5 +1,5 @@
 [package]
-name    = "neoutl-object-api"
+name    = "zexium-object-api"
 version = "0.0.0"
 edition = "2024"
 
@@ -7,4 +7,4 @@ edition = "2024"
 crate-type = ["rlib"]
 
 [dependencies]
-neoutl-shared-abi.workspace = true
+zexium-shared-abi.workspace = true

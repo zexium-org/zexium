@@ -81,7 +81,7 @@ impl SystemSettingsWindow {
         let (easing_engine_ids, easing_engine_names) = easing_engine_ids_and_names();
         let s = world_holder.lock().unwrap().get_system_settings();
 
-        neoutl_media_runtime::runtime::set_worker_threads(s.worker_threads);
+        zexium_media_runtime::runtime::set_worker_threads(s.worker_threads);
         neo_media_ffmpeg::set_decode_thread_cap(s.worker_threads);
         neo_media_ffmpeg::set_hw_decode_extra_frames(s.hw_decode_extra_frames);
         neo_media_ffmpeg::set_hw_device_type_priority(s.hw_device_type_priority.clone());
@@ -164,7 +164,7 @@ impl SystemSettingsWindow {
             .lock()
             .unwrap()
             .set_system_settings(loaded.clone());
-        neoutl_media_runtime::runtime::set_worker_threads(loaded.worker_threads);
+        zexium_media_runtime::runtime::set_worker_threads(loaded.worker_threads);
         neo_media_ffmpeg::set_decode_thread_cap(loaded.worker_threads);
         neo_media_ffmpeg::set_hw_decode_extra_frames(loaded.hw_decode_extra_frames);
         neo_media_ffmpeg::set_hw_device_type_priority(loaded.hw_device_type_priority.clone());

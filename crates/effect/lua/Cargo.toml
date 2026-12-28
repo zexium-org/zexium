@@ -1,5 +1,5 @@
 [package]
-name    = "neoutl-effect-lua"
+name    = "zexium-effect-lua"
 version = "0.0.0"
 edition = "2024"
 
@@ -7,8 +7,8 @@ edition = "2024"
 crate-type = ["rlib"]
 
 [dependencies]
-neoutl-shared-abi.workspace = true
-neoutl-effect-api.workspace = true
+zexium-shared-abi.workspace = true
+zexium-effect-api.workspace = true
 mlua.workspace = true
 
 [features]

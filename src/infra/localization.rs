@@ -14,7 +14,7 @@ fn current_locale() -> &'static RwLock<String> {
 }
 
 pub fn initialize() {
-    let locale = std::env::var("NEOUTL_LOCALE")
+    let locale = std::env::var("ZEXIUM_LOCALE")
         .or_else(|_| std::env::var("LC_ALL"))
         .or_else(|_| std::env::var("LANG"))
         .map(|value| {

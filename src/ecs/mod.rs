@@ -20,7 +20,7 @@ pub fn resolve_stable_id(kind_id: u32, object_id: usize) -> String {
             eprintln!(
                 "{}",
                 t!(
-                    "[NeoUtl] オブジェクト %{arg0} の kind_id=%{arg1} を stable_id へ解決不能、空値で保存",
+                    "[Zexium] オブジェクト %{arg0} の kind_id=%{arg1} を stable_id へ解決不能、空値で保存",
                     arg0 = format!("{}", object_id),
                     arg1 = format!("{}", kind_id)
                 )

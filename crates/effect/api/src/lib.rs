@@ -1,8 +1,8 @@
-pub use neoutl_shared_abi::{
+pub use zexium_shared_abi::{
     AcceleratorBackend, AcceleratorHandle, CacheHandle, CacheImageRef, ComputeDispatch, EffectKind,
     FfiSlice, ParamKind, PropertyWriteback, ResourceKind, ResourceRef, Roi, StrRef, WgslSource,
 };
-pub type EffectParamSchema = neoutl_shared_abi::ParamSchema;
+pub type EffectParamSchema = zexium_shared_abi::ParamSchema;
 
 #[repr(C)]
 pub struct EffectMeta {
@@ -150,7 +150,7 @@ pub struct EffectVTable {
         Option<unsafe extern "C" fn(accelerator: *const AcceleratorHandle) -> u32>,
 }
 
-pub const ENTRY_SYMBOL: &[u8] = b"neoutl_effect_entry_v2\0";
+pub const ENTRY_SYMBOL: &[u8] = b"zexium_effect_entry_v2\0";
 pub type EntryFn = unsafe extern "C" fn() -> *const EffectVTable;
 
 pub const fn uniform_size_std(count: u32) -> u32 {

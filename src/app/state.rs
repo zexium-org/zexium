@@ -68,7 +68,7 @@ impl ProjectSession {
 
         let audio_mixer = AudioMixer::new(meta.audio_sample_rate).unwrap_or_else(|err| {
             report_error(&t!(
-                "[NeoUtl] audio_mixer初期化失敗: %{arg0}",
+                "[Zexium] audio_mixer初期化失敗: %{arg0}",
                 arg0 = err.to_string()
             ));
             AudioMixer::silent()
@@ -82,7 +82,7 @@ impl ProjectSession {
             .lock()
             .unwrap()
             .dispatch_event(
-                &neoutl_sdk::extension::ExtensionEvent::ProjectLoaded {
+                &zexium_sdk::extension::ExtensionEvent::ProjectLoaded {
                     project_name: meta.name.clone(),
                     dir: meta.dir.to_string_lossy().to_string(),
                 },
@@ -136,7 +136,7 @@ impl AppState {
 fn start_autosave_worker(state: &SharedAppState) {
     let state = Arc::clone(state);
     let _ = std::thread::Builder::new()
-        .name("neoutl-autosave".to_owned())
+        .name("zexium-autosave".to_owned())
         .spawn(move || {
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(1));
@@ -243,7 +243,7 @@ pub fn autosave_active(state: &SharedAppState) -> bool {
         s.sessions[active].last_autosave = Instant::now();
     }
     if let Err(err) = &result {
-        report_io_error("[NeoUtl] オートセーブ失敗", err);
+        report_io_error("[Zexium] オートセーブ失敗", err);
     }
     result.is_ok()
 }
@@ -270,7 +270,7 @@ pub fn save_all(state: &SharedAppState) {
     for session in &mut s.sessions {
         let world = session.world.lock().unwrap();
         if let Err(err) = crate::project::save_from_world(&world) {
-            report_io_error("[NeoUtl] プロジェクト保存失敗", &err);
+            report_io_error("[Zexium] プロジェクト保存失敗", &err);
         } else {
             session.dirty = false;
         }
@@ -284,7 +284,7 @@ pub fn save_active(state: &SharedAppState) -> bool {
         crate::project::save_from_world(&world)
     };
     if let Err(err) = &result {
-        report_io_error("[NeoUtl] プロジェクト保存失敗", err);
+        report_io_error("[Zexium] プロジェクト保存失敗", err);
     }
     if result.is_ok() {
         let (dir, name) = {
@@ -305,7 +305,7 @@ pub fn save_active(state: &SharedAppState) -> bool {
             .lock()
             .unwrap()
             .dispatch_event(
-                &neoutl_sdk::extension::ExtensionEvent::ProjectSaved {
+                &zexium_sdk::extension::ExtensionEvent::ProjectSaved {
                     project_name: name,
                     dir: dir.to_string_lossy().to_string(),
                 },
@@ -351,7 +351,7 @@ pub fn redo_active(state: &SharedAppState) -> bool {
 
 pub fn active_project_window_title(state: &SharedAppState) -> String {
     let s = state.lock().unwrap();
-    format!("NeoUtl - {}", s.sessions[s.active].meta.name)
+    format!("Zexium - {}", s.sessions[s.active].meta.name)
 }
 
 pub fn save_session(state: &SharedAppState, index: usize) -> bool {
@@ -364,7 +364,7 @@ pub fn save_session(state: &SharedAppState, index: usize) -> bool {
         crate::project::save_from_world(&world)
     };
     if let Err(err) = &result {
-        report_io_error("[NeoUtl] プロジェクト保存失敗", err);
+        report_io_error("[Zexium] プロジェクト保存失敗", err);
     }
     if result.is_ok() {
         let mut s = state.lock().unwrap();

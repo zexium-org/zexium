@@ -197,7 +197,7 @@ impl PreviewPanel {
         }
 
         let revision = world.revision();
-        let media_generation = neoutl_media_runtime::cache::global().ready_generation();
+        let media_generation = zexium_media_runtime::cache::global().ready_generation();
         let key = (
             self.session_generation,
             revision,
@@ -308,8 +308,8 @@ impl PreviewPanel {
                                     .lock()
                                     .unwrap();
                                 mgr.menus_for_location(
-                                    &neoutl_sdk::extension::MenuLocation::MenuBar(
-                                        neoutl_sdk::extension::MenuBarSection::Tools,
+                                    &zexium_sdk::extension::MenuLocation::MenuBar(
+                                        zexium_sdk::extension::MenuBarSection::Tools,
                                     ),
                                 )
                                 .into_iter()
@@ -339,8 +339,8 @@ impl PreviewPanel {
                                     .collect();
                                 let items: Vec<_> = mgr
                                     .menus_for_location(
-                                        &neoutl_sdk::extension::MenuLocation::MenuBar(
-                                            neoutl_sdk::extension::MenuBarSection::Plugins,
+                                        &zexium_sdk::extension::MenuLocation::MenuBar(
+                                            zexium_sdk::extension::MenuBarSection::Plugins,
                                         ),
                                     )
                                     .into_iter()
@@ -716,7 +716,7 @@ impl PreviewPanel {
                         gizmo::draw(&painter, &world, &selected, image_rect);
                     }
 
-                    let mut overlay_ctx = neoutl_sdk::extension::PreviewOverlayContext {
+                    let mut overlay_ctx = zexium_sdk::extension::PreviewOverlayContext {
                         painter: &painter,
                         viewport_rect: image_rect,
                         scene_resolution: [res_w, res_h],

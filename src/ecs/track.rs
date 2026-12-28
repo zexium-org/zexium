@@ -108,7 +108,7 @@ impl Track for Vec<Keyframe> {
             self.push(Keyframe::new(
                 start,
                 value,
-                "neoutl-easing-standard".to_owned(),
+                "zexium-easing-standard".to_owned(),
                 Vec::new(),
             ));
         }
@@ -387,7 +387,7 @@ mod tests {
         Keyframe::new(
             frame,
             value,
-            "neoutl-easing-standard".to_owned(),
+            "zexium-easing-standard".to_owned(),
             Vec::new(),
         )
     }

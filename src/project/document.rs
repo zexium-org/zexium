@@ -6,7 +6,7 @@ use crate::ecs::components::{
 use crate::ecs::resources::SceneMeta;
 use crate::ecs::transform::{Camera, Transform};
 use crate::ecs::types::{EffectInstance, Keyframe};
-use neoutl_media_runtime::MediaKind;
+use zexium_media_runtime::MediaKind;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -37,30 +37,30 @@ impl From<&MediaSourceDoc> for MediaSource {
     }
 }
 
-impl From<&MediaSourceDoc> for neoutl_schema::MediaSourceDoc {
+impl From<&MediaSourceDoc> for zexium_schema::MediaSourceDoc {
     fn from(m: &MediaSourceDoc) -> Self {
         Self {
             path: m.path.to_string_lossy().to_string(),
             kind: match m.kind {
-                MediaKind::Video => neoutl_schema::MediaKind::Video as i32,
-                MediaKind::Image => neoutl_schema::MediaKind::Image as i32,
-                MediaKind::Audio => neoutl_schema::MediaKind::Audio as i32,
+                MediaKind::Video => zexium_schema::MediaKind::Video as i32,
+                MediaKind::Image => zexium_schema::MediaKind::Image as i32,
+                MediaKind::Audio => zexium_schema::MediaKind::Audio as i32,
             },
             trim_in_frame: m.trim_in_frame,
         }
     }
 }
 
-impl TryFrom<&neoutl_schema::MediaSourceDoc> for MediaSourceDoc {
+impl TryFrom<&zexium_schema::MediaSourceDoc> for MediaSourceDoc {
     type Error = String;
 
-    fn try_from(m: &neoutl_schema::MediaSourceDoc) -> Result<Self, Self::Error> {
+    fn try_from(m: &zexium_schema::MediaSourceDoc) -> Result<Self, Self::Error> {
         Ok(Self {
             path: PathBuf::from(&m.path),
             kind: match m.kind() {
-                neoutl_schema::MediaKind::Video => MediaKind::Video,
-                neoutl_schema::MediaKind::Image => MediaKind::Image,
-                neoutl_schema::MediaKind::Audio => MediaKind::Audio,
+                zexium_schema::MediaKind::Video => MediaKind::Video,
+                zexium_schema::MediaKind::Image => MediaKind::Image,
+                zexium_schema::MediaKind::Audio => MediaKind::Audio,
                 _ => MediaKind::Video,
             },
             trim_in_frame: m.trim_in_frame,
@@ -92,23 +92,23 @@ impl From<&TimeRemapDoc> for TimeRemap {
     }
 }
 
-impl From<&TimeRemapDoc> for neoutl_schema::TimeRemapDoc {
+impl From<&TimeRemapDoc> for zexium_schema::TimeRemapDoc {
     fn from(value: &TimeRemapDoc) -> Self {
         Self {
             keyframes: value
                 .keyframes
                 .iter()
-                .map(neoutl_schema::Keyframe::from)
+                .map(zexium_schema::Keyframe::from)
                 .collect(),
             freeze_frame: value.freeze_frame,
         }
     }
 }
 
-impl TryFrom<&neoutl_schema::TimeRemapDoc> for TimeRemapDoc {
+impl TryFrom<&zexium_schema::TimeRemapDoc> for TimeRemapDoc {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::TimeRemapDoc) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::TimeRemapDoc) -> Result<Self, Self::Error> {
         Ok(Self {
             keyframes: value
                 .keyframes
@@ -144,43 +144,43 @@ pub struct ObjectPayload {
     pub camera: Option<Camera>,
 }
 
-impl From<&ObjectPayload> for neoutl_schema::ObjectPayload {
+impl From<&ObjectPayload> for zexium_schema::ObjectPayload {
     fn from(p: &ObjectPayload) -> Self {
         Self {
-            text: p.text.as_ref().map(|v| neoutl_schema::TextContent::from(v)),
+            text: p.text.as_ref().map(|v| zexium_schema::TextContent::from(v)),
             shape: p
                 .shape
                 .as_ref()
-                .map(|v| neoutl_schema::ShapeParams::from(v)),
+                .map(|v| zexium_schema::ShapeParams::from(v)),
             plugin_params: p.plugin_params.clone().unwrap_or_default(),
             media: p
                 .media
                 .as_ref()
-                .map(|v| neoutl_schema::MediaSourceDoc::from(v)),
+                .map(|v| zexium_schema::MediaSourceDoc::from(v)),
             plugin_chain: p
                 .plugin_chain
                 .clone()
                 .unwrap_or_default()
                 .iter()
-                .map(neoutl_schema::PluginInstanceRef::from)
+                .map(zexium_schema::PluginInstanceRef::from)
                 .collect(),
             scene: p.scene,
             group_control: p
                 .group_control
                 .as_ref()
-                .map(neoutl_schema::GroupControl::from),
-            clip_target: p.clip_target.as_ref().map(neoutl_schema::ClipTarget::from),
+                .map(zexium_schema::GroupControl::from),
+            clip_target: p.clip_target.as_ref().map(zexium_schema::ClipTarget::from),
             parent_id: p.parent_id.map(|v| v as u64),
             blend_mode: p.blend_mode.map(blend_mode_to_i32),
-            time_remap: p.time_remap.as_ref().map(neoutl_schema::TimeRemapDoc::from),
+            time_remap: p.time_remap.as_ref().map(zexium_schema::TimeRemapDoc::from),
         }
     }
 }
 
-impl TryFrom<&neoutl_schema::ObjectPayload> for ObjectPayload {
+impl TryFrom<&zexium_schema::ObjectPayload> for ObjectPayload {
     type Error = String;
 
-    fn try_from(p: &neoutl_schema::ObjectPayload) -> Result<Self, Self::Error> {
+    fn try_from(p: &zexium_schema::ObjectPayload) -> Result<Self, Self::Error> {
         Ok(Self {
             text: p.text.as_ref().map(TextContent::try_from).transpose()?,
             shape: p.shape.as_ref().map(ShapeParams::try_from).transpose()?,
@@ -236,14 +236,14 @@ pub struct ObjectDoc {
     pub keyframes: HashMap<String, Vec<Keyframe>>,
 }
 
-impl From<&ObjectDoc> for neoutl_schema::ObjectDoc {
+impl From<&ObjectDoc> for zexium_schema::ObjectDoc {
     fn from(value: &ObjectDoc) -> Self {
         let mut keyframes = std::collections::HashMap::new();
         for (track, frames) in &value.keyframes {
             keyframes.insert(
                 track.clone(),
-                neoutl_schema::KeyframeTrack {
-                    keyframes: frames.iter().map(neoutl_schema::Keyframe::from).collect(),
+                zexium_schema::KeyframeTrack {
+                    keyframes: frames.iter().map(zexium_schema::Keyframe::from).collect(),
                 },
             );
         }
@@ -254,23 +254,23 @@ impl From<&ObjectDoc> for neoutl_schema::ObjectDoc {
             layer: value.layer,
             start_frame: value.start_frame,
             end_frame: value.end_frame,
-            transform: Some(neoutl_schema::Transform::from(&value.transform)),
-            audio: Some(neoutl_schema::AudioParams::from(&value.audio)),
+            transform: Some(zexium_schema::Transform::from(&value.transform)),
+            audio: Some(zexium_schema::AudioParams::from(&value.audio)),
             effects: value
                 .effects
                 .iter()
-                .map(neoutl_schema::EffectInstance::from)
+                .map(zexium_schema::EffectInstance::from)
                 .collect(),
-            payload: Some(neoutl_schema::ObjectPayload::from(&value.payload)),
+            payload: Some(zexium_schema::ObjectPayload::from(&value.payload)),
             keyframes,
         }
     }
 }
 
-impl TryFrom<&neoutl_schema::ObjectDoc> for ObjectDoc {
+impl TryFrom<&zexium_schema::ObjectDoc> for ObjectDoc {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::ObjectDoc) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::ObjectDoc) -> Result<Self, Self::Error> {
         Ok(Self {
             id: value.id as usize,
             scene_id: value.scene_id,
@@ -282,13 +282,13 @@ impl TryFrom<&neoutl_schema::ObjectDoc> for ObjectDoc {
                 value
                     .transform
                     .as_ref()
-                    .unwrap_or(&neoutl_schema::Transform::default()),
+                    .unwrap_or(&zexium_schema::Transform::default()),
             )?,
             audio: AudioParams::try_from(
                 value
                     .audio
                     .as_ref()
-                    .unwrap_or(&neoutl_schema::AudioParams::default()),
+                    .unwrap_or(&zexium_schema::AudioParams::default()),
             )?,
             effects: value
                 .effects
@@ -299,7 +299,7 @@ impl TryFrom<&neoutl_schema::ObjectDoc> for ObjectDoc {
                 value
                     .payload
                     .as_ref()
-                    .unwrap_or(&neoutl_schema::ObjectPayload::default()),
+                    .unwrap_or(&zexium_schema::ObjectPayload::default()),
             )?,
             keyframes: value
                 .keyframes
@@ -329,7 +329,7 @@ pub struct DocumentModel {
     pub objects: Vec<ObjectDoc>,
 }
 
-impl From<&DocumentModel> for neoutl_schema::DocumentModel {
+impl From<&DocumentModel> for zexium_schema::DocumentModel {
     fn from(value: &DocumentModel) -> Self {
         Self {
             schema_version: 1,
@@ -341,21 +341,21 @@ impl From<&DocumentModel> for neoutl_schema::DocumentModel {
             scenes: value
                 .scenes
                 .iter()
-                .map(neoutl_schema::SceneMeta::from)
+                .map(zexium_schema::SceneMeta::from)
                 .collect(),
             objects: value
                 .objects
                 .iter()
-                .map(neoutl_schema::ObjectDoc::from)
+                .map(zexium_schema::ObjectDoc::from)
                 .collect(),
         }
     }
 }
 
-impl TryFrom<&neoutl_schema::DocumentModel> for DocumentModel {
+impl TryFrom<&zexium_schema::DocumentModel> for DocumentModel {
     type Error = String;
 
-    fn try_from(value: &neoutl_schema::DocumentModel) -> Result<Self, Self::Error> {
+    fn try_from(value: &zexium_schema::DocumentModel) -> Result<Self, Self::Error> {
         Ok(Self {
             project_name: value.project_name.clone(),
             audio_sample_rate: value.audio_sample_rate,
@@ -376,10 +376,10 @@ impl TryFrom<&neoutl_schema::DocumentModel> for DocumentModel {
     }
 }
 
-impl TryFrom<neoutl_schema::DocumentModel> for DocumentModel {
+impl TryFrom<zexium_schema::DocumentModel> for DocumentModel {
     type Error = String;
 
-    fn try_from(value: neoutl_schema::DocumentModel) -> Result<Self, Self::Error> {
+    fn try_from(value: zexium_schema::DocumentModel) -> Result<Self, Self::Error> {
         Self::try_from(&value)
     }
 }

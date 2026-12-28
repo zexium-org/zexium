@@ -1,7 +1,7 @@
 use super::curve_view::fmt;
 use crate::ecs::types::Keyframe;
 use egui::{Rect, Sense, Stroke, pos2, vec2};
-use neoutl_easing_standard::{CurveKind, ease, parse_payload};
+use zexium_easing_standard::{CurveKind, ease, parse_payload};
 
 pub fn show(
     ui: &mut egui::Ui,
