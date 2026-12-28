@@ -225,11 +225,8 @@ impl EcsWorld {
 
     #[allow(dead_code)]
     pub fn evaluate_expressions(&mut self, frame: i32, fps: f32) -> usize {
-        let count = crate::systems::expression::evaluate_expressions_for_world(
-            &mut self.world,
-            frame,
-            fps,
-        );
+        let count =
+            crate::systems::expression::evaluate_expressions_for_world(&mut self.world, frame, fps);
         if count > 0 {
             self.touch();
         }

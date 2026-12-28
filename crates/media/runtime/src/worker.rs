@@ -1,5 +1,4 @@
 use egui_wgpu::wgpu;
-use zexium_media_api::{ColorMeta, DECODE_WATCHDOG_TIMEOUT, VideoSource};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -7,6 +6,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
+use zexium_media_api::{ColorMeta, DECODE_WATCHDOG_TIMEOUT, VideoSource};
 
 static NEXT_WORKER_TOKEN: AtomicU64 = AtomicU64::new(1);
 

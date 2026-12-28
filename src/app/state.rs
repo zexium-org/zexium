@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 use zexium_audio::AudioMixer;
 use zexium_ecs::EcsWorld;
 use zexium_foundation::config;
@@ -5,8 +7,6 @@ use zexium_foundation::document::DocumentModel;
 use zexium_foundation::document::ObjectDoc;
 use zexium_project::{self, ProjectMeta};
 use zexium_renderer::RenderEngine;
-use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 pub struct History {
     undo_stack: Vec<DocumentModel>,

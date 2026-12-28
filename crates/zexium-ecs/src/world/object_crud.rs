@@ -11,9 +11,9 @@ use crate::object_query_views::ObjectQueryViews;
 use crate::resolve_stable_id;
 use crate::resources::{SceneResource, TimelineResource};
 use crate::transform::{Camera, GlobalMatrix, Transform};
-use zexium_foundation::document::{MediaSourceDoc, ObjectDoc, ObjectPayload, TimeRemapDoc};
 use shipyard::{Get, IntoIter, UniqueView, UniqueViewMut, View, ViewMut};
 use std::collections::HashMap;
+use zexium_foundation::document::{MediaSourceDoc, ObjectDoc, ObjectPayload, TimeRemapDoc};
 
 const TRANSFORM_KEYS: [&str; 9] = [
     "x", "y", "z", "scale_x", "scale_y", "rot_x", "rot_y", "rot_z", "opacity",

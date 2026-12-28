@@ -1,11 +1,11 @@
+use shipyard::{Get, IntoIter, View, ViewMut, World};
+use zexium_easing_standard::{EasingPayload, encode_payload};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::components::{KeyframeTracks, ObjectId, ParamAccess};
 use zexium_ecs::effects::EffectStack;
 use zexium_ecs::history::HistoryCommand;
 use zexium_ecs::track::Track;
 use zexium_ecs::types::{EffectParam, Keyframe, Value};
-use zexium_easing_standard::{EasingPayload, encode_payload};
-use shipyard::{Get, IntoIter, View, ViewMut, World};
 
 pub const ENGINE_ID: &str = "zexium-easing-standard";
 

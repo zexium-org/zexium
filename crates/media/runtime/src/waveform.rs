@@ -1,7 +1,7 @@
-use zexium_media_api::AudioBuffer;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, RwLock};
+use zexium_media_api::AudioBuffer;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Peak {

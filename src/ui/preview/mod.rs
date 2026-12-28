@@ -7,9 +7,6 @@ mod viewport;
 
 use crate::app::shortcuts::{self, CommandId, Scope};
 use crate::app::state::{self as app_state, SharedAppState};
-use zexium_ecs::resources::ProjectResource;
-use zexium_ecs::systems::get_active_objects_system;
-use zexium_renderer::RenderEngine;
 use crate::ui::dialogs::DialogSet;
 use crate::ui::timeline::util::egui_key_name;
 use crate::ui::ui_ext::row_style;
@@ -23,6 +20,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
+use zexium_ecs::resources::ProjectResource;
+use zexium_ecs::systems::get_active_objects_system;
+use zexium_renderer::RenderEngine;
 
 pub struct LegacyWindows {}
 
@@ -321,7 +321,15 @@ impl PreviewPanel {
                                     let _ = zexium_extensions::global_extension_manager()
                                         .lock()
                                         .unwrap()
-                                        .execute_command(&item.command_id, Some(&mut crate::app::edit_session::AppEditSession::new(state) as &mut dyn zexium_sdk::extension::EditSession));
+                                        .execute_command(
+                                            &item.command_id,
+                                            Some(
+                                                &mut crate::app::edit_session::AppEditSession::new(
+                                                    state,
+                                                )
+                                                    as &mut dyn zexium_sdk::extension::EditSession,
+                                            ),
+                                        );
                                 }
                             }
                         });
@@ -369,7 +377,15 @@ impl PreviewPanel {
                                     let _ = zexium_extensions::global_extension_manager()
                                         .lock()
                                         .unwrap()
-                                        .execute_command(&item.command_id, Some(&mut crate::app::edit_session::AppEditSession::new(state) as &mut dyn zexium_sdk::extension::EditSession));
+                                        .execute_command(
+                                            &item.command_id,
+                                            Some(
+                                                &mut crate::app::edit_session::AppEditSession::new(
+                                                    state,
+                                                )
+                                                    as &mut dyn zexium_sdk::extension::EditSession,
+                                            ),
+                                        );
                                 }
                             }
                         });
@@ -728,7 +744,11 @@ impl PreviewPanel {
                     zexium_extensions::global_extension_manager()
                         .lock()
                         .unwrap()
-                        .draw_preview_overlay(&mut overlay_ctx, Some(&mut crate::app::edit_session::AppEditSession::new(state) as &mut dyn zexium_sdk::extension::EditSession));
+                        .draw_preview_overlay(
+                            &mut overlay_ctx,
+                            Some(&mut crate::app::edit_session::AppEditSession::new(state)
+                                as &mut dyn zexium_sdk::extension::EditSession),
+                        );
                 }
             });
 

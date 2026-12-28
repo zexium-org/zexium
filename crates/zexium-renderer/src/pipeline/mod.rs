@@ -1,18 +1,18 @@
-use zexium_ecs::resources::ProjectResource;
-use zexium_ecs::systems::{ActiveObject, CapturedObjects};
-use zexium_ecs::types::Value;
-use zexium_effects as effects;
-use zexium_infra::hot_reload::{self as hot_reload_crate, ReloadEvent};
-use zexium_objects::{by_kind_id, registry};
-use zexium_foundation::config;
 use egui_wgpu::wgpu;
-use zexium_object_api::{IMAGE_STABLE_ID, UNIT_SIZE_PX, VIDEO_STABLE_ID};
 use shipyard::EntityId;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wgpu_text::glyph_brush::ab_glyph::{Font, FontArc};
 use wgpu_text::{BrushBuilder, TextBrush};
+use zexium_ecs::resources::ProjectResource;
+use zexium_ecs::systems::{ActiveObject, CapturedObjects};
+use zexium_ecs::types::Value;
+use zexium_effects as effects;
+use zexium_foundation::config;
+use zexium_infra::hot_reload::{self as hot_reload_crate, ReloadEvent};
+use zexium_object_api::{IMAGE_STABLE_ID, UNIT_SIZE_PX, VIDEO_STABLE_ID};
+use zexium_objects::{by_kind_id, registry};
 
 mod bind_layouts;
 mod draw;
@@ -30,9 +30,6 @@ use bind_layouts::{
     create_effect_bind_group_layout, create_media_bind_group_layout,
     create_video_bind_group_layout,
 };
-pub use zexium_infra::device_lost::{
-    install_device_lost_watcher, is_device_lost, reset_device_lost,
-};
 use shaders::{
     build_clip_composite_pipeline, build_composite_pipeline, build_effect_pipelines_from_registry,
     build_lua_compute_pipelines, build_media_pipeline, build_pipelines_from_registry,
@@ -41,6 +38,9 @@ use shaders::{
 use textures::{
     TextRenderTarget, build_text_target, create_depth_texture, create_dummy_map_texture_view,
     create_effect_texture, create_texture, stable_id_of,
+};
+pub use zexium_infra::device_lost::{
+    install_device_lost_watcher, is_device_lost, reset_device_lost,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

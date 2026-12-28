@@ -1,5 +1,5 @@
-use zexium_ecs::resources::AudioPluginSettingsResource;
 use std::path::PathBuf;
+use zexium_ecs::resources::AudioPluginSettingsResource;
 
 fn settings_path() -> PathBuf {
     std::env::current_exe()

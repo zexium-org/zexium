@@ -1,8 +1,8 @@
+use std::sync::OnceLock;
 use zexium_effect_api::{
     EffectKind, EffectMeta, EffectParamSchema, EffectVTable, ParamKind, StrRef, WgslSource,
     pack_uniform_std, uniform_size_std,
 };
-use std::sync::OnceLock;
 
 static FRAGMENT_SPV: &[u8] =
     include_str!(concat!(env!("OUT_DIR"), "/displacement_map_scene.wgsl")).as_bytes();

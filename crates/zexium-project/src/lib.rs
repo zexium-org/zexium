@@ -8,12 +8,12 @@ pub mod schema;
 // config/documentは基盤モジュールへ移動。既存パス互換のため再exportする。
 pub use zexium_foundation::{config, document};
 
-use zexium_ecs::EcsWorld;
-use zexium_ecs::resources::SceneMeta;
-use zexium_foundation::document::DocumentModel;
 use prost::Message;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+use zexium_ecs::EcsWorld;
+use zexium_ecs::resources::SceneMeta;
+use zexium_foundation::document::DocumentModel;
 
 #[derive(Clone, Debug)]
 pub struct ProjectMeta {
@@ -377,11 +377,11 @@ pub fn save_from_world(world: &EcsWorld) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
     use zexium_ecs::components::{AudioParams, ShapeParams, TextContent};
     use zexium_ecs::transform::Transform;
     use zexium_foundation::document::{MediaSourceDoc, ObjectDoc, ObjectPayload};
     use zexium_media_runtime::MediaKind;
-    use std::collections::HashMap;
 
     fn sample_object(id: usize, scene_id: i32) -> ObjectDoc {
         ObjectDoc {

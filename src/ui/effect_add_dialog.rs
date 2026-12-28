@@ -1,9 +1,9 @@
-use zexium_infra::localization::tr;
 use crate::ui::types::CatalogRow;
 use crate::ui::ui_ext::{UiExt, grow_style, row_style_full};
 use egui::Ui;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Button, SegmentedControl, TextInput};
+use zexium_infra::localization::tr;
 
 pub trait EffectCatalogSource {
     fn categories(&self) -> &[String];

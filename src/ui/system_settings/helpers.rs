@@ -1,5 +1,5 @@
-use zexium_ecs::resources::SystemSettingsResource;
 use std::path::PathBuf;
+use zexium_ecs::resources::SystemSettingsResource;
 
 #[derive(Clone, Default)]
 pub(super) enum ScanStatus {

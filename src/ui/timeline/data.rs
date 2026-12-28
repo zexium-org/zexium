@@ -1,7 +1,7 @@
 use super::TimelineWindow;
-use zexium_objects::registry;
 use crate::ui::types::TimelineObject;
 use egui::Color32;
+use zexium_objects::registry;
 
 impl TimelineWindow {
     pub(super) fn as_egui(

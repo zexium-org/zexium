@@ -1,7 +1,7 @@
-use zexium_infra::localization::{effect_category, effect_name};
 use crate::ui::effect_add_dialog::EffectCatalogSource;
 use crate::ui::types::CatalogRow;
 use std::sync::Mutex;
+use zexium_infra::localization::{effect_category, effect_name};
 
 static RECENT_EFFECT_IDS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 

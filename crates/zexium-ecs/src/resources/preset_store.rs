@@ -325,21 +325,15 @@ mod tests {
                         let mut inst = crate::types::EffectInstance::new(effect_id);
                         inst.params.insert(
                             "R".to_string(),
-                            crate::types::EffectParam::new(crate::types::Value::Number(
-                                0.2,
-                            )),
+                            crate::types::EffectParam::new(crate::types::Value::Number(0.2)),
                         );
                         inst.params.insert(
                             "G".to_string(),
-                            crate::types::EffectParam::new(crate::types::Value::Number(
-                                0.8,
-                            )),
+                            crate::types::EffectParam::new(crate::types::Value::Number(0.8)),
                         );
                         inst.params.insert(
                             "B".to_string(),
-                            crate::types::EffectParam::new(crate::types::Value::Number(
-                                1.0,
-                            )),
+                            crate::types::EffectParam::new(crate::types::Value::Number(1.0)),
                         );
                         stack.0.push(inst);
                     }

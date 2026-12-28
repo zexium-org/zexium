@@ -24,9 +24,9 @@ mod tests {
     };
     use crate::effects::EffectStack;
     use crate::types::{EffectInstance, EffectParam, Value};
-    use zexium_media_runtime::MediaKind;
     use shipyard::{Get, ViewMut};
     use std::path::PathBuf;
+    use zexium_media_runtime::MediaKind;
 
     const KIND_TEXT: u32 = 100;
     const KIND_SHAPE: u32 = 200;
@@ -528,9 +528,7 @@ mod tests {
 
         let default_cam = crate::transform::Camera::for_resolution(1920.0, 1080.0);
         let default_mvp = crate::transform::compute_mvp(
-            &crate::transform::compute_global_matrix(
-                &crate::transform::Transform::default(),
-            ),
+            &crate::transform::compute_global_matrix(&crate::transform::Transform::default()),
             &default_cam,
             1920.0,
             1080.0,
@@ -595,9 +593,7 @@ mod tests {
         assert_eq!(active.len(), 1);
 
         let top_mvp = crate::transform::compute_mvp(
-            &crate::transform::compute_global_matrix(
-                &crate::transform::Transform::default(),
-            ),
+            &crate::transform::compute_global_matrix(&crate::transform::Transform::default()),
             &cam_top,
             1920.0,
             1080.0,

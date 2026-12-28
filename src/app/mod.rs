@@ -5,8 +5,6 @@ pub mod theme;
 pub mod update;
 
 use crate::app::state::SharedAppState;
-use zexium_infra::gpu_shared::SharedGpu;
-use zexium_project::ProjectMeta;
 use crate::ui::dialogs::DialogSet;
 use crate::ui::launcher::LauncherPanel;
 use crate::ui::preview::PreviewPanel;
@@ -14,6 +12,8 @@ use crate::ui::properties::PropertiesPanel;
 use crate::ui::timeline::TimelineWindow;
 use std::cell::RefCell;
 use std::rc::Rc;
+use zexium_infra::gpu_shared::SharedGpu;
+use zexium_project::ProjectMeta;
 
 pub struct RegisteredPreview {
     pub panel: Rc<RefCell<PreviewPanel>>,
@@ -307,7 +307,11 @@ impl eframe::App for ZexiumApp {
         zexium_extensions::global_extension_manager()
             .lock()
             .unwrap()
-            .draw_panels(&ctx, Some(&mut crate::app::edit_session::AppEditSession::new(&p.state) as &mut dyn zexium_sdk::extension::EditSession));
+            .draw_panels(
+                &ctx,
+                Some(&mut crate::app::edit_session::AppEditSession::new(&p.state)
+                    as &mut dyn zexium_sdk::extension::EditSession),
+            );
 
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         if !dropped.is_empty() {
@@ -321,7 +325,13 @@ impl eframe::App for ZexiumApp {
                 let _ = zexium_extensions::global_extension_manager()
                     .lock()
                     .unwrap()
-                    .handle_file_drop(&path_str, 1, cur_frame, Some(&mut crate::app::edit_session::AppEditSession::new(&p.state) as &mut dyn zexium_sdk::extension::EditSession));
+                    .handle_file_drop(
+                        &path_str,
+                        1,
+                        cur_frame,
+                        Some(&mut crate::app::edit_session::AppEditSession::new(&p.state)
+                            as &mut dyn zexium_sdk::extension::EditSession),
+                    );
             }
         }
     }

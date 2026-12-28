@@ -1,7 +1,7 @@
-use zexium_easing_standard::CurveKind;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use zexium_easing_standard::CurveKind;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct PresetEntry {

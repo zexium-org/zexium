@@ -1,10 +1,10 @@
 use super::fields::{choice_field, int_field};
 use super::helpers::{codec_display_name, hw_backend_display_name};
 use super::window::SystemSettingsWindow;
+use std::sync::{Arc, Mutex};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::resources::CodecDecodeOverride;
 use zexium_infra::localization::tr;
-use std::sync::{Arc, Mutex};
 
 /// SortableListによるバックエンド優先順編集の共通ロジック。
 /// priorityの内容が変化した場合にtrueを返す。呼び出し側で永続化・

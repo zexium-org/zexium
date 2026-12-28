@@ -1,7 +1,7 @@
-use zexium_shared_abi::StrRef;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
+use zexium_shared_abi::StrRef;
 
 #[repr(C)]
 pub struct ExpressionHostVTable {

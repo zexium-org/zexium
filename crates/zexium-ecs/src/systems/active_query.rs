@@ -8,17 +8,15 @@ use crate::components::{
 };
 use crate::effects::{EffectStack, compute_effect_params_at};
 use crate::resources::source_size_cache;
-use crate::resources::{
-    ProjectResource, SceneResource, SystemSettingsResource, TimelineResource,
-};
+use crate::resources::{ProjectResource, SceneResource, SystemSettingsResource, TimelineResource};
 use crate::transform::{
     Camera, GlobalMatrix, Transform, compute_chained_matrix, compute_global_matrix, compute_mvp,
     compute_relative_matrix, rescale_for_source, scale_to_pixels,
 };
-use zexium_media_runtime::MediaKind;
-use zexium_object_api::UNIT_SIZE_PX;
 use shipyard::{Get, IntoIter, UniqueView, View};
 use std::collections::HashMap;
+use zexium_media_runtime::MediaKind;
+use zexium_object_api::UNIT_SIZE_PX;
 
 type UniqueGroupViews<'v> = (
     UniqueView<'v, TimelineResource>,
@@ -66,11 +64,7 @@ pub struct SceneContext {
     pub global_camera: Camera,
 }
 
-pub fn build_scene_context(
-    world: &EcsWorld,
-    active_scene: i32,
-    current: i32,
-) -> SceneContext {
+pub fn build_scene_context(world: &EcsWorld, active_scene: i32, current: i32) -> SceneContext {
     world.world.run(
         |(_timeline, _scenes, project, camera, system_settings): UniqueGroupViews,
          (
@@ -228,12 +222,7 @@ pub fn resolve_object_camera(world: &EcsWorld, object_id: usize) -> Camera {
         })
 }
 
-pub fn is_active_at(
-    range: &TimeRange,
-    scene: &SceneId,
-    active_scene: i32,
-    frame: i32,
-) -> bool {
+pub fn is_active_at(range: &TimeRange, scene: &SceneId, active_scene: i32, frame: i32) -> bool {
     scene.0 == active_scene && frame >= range.start_frame && frame < range.end_frame
 }
 

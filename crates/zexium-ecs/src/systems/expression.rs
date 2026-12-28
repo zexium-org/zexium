@@ -1,15 +1,15 @@
 use crate::components::{ObjectId, PropertyExpressions};
 use crate::effects::EffectStack;
 use crate::transform::Transform;
+use shipyard::{Get, IntoIter, View, ViewMut, World};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::Once;
 use zexium_expression_api::{
     ExpressionEvalContext, ExpressionHostVTable, STANDARD_EXPRESSION_ENGINE_VTABLE,
     bind_expression_host,
 };
 use zexium_shared_abi::StrRef;
-use shipyard::{Get, IntoIter, View, ViewMut, World};
-use std::cell::RefCell;
-use std::collections::HashMap;
-use std::sync::Once;
 
 #[derive(Default)]
 pub struct HostContextData {

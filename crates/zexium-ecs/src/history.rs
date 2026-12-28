@@ -1,6 +1,6 @@
-use zexium_shared_abi::PropertyWriteback;
 #[allow(unused_imports)]
 use shipyard::{Get, IntoIter, Unique, UniqueView, UniqueViewMut, View, ViewMut, World};
+use zexium_shared_abi::PropertyWriteback;
 
 pub trait HistoryCommand: Send + Sync {
     #[allow(dead_code)]
@@ -280,9 +280,7 @@ pub fn process_writeback_items(
                         if let Ok(stack) = stacks.get(entity) {
                             if let Some(inst) = stack.0.get(effect_index) {
                                 if let Some(param) = inst.params.get(key_str) {
-                                    if let crate::types::Value::Number(val) =
-                                        param.static_value
-                                    {
+                                    if let crate::types::Value::Number(val) = param.static_value {
                                         return Some(val);
                                     }
                                 }
@@ -443,15 +441,11 @@ mod tests {
                         let mut inst = crate::types::EffectInstance::new(effect_id);
                         inst.params.insert(
                             "Blur".to_string(),
-                            crate::types::EffectParam::new(crate::types::Value::Number(
-                                5.0,
-                            )),
+                            crate::types::EffectParam::new(crate::types::Value::Number(5.0)),
                         );
                         inst.params.insert(
                             "Gain".to_string(),
-                            crate::types::EffectParam::new(crate::types::Value::Number(
-                                1.0,
-                            )),
+                            crate::types::EffectParam::new(crate::types::Value::Number(1.0)),
                         );
                         stack.0.push(inst);
                     }

@@ -1,11 +1,9 @@
 use super::EcsWorld;
 use super::active_query::is_active_at;
-use crate::components::{
-    AudioParams, KeyframeTracks, MediaSource, ObjectId, SceneId, TimeRange,
-};
+use crate::components::{AudioParams, KeyframeTracks, MediaSource, ObjectId, SceneId, TimeRange};
 use crate::resources::{ProjectResource, SceneResource};
-use zexium_media_runtime::MediaKind;
 use shipyard::{Get, IntoIter, UniqueView, View};
+use zexium_media_runtime::MediaKind;
 
 type AudioSelectorViews<'v> = (
     View<'v, TimeRange>,
@@ -62,9 +60,7 @@ pub fn get_active_audio_system(
                         .unwrap_or_default(),
                     effects: effect_stacks
                         .get(id)
-                        .map(|stack| {
-                            crate::effects::compute_effect_params_at(stack, frame, world)
-                        })
+                        .map(|stack| crate::effects::compute_effect_params_at(stack, frame, world))
                         .unwrap_or_default(),
                 });
             }

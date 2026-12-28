@@ -1,10 +1,10 @@
 use super::segment::Segment;
-use zexium_infra::localization::effect_param_label;
 use crate::ui::ui_ext::{fixed_style, row_style};
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Button, ButtonSize, Slider};
 use std::collections::HashMap;
 use std::sync::Mutex;
+use zexium_infra::localization::effect_param_label;
 
 static ACTIVE_STATE: Mutex<Option<HashMap<egui::Id, (bool, bool)>>> = Mutex::new(None);
 

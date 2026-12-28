@@ -132,7 +132,6 @@ pub fn f32_to_i32(value: f32) -> i32 {
     })
 }
 
-
 impl From<&SceneMeta> for zexium_schema::SceneMeta {
     fn from(value: &SceneMeta) -> Self {
         Self {
@@ -174,4 +173,3 @@ impl TryFrom<&zexium_schema::SceneMeta> for SceneMeta {
         })
     }
 }
-

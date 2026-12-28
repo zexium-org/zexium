@@ -1,9 +1,9 @@
-use zexium_project::{self, ProjectMeta};
 use crate::ui::ui_ext::{col_style, grow_style, row_between_style, row_style, row_style_full};
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Accent, Button, Card, Checkbox, TextInput, Theme};
 use std::collections::HashSet;
 use std::path::PathBuf;
+use zexium_project::{self, ProjectMeta};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SortKey {

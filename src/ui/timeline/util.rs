@@ -1,6 +1,6 @@
-use zexium_infra::localization::tr;
 use crate::ui::types::{ContextMenuItem, ObjectKindItem};
 use egui::Color32;
+use zexium_infra::localization::tr;
 
 pub(super) fn brighten(c: Color32, factor: f32) -> Color32 {
     let f = |v: u8| {

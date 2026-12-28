@@ -5,10 +5,10 @@
 //! (差し替えの解決にはカーテンチェーン全体の再構築が必要なため)。
 //! 対応範囲外: オブジェクトの外形（描画サイズ）。原点1点のみを扱う。
 
+use shipyard::UniqueView;
 use zexium_ecs::EcsWorld;
 use zexium_ecs::transform::{Camera, Projection, compute_global_matrix, compute_mvp};
 use zexium_object_api::UNIT_SIZE_PX;
-use shipyard::UniqueView;
 
 fn transform_point(m: &[f32; 16], p: [f32; 4]) -> [f32; 4] {
     let mut out = [0.0f32; 4];

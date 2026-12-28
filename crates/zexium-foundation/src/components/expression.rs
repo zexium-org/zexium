@@ -1,7 +1,7 @@
-use zexium_expression_api::{CompiledExpression, STANDARD_EXPRESSION_ENGINE_VTABLE};
-use zexium_shared_abi::StrRef;
 use shipyard::Component;
 use std::collections::HashMap;
+use zexium_expression_api::{CompiledExpression, STANDARD_EXPRESSION_ENGINE_VTABLE};
+use zexium_shared_abi::StrRef;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExpressionBinding {

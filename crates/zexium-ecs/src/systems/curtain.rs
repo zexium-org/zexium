@@ -49,11 +49,7 @@ impl CurtainInfo {
     }
 }
 
-pub fn curtain_covers_layer(
-    curtain_layer: i32,
-    span: (u32, u32),
-    target_layer: i32,
-) -> bool {
+pub fn curtain_covers_layer(curtain_layer: i32, span: (u32, u32), target_layer: i32) -> bool {
     let (down, up) = span;
     if target_layer > curtain_layer {
         target_layer <= curtain_layer + down as i32

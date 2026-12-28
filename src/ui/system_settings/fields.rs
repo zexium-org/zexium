@@ -1,9 +1,9 @@
-use zexium_infra::localization::tr;
 use crate::ui::ui_ext::fixed_style;
 use egui::Ui;
 use egui_taffy::taffy;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Select, Slider, Switch, TextInput};
+use zexium_infra::localization::tr;
 
 pub fn field_height(ui: &Ui) -> f32 {
     ui.text_style_height(&egui::TextStyle::Body) + 2.0 * ui.spacing().button_padding.y

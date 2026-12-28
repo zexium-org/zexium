@@ -1,8 +1,4 @@
 use egui_wgpu::wgpu;
-use zexium_effect_api::EffectRenderContext;
-use zexium_shared_abi::{
-    CacheHandle, CacheImageRef, ComputeDispatch, ResourceKind, ResourceRef, StrRef,
-};
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -10,6 +6,10 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 use wgpu::util::DeviceExt;
+use zexium_effect_api::EffectRenderContext;
+use zexium_shared_abi::{
+    CacheHandle, CacheImageRef, ComputeDispatch, ResourceKind, ResourceRef, StrRef,
+};
 
 thread_local! {
     static ACTIVE: RefCell<Option<Bridge>> = const { RefCell::new(None) };

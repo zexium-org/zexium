@@ -1,6 +1,6 @@
 use mlua::{Lua, StdLib, Table, Value as LuaValue};
-use zexium_shared_abi::{ParamKind, ParamRowOwned, PluginError};
 use std::path::{Path, PathBuf};
+use zexium_shared_abi::{ParamKind, ParamRowOwned, PluginError};
 
 #[derive(Clone, Debug)]
 pub struct LuaEffectSource {

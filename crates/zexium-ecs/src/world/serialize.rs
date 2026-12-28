@@ -3,8 +3,8 @@ use crate::components::ObjectId;
 use crate::object_query_views::ObjectQueryViews;
 use crate::resolve_stable_id;
 use crate::resources::{ProjectResource, SceneResource, TimelineResource};
-use zexium_foundation::document::{DocumentModel, MediaSourceDoc, ObjectDoc, ObjectPayload};
 use shipyard::{Get, IntoIter, UniqueView, UniqueViewMut, View};
+use zexium_foundation::document::{DocumentModel, MediaSourceDoc, ObjectDoc, ObjectPayload};
 
 impl EcsWorld {
     pub fn to_document(&self) -> DocumentModel {

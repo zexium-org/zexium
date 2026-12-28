@@ -1,13 +1,13 @@
 use arc_swap::ArcSwap;
 use libloading::{Library, Symbol};
-use zexium_object_api::{ENTRY_SYMBOL, EntryFn, ObjectVTable};
-use zexium_shared_abi::PluginError;
 use std::{
     collections::HashMap,
     ffi::OsStr,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock},
 };
+use zexium_object_api::{ENTRY_SYMBOL, EntryFn, ObjectVTable};
+use zexium_shared_abi::PluginError;
 
 pub struct ObjectPlugin {
     pub stable_id: String,

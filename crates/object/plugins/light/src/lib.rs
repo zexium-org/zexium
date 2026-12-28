@@ -1,8 +1,8 @@
+use std::sync::OnceLock;
 use zexium_object_api::{
     DEFAULT_PROPERTY_GROUP_ID, Dimensionality, EntryFn, FfiSlice, LIGHT_STABLE_ID, ObjectMeta,
     ObjectVTable, ParamKind, ParamSchema, PropertyGroup, RenderContext, StrRef, WgslSource,
 };
-use std::sync::OnceLock;
 
 static PARAM_SCHEMA: &[ParamSchema] = &[
     ParamSchema {

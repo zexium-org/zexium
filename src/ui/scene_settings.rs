@@ -1,11 +1,11 @@
 use crate::app::state::{self as app_state, SharedAppState};
-use zexium_ecs::SceneSettings;
-use zexium_project as project;
 use crate::ui::system_settings::fields::{
     choice_field, float_text_field, int_text_field, name_field, toggle_field,
 };
 use crate::ui::ui_ext::UiExt;
 use egui::{Context, Ui};
+use zexium_ecs::SceneSettings;
+use zexium_project as project;
 
 pub struct SceneSettingsWindow {
     pub open: bool,

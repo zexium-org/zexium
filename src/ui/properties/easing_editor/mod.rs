@@ -6,19 +6,19 @@ mod script_pane;
 mod strip;
 mod track;
 
+use curve_view::{CurveView, fmt};
+use egui::{Color32, Key, Modifiers, PointerButton, Sense, Stroke, Vec2, pos2, vec2};
+use egui_material_icons::icons;
+use params::Edit;
+use std::sync::Mutex;
+pub use track::{TrackTarget, edit as edit_track, seed_start};
+use zexium_easing_standard::{
+    ApplyMode, CurveKind, EasingPayload, ease, encode_payload, parse_payload,
+};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::track::Track;
 use zexium_ecs::types::{Keyframe, next_edit_seq};
 use zexium_infra::localization::effect_param_label;
-use curve_view::{CurveView, fmt};
-use egui::{Color32, Key, Modifiers, PointerButton, Sense, Stroke, Vec2, pos2, vec2};
-use egui_material_icons::icons;
-use zexium_easing_standard::{
-    ApplyMode, CurveKind, EasingPayload, ease, encode_payload, parse_payload,
-};
-use params::Edit;
-use std::sync::Mutex;
-pub use track::{TrackTarget, edit as edit_track, seed_start};
 
 const CATEGORY_LABELS: [&str; 5] = ["標準", "振動", "バウンス", "スクリプト", "多点編集"];
 const HIT_RADIUS: f32 = 12.0;

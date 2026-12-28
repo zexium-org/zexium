@@ -1,4 +1,3 @@
-use zexium_media_api::AudioBuffer;
 use std::fs::File;
 use std::path::Path;
 use symphonia::core::audio::sample::Sample;
@@ -8,6 +7,7 @@ use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
+use zexium_media_api::AudioBuffer;
 
 fn append_f32(buf: GenericAudioBufferRef<'_>, channels: usize, out: &mut Vec<f32>) {
     match buf {

@@ -1,6 +1,6 @@
 use super::handles::set_boundary;
-use zexium_easing_standard::{CurveKind, add_segment};
 use std::ops::RangeInclusive;
+use zexium_easing_standard::{CurveKind, add_segment};
 
 #[derive(Default)]
 pub struct Edit {

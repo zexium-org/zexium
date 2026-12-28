@@ -2,18 +2,18 @@ use super::helpers::{
     ScanStatus, category_label, easing_engine_ids_and_names, index_of, load_from_disk, save_to_disk,
 };
 use crate::app::update::UpdateStatus;
-use zexium_audio::{plugin_registry, plugin_settings};
-use zexium_ecs::{
-    EcsWorld,
-    resources::{AudioPluginSettingsResource, CodecDecodeOverride, SystemSettingsResource},
-};
-use zexium_infra::localization::tr;
 use crate::ui::ui_ext::{self, UiExt, page_title, row_between_style};
 use egui::{Context, Ui};
 use egui_material_icons::{MaterialIcon, icons};
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Accent, BuiltInTheme, Button};
 use std::sync::{Arc, Mutex};
+use zexium_audio::{plugin_registry, plugin_settings};
+use zexium_ecs::{
+    EcsWorld,
+    resources::{AudioPluginSettingsResource, CodecDecodeOverride, SystemSettingsResource},
+};
+use zexium_infra::localization::tr;
 
 pub(super) const CATEGORIES: [(&str, MaterialIcon); 7] = [
     ("一般", icons::ICON_SETTINGS),

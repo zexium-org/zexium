@@ -1,11 +1,11 @@
 use arc_swap::ArcSwap;
 use libloading::{Library, Symbol};
-use zexium_media_api::{AudioBuffer, ENTRY_SYMBOL, EntryFn, MediaKind, MediaVTable};
 use std::{
     ffi::OsStr,
     path::{Path, PathBuf},
     sync::{Arc, OnceLock},
 };
+use zexium_media_api::{AudioBuffer, ENTRY_SYMBOL, EntryFn, MediaKind, MediaVTable};
 
 pub struct MediaPlugin {
     pub id: String,

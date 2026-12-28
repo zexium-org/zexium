@@ -1,12 +1,12 @@
 use super::TimelineWindow;
 use crate::app::state::{self as app_state, SharedAppState};
+use crate::ui::preview::PreviewPanel;
+use std::cell::RefCell;
+use std::rc::Rc;
 use zexium_ecs::EcsWorld;
 use zexium_ecs::components::{GroupControl, MediaSource, ShapeParams, TextContent};
 use zexium_infra::localization::tr;
 use zexium_objects::registry;
-use crate::ui::preview::PreviewPanel;
-use std::cell::RefCell;
-use std::rc::Rc;
 
 fn trim_object_to_range(world: &mut EcsWorld, id: usize, range_start: i32, range_end: i32) {
     let Some(target) = world

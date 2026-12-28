@@ -1,7 +1,6 @@
 use super::util::build_context_menu;
 use super::{DragMode, MenuState, TimelineWindow};
 use crate::app::state::{self as app_state, SharedAppState};
-use zexium_objects::registry;
 use crate::ui::dialogs::DialogSet;
 use crate::ui::preview::PreviewPanel;
 use crate::ui::types::{ContextMenuItem, ObjectKindItem};
@@ -9,6 +8,7 @@ use egui::{Pos2, Rect};
 use egui_material_icons::icons;
 use std::cell::RefCell;
 use std::rc::Rc;
+use zexium_objects::registry;
 
 const MENU_WIDTH: f32 = 220.0;
 const ROW_HEIGHT: f32 = 24.0;

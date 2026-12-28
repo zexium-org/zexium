@@ -16,13 +16,13 @@ pub mod ui_ext;
 
 use crate::app::PreviewSlot;
 use crate::app::state::{AppState, ProjectSession};
-use zexium_infra::gpu_shared::SharedGpu;
-use zexium_project as project;
 use preview::{LegacyWindows, PreviewPanel};
 use properties::PropertiesPanel;
 use std::cell::RefCell;
 use std::rc::Rc;
 use timeline::TimelineWindow;
+use zexium_infra::gpu_shared::SharedGpu;
+use zexium_project as project;
 
 pub fn start_project(meta: project::ProjectMeta, gpu: Rc<SharedGpu>, slot: PreviewSlot) {
     let state = AppState::new(ProjectSession::new(meta));

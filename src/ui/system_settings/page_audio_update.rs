@@ -2,15 +2,15 @@ use super::fields::{self, toggle_field};
 use super::helpers::ScanStatus;
 use super::window::SystemSettingsWindow;
 use crate::app::update::{self, UpdateStatus};
-use zexium_audio::{plugin_registry, plugin_settings};
-use zexium_ecs::EcsWorld;
-use zexium_ecs::resources::AudioPluginSettingsResource;
 use crate::ui::ui_ext::row_style;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Button, Indicator, IndicatorState, ProgressBar, Spinner, Switch, TextInput};
 use maolan_host_adapter::PluginCatalogEntry;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use zexium_audio::{plugin_registry, plugin_settings};
+use zexium_ecs::EcsWorld;
+use zexium_ecs::resources::AudioPluginSettingsResource;
 
 impl SystemSettingsWindow {
     pub(super) fn page_audio_plugins(&mut self, ui: &mut egui::Ui) {

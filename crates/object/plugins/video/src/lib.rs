@@ -1,8 +1,8 @@
+use std::sync::OnceLock;
 use zexium_object_api::{
     Dimensionality, EntryFn, ObjectMeta, ObjectVTable, ParamSchema, RenderContext, VIDEO_STABLE_ID,
     WgslSource,
 };
-use std::sync::OnceLock;
 
 static PARAM_SCHEMA: &[ParamSchema] = &[];
 

@@ -1,8 +1,8 @@
+use std::sync::OnceLock;
 use zexium_object_api::{
     Dimensionality, EntryFn, ObjectMeta, ObjectVTable, ParamKind, ParamSchema, RenderContext,
     StrRef, WgslSource,
 };
-use std::sync::OnceLock;
 
 static SHAPE_SPV: &[u8] = include_str!(concat!(env!("OUT_DIR"), "/shape.wgsl")).as_bytes();
 

@@ -1,5 +1,5 @@
-use zexium_shared_abi::StrRef;
 use std::os::raw::c_void;
+use zexium_shared_abi::StrRef;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]

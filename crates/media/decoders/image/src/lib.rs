@@ -1,6 +1,6 @@
 use image::GenericImageView;
-use zexium_media_api::ImageSource;
 use std::path::Path;
+use zexium_media_api::ImageSource;
 
 pub struct StaticImageDecoder {
     width: u32,

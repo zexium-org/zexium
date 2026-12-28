@@ -8,12 +8,12 @@ pub use curve::{
     replace_segment_kind,
 };
 
+use serde::{Deserialize, Serialize};
+use std::ffi::c_void;
 use zexium_easing_api::{
     EasingEngineMeta, EasingEngineVTable, EditResultC, EditResultCode, KeyframeC,
 };
 use zexium_shared_abi::StrRef;
-use serde::{Deserialize, Serialize};
-use std::ffi::c_void;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct EasingPayload {

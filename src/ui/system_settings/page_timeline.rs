@@ -1,7 +1,7 @@
 use super::fields::{int_field, toggle_field};
 use super::window::SystemSettingsWindow;
-use zexium_ecs::EcsWorld;
 use std::sync::{Arc, Mutex};
+use zexium_ecs::EcsWorld;
 
 impl SystemSettingsWindow {
     pub(super) fn page_timeline_defaults(

@@ -1,7 +1,7 @@
-use zexium_easings::registry;
 use egui::{Rect, Sense, Stroke, Vec2, pos2, vec2};
-use zexium_easing_standard::{CurveKind, curve::evaluate_kind};
 use std::sync::OnceLock;
+use zexium_easing_standard::{CurveKind, curve::evaluate_kind};
+use zexium_easings::registry;
 
 const CARD_MIN_WIDTH: f32 = 84.0;
 const CARD_HEIGHT: f32 = 76.0;

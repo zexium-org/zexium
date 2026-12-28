@@ -6,9 +6,9 @@ use crate::components::{
 use crate::scene::SceneMeta;
 use crate::transform::{Camera, Transform};
 use crate::types::{EffectInstance, Keyframe};
-use zexium_media_runtime::MediaKind;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use zexium_media_runtime::MediaKind;
 
 #[derive(Clone, Debug)]
 pub struct MediaSourceDoc {
