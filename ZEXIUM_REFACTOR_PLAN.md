@@ -21,6 +21,7 @@ DoD: src/消滅、各クレート単独check通過、500行以上ファイルの
 ## 段3 just/lua+CI
 ngpu方式へ寄せる。CIにfmt/clippy/test追加。
 DoD: just一発で検証、CI 3OS判定。
+実施: justfile＋scripts/build.lua新設、build.yml作り直し（Codebergリリース除去→GitHubリリース、check 3OS *-latest、成果物名zexium化）。workflowはユーザー手作業push待ち、hosted CI判定未取得。
 
 ## 段4 GUI剥離+TCA+MCP（本丸）
 操作カタログを先に作り、UIとMCPが同じActionを叩く。CommandIdを土台に細粒度操作を列挙。
