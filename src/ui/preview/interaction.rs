@@ -18,6 +18,7 @@ use super::projection;
 use super::viewport::ViewportState;
 use crate::app::state::{self as app_state, SharedAppState};
 use shipyard::{Get, IntoIter, View, ViewMut, World};
+use zexium_actions::{CameraParams, FnPreviewReducer, PreviewAction, PreviewReducer};
 use zexium_ecs::components::ObjectId;
 use zexium_ecs::history::HistoryCommand;
 use zexium_ecs::systems::resolve_object_camera;
@@ -339,6 +340,20 @@ impl InteractionState {
         {
             if let Some(new) = world.get_camera_params(*object_id) {
                 if new != *start {
+                    let action = PreviewAction::SetCamera {
+                        id: *object_id,
+                        camera: CameraParams {
+                            pos: [new.pos_x, new.pos_y, new.pos_z],
+                            target: [new.target_x, new.target_y, new.target_z],
+                            near: new.near,
+                            far: new.far,
+                            tilt_deg: new.tilt_deg,
+                            fov_deg: new.fov_deg,
+                            focus_distance: new.focus_distance,
+                            depth_blur_strength: new.depth_blur_strength,
+                        },
+                    };
+                    dispatch_preview(&mut world, action);
                     world.push_history_command(Box::new(CameraChangeCommand {
                         object_id: *object_id,
                         old: *start,
@@ -349,6 +364,13 @@ impl InteractionState {
             return;
         }
 
+        let drag_kind = match &drag {
+            ActiveDrag::Move { .. } => 0,
+            ActiveDrag::Scale { .. } => 1,
+            ActiveDrag::Rotate { .. } => 2,
+            ActiveDrag::CenterOffset { .. } => 3,
+            ActiveDrag::Camera { .. } => 4,
+        };
         let changes: Vec<(usize, Transform, Transform)> = match drag {
             ActiveDrag::Move { start, .. } => start
                 .into_iter()
@@ -380,6 +402,30 @@ impl InteractionState {
         };
 
         if !changes.is_empty() {
+            let (first_id, _, first_new) = changes[0];
+            let action = match drag_kind {
+                1 => PreviewAction::ScaleObject {
+                    id: first_id,
+                    scale_x: first_new.scale_x,
+                    scale_y: first_new.scale_y,
+                },
+                2 => PreviewAction::RotateObject {
+                    id: first_id,
+                    rot_z: first_new.rot_z,
+                },
+                3 => PreviewAction::SetCenterOffset {
+                    id: first_id,
+                    center_x: first_new.center_x,
+                    center_y: first_new.center_y,
+                },
+                _ => PreviewAction::MoveObjects {
+                    moves: changes
+                        .iter()
+                        .map(|(id, _, new)| (*id, new.x, new.y))
+                        .collect(),
+                },
+            };
+            dispatch_preview(&mut world, action);
             world.push_history_command(Box::new(TransformChangeCommand { changes }));
         }
     }
@@ -396,10 +442,13 @@ impl InteractionState {
         let world_holder = app_state::active_world(state);
         let mut world = world_holder.lock().unwrap();
         let selected: Vec<usize> = world.selected_ids().iter().copied().collect();
-        match hit_test::hit_test(pointer, &selected, &world, image_rect) {
-            HitTarget::Object(id) => world.select_id(id, true),
-            HitTarget::None => world.clear_selection(),
-            HitTarget::Anchor(..) => {}
+        let action = match hit_test::hit_test(pointer, &selected, &world, image_rect) {
+            HitTarget::Object(id) => Some(PreviewAction::SelectObject { id }),
+            HitTarget::None => Some(PreviewAction::ClearSelection),
+            HitTarget::Anchor(..) => None,
+        };
+        if let Some(action) = action {
+            dispatch_preview(&mut world, action);
         }
     }
 }
@@ -555,4 +604,68 @@ fn set_camera_raw(world: &mut World, object_id: usize, camera: Camera) {
             }
         }
     });
+}
+
+/// PreviewActionのReducer。選択系は即時適用し、transform/camera系は
+/// ドラッグ中に適用済みのため確定値の再適用のみ行う（履歴はcommit側）。
+fn dispatch_preview(world: &mut zexium_ecs::EcsWorld, action: PreviewAction) {
+    FnPreviewReducer(|action| match action {
+        PreviewAction::SelectObject { id } => world.select_id(id, true),
+        PreviewAction::ClearSelection => world.clear_selection(),
+        PreviewAction::MoveObjects { moves } => {
+            for (id, x, y) in moves {
+                if let Some(mut t) = world.get_transform(id) {
+                    t.x = x;
+                    t.y = y;
+                    world.set_transform(id, t);
+                }
+            }
+        }
+        PreviewAction::ScaleObject {
+            id,
+            scale_x,
+            scale_y,
+        } => {
+            if let Some(mut t) = world.get_transform(id) {
+                t.scale_x = scale_x;
+                t.scale_y = scale_y;
+                world.set_transform(id, t);
+            }
+        }
+        PreviewAction::RotateObject { id, rot_z } => {
+            if let Some(mut t) = world.get_transform(id) {
+                t.rot_z = rot_z;
+                world.set_transform(id, t);
+            }
+        }
+        PreviewAction::SetCenterOffset {
+            id,
+            center_x,
+            center_y,
+        } => {
+            if let Some(mut t) = world.get_transform(id) {
+                t.center_x = center_x;
+                t.center_y = center_y;
+                world.set_transform(id, t);
+            }
+        }
+        PreviewAction::SetCamera { id, camera } => {
+            if let Some(mut cam) = world.get_camera_params(id) {
+                cam.pos_x = camera.pos[0];
+                cam.pos_y = camera.pos[1];
+                cam.pos_z = camera.pos[2];
+                cam.target_x = camera.target[0];
+                cam.target_y = camera.target[1];
+                cam.target_z = camera.target[2];
+                cam.near = camera.near;
+                cam.far = camera.far;
+                cam.tilt_deg = camera.tilt_deg;
+                cam.fov_deg = camera.fov_deg;
+                cam.focus_distance = camera.focus_distance;
+                cam.depth_blur_strength = camera.depth_blur_strength;
+                world.set_camera_params(id, cam);
+            }
+        }
+    })
+    .reduce_preview(action);
 }

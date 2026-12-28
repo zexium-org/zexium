@@ -375,15 +375,9 @@ impl TimelineWindow {
         state: &SharedAppState,
         preview_panel: &Rc<RefCell<PreviewPanel>>,
     ) {
-        let Some((range_start, range_end)) = self.select_range else {
-            return;
-        };
-        app_state::snapshot_before_edit(state);
-        let world_holder = app_state::active_world(state);
-        let mut world = world_holder.lock().unwrap();
-        remove_range_content(&mut world, range_start, range_end);
-        drop(world);
-        preview_panel.borrow_mut().refresh_total_frames(state);
+        if let Some((start, end)) = self.select_range {
+            self.delete_range(state, preview_panel, start, end, false);
+        }
     }
 
     pub(super) fn cut_selection_range_and_pack(
@@ -391,13 +385,28 @@ impl TimelineWindow {
         state: &SharedAppState,
         preview_panel: &Rc<RefCell<PreviewPanel>>,
     ) {
-        let Some((range_start, range_end)) = self.select_range else {
-            return;
-        };
+        if let Some((start, end)) = self.select_range {
+            self.delete_range(state, preview_panel, start, end, true);
+        }
+    }
+
+    pub(super) fn delete_range(
+        &mut self,
+        state: &SharedAppState,
+        preview_panel: &Rc<RefCell<PreviewPanel>>,
+        range_start: i32,
+        range_end: i32,
+        pack: bool,
+    ) {
         app_state::snapshot_before_edit(state);
         let world_holder = app_state::active_world(state);
         let mut world = world_holder.lock().unwrap();
         remove_range_content(&mut world, range_start, range_end);
+        if !pack {
+            drop(world);
+            preview_panel.borrow_mut().refresh_total_frames(state);
+            return;
+        }
         let shift = range_end - range_start;
         let followers: Vec<(usize, i32, i32)> = world
             .get_timeline_objects()
@@ -485,15 +494,13 @@ impl TimelineWindow {
         preview_panel.borrow_mut().refresh_total_frames(state);
     }
 
-    pub(super) fn extract_selection(
+    pub(super) fn extract_range(
         &mut self,
         state: &SharedAppState,
         preview_panel: &Rc<RefCell<PreviewPanel>>,
         ids: &[usize],
+        (range_start, range_end): (i32, i32),
     ) {
-        let Some((range_start, range_end)) = self.select_range else {
-            return;
-        };
         if ids.is_empty() {
             return;
         }

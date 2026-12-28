@@ -5,7 +5,7 @@ mod interaction;
 mod projection;
 mod viewport;
 
-use crate::app::shortcuts::{self, CommandId, Scope};
+use crate::app::shortcuts::{self, Scope};
 use crate::app::state::{self as app_state, SharedAppState};
 use crate::ui::dialogs::DialogSet;
 use crate::ui::timeline::util::egui_key_name;
@@ -20,6 +20,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
+use zexium_actions::{Action, FnReducer, FnSessionReducer, Reducer, SessionAction, SessionReducer};
 use zexium_ecs::resources::ProjectResource;
 use zexium_ecs::systems::get_active_objects_system;
 use zexium_renderer::RenderEngine;
@@ -510,10 +511,12 @@ impl PreviewPanel {
         }
 
         if let Some(i) = switch_target {
-            {
-                let mut s = state.lock().unwrap();
-                s.active = i;
-            }
+            FnSessionReducer(|action| {
+                if let SessionAction::SwitchProjectTab { index } = action {
+                    state.lock().unwrap().active = index;
+                }
+            })
+            .reduce_session(SessionAction::SwitchProjectTab { index: i });
             self.playback_anchor = None;
             self.texture_id = None;
             self.sync_active_session(state);
@@ -524,13 +527,20 @@ impl PreviewPanel {
     }
 
     fn switch_relative(&mut self, state: &SharedAppState, delta: i32) {
-        {
-            let mut s = state.lock().unwrap();
-            let len = s.sessions.len() as i32;
-            if len <= 1 {
-                return;
+        let mut switched = false;
+        FnSessionReducer(|action| {
+            if let SessionAction::SwitchProjectTabRelative { delta } = action {
+                let mut s = state.lock().unwrap();
+                let len = s.sessions.len() as i32;
+                if len > 1 {
+                    s.active = (s.active as i32 + delta).rem_euclid(len) as usize;
+                    switched = true;
+                }
             }
-            s.active = (s.active as i32 + delta).rem_euclid(len) as usize;
+        })
+        .reduce_session(SessionAction::SwitchProjectTabRelative { delta });
+        if !switched {
+            return;
         }
         self.playback_anchor = None;
         self.texture_id = None;
@@ -560,18 +570,21 @@ impl PreviewPanel {
             )
         });
         for key in keys {
-            let Some(cmd) = shortcuts::resolve_active(Scope::Global, ctrl, shift, alt, &key) else {
+            let Some(action) =
+                shortcuts::resolve_active_action(Scope::Global, ctrl, shift, alt, &key)
+            else {
                 continue;
             };
-            match cmd {
-                CommandId::NextProjectTab => self.switch_relative(state, 1),
-                CommandId::PrevProjectTab => self.switch_relative(state, -1),
-                CommandId::CloseProjectTab => {
+            FnReducer(|action| match action {
+                Action::NextProjectTab => self.switch_relative(state, 1),
+                Action::PrevProjectTab => self.switch_relative(state, -1),
+                Action::CloseProjectTab => {
                     let active = state.lock().unwrap().active;
                     dialogs.borrow_mut().request_close_session(state, active);
                 }
                 _ => {}
-            }
+            })
+            .reduce(action);
         }
     }
 

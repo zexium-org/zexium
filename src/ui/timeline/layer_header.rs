@@ -104,10 +104,18 @@ impl TimelineWindow {
                 Rect::from_min_size(row.min, Vec2::new(HEADER_WIDTH - 16.0, LAYER_HEIGHT));
             let select_resp = ui.interact(select_rect, select_id, Sense::click());
             if select_resp.clicked() {
-                self.selected_layer = i;
+                self.dispatch_timeline(
+                    state,
+                    preview_panel,
+                    zexium_actions::TimelineAction::SelectLayer { layer: i },
+                );
             }
             if select_resp.secondary_clicked() {
-                self.selected_layer = i;
+                self.dispatch_timeline(
+                    state,
+                    preview_panel,
+                    zexium_actions::TimelineAction::SelectLayer { layer: i },
+                );
                 if let Some(pos) = select_resp.interact_pointer_pos() {
                     self.open_layer_menu(pos, i, layer_states);
                 }
@@ -120,7 +128,11 @@ impl TimelineWindow {
             );
             let vis_resp = ui.interact(vis_rect, vis_id, Sense::click());
             if vis_resp.clicked() {
-                self.toggle_layer_visible(state, preview_panel, i);
+                self.dispatch_timeline(
+                    state,
+                    preview_panel,
+                    zexium_actions::TimelineAction::ToggleLayerVisible { layer: i },
+                );
             }
             if ls.locked {
                 painter.text(

@@ -4,6 +4,7 @@ use super::track::{keyframe_track, keyframe_track_colored};
 use crate::ui::ui_ext::row_style;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Checkbox, Select, Slider, TextArea};
+use zexium_actions::{EffectValue, PropertyAction, TrackDragKind, TrackRef};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::components::ParamAccess;
 use zexium_ecs::object_schema::{
@@ -11,9 +12,34 @@ use zexium_ecs::object_schema::{
     GROUP_CONTROL_SCHEMA, SHAPE_COLOR_SCHEMA, SHAPE_SCHEMA, TEXT_SCHEMA, TRANSFORM_SCHEMA,
     is_visible, resolve_range,
 };
-use zexium_ecs::track::Track;
 use zexium_infra::localization::effect_param_label;
 use zexium_shared_abi::ParamKind;
+
+pub(super) fn track_ref(target: &super::easing_editor::TrackTarget) -> TrackRef {
+    match target {
+        super::easing_editor::TrackTarget::Object { object_id, key } => TrackRef::Object {
+            id: *object_id,
+            key: key.clone(),
+        },
+        super::easing_editor::TrackTarget::Effect {
+            object_id,
+            effect_index,
+            key,
+        } => TrackRef::Effect {
+            id: *object_id,
+            index: *effect_index,
+            key: key.clone(),
+        },
+    }
+}
+
+fn drag_kind(kind: super::track::DragKind) -> TrackDragKind {
+    match kind {
+        super::track::DragKind::Single => TrackDragKind::Single,
+        super::track::DragKind::Suffix => TrackDragKind::Suffix,
+        super::track::DragKind::Prefix => TrackDragKind::Prefix,
+    }
+}
 
 pub(super) struct FloatRowCtx<'a, S: std::hash::Hash + Copy + std::fmt::Debug> {
     pub id_source: S,
@@ -31,10 +57,8 @@ pub(super) struct FloatRowCtx<'a, S: std::hash::Hash + Copy + std::fmt::Debug> {
 
 pub(super) fn float_row<S: std::hash::Hash + Copy + std::fmt::Debug>(
     ui: &mut egui::Ui,
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     ctx: FloatRowCtx<S>,
-    mut set_kf: impl FnMut(&mut EcsWorld, i32, f32, String, Vec<u8>),
-    mut remove_kf: impl FnMut(&mut EcsWorld, i32),
 ) {
     let FloatRowCtx {
         id_source,
@@ -51,7 +75,17 @@ pub(super) fn float_row<S: std::hash::Hash + Copy + std::fmt::Debug>(
     } = ctx;
     let seeded;
     let track: &[zexium_ecs::types::Keyframe] = if track.is_empty() {
-        seeded = super::easing_editor::seed_start(world, &target, clip_start, base_value);
+        actions.push(PropertyAction::SeedKeyframeTrack {
+            target: track_ref(&target),
+            clip_start,
+            base_value,
+        });
+        seeded = vec![zexium_ecs::types::Keyframe::new(
+            clip_start,
+            base_value,
+            "zexium-easing-standard".to_owned(),
+            Vec::new(),
+        )];
         &seeded
     } else {
         track
@@ -73,7 +107,13 @@ pub(super) fn float_row<S: std::hash::Hash + Copy + std::fmt::Debug>(
 
     if let Some(v) = outcome.start_value {
         let (e, p) = engine_of(track, segment.start_frame);
-        set_kf(world, segment.start_frame, v, e, p);
+        actions.push(PropertyAction::SetKeyframe {
+            target: track_ref(&target),
+            frame: segment.start_frame,
+            value: v,
+            engine_id: e,
+            engine_payload: p,
+        });
     }
     if let Some(v) = outcome.end_value {
         let end_frame = if track.len() < 2 && clip_end > segment.start_frame {
@@ -82,7 +122,13 @@ pub(super) fn float_row<S: std::hash::Hash + Copy + std::fmt::Debug>(
             segment.end_frame
         };
         let (e, p) = engine_of(track, end_frame);
-        set_kf(world, end_frame, v, e, p);
+        actions.push(PropertyAction::SetKeyframe {
+            target: track_ref(&target),
+            frame: end_frame,
+            value: v,
+            engine_id: e,
+            engine_payload: p,
+        });
     }
 
     let boundaries = super::segment::boundary_frames(track);
@@ -98,19 +144,28 @@ pub(super) fn float_row<S: std::hash::Hash + Copy + std::fmt::Debug>(
         |f| track.iter().any(|k| k.frame == f),
     );
     if let Some(f) = t_outcome.add_point {
-        super::easing_editor::edit_track(world, &target, |t| {
-            let _ = t.insert_point(f);
+        actions.push(PropertyAction::InsertKeyframePoint {
+            target: track_ref(&target),
+            frame: f,
         });
     }
     if let Some(f) = t_outcome.remove_point {
-        remove_kf(world, f);
+        actions.push(PropertyAction::RemoveKeyframe {
+            target: track_ref(&target),
+            frame: f,
+        });
     }
     if let Some(commit) = t_outcome.drag_committed {
-        super::easing_editor::edit_track(world, &target, |t| commit.apply(t));
+        actions.push(PropertyAction::DragKeyframeTrack {
+            target: track_ref(&target),
+            from: commit.from,
+            to: commit.to,
+            kind: drag_kind(commit.kind),
+        });
     }
     if t_outcome.equalize {
-        super::easing_editor::edit_track(world, &target, |t| {
-            let _ = t.equalize();
+        actions.push(PropertyAction::EqualizeKeyframeTrack {
+            target: track_ref(&target),
         });
     }
 }
@@ -136,7 +191,7 @@ fn color_marker_channel(v: f32) -> u8 {
 }
 
 fn seed_color_tracks(
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     object_id: usize,
     keys: [&'static str; 4],
     clip_start: i32,
@@ -149,13 +204,23 @@ fn seed_color_tracks(
                 object_id,
                 key: keys[i].to_string(),
             };
-            track[i] = super::easing_editor::seed_start(world, &target, clip_start, base_value[i]);
+            actions.push(PropertyAction::SeedKeyframeTrack {
+                target: track_ref(&target),
+                clip_start,
+                base_value: base_value[i],
+            });
+            track[i] = vec![zexium_ecs::types::Keyframe::new(
+                clip_start,
+                base_value[i],
+                "zexium-easing-standard".to_owned(),
+                Vec::new(),
+            )];
         }
     }
 }
 
 fn commit_color_row_outcome(
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     object_id: usize,
     keys: [&'static str; 4],
     track: &[Vec<zexium_ecs::types::Keyframe>; 4],
@@ -166,7 +231,16 @@ fn commit_color_row_outcome(
     if let Some(c) = outcome.start_color {
         for i in 0..4 {
             let (e, p) = engine_of(&track[i], segments[i].start_frame);
-            world.set_keyframe(object_id, keys[i], segments[i].start_frame, c[i], e, p);
+            actions.push(PropertyAction::SetKeyframe {
+                target: TrackRef::Object {
+                    id: object_id,
+                    key: keys[i].to_string(),
+                },
+                frame: segments[i].start_frame,
+                value: c[i],
+                engine_id: e,
+                engine_payload: p,
+            });
         }
     }
     if let Some(c) = outcome.end_color {
@@ -177,13 +251,22 @@ fn commit_color_row_outcome(
                 segments[i].end_frame
             };
             let (e, p) = engine_of(&track[i], end_frame);
-            world.set_keyframe(object_id, keys[i], end_frame, c[i], e, p);
+            actions.push(PropertyAction::SetKeyframe {
+                target: TrackRef::Object {
+                    id: object_id,
+                    key: keys[i].to_string(),
+                },
+                frame: end_frame,
+                value: c[i],
+                engine_id: e,
+                engine_payload: p,
+            });
         }
     }
 }
 
 fn apply_color_track_outcome(
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     object_id: usize,
     keys: [&'static str; 4],
     object_target: impl Fn(usize) -> super::easing_editor::TrackTarget,
@@ -191,25 +274,37 @@ fn apply_color_track_outcome(
 ) {
     if let Some(f) = t_outcome.add_point {
         for i in 0..4 {
-            super::easing_editor::edit_track(world, &object_target(i), |t| {
-                let _ = t.insert_point(f);
+            actions.push(PropertyAction::InsertKeyframePoint {
+                target: track_ref(&object_target(i)),
+                frame: f,
             });
         }
     }
     if let Some(f) = t_outcome.remove_point {
         for key in keys {
-            world.remove_keyframe(object_id, key, f);
+            actions.push(PropertyAction::RemoveKeyframe {
+                target: TrackRef::Object {
+                    id: object_id,
+                    key: key.to_string(),
+                },
+                frame: f,
+            });
         }
     }
     if let Some(commit) = &t_outcome.drag_committed {
         for i in 0..4 {
-            super::easing_editor::edit_track(world, &object_target(i), |t| commit.apply(t));
+            actions.push(PropertyAction::DragKeyframeTrack {
+                target: track_ref(&object_target(i)),
+                from: commit.from,
+                to: commit.to,
+                kind: drag_kind(commit.kind),
+            });
         }
     }
     if t_outcome.equalize {
         for i in 0..4 {
-            super::easing_editor::edit_track(world, &object_target(i), |t| {
-                let _ = t.equalize();
+            actions.push(PropertyAction::EqualizeKeyframeTrack {
+                target: track_ref(&object_target(i)),
             });
         }
     }
@@ -217,7 +312,7 @@ fn apply_color_track_outcome(
 
 pub(super) fn color_row_ctx<S: std::hash::Hash + Copy + std::fmt::Debug>(
     ui: &mut egui::Ui,
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     ctx: ColorRowCtx<S>,
 ) {
     let ColorRowCtx {
@@ -234,7 +329,7 @@ pub(super) fn color_row_ctx<S: std::hash::Hash + Copy + std::fmt::Debug>(
     } = ctx;
 
     let mut track = track;
-    seed_color_tracks(world, object_id, keys, clip_start, base_value, &mut track);
+    seed_color_tracks(actions, object_id, keys, clip_start, base_value, &mut track);
     let object_target = move |i: usize| super::easing_editor::TrackTarget::Object {
         object_id,
         key: keys[i].to_string(),
@@ -275,7 +370,7 @@ pub(super) fn color_row_ctx<S: std::hash::Hash + Copy + std::fmt::Debug>(
     }
 
     commit_color_row_outcome(
-        world, object_id, keys, &track, &segments, clip_end, &outcome,
+        actions, object_id, keys, &track, &segments, clip_end, &outcome,
     );
 
     let mut boundary_set = std::collections::BTreeSet::new();
@@ -318,7 +413,7 @@ pub(super) fn color_row_ctx<S: std::hash::Hash + Copy + std::fmt::Debug>(
         },
     );
 
-    apply_color_track_outcome(world, object_id, keys, object_target, &t_outcome);
+    apply_color_track_outcome(actions, object_id, keys, object_target, &t_outcome);
 }
 
 pub(super) fn engine_of(track: &[zexium_ecs::types::Keyframe], frame: i32) -> (String, Vec<u8>) {
@@ -331,8 +426,13 @@ pub(super) fn engine_of(track: &[zexium_ecs::types::Keyframe], frame: i32) -> (S
         })
 }
 
-pub fn transform_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
-    let Some(mut transform) = world.get_transform(id) else {
+pub fn transform_section(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
+    let Some(transform) = world.get_transform(id) else {
         return;
     };
     let (clip_start, clip_end) = clip_bounds(world, id);
@@ -359,8 +459,11 @@ pub fn transform_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                         tui.ui(|ui| {
                             let mut b = value > 0.5;
                             if ui.add(Checkbox::new(&mut b, "")).changed() {
-                                transform.set_param(schema.key, if b { 1.0 } else { 0.0 });
-                                world.set_transform(id, transform);
+                                actions.push(PropertyAction::SetTransformParam {
+                                    id,
+                                    key: schema.key.to_string(),
+                                    value: if b { 1.0 } else { 0.0 },
+                                });
                             }
                         });
                     });
@@ -370,7 +473,7 @@ pub fn transform_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                 let track = world.get_keyframes(id, schema.key);
                 float_row(
                     ui,
-                    world,
+                    actions,
                     FloatRowCtx {
                         id_source: (id, "transform", schema.key),
                         target: super::easing_editor::TrackTarget::Object {
@@ -387,8 +490,6 @@ pub fn transform_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                         track: &track,
                         button_w,
                     },
-                    |w, f, v, e, p| w.set_keyframe(id, schema.key, f, v, e, p),
-                    |w, f| w.remove_keyframe(id, schema.key, f),
                 );
             }
             _ => {}
@@ -398,7 +499,7 @@ pub fn transform_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
 
 fn text_font_stack_editor(
     ui: &mut egui::Ui,
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     id: usize,
     stack: &mut Vec<String>,
 ) {
@@ -429,21 +530,30 @@ fn text_font_stack_editor(
             });
     }
     if let Some(new_stack) = updated {
-        world.set_text_font_stack(id, new_stack);
+        actions.push(PropertyAction::SetTextFontStack {
+            id,
+            stack: new_stack,
+        });
     }
     if let Some(row) = remove_at {
         stack.remove(row);
-        world.set_text_font_stack(id, stack.clone());
+        actions.push(PropertyAction::SetTextFontStack {
+            id,
+            stack: stack.clone(),
+        });
     }
     if ui.small_button("+").clicked() {
         stack.push(String::new());
-        world.set_text_font_stack(id, stack.clone());
+        actions.push(PropertyAction::SetTextFontStack {
+            id,
+            stack: stack.clone(),
+        });
     }
 }
 
 fn text_enum_row(
     ui: &mut egui::Ui,
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     id: usize,
     schema: &zexium_ecs::object_schema::ParamSchema,
     content: &zexium_ecs::components::TextContent,
@@ -471,13 +581,22 @@ fn text_enum_row(
                 if resp.changed() {
                     #[allow(clippy::cast_precision_loss)]
                     let idx_f32 = idx as f32;
-                    world.set_text_param(id, schema.key, idx_f32);
+                    actions.push(PropertyAction::SetTextParam {
+                        id,
+                        key: schema.key.to_string(),
+                        value: idx_f32,
+                    });
                 }
             });
         });
 }
 
-pub fn text_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
+pub fn text_section(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
     let Some(mut content) = world.get_text(id) else {
         return;
     };
@@ -494,7 +613,7 @@ pub fn text_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
     ui.colored_label(egui::Color32::from_rgb(0x8a, 0xab, 0xff), t!("テキスト"));
     ui.label(effect_param_label("フォント候補"));
     let mut stack = content.font_family_stack.clone();
-    text_font_stack_editor(ui, world, id, &mut stack);
+    text_font_stack_editor(ui, actions, id, &mut stack);
     for schema in TEXT_SCHEMA {
         if !is_visible(schema, |k| content.get_param(k).unwrap_or(0.0)) {
             continue;
@@ -507,7 +626,11 @@ pub fn text_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                     .add_sized([width, 80.0], TextArea::new(&mut content.text).rows(4))
                     .changed()
                 {
-                    world.set_text(id, content.text.clone(), content.font_size);
+                    actions.push(PropertyAction::SetText {
+                        id,
+                        text: content.text.clone(),
+                        font_size: content.font_size,
+                    });
                 }
             }
             ParamKind::Text => {}
@@ -521,19 +644,23 @@ pub fn text_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                         tui.ui(|ui| {
                             let mut b = content.get_param(schema.key).unwrap_or(0.0) > 0.5;
                             if ui.add(Checkbox::new(&mut b, "")).changed() {
-                                world.set_text_param(id, schema.key, if b { 1.0 } else { 0.0 });
+                                actions.push(PropertyAction::SetTextParam {
+                                    id,
+                                    key: schema.key.to_string(),
+                                    value: if b { 1.0 } else { 0.0 },
+                                });
                             }
                         });
                     });
             }
-            ParamKind::Enum => text_enum_row(ui, world, id, schema, &content),
+            ParamKind::Enum => text_enum_row(ui, actions, id, schema, &content),
             ParamKind::Float => {
                 let value = content.get_param(schema.key).unwrap_or(0.0);
                 let (min, max) = resolve_range(schema.range, 1920.0, 1080.0);
                 let track = world.get_keyframes(id, schema.key);
                 float_row(
                     ui,
-                    world,
+                    actions,
                     FloatRowCtx {
                         id_source: (id, "text", schema.key),
                         target: super::easing_editor::TrackTarget::Object {
@@ -550,8 +677,6 @@ pub fn text_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                         track: &track,
                         button_w,
                     },
-                    |w, f, v, e, p| w.set_keyframe(id, schema.key, f, v, e, p),
-                    |w, f| w.remove_keyframe(id, schema.key, f),
                 );
             }
             _ => {}
@@ -559,7 +684,12 @@ pub fn text_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
     }
 }
 
-pub fn shape_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
+pub fn shape_section(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
     let Some(shape) = world.get_shape(id) else {
         return;
     };
@@ -585,7 +715,7 @@ pub fn shape_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
         let track = world.get_keyframes(id, schema.key);
         float_row(
             ui,
-            world,
+            actions,
             FloatRowCtx {
                 id_source: (id, "shape", schema.key),
                 target: super::easing_editor::TrackTarget::Object {
@@ -602,8 +732,6 @@ pub fn shape_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                 track: &track,
                 button_w,
             },
-            |w, f, v, e, p| w.set_keyframe(id, schema.key, f, v, e, p),
-            |w, f| w.remove_keyframe(id, schema.key, f),
         );
     }
     for ColorParamSchema { keys, label } in SHAPE_COLOR_SCHEMA {
@@ -612,7 +740,7 @@ pub fn shape_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
             std::array::from_fn(|i| world.get_keyframes(id, keys[i]));
         color_row_ctx(
             ui,
-            world,
+            actions,
             ColorRowCtx {
                 id_source: (id, "shape_color", *label),
                 object_id: id,
@@ -629,7 +757,12 @@ pub fn shape_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
     }
 }
 
-pub fn audio_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
+pub fn audio_section(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
     let Some(mut audio) = world.get_audio_params(id) else {
         return;
     };
@@ -650,7 +783,12 @@ pub fn audio_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                         let mut b = audio.get_param(schema.key).unwrap_or(0.0) > 0.5;
                         if ui.add(Checkbox::new(&mut b, "")).changed() {
                             audio.set_param(schema.key, if b { 1.0 } else { 0.0 });
-                            world.set_audio_params(id, audio.volume, audio.pan, audio.mute);
+                            actions.push(PropertyAction::SetAudioParams {
+                                id,
+                                volume: audio.volume,
+                                pan: audio.pan,
+                                mute: audio.mute,
+                            });
                         }
                     }
                     ParamKind::Float => {
@@ -664,7 +802,12 @@ pub fn audio_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                             .changed()
                         {
                             audio.set_param(schema.key, value);
-                            world.set_audio_params(id, audio.volume, audio.pan, audio.mute);
+                            actions.push(PropertyAction::SetAudioParams {
+                                id,
+                                volume: audio.volume,
+                                pan: audio.pan,
+                                mute: audio.mute,
+                            });
                         }
                     }
                     _ => {}
@@ -678,7 +821,7 @@ const GROUP_CONTROL_STRUCTURAL_KEYS: &[&str] =
 
 fn group_control_bool_row(
     ui: &mut egui::Ui,
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     id: usize,
     schema: &zexium_ecs::object_schema::ParamSchema,
     gc: &zexium_ecs::components::GroupControl,
@@ -692,9 +835,11 @@ fn group_control_bool_row(
             tui.ui(|ui| {
                 let mut b = gc.get_param(schema.key).unwrap_or(0.0) > 0.5;
                 if ui.add(Checkbox::new(&mut b, "")).changed() {
-                    let mut gc = *gc;
-                    gc.set_param(schema.key, if b { 1.0 } else { 0.0 });
-                    world.set_group_control(id, gc);
+                    actions.push(PropertyAction::SetGroupControlParam {
+                        id,
+                        key: schema.key.to_string(),
+                        value: if b { 1.0 } else { 0.0 },
+                    });
                 }
             });
         });
@@ -702,7 +847,7 @@ fn group_control_bool_row(
 
 fn group_control_structural_row(
     ui: &mut egui::Ui,
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     id: usize,
     schema: &zexium_ecs::object_schema::ParamSchema,
     gc: &zexium_ecs::components::GroupControl,
@@ -726,9 +871,11 @@ fn group_control_structural_row(
                 )
                 .changed()
             {
-                let mut gc = *gc;
-                gc.set_param(schema.key, value.round());
-                world.set_group_control(id, gc);
+                actions.push(PropertyAction::SetGroupControlParam {
+                    id,
+                    key: schema.key.to_string(),
+                    value: value.round(),
+                });
             }
         });
     });
@@ -736,7 +883,7 @@ fn group_control_structural_row(
 
 fn group_control_enum_row(
     ui: &mut egui::Ui,
-    world: &mut EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     id: usize,
     schema: &zexium_ecs::object_schema::ParamSchema,
     gc: &zexium_ecs::components::GroupControl,
@@ -764,15 +911,22 @@ fn group_control_enum_row(
                 if resp.changed() {
                     #[allow(clippy::cast_precision_loss)]
                     let current_f32 = current as f32;
-                    let mut gc = *gc;
-                    gc.set_param(schema.key, current_f32);
-                    world.set_group_control(id, gc);
+                    actions.push(PropertyAction::SetGroupControlParam {
+                        id,
+                        key: schema.key.to_string(),
+                        value: current_f32,
+                    });
                 }
             });
         });
 }
 
-pub fn group_control_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
+pub fn group_control_section(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
     let Some(gc) = world.get_group_control(id) else {
         return;
     };
@@ -797,9 +951,9 @@ pub fn group_control_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize)
             continue;
         }
         match schema.kind {
-            ParamKind::Bool => group_control_bool_row(ui, world, id, schema, &gc),
+            ParamKind::Bool => group_control_bool_row(ui, actions, id, schema, &gc),
             ParamKind::Float if GROUP_CONTROL_STRUCTURAL_KEYS.contains(&schema.key) => {
-                group_control_structural_row(ui, world, id, schema, &gc);
+                group_control_structural_row(ui, actions, id, schema, &gc);
             }
             ParamKind::Float => {
                 let (min, max) = resolve_range(schema.range, 1920.0, 1080.0);
@@ -807,7 +961,7 @@ pub fn group_control_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize)
                 let track = world.get_keyframes(id, schema.key);
                 float_row(
                     ui,
-                    world,
+                    actions,
                     FloatRowCtx {
                         id_source: (id, "group_control", schema.key),
                         target: super::easing_editor::TrackTarget::Object {
@@ -824,11 +978,9 @@ pub fn group_control_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize)
                         track: &track,
                         button_w,
                     },
-                    |w, f, v, e, p| w.set_keyframe(id, schema.key, f, v, e, p),
-                    |w, f| w.remove_keyframe(id, schema.key, f),
                 );
             }
-            ParamKind::Enum => group_control_enum_row(ui, world, id, schema, &gc),
+            ParamKind::Enum => group_control_enum_row(ui, actions, id, schema, &gc),
             _ => {}
         }
     }
@@ -846,7 +998,12 @@ const BLEND_MODE_OPTIONS: [(zexium_ecs::components::BlendMode, &str); 9] = [
     (zexium_ecs::components::BlendMode::Exclusion, "除外"),
 ];
 
-pub fn compositing_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
+pub fn compositing_section(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
     ui.separator();
     ui.colored_label(egui::Color32::from_rgb(0x8a, 0xab, 0xff), t!("合成"));
 
@@ -873,13 +1030,21 @@ pub fn compositing_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                 if resp.changed()
                     && let Some((mode, _)) = BLEND_MODE_OPTIONS.get(current)
                 {
-                    world.set_blend_mode(id, *mode);
+                    actions.push(PropertyAction::SetBlendMode {
+                        id,
+                        mode: format!("{mode:?}"),
+                    });
                 }
             });
         });
 }
 
-pub fn mask_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
+pub fn mask_section(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
     ui.separator();
     ui.colored_label(egui::Color32::from_rgb(0x8a, 0xab, 0xff), t!("マスク"));
     let indices: Vec<usize> = world
@@ -899,7 +1064,7 @@ pub fn mask_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                     });
                     tui.ui(|ui| {
                         if ui.small_button(t!("削除")).clicked() {
-                            world.remove_effect(id, i);
+                            actions.push(PropertyAction::RemoveEffect { id, index: i });
                         }
                     });
                 });
@@ -912,7 +1077,12 @@ pub fn mask_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                     tui.ui(|ui| {
                         let mut radius = world.effect_param_f32(id, i, "radius").unwrap_or(0.4);
                         if ui.add(Slider::new(&mut radius, 0.0..=1.0)).changed() {
-                            world.set_effect_param(id, i, "radius", radius);
+                            actions.push(PropertyAction::SetEffectParam {
+                                id,
+                                index: i,
+                                key: "radius".into(),
+                                value: EffectValue::Number(radius),
+                            });
                         }
                     });
                 });
@@ -925,24 +1095,42 @@ pub fn mask_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                     tui.ui(|ui| {
                         let mut feather = world.effect_param_f32(id, i, "feather").unwrap_or(0.0);
                         if ui.add(Slider::new(&mut feather, 0.0..=0.5)).changed() {
-                            world.set_effect_param(id, i, "feather", feather);
+                            actions.push(PropertyAction::SetEffectParam {
+                                id,
+                                index: i,
+                                key: "feather".into(),
+                                value: EffectValue::Number(feather),
+                            });
                         }
                     });
                     tui.ui(|ui| {
                         let mut invert = world.effect_param_bool(id, i, "invert");
                         if ui.add(Checkbox::new(&mut invert, t!("反転"))).changed() {
-                            world.set_effect_param_bool(id, i, "invert", invert);
+                            actions.push(PropertyAction::SetEffectParam {
+                                id,
+                                index: i,
+                                key: "invert".into(),
+                                value: EffectValue::Bool(invert),
+                            });
                         }
                     });
                 });
         });
     }
     if ui.small_button(t!("マスクを追加")).clicked() {
-        world.add_effect(id, "mask_shape");
+        actions.push(PropertyAction::AddEffect {
+            id,
+            effect_id: "mask_shape".into(),
+        });
     }
 }
 
-pub fn time_remap_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
+pub fn time_remap_section(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
     ui.separator();
     ui.colored_label(
         egui::Color32::from_rgb(0x8a, 0xab, 0xff),
@@ -1039,12 +1227,21 @@ pub fn time_remap_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
         changed = true;
     }
     if changed {
-        world.set_time_remap(id, remap);
+        actions.push(PropertyAction::SetTimeRemap {
+            id,
+            freeze_frame: remap.freeze_frame,
+            keyframes: remap.keyframes.iter().map(|k| (k.frame, k.value)).collect(),
+        });
     }
 }
 
-pub fn clip_target_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
-    let mut ct = world.get_clip_target(id);
+pub fn clip_target_section(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
+    let ct = world.get_clip_target(id);
     ui.separator();
     ui.colored_label(
         egui::Color32::from_rgb(0xe0, 0x8a, 0x50),
@@ -1067,8 +1264,11 @@ pub fn clip_target_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                     ParamKind::Bool => {
                         let mut b = ct.get_param(schema.key).unwrap_or(0.0) > 0.5;
                         if ui.add(Checkbox::new(&mut b, "")).changed() {
-                            ct.set_param(schema.key, if b { 1.0 } else { 0.0 });
-                            world.set_clip_target(id, ct);
+                            actions.push(PropertyAction::SetClipTargetParam {
+                                id,
+                                key: schema.key.to_string(),
+                                value: if b { 1.0 } else { 0.0 },
+                            });
                         }
                     }
                     ParamKind::Float => {
@@ -1081,8 +1281,11 @@ pub fn clip_target_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                             )
                             .changed()
                         {
-                            ct.set_param(schema.key, value.round());
-                            world.set_clip_target(id, ct);
+                            actions.push(PropertyAction::SetClipTargetParam {
+                                id,
+                                key: schema.key.to_string(),
+                                value: value.round(),
+                            });
                         }
                     }
                     ParamKind::Enum => {
@@ -1102,8 +1305,11 @@ pub fn clip_target_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                         if resp.changed() {
                             #[allow(clippy::cast_precision_loss)]
                             let current_f32 = current as f32;
-                            ct.set_param(schema.key, current_f32);
-                            world.set_clip_target(id, ct);
+                            actions.push(PropertyAction::SetClipTargetParam {
+                                id,
+                                key: schema.key.to_string(),
+                                value: current_f32,
+                            });
                         }
                     }
                     _ => {}

@@ -1,3 +1,4 @@
+mod dispatch;
 pub mod easing_editor;
 mod effect_list;
 mod row;
@@ -38,25 +39,14 @@ impl PropertiesPanel {
             EffectCatalogState::build_video()
         };
 
-        if let Some(selected_id) = self.effect_add.show(ui, &catalog) {
-            if let Some(id) = self.selected {
-                if let Some(plugin_entry) =
-                    zexium_audio::plugin_registry::find_by_id_or_path(&selected_id)
-                {
-                    let mixer_holder = crate::app::state::active_audio_mixer(state);
-                    let mut mixer = mixer_holder.lock().unwrap();
-                    let param_info = mixer.probe_plugin_param_info(
-                        plugin_entry.format,
-                        &plugin_entry.path,
-                        &plugin_entry.plugin_id,
-                    );
-                    drop(mixer);
-                    world.add_audio_plugin(id, &plugin_entry, param_info);
-                } else {
-                    world.add_effect(id, &selected_id);
-                }
-            }
-            crate::ui::effect_catalog::mark_effect_used(&selected_id);
+        if let Some(selected_id) = self.effect_add.show(ui, &catalog)
+            && let Some(id) = self.selected
+        {
+            dispatch::dispatch_property(
+                state,
+                &mut world,
+                zexium_actions::PropertyAction::AddAudioPlugin { id, selected_id },
+            );
         }
     }
 
@@ -92,6 +82,7 @@ impl PropertiesPanel {
         };
 
         let palette = elegance::Theme::current(ui.ctx()).palette;
+        let mut actions: Vec<zexium_actions::PropertyAction> = Vec::new();
 
         egui::Panel::left("properties_effect_sidebar")
             .resizable(true)
@@ -110,7 +101,7 @@ impl PropertiesPanel {
                     .id_salt("properties_effect_sidebar_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        effect_list::effects_sidebar(ui, &mut world, id);
+                        effect_list::effects_sidebar(ui, &world, &mut actions, id);
                     });
             });
 
@@ -123,20 +114,23 @@ impl PropertiesPanel {
                     ui.small(format!("Object {id} / frame {}", world.current_frame()));
                     ui.separator();
 
-                    sections::transform_section(ui, &mut world, id);
-                    sections::clip_target_section(ui, &mut world, id);
-                    sections::text_section(ui, &mut world, id);
-                    sections::shape_section(ui, &mut world, id);
-                    sections::audio_section(ui, &mut world, id);
-                    sections::group_control_section(ui, &mut world, id);
-                    sections::compositing_section(ui, &mut world, id);
-                    sections::mask_section(ui, &mut world, id);
-                    sections::time_remap_section(ui, &mut world, id);
+                    sections::transform_section(ui, &world, &mut actions, id);
+                    sections::clip_target_section(ui, &world, &mut actions, id);
+                    sections::text_section(ui, &world, &mut actions, id);
+                    sections::shape_section(ui, &world, &mut actions, id);
+                    sections::audio_section(ui, &world, &mut actions, id);
+                    sections::group_control_section(ui, &world, &mut actions, id);
+                    sections::compositing_section(ui, &world, &mut actions, id);
+                    sections::mask_section(ui, &world, &mut actions, id);
+                    sections::time_remap_section(ui, &world, &mut actions, id);
 
                     ui.separator();
                     ui.colored_label(palette.focus, t!("エフェクト詳細"));
-                    effect_list::effects_section(ui, &mut world, id, &objects);
+                    effect_list::effects_section(ui, &world, &mut actions, id, &objects);
                 });
         });
+        for action in actions {
+            dispatch::dispatch_property(state, &mut world, action);
+        }
     }
 }

@@ -12,90 +12,7 @@ pub enum Scope {
     Preview = 4,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[repr(i32)]
-pub enum CommandId {
-    Unspecified = 0,
-    NewProject = 1,
-    OpenProject = 2,
-    SaveProject = 3,
-    SaveProjectAs = 4,
-    ExportMedia = 5,
-    Quit = 6,
-    Undo = 7,
-    Redo = 8,
-    TogglePlay = 9,
-    StepFrameFwd = 10,
-    StepFrameBack = 11,
-    SeekHome = 12,
-    SeekEnd = 13,
-    ShowTimeline = 14,
-    ShowProperties = 15,
-    ShowPreview = 16,
-    ShowSystemSettings = 17,
-    ShowProjectSettings = 18,
-    ShowSceneSettings = 19,
-    ShowKeybindings = 20,
-    NextProjectTab = 21,
-    PrevProjectTab = 22,
-    CloseProjectTab = 23,
-    NewScene = 24,
-    CloseScene = 25,
-    NextScene = 26,
-    PrevScene = 27,
-    DeleteSelected = 28,
-    SplitAtPlayhead = 29,
-    Duplicate = 30,
-    Cut = 31,
-    Copy = 32,
-    Paste = 33,
-    ToggleRipple = 34,
-    ZoomIn = 35,
-    ZoomOut = 36,
-    CutRange = 37,
-    CutRangeAndPack = 38,
-}
-
-pub const ALL_COMMANDS: &[CommandId] = &[
-    CommandId::NewProject,
-    CommandId::OpenProject,
-    CommandId::SaveProject,
-    CommandId::SaveProjectAs,
-    CommandId::ExportMedia,
-    CommandId::Quit,
-    CommandId::Undo,
-    CommandId::Redo,
-    CommandId::TogglePlay,
-    CommandId::StepFrameFwd,
-    CommandId::StepFrameBack,
-    CommandId::SeekHome,
-    CommandId::SeekEnd,
-    CommandId::ShowTimeline,
-    CommandId::ShowProperties,
-    CommandId::ShowPreview,
-    CommandId::ShowSystemSettings,
-    CommandId::ShowProjectSettings,
-    CommandId::ShowSceneSettings,
-    CommandId::ShowKeybindings,
-    CommandId::NextProjectTab,
-    CommandId::PrevProjectTab,
-    CommandId::CloseProjectTab,
-    CommandId::NewScene,
-    CommandId::CloseScene,
-    CommandId::NextScene,
-    CommandId::PrevScene,
-    CommandId::DeleteSelected,
-    CommandId::SplitAtPlayhead,
-    CommandId::Duplicate,
-    CommandId::Cut,
-    CommandId::Copy,
-    CommandId::Paste,
-    CommandId::ToggleRipple,
-    CommandId::ZoomIn,
-    CommandId::ZoomOut,
-    CommandId::CutRange,
-    CommandId::CutRangeAndPack,
-];
+pub use zexium_actions::{ALL_COMMANDS, Action, CommandId};
 
 pub fn label(id: CommandId) -> &'static str {
     match id {
@@ -663,6 +580,17 @@ pub fn resolve_active(
         .lock()
         .unwrap()
         .resolve(scope, ctrl, shift, alt, key)
+}
+
+/// ショートカット入力をActionへ解決する。UIはCommandIdでなくActionを扱う。
+pub fn resolve_active_action(
+    scope: Scope,
+    ctrl: bool,
+    shift: bool,
+    alt: bool,
+    key: &str,
+) -> Option<Action> {
+    resolve_active(scope, ctrl, shift, alt, key).map(Action::from)
 }
 
 impl zexium_foundation::schema::SchemaContract for KeymapResource {

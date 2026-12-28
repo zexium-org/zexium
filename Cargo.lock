@@ -46,6 +46,7 @@ dependencies = [
  "wgpu",
  "wgpu-hal",
  "wgpu_text",
+ "zexium-actions",
  "zexium-audio",
  "zexium-color",
  "zexium-easing-api",
@@ -7545,6 +7546,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.6",
+]
+
+[[package]]
+name = "zexium-actions"
+version = "0.8.11"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

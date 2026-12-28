@@ -4,6 +4,9 @@ use egui::{Context, Ui};
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Button, ProgressBar, SegmentedControl, Slider, TextInput};
 use std::sync::{Arc, Mutex};
+use zexium_actions::{
+    EncoderBackendKind, ExportCodecKind, FnSessionReducer, SessionAction, SessionReducer,
+};
 use zexium_infra::localization::tr;
 use zexium_project::export::{EncoderBackend, ExportCodec, ExportJob, ExportPreset};
 
@@ -159,27 +162,62 @@ impl ExportDialog {
             return;
         }
 
-        let progress = self.progress.clone();
-        let job = ExportJob {
-            output_path: self.output_path.clone().into(),
+        let action = SessionAction::EnqueueExport {
+            output_path: self.output_path.clone(),
             codec: if self.codec == 0 {
-                ExportCodec::H264
+                ExportCodecKind::H264
             } else {
-                ExportCodec::H265
+                ExportCodecKind::H265
             },
             backend: match self.backend {
-                1 => EncoderBackend::GpuVideo,
-                2 => EncoderBackend::Gstreamer,
-                _ => EncoderBackend::Auto,
+                1 => EncoderBackendKind::GpuVideo,
+                2 => EncoderBackendKind::Gstreamer,
+                _ => EncoderBackendKind::Auto,
             },
             average_bitrate: self.average_bitrate_kbps as u32 * 1000,
             max_bitrate: self.max_bitrate_kbps as u32 * 1000,
             start_frame: self.start_frame,
             end_frame: self.end_frame,
-            progress: Some(Box::new(move |current, total| {
-                *progress.lock().unwrap() = (current, total);
-            })),
-            cancel: None,
+        };
+        let progress = self.progress.clone();
+        let mut job = None;
+        FnSessionReducer(|action| {
+            if let SessionAction::EnqueueExport {
+                output_path,
+                codec,
+                backend,
+                average_bitrate,
+                max_bitrate,
+                start_frame,
+                end_frame,
+            } = action
+            {
+                let progress = progress.clone();
+                job = Some(ExportJob {
+                    output_path: output_path.into(),
+                    codec: match codec {
+                        ExportCodecKind::H264 => ExportCodec::H264,
+                        ExportCodecKind::H265 => ExportCodec::H265,
+                    },
+                    backend: match backend {
+                        EncoderBackendKind::Auto => EncoderBackend::Auto,
+                        EncoderBackendKind::GpuVideo => EncoderBackend::GpuVideo,
+                        EncoderBackendKind::Gstreamer => EncoderBackend::Gstreamer,
+                    },
+                    average_bitrate,
+                    max_bitrate,
+                    start_frame,
+                    end_frame,
+                    progress: Some(Box::new(move |current, total| {
+                        *progress.lock().unwrap() = (current, total);
+                    })),
+                    cancel: None,
+                });
+            }
+        })
+        .reduce_session(action);
+        let Some(job) = job else {
+            return;
         };
 
         self.status_is_error = false;
@@ -394,7 +432,12 @@ impl ExportDialog {
                         if ui.add(Button::new(close_label).outline()).clicked() {
                             if queue_running {
                                 if let Some(queue) = &self.active_queue {
-                                    queue.cancel_current();
+                                    FnSessionReducer(|action| {
+                                        if matches!(action, SessionAction::CancelExport) {
+                                            queue.cancel_current();
+                                        }
+                                    })
+                                    .reduce_session(SessionAction::CancelExport);
                                 }
                             } else {
                                 close_requested = true;

@@ -53,14 +53,22 @@ impl TimelineWindow {
         };
 
         if let Some(id) = switch_target {
-            self.switch_scene_tab(state, preview_panel, id);
+            self.dispatch_timeline(
+                state,
+                preview_panel,
+                zexium_actions::TimelineAction::SwitchScene { id },
+            );
         }
         if let Some(id) = rename_target {
             dialogs.borrow_mut().open_scene_edit(state, id);
         }
         if let Some(id) = close_target {
             if id != ROOT_SCENE_ID {
-                self.close_scene_tab(state, preview_panel, id);
+                self.dispatch_timeline(
+                    state,
+                    preview_panel,
+                    zexium_actions::TimelineAction::CloseScene { id },
+                );
             }
         }
         if add_clicked {

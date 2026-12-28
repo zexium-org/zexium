@@ -1,4 +1,4 @@
-use crate::app::shortcuts::{self, CommandId, Scope};
+use crate::app::shortcuts::{self, Scope};
 use crate::app::state::{self as app_state, SharedAppState};
 use crate::ui::dialogs::DialogSet;
 use crate::ui::preview::PreviewPanel;
@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
+use zexium_actions::{Action, FnReducer, Reducer};
 use zexium_ecs::EcsWorld;
 use zexium_objects::registry;
 
@@ -15,6 +16,7 @@ mod actions;
 mod clip_item;
 mod context_menu;
 mod data;
+mod dispatch;
 mod grid;
 mod layer_header;
 mod layer_menu;
@@ -302,17 +304,18 @@ impl TimelineWindow {
             )
         });
         for key in keys {
-            let Some(cmd) = shortcuts::resolve_active(Scope::Timeline, ctrl, shift, alt, &key)
+            let Some(action) =
+                shortcuts::resolve_active_action(Scope::Timeline, ctrl, shift, alt, &key)
             else {
                 continue;
             };
             let hit_id = self.selected_ids.iter().next().copied().unwrap_or(-1);
-            match cmd {
-                CommandId::DeleteSelected => {
+            FnReducer(|action| match action {
+                Action::DeleteSelected => {
                     let ids: Vec<usize> = self.selected_ids.iter().map(|&id| id as usize).collect();
                     self.delete_objects(state, preview_panel, &ids);
                 }
-                CommandId::SplitAtPlayhead => {
+                Action::SplitAtPlayhead => {
                     let ids: Vec<usize> = self.selected_ids.iter().map(|&id| id as usize).collect();
                     if !ids.is_empty() {
                         let frame = app_state::active_world(state)
@@ -322,37 +325,36 @@ impl TimelineWindow {
                         self.split_objects_at(state, preview_panel, &ids, frame);
                     }
                 }
-                CommandId::Duplicate => self.duplicate_requested(state, preview_panel, hit_id),
-                CommandId::Cut => self.cut_requested(state, preview_panel, hit_id),
-                CommandId::Copy => self.copy_requested(state, hit_id),
-                CommandId::Paste => self.paste_requested(state, preview_panel),
-                CommandId::ToggleRipple => self.ripple_mode = !self.ripple_mode,
-                CommandId::CutRange => self.cut_selection_range(state, preview_panel),
-                CommandId::CutRangeAndPack => {
-                    self.cut_selection_range_and_pack(state, preview_panel)
-                }
-                CommandId::ZoomIn => self.zoom_scale = (self.zoom_scale * 1.25).min(10.0),
-                CommandId::ZoomOut => self.zoom_scale = (self.zoom_scale * 0.8).max(0.1),
-                CommandId::SeekHome => self.seek(state, preview_panel, 0),
-                CommandId::SeekEnd => {
+                Action::Duplicate => self.duplicate_requested(state, preview_panel, hit_id),
+                Action::Cut => self.cut_requested(state, preview_panel, hit_id),
+                Action::Copy => self.copy_requested(state, hit_id),
+                Action::Paste => self.paste_requested(state, preview_panel),
+                Action::ToggleRipple => self.ripple_mode = !self.ripple_mode,
+                Action::CutRange => self.cut_selection_range(state, preview_panel),
+                Action::CutRangeAndPack => self.cut_selection_range_and_pack(state, preview_panel),
+                Action::ZoomIn => self.zoom_scale = (self.zoom_scale * 1.25).min(10.0),
+                Action::ZoomOut => self.zoom_scale = (self.zoom_scale * 0.8).max(0.1),
+                Action::SeekHome => self.seek(state, preview_panel, 0),
+                Action::SeekEnd => {
                     let total = app_state::active_world(state)
                         .lock()
                         .unwrap()
                         .total_frames();
                     self.seek(state, preview_panel, total);
                 }
-                CommandId::Undo => {
+                Action::Undo => {
                     if app_state::undo_active(state) {
                         self.after_structural_edit(state, preview_panel);
                     }
                 }
-                CommandId::Redo => {
+                Action::Redo => {
                     if app_state::redo_active(state) {
                         self.after_structural_edit(state, preview_panel);
                     }
                 }
                 _ => {}
-            }
+            })
+            .reduce(action);
         }
     }
 }

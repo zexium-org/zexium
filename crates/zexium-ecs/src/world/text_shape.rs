@@ -66,4 +66,16 @@ impl EcsWorld {
         self.world
             .run(|shapes: View<ShapeParams>| shapes.get(entity).ok().copied())
     }
+
+    pub fn set_shape_param(&mut self, object_id: usize, key: &str, value: f32) {
+        let Some(entity) = self.find_entity(object_id) else {
+            return;
+        };
+        self.world.run(|mut shapes: ViewMut<ShapeParams>| {
+            if let Ok(mut slot) = (&mut shapes).get(entity) {
+                ParamAccess::set_param(&mut *slot, key, value);
+            }
+        });
+        self.touch();
+    }
 }

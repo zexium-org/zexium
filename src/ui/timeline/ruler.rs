@@ -128,12 +128,22 @@ impl TimelineWindow {
                 (self.select_range_anchor, response.interact_pointer_pos())
         {
             let current_frame = self.px_to_frame(pos.x - body_rect.min.x).max(0);
-            self.select_range = Some((
-                anchor_frame.min(current_frame),
-                anchor_frame.max(current_frame),
-            ));
+            self.dispatch_timeline(
+                state,
+                preview_panel,
+                zexium_actions::TimelineAction::SetSelectionRange {
+                    range: Some((
+                        anchor_frame.min(current_frame),
+                        anchor_frame.max(current_frame),
+                    )),
+                },
+            );
         } else if response.double_clicked() {
-            self.select_range = None;
+            self.dispatch_timeline(
+                state,
+                preview_panel,
+                zexium_actions::TimelineAction::SetSelectionRange { range: None },
+            );
             self.select_range_anchor = None;
         } else if response.hovered()
             && response.clicked()

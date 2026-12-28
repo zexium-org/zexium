@@ -2,6 +2,9 @@ use crate::app::shortcuts::{self, ALL_COMMANDS, CommandId, OwnedBinding, Scope};
 use crate::ui::ui_ext::{fixed_style, row_between_style, row_style};
 use egui::{Context, Ui};
 use egui_taffy::{TuiBuilderLogic, tui};
+use zexium_actions::{
+    FnSettingsReducer, KeyBinding, SettingsAction, SettingsReducer, ShortcutScope,
+};
 
 fn scope_label(s: Scope) -> String {
     match s {
@@ -85,7 +88,37 @@ impl KeybindingsWindow {
             return;
         }
         self.conflict_message.clear();
-        keymap.set_binding(command, scope, binding);
+        let action = SettingsAction::SetKeybinding {
+            command,
+            scope: match scope {
+                Scope::Unspecified => ShortcutScope::Unspecified,
+                Scope::Global => ShortcutScope::Global,
+                Scope::Timeline => ShortcutScope::Timeline,
+                Scope::Properties => ShortcutScope::Properties,
+                Scope::Preview => ShortcutScope::Preview,
+            },
+            binding: KeyBinding {
+                ctrl: binding.ctrl,
+                shift: binding.shift,
+                alt: binding.alt,
+                key: binding.key.clone(),
+            },
+        };
+        FnSettingsReducer(|action| {
+            if let SettingsAction::SetKeybinding { binding, .. } = action {
+                keymap.set_binding(
+                    command,
+                    scope,
+                    OwnedBinding {
+                        ctrl: binding.ctrl,
+                        shift: binding.shift,
+                        alt: binding.alt,
+                        key: binding.key,
+                    },
+                );
+            }
+        })
+        .reduce_settings(action);
         drop(keymap);
         self.sync();
     }
@@ -204,10 +237,20 @@ impl KeybindingsWindow {
                                                 )
                                                 .clicked()
                                             {
-                                                shortcuts::active_keymap()
-                                                    .lock()
-                                                    .unwrap()
-                                                    .reset_to_default(row.command);
+                                                FnSettingsReducer(|action| {
+                                                    if let SettingsAction::ResetKeybinding {
+                                                        command,
+                                                    } = action
+                                                    {
+                                                        shortcuts::active_keymap()
+                                                            .lock()
+                                                            .unwrap()
+                                                            .reset_to_default(command);
+                                                    }
+                                                })
+                                                .reduce_settings(SettingsAction::ResetKeybinding {
+                                                    command: row.command,
+                                                });
                                                 self.sync();
                                             }
                                         });
@@ -223,7 +266,12 @@ impl KeybindingsWindow {
                 .show(|tui| {
                     tui.ui(|ui| {
                         if ui.button(t!("全て既定へ")).clicked() {
-                            shortcuts::active_keymap().lock().unwrap().reset_all();
+                            FnSettingsReducer(|action| {
+                                if matches!(action, SettingsAction::ResetAllKeybindings) {
+                                    shortcuts::active_keymap().lock().unwrap().reset_all();
+                                }
+                            })
+                            .reduce_settings(SettingsAction::ResetAllKeybindings);
                             self.sync();
                         }
                     });

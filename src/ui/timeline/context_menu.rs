@@ -118,37 +118,27 @@ impl TimelineWindow {
             return;
         }
         let drag = self.drag.take().unwrap();
-        let exists = app_state::active_world(state)
-            .lock()
-            .unwrap()
-            .object_exists(drag.id as usize);
-        if !exists {
-            return;
-        }
-        app_state::snapshot_before_edit(state);
-        let world_holder = app_state::active_world(state);
-        let mut world = world_holder.lock().unwrap();
-        match drag.mode {
-            DragMode::Move => {
-                if self.ripple_mode {
-                    world.ripple_move_object(drag.id as usize, drag.preview_start);
-                } else {
-                    world.move_object(drag.id as usize, drag.preview_start, drag.preview_layer);
-                }
-            }
-            DragMode::ResizeLeft => {
-                world.resize_object(drag.id as usize, drag.preview_start, drag.preview_end);
-            }
-            DragMode::ResizeRight => {
-                if self.ripple_mode {
-                    world.ripple_resize_object(drag.id as usize, drag.preview_end);
-                } else {
-                    world.resize_object(drag.id as usize, drag.preview_start, drag.preview_end);
-                }
-            }
-        }
-        drop(world);
-        preview_panel.borrow_mut().refresh_total_frames(state);
+        let action = match drag.mode {
+            DragMode::Move => zexium_actions::TimelineAction::MoveObject {
+                id: drag.id as usize,
+                start_frame: drag.preview_start,
+                layer: drag.preview_layer,
+                ripple: self.ripple_mode,
+            },
+            DragMode::ResizeLeft => zexium_actions::TimelineAction::TrimObject {
+                id: drag.id as usize,
+                start_frame: drag.preview_start,
+                end_frame: drag.preview_end,
+                ripple: false,
+            },
+            DragMode::ResizeRight => zexium_actions::TimelineAction::TrimObject {
+                id: drag.id as usize,
+                start_frame: drag.preview_start,
+                end_frame: drag.preview_end,
+                ripple: self.ripple_mode,
+            },
+        };
+        self.dispatch_timeline(state, preview_panel, action);
     }
 
     pub(super) fn open_context_menu(
@@ -370,7 +360,15 @@ impl TimelineWindow {
                 let ids = self.selection_target_ids(menu.hit_id);
                 self.delete_objects(state, preview_panel, &ids);
             }
-            2 => self.add_object_at(state, preview_panel, menu.frame, menu.layer, item.kind),
+            2 => self.dispatch_timeline(
+                state,
+                preview_panel,
+                zexium_actions::TimelineAction::AddObject {
+                    frame: menu.frame,
+                    layer: menu.layer,
+                    kind: item.kind,
+                },
+            ),
             3 => self.ripple_mode = !self.ripple_mode,
             5 => {
                 if app_state::undo_active(state) {
@@ -386,22 +384,54 @@ impl TimelineWindow {
             8 => self.cut_requested(state, preview_panel, menu.hit_id),
             9 => self.copy_requested(state, menu.hit_id),
             10 => self.paste_requested(state, preview_panel),
-            12 => self.cut_selection_range(state, preview_panel),
-            13 => self.cut_selection_range_and_pack(state, preview_panel),
-            14 => self.select_object(state, &(), item.kind, false),
+            12 | 13 => {
+                if let Some((start, end)) = self.select_range {
+                    self.dispatch_timeline(
+                        state,
+                        preview_panel,
+                        zexium_actions::TimelineAction::DeleteRange {
+                            start,
+                            end,
+                            pack: item.action == 13,
+                        },
+                    );
+                }
+            }
+            14 => self.dispatch_timeline(
+                state,
+                preview_panel,
+                zexium_actions::TimelineAction::SelectObject {
+                    id: item.kind,
+                    additive: false,
+                },
+            ),
             15 => self.show_grid = !self.show_grid,
             16 => self.show_waveform = !self.show_waveform,
             18 => {
                 let ids = self.selection_target_ids(menu.hit_id);
-                self.pack_left(state, preview_panel, &ids);
+                self.dispatch_timeline(
+                    state,
+                    preview_panel,
+                    zexium_actions::TimelineAction::PackLeft { ids },
+                );
             }
             19 => {
                 let ids = self.selection_target_ids(menu.hit_id);
-                self.cut_and_pack(state, preview_panel, &ids);
+                self.dispatch_timeline(
+                    state,
+                    preview_panel,
+                    zexium_actions::TimelineAction::CutAndPack { ids },
+                );
             }
             20 => {
                 let ids = self.selection_target_ids(menu.hit_id);
-                self.extract_selection(state, preview_panel, &ids);
+                if let Some(range) = self.select_range {
+                    self.dispatch_timeline(
+                        state,
+                        preview_panel,
+                        zexium_actions::TimelineAction::ExtractSelection { ids, range },
+                    );
+                }
             }
             29 => {
                 let child = menu.hit_id as usize;
@@ -441,9 +471,21 @@ impl TimelineWindow {
                     .set_track_matte_by_id(target, None, zexium_ecs::components::ClipMode::Alpha);
                 self.after_structural_edit(state, preview_panel);
             }
-            53 => self.select_range = None,
-            40 => self.toggle_layer_locked(state, preview_panel, item.kind),
-            41 => self.toggle_layer_visible(state, preview_panel, item.kind),
+            53 => self.dispatch_timeline(
+                state,
+                preview_panel,
+                zexium_actions::TimelineAction::SetSelectionRange { range: None },
+            ),
+            40 => self.dispatch_timeline(
+                state,
+                preview_panel,
+                zexium_actions::TimelineAction::ToggleLayerLocked { layer: item.kind },
+            ),
+            41 => self.dispatch_timeline(
+                state,
+                preview_panel,
+                zexium_actions::TimelineAction::ToggleLayerVisible { layer: item.kind },
+            ),
             50 => {
                 let scene_id = app_state::active_world(state)
                     .lock()

@@ -1,0 +1,10 @@
+[package]
+name = "zexium-actions"
+version = "0.8.11"
+edition = "2024"
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

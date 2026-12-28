@@ -6,6 +6,7 @@ use elegance::{
 };
 use std::collections::HashMap;
 use std::sync::Mutex;
+use zexium_actions::{EffectValue, PropertyAction};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::TimelineData;
 use zexium_ecs::effects::{find_effect, param_schema};
@@ -31,7 +32,12 @@ fn toggle_group_open(object_id: usize, effect_index: i32, label: &str) {
     *entry = !*entry;
 }
 
-pub fn effects_sidebar(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
+pub fn effects_sidebar(
+    ui: &mut egui::Ui,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
+    id: usize,
+) {
     let effects = world.get_effects(id);
     let plugins = world.get_plugin_chain(id).unwrap_or_default();
     if effects.is_empty() && plugins.is_empty() {
@@ -72,7 +78,11 @@ pub fn effects_sidebar(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                 let want = new_order[target_pos];
                 let cur_pos = current.iter().position(|&x| x == want).unwrap();
                 if cur_pos != target_pos {
-                    world.reorder_effect(id, cur_pos, target_pos);
+                    actions.push(PropertyAction::ReorderEffect {
+                        id,
+                        from: cur_pos,
+                        to: target_pos,
+                    });
                     let moved = current.remove(cur_pos);
                     current.insert(target_pos, moved);
                 }
@@ -88,13 +98,17 @@ pub fn effects_sidebar(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                     format!("{}: {}", inst.effect_id, t!("有効化"))
                 };
                 if ui.add(MenuItem::new(toggle_label)).clicked() {
-                    world.set_effect_enabled(id, index, !inst.enabled);
+                    actions.push(PropertyAction::SetEffectEnabled {
+                        id,
+                        index,
+                        enabled: !inst.enabled,
+                    });
                 }
                 if ui
                     .add(MenuItem::new(format!("{}: {}", inst.effect_id, t!("削除"))).danger())
                     .clicked()
                 {
-                    world.remove_effect(id, index);
+                    actions.push(PropertyAction::RemoveEffect { id, index });
                 }
             }
         });
@@ -121,7 +135,11 @@ pub fn effects_sidebar(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                                 tui.ui(|ui| {
                                     let mut active = !inst.bypass;
                                     if ui.add(Checkbox::new(&mut active, "")).changed() {
-                                        world.set_audio_plugin_bypass(id, index, !active);
+                                        actions.push(PropertyAction::SetAudioPluginBypass {
+                                            id,
+                                            index,
+                                            bypass: !active,
+                                        });
                                     }
                                 });
                                 tui.style(crate::ui::ui_ext::grow_style()).ui(|ui| {
@@ -135,20 +153,29 @@ pub fn effects_sidebar(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                                 tui.ui(|ui| {
                                     ui.add_enabled_ui(index > 0, |ui| {
                                         if ui.small_button("↑").clicked() {
-                                            world.reorder_audio_plugin(id, index, index - 1);
+                                            actions.push(PropertyAction::ReorderAudioPlugin {
+                                                id,
+                                                from: index,
+                                                to: index - 1,
+                                            });
                                         }
                                     });
                                 });
                                 tui.ui(|ui| {
                                     ui.add_enabled_ui(index < last, |ui| {
                                         if ui.small_button("↓").clicked() {
-                                            world.reorder_audio_plugin(id, index, index + 1);
+                                            actions.push(PropertyAction::ReorderAudioPlugin {
+                                                id,
+                                                from: index,
+                                                to: index + 1,
+                                            });
                                         }
                                     });
                                 });
                                 tui.ui(|ui| {
                                     if ui.small_button("✕").clicked() {
-                                        world.remove_audio_plugin(id, index);
+                                        actions
+                                            .push(PropertyAction::RemoveAudioPlugin { id, index });
                                     }
                                 });
                             });
@@ -160,7 +187,8 @@ pub fn effects_sidebar(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
 
 pub fn effects_section(
     ui: &mut egui::Ui,
-    world: &mut EcsWorld,
+    world: &EcsWorld,
+    actions: &mut Vec<PropertyAction>,
     id: usize,
     objects: &[TimelineData],
 ) {
@@ -187,7 +215,11 @@ pub fn effects_section(
                         tui.ui(|ui| {
                             let mut active = !inst.bypass;
                             if ui.add(Checkbox::new(&mut active, "")).changed() {
-                                world.set_audio_plugin_bypass(id, index, !active);
+                                actions.push(PropertyAction::SetAudioPluginBypass {
+                                    id,
+                                    index,
+                                    bypass: !active,
+                                });
                             }
                         });
                         tui.ui(|ui| {
@@ -207,20 +239,28 @@ pub fn effects_section(
                         tui.ui(|ui| {
                             ui.add_enabled_ui(index > 0, |ui| {
                                 if ui.small_button("↑").clicked() {
-                                    world.reorder_audio_plugin(id, index, index - 1);
+                                    actions.push(PropertyAction::ReorderAudioPlugin {
+                                        id,
+                                        from: index,
+                                        to: index - 1,
+                                    });
                                 }
                             });
                         });
                         tui.ui(|ui| {
                             ui.add_enabled_ui(index < last, |ui| {
                                 if ui.small_button("↓").clicked() {
-                                    world.reorder_audio_plugin(id, index, index + 1);
+                                    actions.push(PropertyAction::ReorderAudioPlugin {
+                                        id,
+                                        from: index,
+                                        to: index + 1,
+                                    });
                                 }
                             });
                         });
                         tui.ui(|ui| {
                             if ui.small_button("✕").clicked() {
-                                world.remove_audio_plugin(id, index);
+                                actions.push(PropertyAction::RemoveAudioPlugin { id, index });
                             }
                         });
                     });
@@ -252,10 +292,20 @@ pub fn effects_section(
                                 false,
                             );
                             if let Some(v) = outcome.start_value {
-                                world.set_audio_plugin_param(id, index, info.id, v as f64);
+                                actions.push(PropertyAction::SetAudioPluginParam {
+                                    id,
+                                    index,
+                                    param_id: info.id,
+                                    value: v as f64,
+                                });
                             }
                             if let Some(v) = outcome.end_value {
-                                world.set_audio_plugin_param(id, index, info.id, v as f64);
+                                actions.push(PropertyAction::SetAudioPluginParam {
+                                    id,
+                                    index,
+                                    param_id: info.id,
+                                    value: v as f64,
+                                });
                             }
                         }
                     }
@@ -275,7 +325,11 @@ pub fn effects_section(
                         tui.ui(|ui| {
                             let mut enabled = inst.enabled;
                             if ui.add(Checkbox::new(&mut enabled, "")).changed() {
-                                world.set_effect_enabled(id, index, enabled);
+                                actions.push(PropertyAction::SetEffectEnabled {
+                                    id,
+                                    index,
+                                    enabled,
+                                });
                             }
                         });
                         tui.ui(|ui| {
@@ -284,20 +338,28 @@ pub fn effects_section(
                         tui.ui(|ui| {
                             ui.add_enabled_ui(index > 0, |ui| {
                                 if ui.small_button("↑").clicked() {
-                                    world.reorder_effect(id, index, index - 1);
+                                    actions.push(PropertyAction::ReorderEffect {
+                                        id,
+                                        from: index,
+                                        to: index - 1,
+                                    });
                                 }
                             });
                         });
                         tui.ui(|ui| {
                             ui.add_enabled_ui(index < last, |ui| {
                                 if ui.small_button("↓").clicked() {
-                                    world.reorder_effect(id, index, index + 1);
+                                    actions.push(PropertyAction::ReorderEffect {
+                                        id,
+                                        from: index,
+                                        to: index + 1,
+                                    });
                                 }
                             });
                         });
                         tui.ui(|ui| {
                             if ui.small_button("✕").clicked() {
-                                world.remove_effect(id, index);
+                                actions.push(PropertyAction::RemoveEffect { id, index });
                             }
                         });
                     });
@@ -359,11 +421,9 @@ pub fn effects_section(
                                 s.max
                             };
                             let track = world.get_effect_keyframes(id, index, &s.key);
-                            let key_set = s.key.clone();
-                            let key_rm = s.key.clone();
                             float_row(
                                 ui,
-                                world,
+                                actions,
                                 super::sections::FloatRowCtx {
                                     id_source: (id, index, &s.key),
                                     target: super::easing_editor::TrackTarget::Effect {
@@ -381,15 +441,16 @@ pub fn effects_section(
                                     track: &track,
                                     button_w,
                                 },
-                                move |w, f, v, e, p| {
-                                    w.set_effect_keyframe(id, index, &key_set, f, v, e, p)
-                                },
-                                move |w, f| w.remove_effect_keyframe(id, index, &key_rm, f),
                             );
                         }
                         _ => {
                             if let Some(v) = param_widget(ui, id, index, s, current, objects) {
-                                apply_effect_value(world, id, index, &s.key, v);
+                                actions.push(PropertyAction::SetEffectParam {
+                                    id,
+                                    index,
+                                    key: s.key.clone(),
+                                    value: effect_value(v),
+                                });
                             }
                         }
                     }
@@ -508,19 +569,13 @@ fn param_widget(
     })
 }
 
-fn apply_effect_value(
-    world: &mut EcsWorld,
-    object_id: usize,
-    index: usize,
-    key: &str,
-    value: Value,
-) {
+fn effect_value(value: Value) -> EffectValue {
     match value {
-        Value::Number(v) => world.set_effect_param(object_id, index, key, v),
-        Value::Bool(b) => world.set_effect_param_bool(object_id, index, key, b),
-        Value::Text(t) => world.set_effect_param_text(object_id, index, key, t),
-        Value::FilePath(p) => world.set_effect_param_path(object_id, index, key, p),
-        Value::Enum(e) => world.set_effect_param_enum(object_id, index, key, e),
-        Value::TrackRef(t) => world.set_effect_param_track_ref(object_id, index, key, t),
+        Value::Number(v) => EffectValue::Number(v),
+        Value::Bool(b) => EffectValue::Bool(b),
+        Value::Text(t) => EffectValue::Text(t),
+        Value::FilePath(p) => EffectValue::FilePath(p),
+        Value::Enum(e) => EffectValue::Enum(e),
+        Value::TrackRef(t) => EffectValue::TrackRef(t),
     }
 }

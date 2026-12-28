@@ -41,7 +41,7 @@ impl TimelineWindow {
         painter: &Painter,
         view_rect: Rect,
         state: &SharedAppState,
-        _preview_panel: &Rc<RefCell<PreviewPanel>>,
+        preview_panel: &Rc<RefCell<PreviewPanel>>,
         _props_weak: &(),
         obj: &TimelineObject,
         locked: bool,
@@ -217,7 +217,15 @@ impl TimelineWindow {
                         if kdrag.delta_frames != 0 {
                             let new_frame =
                                 (f + kdrag.delta_frames).clamp(obj.start_frame, obj.end_frame);
-                            self.keyframe_moved(state, obj.id, f, new_frame);
+                            self.dispatch_timeline(
+                                state,
+                                preview_panel,
+                                zexium_actions::TimelineAction::MoveKeyframe {
+                                    id: obj.id,
+                                    old_frame: f,
+                                    new_frame,
+                                },
+                            );
                         } else if kresp.clicked() {
                         }
                     }
@@ -297,7 +305,14 @@ impl TimelineWindow {
             }
         }
         if body_resp.drag_started() {
-            self.select_object(state, &(), obj.id, false);
+            self.dispatch_timeline(
+                state,
+                preview_panel,
+                zexium_actions::TimelineAction::SelectObject {
+                    id: obj.id,
+                    additive: false,
+                },
+            );
             if let Some(pos) = body_resp.interact_pointer_pos() {
                 self.drag = Some(ClipDrag {
                     id: obj.id,
@@ -316,18 +331,32 @@ impl TimelineWindow {
         if body_resp.clicked() && self.drag.is_none() {
             let additive = ui.input(|i| i.modifiers.ctrl || i.modifiers.command);
             if additive {
-                if self.selected_ids.contains(&obj.id) {
-                    self.selected_ids.remove(&obj.id);
-                } else {
-                    self.selected_ids.insert(obj.id);
-                }
+                self.dispatch_timeline(
+                    state,
+                    preview_panel,
+                    zexium_actions::TimelineAction::ToggleObjectSelection { id: obj.id },
+                );
             } else {
-                self.select_object(state, &(), obj.id, false);
+                self.dispatch_timeline(
+                    state,
+                    preview_panel,
+                    zexium_actions::TimelineAction::SelectObject {
+                        id: obj.id,
+                        additive: false,
+                    },
+                );
             }
         }
         if body_resp.secondary_clicked() {
             if !self.selected_ids.contains(&obj.id) {
-                self.select_object(state, &(), obj.id, false);
+                self.dispatch_timeline(
+                    state,
+                    preview_panel,
+                    zexium_actions::TimelineAction::SelectObject {
+                        id: obj.id,
+                        additive: false,
+                    },
+                );
             }
             if let Some(pos) = body_resp.interact_pointer_pos() {
                 self.open_context_menu(ui, state, pos, obj.start_frame, obj.layer, obj.id);

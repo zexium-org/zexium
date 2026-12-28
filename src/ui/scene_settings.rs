@@ -4,6 +4,7 @@ use crate::ui::system_settings::fields::{
 };
 use crate::ui::ui_ext::UiExt;
 use egui::{Context, Ui};
+use zexium_actions::{FnSettingsReducer, SettingsAction, SettingsReducer};
 use zexium_ecs::SceneSettings;
 use zexium_project as project;
 
@@ -103,7 +104,12 @@ impl SceneSettingsWindow {
     }
 
     fn confirm(&mut self, state: &SharedAppState) {
-        let settings = SceneSettings {
+        let action = SettingsAction::SetSceneSettings {
+            scene_id: if self.is_creation_mode {
+                None
+            } else {
+                Some(self.target_scene_id)
+            },
             name: self.scene_name.clone(),
             width: self.scene_width.max(1) as u32,
             height: self.scene_height.max(1) as u32,
@@ -116,6 +122,25 @@ impl SceneSettingsWindow {
             enable_snap: self.enable_snap,
             magnetic_snap_range: self.magnetic_snap_range,
         };
+        let mut settings = SceneSettings {
+            name: self.scene_name.clone(),
+            width: self.scene_width.max(1) as u32,
+            height: self.scene_height.max(1) as u32,
+            fps: self.scene_fps.max(1.0) as u32,
+            grid_mode: self.grid_mode,
+            grid_bpm: self.grid_bpm,
+            grid_offset: self.grid_offset,
+            grid_interval: self.grid_interval,
+            grid_subdivision: self.grid_subdivision,
+            enable_snap: self.enable_snap,
+            magnetic_snap_range: self.magnetic_snap_range,
+        };
+        FnSettingsReducer(|action| {
+            if let SettingsAction::SetSceneSettings { name, .. } = action {
+                settings.name = name;
+            }
+        })
+        .reduce_settings(action);
 
         let world_holder = app_state::active_world(state);
         app_state::snapshot_before_edit(state);

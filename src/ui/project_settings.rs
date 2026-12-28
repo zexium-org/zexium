@@ -3,6 +3,7 @@ use crate::ui::system_settings::fields::name_field;
 use crate::ui::ui_ext::{UiExt, row_end_style, row_style};
 use egui::{Context, Ui};
 use egui_taffy::{TuiBuilderLogic, tui};
+use zexium_actions::{FnSettingsReducer, SettingsAction, SettingsReducer};
 use zexium_project as project;
 
 pub struct ProjectSettingsWindow {
@@ -44,9 +45,36 @@ impl ProjectSettingsWindow {
     }
 
     fn confirm(&mut self, state: &SharedAppState) {
-        let name = self.project_name.clone();
-        let sample_rate = self.audio_sample_rate.max(1);
-        let channels = self.audio_channels.clamp(1, 8);
+        let action = SettingsAction::SetProjectSettings {
+            name: self.project_name.clone(),
+            fps: self.fps,
+            width: self.width,
+            height: self.height,
+            audio_sample_rate: self.audio_sample_rate,
+            audio_channels: self.audio_channels,
+        };
+        let mut name = String::new();
+        let mut sample_rate = 1;
+        let mut channels = 1;
+        FnSettingsReducer(|action| {
+            if let SettingsAction::SetProjectSettings {
+                name: n,
+                fps,
+                width,
+                height,
+                audio_sample_rate,
+                audio_channels,
+            } = action
+            {
+                name = n;
+                sample_rate = audio_sample_rate.max(1);
+                channels = audio_channels.clamp(1, 8);
+                self.fps = fps;
+                self.width = width;
+                self.height = height;
+            }
+        })
+        .reduce_settings(action);
 
         let world_holder = app_state::active_world(state);
         app_state::snapshot_before_edit(state);
