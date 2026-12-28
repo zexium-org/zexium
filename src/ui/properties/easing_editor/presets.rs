@@ -1,4 +1,4 @@
-use crate::easings::registry;
+use zexium_easings::registry;
 use egui::{Rect, Sense, Stroke, Vec2, pos2, vec2};
 use zexium_easing_standard::{CurveKind, curve::evaluate_kind};
 use std::sync::OnceLock;

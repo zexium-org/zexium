@@ -4,9 +4,9 @@
 //! 原点からの固定オフセットへフォールバックする。
 
 use super::projection::{project_object_corners, project_object_origin};
-use crate::ecs::EcsWorld;
-use crate::ecs::resources::source_size_cache;
-use crate::ecs::systems::get_active_objects_system;
+use zexium_ecs::EcsWorld;
+use zexium_ecs::resources::source_size_cache;
+use zexium_ecs::systems::get_active_objects_system;
 
 pub const ANCHOR_OFFSET_PX: f32 = 48.0;
 pub const ANCHOR_HIT_RADIUS_PX: f32 = 8.0;

@@ -1,10 +1,10 @@
-use crate::audio::AudioMixer;
-use crate::ecs::EcsWorld;
-use crate::project::config;
-use crate::project::document::DocumentModel;
-use crate::project::document::ObjectDoc;
-use crate::project::{self, ProjectMeta};
-use crate::renderer::RenderEngine;
+use zexium_audio::AudioMixer;
+use zexium_ecs::EcsWorld;
+use zexium_foundation::config;
+use zexium_foundation::document::DocumentModel;
+use zexium_foundation::document::ObjectDoc;
+use zexium_project::{self, ProjectMeta};
+use zexium_renderer::RenderEngine;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -74,11 +74,11 @@ impl ProjectSession {
             AudioMixer::silent()
         });
 
-        crate::extensions::global_extension_manager()
+        zexium_extensions::global_extension_manager()
             .lock()
             .unwrap()
             .load_project_storage(&meta.dir);
-        crate::extensions::global_extension_manager()
+        zexium_extensions::global_extension_manager()
             .lock()
             .unwrap()
             .dispatch_event(
@@ -103,19 +103,19 @@ impl ProjectSession {
 
 fn report_error(msg: &str) {
     eprintln!("{msg}");
-    crate::infra::crash_report::capture_message(msg);
+    zexium_infra::crash_report::capture_message(msg);
 }
 
 fn report_io_error(context: &str, err: &std::io::Error) {
     eprintln!("{context}: {err}");
-    crate::infra::crash_report::capture_error(err);
+    zexium_infra::crash_report::capture_error(err);
 }
 
 pub struct AppState {
     pub sessions: Vec<ProjectSession>,
     pub active: usize,
     pub clipboard: Vec<ObjectDoc>,
-    pub render_queue: crate::project::export::RenderQueue,
+    pub render_queue: zexium_project::export::RenderQueue,
 }
 
 pub type SharedAppState = Arc<Mutex<AppState>>;
@@ -126,7 +126,7 @@ impl AppState {
             sessions: vec![first],
             active: 0,
             clipboard: Vec::new(),
-            render_queue: crate::project::export::RenderQueue::new(),
+            render_queue: zexium_project::export::RenderQueue::new(),
         }));
         start_autosave_worker(&state);
         state
@@ -235,7 +235,7 @@ pub fn autosave_active(state: &SharedAppState) -> bool {
     let world_holder = active_world(state);
     let result = {
         let world = world_holder.lock().unwrap();
-        crate::project::save_autosave_from_world(&world)
+        zexium_project::save_autosave_from_world(&world)
     };
     let mut s = state.lock().unwrap();
     let active = s.active;
@@ -269,7 +269,7 @@ pub fn save_all(state: &SharedAppState) {
     let mut s = state.lock().unwrap();
     for session in &mut s.sessions {
         let world = session.world.lock().unwrap();
-        if let Err(err) = crate::project::save_from_world(&world) {
+        if let Err(err) = zexium_project::save_from_world(&world) {
             report_io_error("[Zexium] プロジェクト保存失敗", &err);
         } else {
             session.dirty = false;
@@ -281,7 +281,7 @@ pub fn save_active(state: &SharedAppState) -> bool {
     let world_holder = active_world(state);
     let result = {
         let world = world_holder.lock().unwrap();
-        crate::project::save_from_world(&world)
+        zexium_project::save_from_world(&world)
     };
     if let Err(err) = &result {
         report_io_error("[Zexium] プロジェクト保存失敗", err);
@@ -297,11 +297,11 @@ pub fn save_active(state: &SharedAppState) -> bool {
                 s.sessions[active].meta.name.clone(),
             )
         };
-        crate::extensions::global_extension_manager()
+        zexium_extensions::global_extension_manager()
             .lock()
             .unwrap()
             .save_project_storage(&dir);
-        crate::extensions::global_extension_manager()
+        zexium_extensions::global_extension_manager()
             .lock()
             .unwrap()
             .dispatch_event(
@@ -309,7 +309,8 @@ pub fn save_active(state: &SharedAppState) -> bool {
                     project_name: name,
                     dir: dir.to_string_lossy().to_string(),
                 },
-                Some(state),
+                Some(&mut crate::app::edit_session::AppEditSession::new(state)
+                    as &mut dyn zexium_sdk::extension::EditSession),
             );
     }
     result.is_ok()
@@ -361,7 +362,7 @@ pub fn save_session(state: &SharedAppState, index: usize) -> bool {
     };
     let result = {
         let world = world_holder.lock().unwrap();
-        crate::project::save_from_world(&world)
+        zexium_project::save_from_world(&world)
     };
     if let Err(err) = &result {
         report_io_error("[Zexium] プロジェクト保存失敗", err);
@@ -391,11 +392,49 @@ pub fn close_session(state: &SharedAppState, index: usize) -> Result<(), String>
     Ok(())
 }
 
-pub fn set_clipboard(state: &SharedAppState, docs: Vec<crate::project::document::ObjectDoc>) {
+pub fn set_clipboard(state: &SharedAppState, docs: Vec<zexium_foundation::document::ObjectDoc>) {
     let mut s = state.lock().unwrap();
     s.clipboard = docs;
 }
 
-pub fn clipboard(state: &SharedAppState) -> Vec<crate::project::document::ObjectDoc> {
+pub fn clipboard(state: &SharedAppState) -> Vec<zexium_foundation::document::ObjectDoc> {
     state.lock().unwrap().clipboard.clone()
+}
+
+/// `project::export::ExportHost` のapp側実装。
+/// 書き出し（project層）がapp層を参照しないための境界。
+pub struct AppExportHost(pub SharedAppState);
+
+impl zexium_project::export::ExportHost for AppExportHost {
+    fn activate_session(&self, dir: &std::path::Path) -> Result<(), String> {
+        activate_session_by_dir(&self.0, dir)
+    }
+
+    fn project_format(&self) -> (u32, u32, u32) {
+        let world_holder = active_world(&self.0);
+        let world = world_holder.lock().unwrap();
+        let project = world.get_project();
+        (project.width, project.height, project.fps.max(1))
+    }
+
+    fn render_frame_rgba8(&self, frame: i32, width: u32, height: u32) -> Result<Vec<u8>, String> {
+        let world_holder = active_world(&self.0);
+        let engine_holder = active_engine(&self.0);
+        let mut world = world_holder.lock().unwrap();
+        world.set_current_frame(frame);
+        let (active, captured) = zexium_ecs::systems::get_active_objects_system(&world);
+        let project = world.get_project();
+        let mut engine_lock = engine_holder.lock().unwrap();
+        let Some(engine) = engine_lock.as_mut() else {
+            return Err(
+                "レンダーエンジン未初期化です。プレビューを一度表示してから書き出してください"
+                    .to_owned(),
+            );
+        };
+        if engine.render_width != width || engine.render_height != height {
+            engine.resize_render_target(width, height);
+        }
+        engine.render(&world, &active, &captured, &project);
+        Ok(engine.read_frame_rgba8())
+    }
 }

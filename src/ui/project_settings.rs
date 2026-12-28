@@ -1,5 +1,5 @@
 use crate::app::state::{self as app_state, SharedAppState};
-use crate::project;
+use zexium_project as project;
 use crate::ui::system_settings::fields::name_field;
 use crate::ui::ui_ext::{UiExt, row_end_style, row_style};
 use egui::{Context, Ui};

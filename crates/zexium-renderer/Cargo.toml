@@ -1,0 +1,30 @@
+[package]
+name = "zexium-renderer"
+version = "0.8.11"
+edition = "2024"
+
+[dependencies]
+zexium-foundation.workspace = true
+zexium-ecs.workspace = true
+zexium-effects.workspace = true
+zexium-objects.workspace = true
+zexium-infra.workspace = true
+bytemuck = { workspace = true, features = ["derive"] }
+egui-wgpu.workspace = true
+font-kit.workspace = true
+half.workspace = true
+pollster.workspace = true
+rust-i18n.workspace = true
+shipyard.workspace = true
+wgpu.workspace = true
+wgpu_text.workspace = true
+zexium-effect-api.workspace = true
+zexium-lua-runtime.workspace = true
+zexium-media-api.workspace = true
+zexium-media-runtime.workspace = true
+zexium-mlt-api.workspace = true
+zexium-object-api.workspace = true
+zexium-shared-abi.workspace = true
+
+[build-dependencies]
+zexium-object-shader-build.workspace = true

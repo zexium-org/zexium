@@ -3,8 +3,8 @@
 
 use super::hit_test::{AnchorKind, anchor_screen_pos};
 use super::projection::{project_object_corners, project_object_origin};
-use crate::ecs::EcsWorld;
-use crate::ecs::resources::source_size_cache;
+use zexium_ecs::EcsWorld;
+use zexium_ecs::resources::source_size_cache;
 
 const HANDLE_RADIUS: f32 = 5.0;
 const ORIGIN_RADIUS: f32 = 3.0;

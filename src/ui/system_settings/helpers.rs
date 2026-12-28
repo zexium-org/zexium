@@ -1,4 +1,4 @@
-use crate::ecs::resources::SystemSettingsResource;
+use zexium_ecs::resources::SystemSettingsResource;
 use std::path::PathBuf;
 
 #[derive(Clone, Default)]
@@ -62,21 +62,21 @@ pub(super) fn save_to_disk(s: &SystemSettingsResource) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let encoded = crate::project::schema::encode_schema(s);
+    let encoded = zexium_foundation::schema::encode_schema(s);
     std::fs::write(path, encoded)
 }
 
 pub(crate) fn load_from_disk() -> Option<SystemSettingsResource> {
     let bytes = std::fs::read(settings_path()).ok()?;
-    crate::project::schema::decode_schema::<SystemSettingsResource>(&bytes).ok()
+    zexium_foundation::schema::decode_schema::<SystemSettingsResource>(&bytes).ok()
 }
 
 pub(super) fn easing_engine_ids_and_names() -> (Vec<String>, Vec<String>) {
-    let ids = crate::easings::loader::registry()
+    let ids = zexium_easings::loader::registry()
         .iter()
         .map(|e| e.id.clone())
         .collect();
-    let names = crate::easings::loader::registry()
+    let names = zexium_easings::loader::registry()
         .iter()
         .map(|e| e.name.clone())
         .collect();

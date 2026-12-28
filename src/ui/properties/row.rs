@@ -1,5 +1,5 @@
 use super::segment::Segment;
-use crate::infra::localization::effect_param_label;
+use zexium_infra::localization::effect_param_label;
 use crate::ui::ui_ext::{fixed_style, row_style};
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Button, ButtonSize, Slider};

@@ -1,6 +1,6 @@
 use crate::app::state::{self as app_state, SharedAppState};
-use crate::ecs::SceneSettings;
-use crate::project;
+use zexium_ecs::SceneSettings;
+use zexium_project as project;
 use crate::ui::system_settings::fields::{
     choice_field, float_text_field, int_text_field, name_field, toggle_field,
 };
@@ -55,7 +55,7 @@ impl SceneSettingsWindow {
 
         let settings_holder = app_state::settings_world(state);
         let system_settings = settings_holder.lock().unwrap().get_system_settings();
-        let defaults = crate::ecs::resources::SceneMeta::new_with_defaults(
+        let defaults = zexium_ecs::resources::SceneMeta::new_with_defaults(
             -1,
             "",
             system_settings.default_snap,

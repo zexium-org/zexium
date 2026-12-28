@@ -637,13 +637,13 @@ pub fn save_to_disk(k: &KeymapResource) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let encoded = crate::project::schema::encode_schema(k);
+    let encoded = zexium_foundation::schema::encode_schema(k);
     std::fs::write(path, encoded)
 }
 
 pub fn load_from_disk() -> Option<KeymapResource> {
     let bytes = std::fs::read(keymap_path()).ok()?;
-    crate::project::schema::decode_schema::<KeymapResource>(&bytes).ok()
+    zexium_foundation::schema::decode_schema::<KeymapResource>(&bytes).ok()
 }
 
 static ACTIVE_KEYMAP: OnceLock<Mutex<KeymapResource>> = OnceLock::new();
@@ -663,4 +663,57 @@ pub fn resolve_active(
         .lock()
         .unwrap()
         .resolve(scope, ctrl, shift, alt, key)
+}
+
+impl zexium_foundation::schema::SchemaContract for KeymapResource {
+    type Schema = zexium_schema::KeymapResource;
+
+    fn to_schema(&self) -> Self::Schema {
+        zexium_schema::KeymapResource::from(self)
+    }
+
+    fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
+        Self::try_from(schema)
+    }
+}
+
+impl zexium_foundation::schema::SchemaContract for Override {
+    type Schema = zexium_schema::Override;
+
+    fn to_schema(&self) -> Self::Schema {
+        zexium_schema::Override::from(self)
+    }
+
+    fn from_schema(schema: &Self::Schema) -> Result<Self, String> {
+        Self::try_from(schema)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CommandId, KeymapResource, Override, OwnedBinding, Scope};
+    use zexium_foundation::schema::SchemaContract;
+
+    #[test]
+    fn keymap_schema_contract_roundtrip() {
+        let keymap = KeymapResource {
+            overrides: vec![Override {
+                command: CommandId::SaveProject,
+                scope: Scope::Global,
+                binding: OwnedBinding {
+                    ctrl: true,
+                    shift: false,
+                    alt: false,
+                    key: "s".to_string(),
+                },
+            }],
+        };
+        let keymap_schema = SchemaContract::to_schema(&keymap);
+        let keymap_roundtrip: KeymapResource = SchemaContract::from_schema(&keymap_schema).unwrap();
+        assert_eq!(keymap.overrides.len(), keymap_roundtrip.overrides.len());
+        assert_eq!(
+            keymap.overrides[0].command,
+            keymap_roundtrip.overrides[0].command
+        );
+    }
 }

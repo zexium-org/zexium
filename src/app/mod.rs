@@ -1,11 +1,12 @@
+pub mod edit_session;
 pub mod shortcuts;
 pub mod state;
 pub mod theme;
 pub mod update;
 
 use crate::app::state::SharedAppState;
-use crate::infra::gpu_shared::SharedGpu;
-use crate::project::ProjectMeta;
+use zexium_infra::gpu_shared::SharedGpu;
+use zexium_project::ProjectMeta;
 use crate::ui::dialogs::DialogSet;
 use crate::ui::launcher::LauncherPanel;
 use crate::ui::preview::PreviewPanel;
@@ -303,10 +304,10 @@ impl eframe::App for ZexiumApp {
             }
         }
 
-        crate::extensions::global_extension_manager()
+        zexium_extensions::global_extension_manager()
             .lock()
             .unwrap()
-            .draw_panels(&ctx, Some(&p.state));
+            .draw_panels(&ctx, Some(&mut crate::app::edit_session::AppEditSession::new(&p.state) as &mut dyn zexium_sdk::extension::EditSession));
 
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         if !dropped.is_empty() {
@@ -317,10 +318,10 @@ impl eframe::App for ZexiumApp {
             for file in dropped {
                 let path = file.path();
                 let path_str = path.to_string_lossy().to_string();
-                let _ = crate::extensions::global_extension_manager()
+                let _ = zexium_extensions::global_extension_manager()
                     .lock()
                     .unwrap()
-                    .handle_file_drop(&path_str, 1, cur_frame, Some(&p.state));
+                    .handle_file_drop(&path_str, 1, cur_frame, Some(&mut crate::app::edit_session::AppEditSession::new(&p.state) as &mut dyn zexium_sdk::extension::EditSession));
             }
         }
     }

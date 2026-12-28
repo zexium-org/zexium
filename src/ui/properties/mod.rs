@@ -41,7 +41,7 @@ impl PropertiesPanel {
         if let Some(selected_id) = self.effect_add.show(ui, &catalog) {
             if let Some(id) = self.selected {
                 if let Some(plugin_entry) =
-                    crate::audio::plugin_registry::find_by_id_or_path(&selected_id)
+                    zexium_audio::plugin_registry::find_by_id_or_path(&selected_id)
                 {
                     let mixer_holder = crate::app::state::active_audio_mixer(state);
                     let mut mixer = mixer_holder.lock().unwrap();

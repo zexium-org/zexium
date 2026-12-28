@@ -1,4 +1,4 @@
-use crate::infra::localization::{effect_category, effect_name};
+use zexium_infra::localization::{effect_category, effect_name};
 use crate::ui::effect_add_dialog::EffectCatalogSource;
 use crate::ui::types::CatalogRow;
 use std::sync::Mutex;
@@ -19,7 +19,7 @@ pub struct EffectCatalogState {
 
 impl EffectCatalogState {
     pub fn build_video() -> Self {
-        let mut all: Vec<CatalogRow> = crate::effects::loader::registry()
+        let mut all: Vec<CatalogRow> = zexium_effects::loader::registry()
             .iter()
             .map(|p| CatalogRow {
                 id: p.id().to_owned(),
@@ -37,7 +37,7 @@ impl EffectCatalogState {
     }
 
     pub fn build_audio() -> Self {
-        let mut all: Vec<CatalogRow> = crate::audio::plugin_registry::get_all()
+        let mut all: Vec<CatalogRow> = zexium_audio::plugin_registry::get_all()
             .iter()
             .map(|p| CatalogRow {
                 id: p.plugin_id.clone(),

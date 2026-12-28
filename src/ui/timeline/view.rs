@@ -123,10 +123,14 @@ impl TimelineWindow {
             frame_to_x: &frame_to_x_fn,
             layer_to_y: &layer_to_y_fn,
         };
-        crate::extensions::global_extension_manager()
+        zexium_extensions::global_extension_manager()
             .lock()
             .unwrap()
-            .draw_timeline_overlay(&mut overlay_ctx, Some(state));
+            .draw_timeline_overlay(
+                &mut overlay_ctx,
+                Some(&mut crate::app::edit_session::AppEditSession::new(state)
+                    as &mut dyn zexium_sdk::extension::EditSession),
+            );
 
         if response.hovered() {
             let scroll = ui.input(|i| i.smooth_scroll_delta.y);

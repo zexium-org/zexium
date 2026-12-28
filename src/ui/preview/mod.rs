@@ -7,9 +7,9 @@ mod viewport;
 
 use crate::app::shortcuts::{self, CommandId, Scope};
 use crate::app::state::{self as app_state, SharedAppState};
-use crate::ecs::resources::ProjectResource;
-use crate::ecs::systems::get_active_objects_system;
-use crate::renderer::RenderEngine;
+use zexium_ecs::resources::ProjectResource;
+use zexium_ecs::systems::get_active_objects_system;
+use zexium_renderer::RenderEngine;
 use crate::ui::dialogs::DialogSet;
 use crate::ui::timeline::util::egui_key_name;
 use crate::ui::ui_ext::row_style;
@@ -148,7 +148,7 @@ impl PreviewPanel {
         };
         let speed_percent = self
             .speed_percent
-            .max(crate::project::config::PLAYBACK_SPEED_MIN_PERCENT);
+            .max(zexium_foundation::config::PLAYBACK_SPEED_MIN_PERCENT);
         let next = Self::frame_from_anchor(anchor_instant, anchor_frame, self.fps, speed_percent);
 
         {
@@ -261,7 +261,7 @@ impl PreviewPanel {
                                 if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                                     let world_holder = app_state::active_world(state);
                                     let doc = world_holder.lock().unwrap().to_document();
-                                    let _ = crate::project::save_document(&dir, &doc);
+                                    let _ = zexium_project::save_document(&dir, &doc);
                                 }
                             }
                             if ui.add(MenuItem::new(t!("メディアの書き出し"))).clicked() {
@@ -304,7 +304,7 @@ impl PreviewPanel {
                         });
                         bar.menu(t!("ツール"), |ui| {
                             let tool_items = {
-                                let mgr = crate::extensions::global_extension_manager()
+                                let mgr = zexium_extensions::global_extension_manager()
                                     .lock()
                                     .unwrap();
                                 mgr.menus_for_location(
@@ -318,16 +318,16 @@ impl PreviewPanel {
                             };
                             for item in tool_items {
                                 if ui.add(MenuItem::new(&item.label)).clicked() {
-                                    let _ = crate::extensions::global_extension_manager()
+                                    let _ = zexium_extensions::global_extension_manager()
                                         .lock()
                                         .unwrap()
-                                        .execute_command(&item.command_id, Some(state));
+                                        .execute_command(&item.command_id, Some(&mut crate::app::edit_session::AppEditSession::new(state) as &mut dyn zexium_sdk::extension::EditSession));
                                 }
                             }
                         });
                         bar.menu(t!("プラグイン"), |ui| {
                             let (panels, plugin_items) = {
-                                let mgr = crate::extensions::global_extension_manager()
+                                let mgr = zexium_extensions::global_extension_manager()
                                     .lock()
                                     .unwrap();
                                 let panels: Vec<_> = mgr
@@ -356,7 +356,7 @@ impl PreviewPanel {
                                         title
                                     };
                                     if ui.add(MenuItem::new(label)).clicked() {
-                                        crate::extensions::global_extension_manager()
+                                        zexium_extensions::global_extension_manager()
                                             .lock()
                                             .unwrap()
                                             .toggle_panel(&id);
@@ -366,10 +366,10 @@ impl PreviewPanel {
                             }
                             for item in plugin_items {
                                 if ui.add(MenuItem::new(&item.label)).clicked() {
-                                    let _ = crate::extensions::global_extension_manager()
+                                    let _ = zexium_extensions::global_extension_manager()
                                         .lock()
                                         .unwrap()
-                                        .execute_command(&item.command_id, Some(state));
+                                        .execute_command(&item.command_id, Some(&mut crate::app::edit_session::AppEditSession::new(state) as &mut dyn zexium_sdk::extension::EditSession));
                                 }
                             }
                         });
@@ -381,8 +381,8 @@ impl PreviewPanel {
                         ui.add(
                             egui::DragValue::new(&mut self.speed_percent)
                                 .range(
-                                    crate::project::config::PLAYBACK_SPEED_MIN_PERCENT
-                                        ..=crate::project::config::PLAYBACK_SPEED_MAX_PERCENT,
+                                    zexium_foundation::config::PLAYBACK_SPEED_MIN_PERCENT
+                                        ..=zexium_foundation::config::PLAYBACK_SPEED_MAX_PERCENT,
                                 )
                                 .suffix("%"),
                         );
@@ -725,10 +725,10 @@ impl PreviewPanel {
                         is_playing: self.is_playing,
                         selected_object_ids: &selected,
                     };
-                    crate::extensions::global_extension_manager()
+                    zexium_extensions::global_extension_manager()
                         .lock()
                         .unwrap()
-                        .draw_preview_overlay(&mut overlay_ctx, Some(state));
+                        .draw_preview_overlay(&mut overlay_ctx, Some(&mut crate::app::edit_session::AppEditSession::new(state) as &mut dyn zexium_sdk::extension::EditSession));
                 }
             });
 

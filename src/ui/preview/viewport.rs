@@ -6,7 +6,7 @@
 //! ドラッグ開始時に対象オブジェクトのカーテンチェーンから解決したカメラを受け取り、
 //! そのカメラに対してスクリーン座標をシーン座標へ変換する。
 
-use crate::ecs::transform::{
+use zexium_ecs::transform::{
     Camera, compute_perspective_matrix, compute_view_matrix, mat4_inverse, mat4_mul,
 };
 use std::ops::Add;

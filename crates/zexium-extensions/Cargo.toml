@@ -1,0 +1,10 @@
+[package]
+name = "zexium-extensions"
+version = "0.8.11"
+edition = "2024"
+
+[dependencies]
+egui.workspace = true
+libloading.workspace = true
+serde_json.workspace = true
+zexium-sdk.workspace = true

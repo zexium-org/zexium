@@ -1,9 +1,9 @@
 use super::sections::{clip_bounds, float_row};
-use crate::ecs::EcsWorld;
-use crate::ecs::TimelineData;
-use crate::ecs::effects::{find_effect, param_schema};
-use crate::ecs::types::Value;
-use crate::infra::localization::effect_param_label;
+use zexium_ecs::EcsWorld;
+use zexium_ecs::TimelineData;
+use zexium_ecs::effects::{find_effect, param_schema};
+use zexium_ecs::types::Value;
+use zexium_infra::localization::effect_param_label;
 use crate::ui::ui_ext::row_style;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{

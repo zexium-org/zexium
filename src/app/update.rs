@@ -219,7 +219,7 @@ pub fn spawn_apply(state: Arc<Mutex<UpdateStatus>>, info: UpdateInfo) {
     std::thread::spawn(move || {
         let result = apply_update(&info, &state);
         if let Err(err) = &result {
-            crate::infra::crash_report::capture_message(&format!(
+            zexium_infra::crash_report::capture_message(&format!(
                 "[Zexium][update] 自己更新失敗: {err}"
             ));
         }

@@ -1,5 +1,5 @@
 use crate::app::state::SharedAppState;
-use crate::ecs::EcsWorld;
+use zexium_ecs::EcsWorld;
 use crate::ui::export_dialog::ExportDialog;
 use crate::ui::keybindings::KeybindingsWindow;
 use crate::ui::preview::PreviewPanel;

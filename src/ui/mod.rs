@@ -16,8 +16,8 @@ pub mod ui_ext;
 
 use crate::app::PreviewSlot;
 use crate::app::state::{AppState, ProjectSession};
-use crate::infra::gpu_shared::SharedGpu;
-use crate::project;
+use zexium_infra::gpu_shared::SharedGpu;
+use zexium_project as project;
 use preview::{LegacyWindows, PreviewPanel};
 use properties::PropertiesPanel;
 use std::cell::RefCell;

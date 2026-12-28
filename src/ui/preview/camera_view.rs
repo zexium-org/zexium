@@ -1,8 +1,8 @@
 use super::interaction::InteractionState;
 use crate::app::state::SharedAppState;
-use crate::ecs::EcsWorld;
-use crate::ecs::systems::get_active_objects_system;
-use crate::ecs::transform::Camera;
+use zexium_ecs::EcsWorld;
+use zexium_ecs::systems::get_active_objects_system;
+use zexium_ecs::transform::Camera;
 use egui::{Color32, Pos2, Rect, Stroke, TextureId, Vec2};
 use shipyard::UniqueView;
 

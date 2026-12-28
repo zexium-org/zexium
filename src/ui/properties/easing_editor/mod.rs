@@ -6,10 +6,10 @@ mod script_pane;
 mod strip;
 mod track;
 
-use crate::ecs::EcsWorld;
-use crate::ecs::track::Track;
-use crate::ecs::types::{Keyframe, next_edit_seq};
-use crate::infra::localization::effect_param_label;
+use zexium_ecs::EcsWorld;
+use zexium_ecs::track::Track;
+use zexium_ecs::types::{Keyframe, next_edit_seq};
+use zexium_infra::localization::effect_param_label;
 use curve_view::{CurveView, fmt};
 use egui::{Color32, Key, Modifiers, PointerButton, Sense, Stroke, Vec2, pos2, vec2};
 use egui_material_icons::icons;

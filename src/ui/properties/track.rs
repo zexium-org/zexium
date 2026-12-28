@@ -13,8 +13,8 @@ pub struct DragCommit {
 }
 
 impl DragCommit {
-    pub fn apply(&self, track: &mut Vec<crate::ecs::types::Keyframe>) {
-        use crate::ecs::track::Track;
+    pub fn apply(&self, track: &mut Vec<zexium_ecs::types::Keyframe>) {
+        use zexium_ecs::track::Track;
         let Some(index) = track.index_of(self.from) else {
             return;
         };

@@ -1,4 +1,4 @@
-use crate::infra::localization::tr;
+use zexium_infra::localization::tr;
 use crate::ui::ui_ext::fixed_style;
 use egui::Ui;
 use egui_taffy::taffy;

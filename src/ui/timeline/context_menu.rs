@@ -1,7 +1,7 @@
 use super::util::build_context_menu;
 use super::{DragMode, MenuState, TimelineWindow};
 use crate::app::state::{self as app_state, SharedAppState};
-use crate::objects::registry;
+use zexium_objects::registry;
 use crate::ui::dialogs::DialogSet;
 use crate::ui::preview::PreviewPanel;
 use crate::ui::types::{ContextMenuItem, ObjectKindItem};
@@ -166,7 +166,7 @@ impl TimelineWindow {
             .enumerate()
             .map(|(kind_id, plugin)| ObjectKindItem {
                 kind: kind_id as i32,
-                name: crate::infra::localization::object_name(&plugin.name),
+                name: zexium_infra::localization::object_name(&plugin.name),
             })
             .collect();
         let registry_snapshot = registry();
@@ -177,8 +177,8 @@ impl TimelineWindow {
             .iter()
             .map(|o| {
                 let label = registry_snapshot.get(o.kind as usize).map_or_else(
-                    || crate::infra::localization::tr("Unknown"),
-                    |p| crate::infra::localization::object_name(&p.name),
+                    || zexium_infra::localization::tr("Unknown"),
+                    |p| zexium_infra::localization::object_name(&p.name),
                 );
                 (o.id, format!("[{}] {}", o.id, label))
             })
@@ -199,7 +199,7 @@ impl TimelineWindow {
             zexium_sdk::extension::MenuLocation::TimelineLayerContext
         };
         let ext_items = {
-            let mgr = crate::extensions::global_extension_manager()
+            let mgr = zexium_extensions::global_extension_manager()
                 .lock()
                 .unwrap();
             mgr.menus_for_location(&location)
@@ -429,7 +429,7 @@ impl TimelineWindow {
                     .set_track_matte_by_id(
                         target,
                         Some(source),
-                        crate::ecs::components::ClipMode::Alpha,
+                        zexium_ecs::components::ClipMode::Alpha,
                     );
                 self.after_structural_edit(state, preview_panel);
             }
@@ -438,7 +438,7 @@ impl TimelineWindow {
                 app_state::active_world(state)
                     .lock()
                     .unwrap()
-                    .set_track_matte_by_id(target, None, crate::ecs::components::ClipMode::Alpha);
+                    .set_track_matte_by_id(target, None, zexium_ecs::components::ClipMode::Alpha);
                 self.after_structural_edit(state, preview_panel);
             }
             53 => self.select_range = None,
@@ -461,7 +461,7 @@ impl TimelineWindow {
                     zexium_sdk::extension::MenuLocation::TimelineLayerContext
                 };
                 let cmd = {
-                    let mgr = crate::extensions::global_extension_manager()
+                    let mgr = zexium_extensions::global_extension_manager()
                         .lock()
                         .unwrap();
                     mgr.menus_for_location(&location)
@@ -469,10 +469,14 @@ impl TimelineWindow {
                         .map(|m| m.command_id.clone())
                 };
                 if let Some(cmd_id) = cmd {
-                    let _ = crate::extensions::global_extension_manager()
+                    let _ = zexium_extensions::global_extension_manager()
                         .lock()
                         .unwrap()
-                        .execute_command(&cmd_id, Some(state));
+                        .execute_command(
+                            &cmd_id,
+                            Some(&mut crate::app::edit_session::AppEditSession::new(state)
+                                as &mut dyn zexium_sdk::extension::EditSession),
+                        );
                 }
             }
             _ => {}

@@ -1,0 +1,15 @@
+[package]
+name = "zexium-audio"
+version = "0.8.11"
+edition = "2024"
+
+[dependencies]
+zexium-foundation.workspace = true
+zexium-ecs.workspace = true
+zexium-effects.workspace = true
+maolan-host-adapter.workspace = true
+rodio = { version = "0.22", default-features = false, features = ["playback", "symphonia-wav", "symphonia-mp3", "symphonia-vorbis", "symphonia-flac", "symphonia-aac", "symphonia-isomp4"] }
+rust-i18n.workspace = true
+zexium-effect-api.workspace = true
+zexium-media-api.workspace = true
+zexium-media-runtime.workspace = true

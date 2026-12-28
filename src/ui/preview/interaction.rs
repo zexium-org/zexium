@@ -17,10 +17,10 @@ use super::hit_test::{self, AnchorKind, HitTarget};
 use super::projection;
 use super::viewport::ViewportState;
 use crate::app::state::{self as app_state, SharedAppState};
-use crate::ecs::components::ObjectId;
-use crate::ecs::history::HistoryCommand;
-use crate::ecs::systems::resolve_object_camera;
-use crate::ecs::transform::{Camera, GlobalMatrix, Transform, compute_global_matrix};
+use zexium_ecs::components::ObjectId;
+use zexium_ecs::history::HistoryCommand;
+use zexium_ecs::systems::resolve_object_camera;
+use zexium_ecs::transform::{Camera, GlobalMatrix, Transform, compute_global_matrix};
 use zexium_object_api::UNIT_SIZE_PX;
 use shipyard::{Get, IntoIter, View, ViewMut, World};
 
@@ -467,7 +467,7 @@ fn normalize3(v: [f32; 3]) -> [f32; 3] {
     [v[0] / length, v[1] / length, v[2] / length]
 }
 
-fn set_camera(world: &mut crate::ecs::EcsWorld, object_id: usize, camera: Camera) {
+fn set_camera(world: &mut zexium_ecs::EcsWorld, object_id: usize, camera: Camera) {
     world.set_camera_params(object_id, camera);
 }
 

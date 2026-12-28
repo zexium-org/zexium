@@ -1,6 +1,6 @@
 use super::fields::{choice_field, int_field, toggle_field};
 use super::window::SystemSettingsWindow;
-use crate::ecs::EcsWorld;
+use zexium_ecs::EcsWorld;
 use elegance::ThemeSwitcher;
 use std::sync::{Arc, Mutex};
 

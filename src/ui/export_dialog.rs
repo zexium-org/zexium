@@ -1,6 +1,6 @@
 use crate::app::state::SharedAppState;
-use crate::infra::localization::tr;
-use crate::project::export::{EncoderBackend, ExportCodec, ExportJob, ExportPreset};
+use zexium_infra::localization::tr;
+use zexium_project::export::{EncoderBackend, ExportCodec, ExportJob, ExportPreset};
 use crate::ui::ui_ext::{col_style, row_end_style, row_style};
 use egui::{Context, Ui};
 use egui_taffy::{TuiBuilderLogic, tui};
@@ -26,14 +26,14 @@ pub struct ExportDialog {
     progress: Arc<Mutex<(i32, i32)>>,
     status_text: String,
     status_is_error: bool,
-    active_queue: Option<crate::project::export::RenderQueue>,
+    active_queue: Option<zexium_project::export::RenderQueue>,
 }
 
 impl ExportDialog {
     pub fn new() -> Self {
         Self {
             open: false,
-            presets: crate::project::export::load_export_presets(),
+            presets: zexium_project::export::load_export_presets(),
             selected_preset: -1,
             preset_name: String::new(),
             output_path: String::new(),
@@ -62,7 +62,7 @@ impl ExportDialog {
         self.start_frame = 0;
         self.end_frame = total_frames;
         self.status_text.clear();
-        self.presets = crate::project::export::load_export_presets();
+        self.presets = zexium_project::export::load_export_presets();
         if let Some(first) = self.presets.first() {
             self.selected_preset = 0;
             self.preset_name = first.name.clone();
@@ -124,7 +124,7 @@ impl ExportDialog {
         } else {
             self.presets.push(preset);
         }
-        let _ = crate::project::export::save_export_presets(&self.presets);
+        let _ = zexium_project::export::save_export_presets(&self.presets);
         self.status_text = t!("プリセットを保存しました");
     }
 
@@ -136,7 +136,7 @@ impl ExportDialog {
         if index < self.presets.len() {
             self.presets.remove(index);
         }
-        let _ = crate::project::export::save_export_presets(&self.presets);
+        let _ = zexium_project::export::save_export_presets(&self.presets);
         self.selected_preset = -1;
         self.preset_name.clear();
         self.status_text = t!("プリセットを削除しました");
@@ -194,7 +194,9 @@ impl ExportDialog {
             s.render_queue.clone()
         };
         queue.enqueue(job, project_dir);
-        queue.start(state.clone());
+        queue.start(std::sync::Arc::new(crate::app::state::AppExportHost(
+            state.clone(),
+        )));
         let pending = queue.pending_count();
         self.active_queue = Some(queue);
         self.status_text = format!("{}({pending}件待機中)", t!("レンダーキューに追加しました"));
@@ -212,8 +214,8 @@ impl ExportDialog {
             .map(|q| {
                 matches!(
                     q.state(),
-                    crate::project::export::QueueState::Running
-                        | crate::project::export::QueueState::CancelRequested
+                    zexium_project::export::QueueState::Running
+                        | zexium_project::export::QueueState::CancelRequested
                 )
             })
             .unwrap_or(false);

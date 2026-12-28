@@ -10,21 +10,32 @@ macro_rules! t {
     };
 }
 mod app;
-mod audio;
-mod easings;
-mod ecs;
-mod effects;
-mod extensions;
-mod infra;
-mod objects;
-mod project;
-mod renderer;
+use zexium_audio as audio;
+use zexium_easings as easings;
+use zexium_ecs as ecs;
+use zexium_effects as effects;
+use zexium_extensions as extensions;
+use zexium_foundation as foundation;
+use zexium_infra as infra;
+use zexium_objects as objects;
+use zexium_project as project;
+use zexium_renderer as renderer;
 mod ui;
 fn configure_decode_runtime() {
     let system_settings = ui::system_settings::load_from_disk().unwrap_or_default();
     zexium_media_runtime::runtime::set_worker_threads(system_settings.worker_threads);
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // 合成ルート配線: infra/rendererがeffects/objects/extensionsを直接参照しないよう
+    // 基盤モジュールのレジストリへ登録する。
+    foundation::accelerator::register_broadcast(effects::broadcast_setup_accelerator);
+    foundation::accelerator::register_broadcast(objects::broadcast_setup_accelerator);
+    foundation::script_bridge::register_script_bridge(std::sync::Arc::new(|name: &str, args| {
+        extensions::global_extension_manager()
+            .lock()
+            .unwrap()
+            .call_script_function(name, args)
+    }));
     infra::localization::initialize();
     let crash_reporting_enabled = ui::system_settings::load_from_disk()
         .unwrap_or_default()

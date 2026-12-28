@@ -1,5 +1,5 @@
 use super::TimelineWindow;
-use crate::objects::registry;
+use zexium_objects::registry;
 use crate::ui::types::TimelineObject;
 use egui::Color32;
 
@@ -7,7 +7,7 @@ impl TimelineWindow {
     pub(super) fn as_egui(
         &mut self,
         ctx: &egui::Context,
-        data: &crate::ecs::TimelineData,
+        data: &zexium_ecs::TimelineData,
         fps: f64,
     ) -> TimelineObject {
         let registry_snapshot = registry();
@@ -51,8 +51,8 @@ impl TimelineWindow {
             kind_known: plugin.is_some(),
             layer: data.layer,
             label: plugin.map_or_else(
-                || crate::infra::localization::tr("Unknown"),
-                |p| crate::infra::localization::object_name(&p.name),
+                || zexium_infra::localization::tr("Unknown"),
+                |p| zexium_infra::localization::object_name(&p.name),
             ),
             selected: false,
             keyframe_frames: Vec::new(),

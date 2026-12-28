@@ -1,9 +1,9 @@
 use super::fields::{choice_field, int_field};
 use super::helpers::{codec_display_name, hw_backend_display_name};
 use super::window::SystemSettingsWindow;
-use crate::ecs::EcsWorld;
-use crate::ecs::resources::CodecDecodeOverride;
-use crate::infra::localization::tr;
+use zexium_ecs::EcsWorld;
+use zexium_ecs::resources::CodecDecodeOverride;
+use zexium_infra::localization::tr;
 use std::sync::{Arc, Mutex};
 
 /// SortableListによるバックエンド優先順編集の共通ロジック。
@@ -62,9 +62,9 @@ impl SystemSettingsWindow {
     }
 
     pub(super) fn page_decode(&mut self, ui: &mut egui::Ui, world_holder: &Arc<Mutex<EcsWorld>>) {
-        debug_assert_eq!(crate::project::config::DECODE_BACKEND_AUTO, 0);
-        debug_assert_eq!(crate::project::config::DECODE_BACKEND_GPU_FIXED, 1);
-        debug_assert_eq!(crate::project::config::DECODE_BACKEND_CPU_FIXED, 2);
+        debug_assert_eq!(zexium_foundation::config::DECODE_BACKEND_AUTO, 0);
+        debug_assert_eq!(zexium_foundation::config::DECODE_BACKEND_GPU_FIXED, 1);
+        debug_assert_eq!(zexium_foundation::config::DECODE_BACKEND_CPU_FIXED, 2);
         let options = [
             "自動".to_string(),
             "GPU固定".to_string(),
@@ -86,8 +86,8 @@ impl SystemSettingsWindow {
             ui,
             "HWデコードサーフェス予備数",
             &mut hw_decode_extra_frames,
-            crate::project::config::HW_DECODE_EXTRA_FRAMES_MIN,
-            crate::project::config::HW_DECODE_EXTRA_FRAMES_MAX,
+            zexium_foundation::config::HW_DECODE_EXTRA_FRAMES_MIN,
+            zexium_foundation::config::HW_DECODE_EXTRA_FRAMES_MAX,
         ) {
             self.hw_decode_extra_frames = hw_decode_extra_frames;
             self.persist(world_holder, |s| {

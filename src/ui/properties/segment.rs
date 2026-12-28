@@ -1,5 +1,5 @@
-use crate::ecs::track::Track;
-use crate::ecs::types::Keyframe;
+use zexium_ecs::track::Track;
+use zexium_ecs::types::Keyframe;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Segment {

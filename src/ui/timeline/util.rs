@@ -1,4 +1,4 @@
-use crate::infra::localization::tr;
+use zexium_infra::localization::tr;
 use crate::ui::types::{ContextMenuItem, ObjectKindItem};
 use egui::Color32;
 

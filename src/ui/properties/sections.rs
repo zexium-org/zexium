@@ -1,15 +1,15 @@
 use super::row::{color_row, property_row};
 use super::segment::resolve_segment;
 use super::track::{keyframe_track, keyframe_track_colored};
-use crate::ecs::EcsWorld;
-use crate::ecs::components::ParamAccess;
-use crate::ecs::object_schema::{
+use zexium_ecs::EcsWorld;
+use zexium_ecs::components::ParamAccess;
+use zexium_ecs::object_schema::{
     AUDIO_SCHEMA, CLIP_TARGET_ENABLED_KEY, CLIP_TARGET_SCHEMA, ColorParamSchema,
     GROUP_CONTROL_SCHEMA, SHAPE_COLOR_SCHEMA, SHAPE_SCHEMA, TEXT_SCHEMA, TRANSFORM_SCHEMA,
     is_visible, resolve_range,
 };
-use crate::ecs::track::Track;
-use crate::infra::localization::effect_param_label;
+use zexium_ecs::track::Track;
+use zexium_infra::localization::effect_param_label;
 use crate::ui::ui_ext::row_style;
 use egui_taffy::{TuiBuilderLogic, tui};
 use elegance::{Checkbox, Select, Slider, TextArea};
@@ -25,7 +25,7 @@ pub(super) struct FloatRowCtx<'a, S: std::hash::Hash + Copy + std::fmt::Debug> {
     pub clip_end: i32,
     pub current_frame: i32,
     pub base_value: f32,
-    pub track: &'a [crate::ecs::types::Keyframe],
+    pub track: &'a [zexium_ecs::types::Keyframe],
     pub button_w: f32,
 }
 
@@ -50,7 +50,7 @@ pub(super) fn float_row<S: std::hash::Hash + Copy + std::fmt::Debug>(
         button_w,
     } = ctx;
     let seeded;
-    let track: &[crate::ecs::types::Keyframe] = if track.is_empty() {
+    let track: &[zexium_ecs::types::Keyframe] = if track.is_empty() {
         seeded = super::easing_editor::seed_start(world, &target, clip_start, base_value);
         &seeded
     } else {
@@ -124,7 +124,7 @@ pub(super) struct ColorRowCtx<'a, S: std::hash::Hash + Copy + std::fmt::Debug> {
     pub clip_end: i32,
     pub current_frame: i32,
     pub base_value: [f32; 4],
-    pub track: [Vec<crate::ecs::types::Keyframe>; 4],
+    pub track: [Vec<zexium_ecs::types::Keyframe>; 4],
     pub button_w: f32,
 }
 
@@ -141,7 +141,7 @@ fn seed_color_tracks(
     keys: [&'static str; 4],
     clip_start: i32,
     base_value: [f32; 4],
-    track: &mut [Vec<crate::ecs::types::Keyframe>; 4],
+    track: &mut [Vec<zexium_ecs::types::Keyframe>; 4],
 ) {
     for i in 0..4 {
         if track[i].is_empty() {
@@ -158,7 +158,7 @@ fn commit_color_row_outcome(
     world: &mut EcsWorld,
     object_id: usize,
     keys: [&'static str; 4],
-    track: &[Vec<crate::ecs::types::Keyframe>; 4],
+    track: &[Vec<zexium_ecs::types::Keyframe>; 4],
     segments: &[super::segment::Segment; 4],
     clip_end: i32,
     outcome: &super::row::ColorRowOutcome,
@@ -321,7 +321,7 @@ pub(super) fn color_row_ctx<S: std::hash::Hash + Copy + std::fmt::Debug>(
     apply_color_track_outcome(world, object_id, keys, object_target, &t_outcome);
 }
 
-pub(super) fn engine_of(track: &[crate::ecs::types::Keyframe], frame: i32) -> (String, Vec<u8>) {
+pub(super) fn engine_of(track: &[zexium_ecs::types::Keyframe], frame: i32) -> (String, Vec<u8>) {
     track
         .iter()
         .find(|k| k.frame == frame)
@@ -445,8 +445,8 @@ fn text_enum_row(
     ui: &mut egui::Ui,
     world: &mut EcsWorld,
     id: usize,
-    schema: &crate::ecs::object_schema::ParamSchema,
-    content: &crate::ecs::components::TextContent,
+    schema: &zexium_ecs::object_schema::ParamSchema,
+    content: &zexium_ecs::components::TextContent,
 ) {
     tui(ui, ui.id().with((id, "text_enum", schema.key)))
         .style(row_style(6.0))
@@ -608,7 +608,7 @@ pub fn shape_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
     }
     for ColorParamSchema { keys, label } in SHAPE_COLOR_SCHEMA {
         let base_value: [f32; 4] = std::array::from_fn(|i| shape.get_param(keys[i]).unwrap_or(0.0));
-        let track: [Vec<crate::ecs::types::Keyframe>; 4] =
+        let track: [Vec<zexium_ecs::types::Keyframe>; 4] =
             std::array::from_fn(|i| world.get_keyframes(id, keys[i]));
         color_row_ctx(
             ui,
@@ -680,8 +680,8 @@ fn group_control_bool_row(
     ui: &mut egui::Ui,
     world: &mut EcsWorld,
     id: usize,
-    schema: &crate::ecs::object_schema::ParamSchema,
-    gc: &crate::ecs::components::GroupControl,
+    schema: &zexium_ecs::object_schema::ParamSchema,
+    gc: &zexium_ecs::components::GroupControl,
 ) {
     tui(ui, ui.id().with((id, "group_control_bool", schema.key)))
         .style(row_style(6.0))
@@ -704,8 +704,8 @@ fn group_control_structural_row(
     ui: &mut egui::Ui,
     world: &mut EcsWorld,
     id: usize,
-    schema: &crate::ecs::object_schema::ParamSchema,
-    gc: &crate::ecs::components::GroupControl,
+    schema: &zexium_ecs::object_schema::ParamSchema,
+    gc: &zexium_ecs::components::GroupControl,
 ) {
     tui(
         ui,
@@ -738,8 +738,8 @@ fn group_control_enum_row(
     ui: &mut egui::Ui,
     world: &mut EcsWorld,
     id: usize,
-    schema: &crate::ecs::object_schema::ParamSchema,
-    gc: &crate::ecs::components::GroupControl,
+    schema: &zexium_ecs::object_schema::ParamSchema,
+    gc: &zexium_ecs::components::GroupControl,
 ) {
     tui(ui, ui.id().with((id, "group_control_enum", schema.key)))
         .style(row_style(6.0))
@@ -834,16 +834,16 @@ pub fn group_control_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize)
     }
 }
 
-const BLEND_MODE_OPTIONS: [(crate::ecs::components::BlendMode, &str); 9] = [
-    (crate::ecs::components::BlendMode::Normal, "通常"),
-    (crate::ecs::components::BlendMode::Add, "加算"),
-    (crate::ecs::components::BlendMode::Multiply, "乗算"),
-    (crate::ecs::components::BlendMode::Screen, "スクリーン"),
-    (crate::ecs::components::BlendMode::Overlay, "オーバーレイ"),
-    (crate::ecs::components::BlendMode::Darken, "比較(暗)"),
-    (crate::ecs::components::BlendMode::Lighten, "比較(明)"),
-    (crate::ecs::components::BlendMode::Difference, "差の絶対値"),
-    (crate::ecs::components::BlendMode::Exclusion, "除外"),
+const BLEND_MODE_OPTIONS: [(zexium_ecs::components::BlendMode, &str); 9] = [
+    (zexium_ecs::components::BlendMode::Normal, "通常"),
+    (zexium_ecs::components::BlendMode::Add, "加算"),
+    (zexium_ecs::components::BlendMode::Multiply, "乗算"),
+    (zexium_ecs::components::BlendMode::Screen, "スクリーン"),
+    (zexium_ecs::components::BlendMode::Overlay, "オーバーレイ"),
+    (zexium_ecs::components::BlendMode::Darken, "比較(暗)"),
+    (zexium_ecs::components::BlendMode::Lighten, "比較(明)"),
+    (zexium_ecs::components::BlendMode::Difference, "差の絶対値"),
+    (zexium_ecs::components::BlendMode::Exclusion, "除外"),
 ];
 
 pub fn compositing_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
@@ -1005,7 +1005,7 @@ pub fn time_remap_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
                         let mut vf = k.value;
                         if ui.add(Slider::new(&mut vf, 0.0..=100_000.0)).changed() {
                             k.value = vf;
-                            k.edit_seq = crate::ecs::types::next_edit_seq();
+                            k.edit_seq = zexium_ecs::types::next_edit_seq();
                             changed = true;
                         }
                     });
@@ -1029,7 +1029,7 @@ pub fn time_remap_section(ui: &mut egui::Ui, world: &mut EcsWorld, id: usize) {
             .keyframes
             .last()
             .map_or((0, 0.0), |k| (k.frame, k.value));
-        remap.keyframes.push(crate::ecs::types::Keyframe::new(
+        remap.keyframes.push(zexium_ecs::types::Keyframe::new(
             last.0 + 30,
             last.1 + 30.0,
             "zexium-easing-standard".to_string(),

@@ -2,12 +2,12 @@ use super::helpers::{
     ScanStatus, category_label, easing_engine_ids_and_names, index_of, load_from_disk, save_to_disk,
 };
 use crate::app::update::UpdateStatus;
-use crate::audio::{plugin_registry, plugin_settings};
-use crate::ecs::{
+use zexium_audio::{plugin_registry, plugin_settings};
+use zexium_ecs::{
     EcsWorld,
     resources::{AudioPluginSettingsResource, CodecDecodeOverride, SystemSettingsResource},
 };
-use crate::infra::localization::tr;
+use zexium_infra::localization::tr;
 use crate::ui::ui_ext::{self, UiExt, page_title, row_between_style};
 use egui::{Context, Ui};
 use egui_material_icons::{MaterialIcon, icons};

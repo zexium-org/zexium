@@ -25,21 +25,6 @@ dependencies = [
  "libloading 0.9.0",
  "maolan-host-adapter",
  "neo-media-ffmpeg",
- "zexium-color",
- "zexium-easing-api",
- "zexium-easing-standard",
- "zexium-effect-api",
- "zexium-effect-lua",
- "zexium-expression-api",
- "zexium-lua-runtime",
- "zexium-media-api",
- "zexium-media-runtime",
- "zexium-mlt-api",
- "zexium-object-api",
- "zexium-object-shader-build",
- "zexium-schema",
- "zexium-sdk",
- "zexium-shared-abi",
  "notify",
  "pollster 1.0.1",
  "prost",
@@ -61,6 +46,30 @@ dependencies = [
  "wgpu",
  "wgpu-hal",
  "wgpu_text",
+ "zexium-audio",
+ "zexium-color",
+ "zexium-easing-api",
+ "zexium-easing-standard",
+ "zexium-easings",
+ "zexium-ecs",
+ "zexium-effect-api",
+ "zexium-effect-lua",
+ "zexium-effects",
+ "zexium-expression-api",
+ "zexium-extensions",
+ "zexium-foundation",
+ "zexium-infra",
+ "zexium-lua-runtime",
+ "zexium-media-api",
+ "zexium-media-runtime",
+ "zexium-mlt-api",
+ "zexium-object-api",
+ "zexium-objects",
+ "zexium-project",
+ "zexium-renderer",
+ "zexium-schema",
+ "zexium-sdk",
+ "zexium-shared-abi",
  "zip",
 ]
 
@@ -3113,10 +3122,10 @@ dependencies = [
  "neo-media-core",
  "neo-media-support",
  "neo-media-swscale",
+ "wgpu",
  "zexium-color",
  "zexium-media-api",
  "zexium-object-shader-build",
- "wgpu",
 ]
 
 [[package]]
@@ -3135,431 +3144,6 @@ dependencies = [
  "bytemuck",
  "neo-media-core",
 ]
-
-[[package]]
-name = "zexium-color"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "half",
-]
-
-[[package]]
-name = "zexium-easing-api"
-version = "0.1.0"
-dependencies = [
- "zexium-shared-abi",
-]
-
-[[package]]
-name = "zexium-easing-standard"
-version = "0.1.0"
-dependencies = [
- "mlua",
- "zexium-easing-api",
- "zexium-shared-abi",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "zexium-effect-api"
-version = "0.0.0"
-dependencies = [
- "zexium-shared-abi",
-]
-
-[[package]]
-name = "zexium-effect-border-blur"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-chromatic-aberration"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-clipping"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-color-correction"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-diagonal-clipping"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-diffuse-light"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-directional-blur"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-displacement-map-image"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-displacement-map-rotate"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-displacement-map-scale"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-displacement-map-scene"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-displacement-map-translate"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-drop-shadow"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-image-loop"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-lens-blur"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-lua"
-version = "0.0.0"
-dependencies = [
- "mlua",
- "zexium-effect-api",
- "zexium-shared-abi",
-]
-
-[[package]]
-name = "zexium-effect-mask-shape"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-mosaic"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-motion-blur"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-pixel-sorter"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-radial-blur"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-shader-build"
-version = "0.0.0"
-
-[[package]]
-name = "zexium-effect-text-outline"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-transform"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-effect-vibration"
-version = "0.0.0"
-dependencies = [
- "zexium-effect-api",
- "zexium-effect-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-expression-api"
-version = "0.0.0"
-dependencies = [
- "zexium-shared-abi",
-]
-
-[[package]]
-name = "zexium-lua-runtime"
-version = "0.0.0"
-dependencies = [
- "mlua",
- "zexium-effect-lua",
- "zexium-sdk",
- "zexium-shared-abi",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-media-api"
-version = "0.0.0"
-dependencies = [
- "serde",
- "wgpu",
-]
-
-[[package]]
-name = "zexium-media-image-decoder"
-version = "0.0.0"
-dependencies = [
- "bytemuck",
- "image",
- "zexium-color",
- "zexium-media-api",
- "wgpu",
-]
-
-[[package]]
-name = "zexium-media-runtime"
-version = "0.1.0"
-dependencies = [
- "arc-swap",
- "egui-wgpu",
- "libloading 0.9.0",
- "neo-media-ffmpeg",
- "zexium-media-api",
- "rust-i18n",
- "tokio",
- "wgpu_text",
-]
-
-[[package]]
-name = "zexium-media-symphonia-decoder"
-version = "0.0.0"
-dependencies = [
- "zexium-media-api",
- "symphonia 0.6.1",
-]
-
-[[package]]
-name = "zexium-mlt-api"
-version = "0.0.0"
-dependencies = [
- "zexium-media-api",
- "wgpu",
-]
-
-[[package]]
-name = "zexium-object-api"
-version = "0.0.0"
-dependencies = [
- "zexium-shared-abi",
-]
-
-[[package]]
-name = "zexium-object-audio"
-version = "0.0.0"
-dependencies = [
- "zexium-object-api",
-]
-
-[[package]]
-name = "zexium-object-camera"
-version = "0.0.0"
-dependencies = [
- "zexium-object-api",
-]
-
-[[package]]
-name = "zexium-object-group-control"
-version = "0.0.0"
-dependencies = [
- "zexium-object-api",
-]
-
-[[package]]
-name = "zexium-object-image"
-version = "0.0.0"
-dependencies = [
- "zexium-object-api",
-]
-
-[[package]]
-name = "zexium-object-light"
-version = "0.0.0"
-dependencies = [
- "zexium-object-api",
-]
-
-[[package]]
-name = "zexium-object-scene"
-version = "0.0.0"
-dependencies = [
- "zexium-object-api",
-]
-
-[[package]]
-name = "zexium-object-shader-build"
-version = "0.0.0"
-
-[[package]]
-name = "zexium-object-shape"
-version = "0.0.0"
-dependencies = [
- "zexium-object-api",
- "zexium-object-shader-build",
- "rust-i18n",
-]
-
-[[package]]
-name = "zexium-object-text"
-version = "0.0.0"
-dependencies = [
- "zexium-object-api",
-]
-
-[[package]]
-name = "zexium-object-video"
-version = "0.0.0"
-dependencies = [
- "zexium-object-api",
-]
-
-[[package]]
-name = "zexium-schema"
-version = "0.1.0"
-dependencies = [
- "prost",
- "prost-build",
- "prost-types",
- "protoc-bin-vendored",
- "serde",
-]
-
-[[package]]
-name = "zexium-sdk"
-version = "0.8.11"
-dependencies = [
- "egui",
- "zexium-easing-api",
- "zexium-effect-api",
- "zexium-expression-api",
- "zexium-object-api",
- "zexium-shared-abi",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "zexium-shared-abi"
-version = "0.0.0"
 
 [[package]]
 name = "new_debug_unreachable"
@@ -7962,6 +7546,594 @@ dependencies = [
  "quote",
  "syn 3.0.6",
 ]
+
+[[package]]
+name = "zexium-audio"
+version = "0.8.11"
+dependencies = [
+ "maolan-host-adapter",
+ "rodio",
+ "rust-i18n",
+ "zexium-ecs",
+ "zexium-effect-api",
+ "zexium-effects",
+ "zexium-foundation",
+ "zexium-media-api",
+ "zexium-media-runtime",
+]
+
+[[package]]
+name = "zexium-color"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "half",
+]
+
+[[package]]
+name = "zexium-easing-api"
+version = "0.1.0"
+dependencies = [
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-easing-standard"
+version = "0.1.0"
+dependencies = [
+ "mlua",
+ "serde",
+ "serde_json",
+ "zexium-easing-api",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-easings"
+version = "0.8.11"
+dependencies = [
+ "libloading 0.9.0",
+ "rust-i18n",
+ "serde",
+ "serde_json",
+ "zexium-easing-api",
+ "zexium-easing-standard",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-ecs"
+version = "0.8.11"
+dependencies = [
+ "maolan-host-adapter",
+ "neo-media-ffmpeg",
+ "rust-i18n",
+ "serde",
+ "serde_json",
+ "shipyard",
+ "tempfile",
+ "zexium-effects",
+ "zexium-expression-api",
+ "zexium-foundation",
+ "zexium-media-runtime",
+ "zexium-object-api",
+ "zexium-objects",
+ "zexium-schema",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-effect-api"
+version = "0.0.0"
+dependencies = [
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-effect-border-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-chromatic-aberration"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-clipping"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-color-correction"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-diagonal-clipping"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-diffuse-light"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-directional-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-displacement-map-image"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-displacement-map-rotate"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-displacement-map-scale"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-displacement-map-scene"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-displacement-map-translate"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-drop-shadow"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-image-loop"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-lens-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-lua"
+version = "0.0.0"
+dependencies = [
+ "mlua",
+ "zexium-effect-api",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-effect-mask-shape"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-mosaic"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-motion-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-pixel-sorter"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-radial-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-shader-build"
+version = "0.0.0"
+
+[[package]]
+name = "zexium-effect-text-outline"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-transform"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-vibration"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effects"
+version = "0.8.11"
+dependencies = [
+ "arc-swap",
+ "libloading 0.9.0",
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-lua",
+ "zexium-infra",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-expression-api"
+version = "0.0.0"
+dependencies = [
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-extensions"
+version = "0.8.11"
+dependencies = [
+ "egui",
+ "libloading 0.9.0",
+ "serde_json",
+ "zexium-sdk",
+]
+
+[[package]]
+name = "zexium-foundation"
+version = "0.8.11"
+dependencies = [
+ "maolan-host-adapter",
+ "neo-media-ffmpeg",
+ "prost",
+ "serde",
+ "shipyard",
+ "zexium-easings",
+ "zexium-expression-api",
+ "zexium-lua-runtime",
+ "zexium-media-api",
+ "zexium-media-runtime",
+ "zexium-object-api",
+ "zexium-schema",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-infra"
+version = "0.8.11"
+dependencies = [
+ "ash",
+ "egui-wgpu",
+ "neo-media-ffmpeg",
+ "notify",
+ "pollster 1.0.1",
+ "rust-i18n",
+ "sentry",
+ "serde_yaml",
+ "wgpu",
+ "wgpu-hal",
+ "zexium-foundation",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-lua-runtime"
+version = "0.0.0"
+dependencies = [
+ "mlua",
+ "rust-i18n",
+ "zexium-effect-lua",
+ "zexium-sdk",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-media-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "wgpu",
+]
+
+[[package]]
+name = "zexium-media-image-decoder"
+version = "0.0.0"
+dependencies = [
+ "bytemuck",
+ "image",
+ "wgpu",
+ "zexium-color",
+ "zexium-media-api",
+]
+
+[[package]]
+name = "zexium-media-runtime"
+version = "0.1.0"
+dependencies = [
+ "arc-swap",
+ "egui-wgpu",
+ "libloading 0.9.0",
+ "neo-media-ffmpeg",
+ "rust-i18n",
+ "tokio",
+ "wgpu_text",
+ "zexium-media-api",
+]
+
+[[package]]
+name = "zexium-media-symphonia-decoder"
+version = "0.0.0"
+dependencies = [
+ "symphonia 0.6.1",
+ "zexium-media-api",
+]
+
+[[package]]
+name = "zexium-mlt-api"
+version = "0.0.0"
+dependencies = [
+ "wgpu",
+ "zexium-media-api",
+]
+
+[[package]]
+name = "zexium-object-api"
+version = "0.0.0"
+dependencies = [
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-object-audio"
+version = "0.0.0"
+dependencies = [
+ "zexium-object-api",
+]
+
+[[package]]
+name = "zexium-object-camera"
+version = "0.0.0"
+dependencies = [
+ "zexium-object-api",
+]
+
+[[package]]
+name = "zexium-object-group-control"
+version = "0.0.0"
+dependencies = [
+ "zexium-object-api",
+]
+
+[[package]]
+name = "zexium-object-image"
+version = "0.0.0"
+dependencies = [
+ "zexium-object-api",
+]
+
+[[package]]
+name = "zexium-object-light"
+version = "0.0.0"
+dependencies = [
+ "zexium-object-api",
+]
+
+[[package]]
+name = "zexium-object-scene"
+version = "0.0.0"
+dependencies = [
+ "zexium-object-api",
+]
+
+[[package]]
+name = "zexium-object-shader-build"
+version = "0.0.0"
+
+[[package]]
+name = "zexium-object-shape"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-object-api",
+ "zexium-object-shader-build",
+]
+
+[[package]]
+name = "zexium-object-text"
+version = "0.0.0"
+dependencies = [
+ "zexium-object-api",
+]
+
+[[package]]
+name = "zexium-object-video"
+version = "0.0.0"
+dependencies = [
+ "zexium-object-api",
+]
+
+[[package]]
+name = "zexium-objects"
+version = "0.8.11"
+dependencies = [
+ "arc-swap",
+ "libloading 0.9.0",
+ "rust-i18n",
+ "zexium-infra",
+ "zexium-object-api",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-project"
+version = "0.8.11"
+dependencies = [
+ "neo-media-ffmpeg",
+ "prost",
+ "serde_yaml",
+ "tempfile",
+ "zexium-ecs",
+ "zexium-foundation",
+ "zexium-media-runtime",
+ "zexium-schema",
+]
+
+[[package]]
+name = "zexium-renderer"
+version = "0.8.11"
+dependencies = [
+ "bytemuck",
+ "egui-wgpu",
+ "font-kit",
+ "half",
+ "pollster 1.0.1",
+ "rust-i18n",
+ "shipyard",
+ "wgpu",
+ "wgpu_text",
+ "zexium-ecs",
+ "zexium-effect-api",
+ "zexium-effects",
+ "zexium-foundation",
+ "zexium-infra",
+ "zexium-lua-runtime",
+ "zexium-media-api",
+ "zexium-media-runtime",
+ "zexium-mlt-api",
+ "zexium-object-api",
+ "zexium-object-shader-build",
+ "zexium-objects",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-schema"
+version = "0.1.0"
+dependencies = [
+ "prost",
+ "prost-build",
+ "prost-types",
+ "protoc-bin-vendored",
+ "serde",
+]
+
+[[package]]
+name = "zexium-sdk"
+version = "0.8.11"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "zexium-easing-api",
+ "zexium-effect-api",
+ "zexium-expression-api",
+ "zexium-object-api",
+ "zexium-shared-abi",
+]
+
+[[package]]
+name = "zexium-shared-abi"
+version = "0.0.0"
 
 [[package]]
 name = "zip"

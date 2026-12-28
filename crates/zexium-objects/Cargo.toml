@@ -1,0 +1,12 @@
+[package]
+name = "zexium-objects"
+version = "0.8.11"
+edition = "2024"
+
+[dependencies]
+zexium-infra.workspace = true
+arc-swap.workspace = true
+libloading.workspace = true
+rust-i18n.workspace = true
+zexium-object-api.workspace = true
+zexium-shared-abi.workspace = true
