@@ -1,21 +1,85 @@
-name: ビルド
+name: CI
 
 on:
   push:
-    tags:
-      - "*"
+    branches: [neoutl]
+    tags: ["*"]
   pull_request:
 
 permissions:
   contents: read
-  packages: write
-
-env:
-  VCPKG_BINARY_SOURCES: "clear;nuget,GitHub,readwrite"
 
 jobs:
+  check:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: ネイティブ依存関係 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build mold pkg-config \
+            libwayland-dev libxkbcommon-dev libasound2-dev libfontconfig1-dev \
+            libfreetype-dev libexpat1-dev libavcodec-dev libavformat-dev \
+            libavutil-dev libswscale-dev libswresample-dev libva-dev lua5.4 just
+
+      - name: ネイティブ依存関係 (macOS)
+        if: runner.os == 'macOS'
+        run: brew install cmake ninja pkg-config ffmpeg lua just
+
+      - name: MSYS2セットアップ (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-gcc-compat
+            mingw-w64-clang-x86_64-rust
+            mingw-w64-clang-x86_64-pkgconf
+            mingw-w64-clang-x86_64-cmake
+            mingw-w64-clang-x86_64-ninja
+            mingw-w64-clang-x86_64-vulkan-headers
+            mingw-w64-clang-x86_64-ffmpeg
+            mingw-w64-clang-x86_64-luajit
+            mingw-w64-clang-x86_64-just
+            git
+            make
+
+      - name: Rustツールチェーン (Linux/macOS)
+        if: runner.os != 'Windows'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: fmt / clippy / test (Linux/macOS)
+        if: runner.os != 'Windows'
+        env:
+          PKG_CONFIG: pkg-config
+        run: just verify
+
+      - name: fmt / clippy / test (Windows / MSYS2)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          PKG_CONFIG: pkg-config
+          CC: clang
+          CXX: clang++
+          LUA: luajit
+        run: just verify
+
   build:
-    name: ${{ matrix.os_name }}
+    name: build (${{ matrix.os_name }})
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -23,35 +87,31 @@ jobs:
           - os: ubuntu-latest
             os_name: Linux(x86_64/Arch)
             container: archlinux:latest
-            artifact_name: neoutl-linux-x86_64
-            binary_name: NeoUtl
-            lua_feature: luajit
-            install_cmd: pacman -Syu --noconfirm --needed base-devel clang cmake ninja mold rust pkgconf curl tar git zip wayland libxkbcommon mesa alsa-lib fontconfig freetype2 expat ffmpeg libva
+            artifact_name: zexium-linux-x86_64
+            binary_name: Zexium
           - os: windows-latest
             os_name: Windows(x86_64/MSYS2 CLANG64)
-            artifact_name: neoutl-windows-x86_64
-            binary_name: NeoUtl.exe
-            rust_target: x86_64-pc-windows-gnullvm
-            msystem: CLANG64
-            msys_prefix: mingw-w64-clang-x86_64
-            lua_feature: luajit
+            artifact_name: zexium-windows-x86_64
+            binary_name: Zexium.exe
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
-
     steps:
-      - name: git事前導入(Linux/コンテナ)
+      - name: git事前導入 (Linux/コンテナ)
         if: runner.os == 'Linux'
         shell: sh
         run: pacman -Sy --noconfirm git
 
       - uses: actions/checkout@v7
 
-      - name: ネイティブ依存関係インストール(Linux)
+      - name: ネイティブ依存関係 (Linux)
         if: runner.os == 'Linux'
         shell: bash
-        run: ${{ matrix.install_cmd }}
+        run: >-
+          pacman -Syu --noconfirm --needed base-devel clang cmake ninja mold
+          rust pkgconf curl tar git zip wayland libxkbcommon mesa alsa-lib
+          fontconfig freetype2 expat ffmpeg libva lua just
 
-      - name: ビルド用サブモジュール取得(Linux)
+      - name: サブモジュール取得 (Linux)
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -59,69 +119,71 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git submodule update --init --depth 1 -- assets i18n sdk
           sdk_version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
-          test -f "sdk/neoutl/${sdk_version}/rust/Cargo.toml"
+          test -f "sdk/zexium/${sdk_version}/rust/Cargo.toml"
 
-      - name: MSYS2セットアップ(Windows)
+      - name: MSYS2セットアップ (Windows)
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
-          msystem: ${{ matrix.msystem }}
+          msystem: CLANG64
           update: true
           install: >-
-            ${{ matrix.msys_prefix }}-clang
-            ${{ matrix.msys_prefix }}-gcc-compat
-            ${{ matrix.msys_prefix }}-rust
-            ${{ matrix.msys_prefix }}-pkgconf
-            ${{ matrix.msys_prefix }}-cmake
-            ${{ matrix.msys_prefix }}-ninja
-            ${{ matrix.msys_prefix }}-vulkan-headers
-            ${{ matrix.msys_prefix }}-ffmpeg
-            ${{ matrix.msys_prefix }}-luajit
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-gcc-compat
+            mingw-w64-clang-x86_64-rust
+            mingw-w64-clang-x86_64-pkgconf
+            mingw-w64-clang-x86_64-cmake
+            mingw-w64-clang-x86_64-ninja
+            mingw-w64-clang-x86_64-vulkan-headers
+            mingw-w64-clang-x86_64-ffmpeg
+            mingw-w64-clang-x86_64-luajit
+            mingw-w64-clang-x86_64-just
             curl
             zip
             git
             make
 
-      - name: ビルド用サブモジュール取得(Windows / MSYS2)
+      - name: サブモジュール取得 (Windows / MSYS2)
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
           set -euo pipefail
           git submodule update --init --depth 1 -- assets i18n sdk
           sdk_version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
-          test -f "sdk/neoutl/${sdk_version}/rust/Cargo.toml"
+          test -f "sdk/zexium/${sdk_version}/rust/Cargo.toml"
 
-      - name: ビルド(Linux)
+      - name: ビルド (Linux)
         if: runner.os == 'Linux'
         shell: bash
         env:
           PKG_CONFIG: pkg-config
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: cargo xtask build --release --lua-feature ${{ matrix.lua_feature }}
+        run: just build-release
 
-      - name: ビルド(Windows / MSYS2)
+      - name: ビルド (Windows / MSYS2)
         if: runner.os == 'Windows'
         shell: msys2 {0}
         env:
           PKG_CONFIG: pkg-config
           CC: clang
           CXX: clang++
+          LUA: luajit
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: cargo xtask build --release --lua-feature ${{ matrix.lua_feature }}
+        run: just build-release
 
-      - name: 成果物収集(Linux)
+      - name: 成果物収集 (Linux)
         if: runner.os == 'Linux'
         run: |
           mkdir -p dist/package
           cp target/release/${{ matrix.binary_name }} dist/package/
           cp assets/neoutl/icon.svg dist/package/
-          cat > dist/package/NeoUtl.desktop <<'EOF'
+          cat > dist/package/Zexium.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
-          Name=NeoUtl
-          Exec=NeoUtl
+          Name=Zexium
+          Exec=Zexium
           Icon=icon.svg
-          StartupWMClass=NeoUtl
+          StartupWMClass=Zexium
           Terminal=false
           Categories=AudioVideo;Graphics;
           EOF
@@ -130,7 +192,7 @@ jobs:
           cd dist/package
           zip -r ../${{ matrix.artifact_name }}.zip .
 
-      - name: 成果物収集(Windows / MSYS2)
+      - name: 成果物収集 (Windows / MSYS2)
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
@@ -154,31 +216,25 @@ jobs:
           retention-days: 7
 
   release:
-    name: Codebergリリース
+    name: GitHubリリース
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: [check, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           path: dist
 
-      - name: Codebergリリース作成
-        uses: akkuman/gitea-release-action@v1
+      - name: リリース作成
         env:
-          GITEA_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
-        with:
-          server_url: https://codeberg.org
-          token: ${{ secrets.CODEBERG_TOKEN }}
-          repository: TeamNeoUtl/NeoUtl
-          draft: false
-          prerelease: ${{ contains(github.ref_name, 'Unstable') }}
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
-          body: ""
-          files: |
-            dist/neoutl-linux-x86_64/neoutl-linux-x86_64.zip
-            dist/neoutl-windows-x86_64/neoutl-windows-x86_64.zip
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            --repo "${{ github.repository }}" \
+            --title "${{ github.ref_name }}" \
+            --generate-notes \
+            ${{ contains(github.ref_name, 'Unstable') && '--prerelease' || '' }} \
+            dist/zexium-linux-x86_64/zexium-linux-x86_64.zip \
+            dist/zexium-windows-x86_64/zexium-windows-x86_64.zip
