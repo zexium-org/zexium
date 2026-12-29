@@ -199,12 +199,13 @@ fn prepend_path(cmd: &mut Command, dir: PathBuf) {
     cmd.env("PATH", joined_path);
 }
 
-const PLUGIN_HOST_VERSION: &str = "0.0.7";
+const PLUGIN_HOST_VERSION: &str = "0.1.3";
 
 fn plugin_host_install_root(workspace_root: &Path) -> PathBuf {
     workspace_root
         .join("target")
         .join("maolan-plugin-host-install")
+        .join(PLUGIN_HOST_VERSION)
 }
 
 fn stage_plugin_host(workspace_root: &Path, profile: &str, target: Option<&str>, offline: bool) {
