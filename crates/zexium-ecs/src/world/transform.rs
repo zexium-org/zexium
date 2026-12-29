@@ -1,25 +1,16 @@
 use crate::EcsWorld;
-use crate::components::{ObjectId, ParentRef};
+use crate::components::{ObjectId, ParamAccess, ParentRef};
 use crate::transform::{Camera, GlobalMatrix, Transform, compute_global_matrix, mat4_mul};
 use shipyard::{EntityId, Get, IntoIter, UniqueViewMut, View, ViewMut};
 use std::collections::HashMap;
 
 impl EcsWorld {
-    #[cfg(test)]
     pub fn set_transform_param(&mut self, object_id: usize, key: &str, value: f32) {
-        let Some(entity) = self.find_entity(object_id) else {
-            return;
-        };
-        self.world.run(
-            |mut transforms: ViewMut<Transform>, mut matrices: ViewMut<GlobalMatrix>| {
-                if let Ok(mut slot) = (&mut transforms).get(entity) {
-                    crate::components::ParamAccess::set_param(&mut *slot, key, value);
-                    if let Ok(mut matrix) = (&mut matrices).get(entity) {
-                        *matrix = compute_global_matrix(&slot);
-                    }
-                }
-            },
-        );
+        if let Some(mut transform) = self.get_transform(object_id)
+            && transform.set_param(key, value)
+        {
+            self.set_transform(object_id, transform);
+        }
     }
 
     pub fn get_transform(&self, object_id: usize) -> Option<Transform> {
@@ -42,6 +33,7 @@ impl EcsWorld {
                 }
             },
         );
+        self.sync_constant_tracks(object_id, &t);
         self.touch();
     }
 

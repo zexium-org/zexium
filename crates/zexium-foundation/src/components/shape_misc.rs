@@ -155,6 +155,18 @@ impl KeyframeTracks {
             .seed_start(start, value);
     }
 
+    /// 開始点のみのトラックは定数なので、静的値へ追従させる。
+    pub fn sync_constants(&mut self, params: &impl ParamAccess) {
+        for (key, track) in &mut self.0 {
+            if let ([point], Some(value)) = (track.as_mut_slice(), params.get_param(key))
+                && point.value != value
+            {
+                point.value = value;
+                point.edit_seq = crate::types::next_edit_seq();
+            }
+        }
+    }
+
     pub fn bind_range(&mut self, start: i32, end: i32) {
         for track in self.0.values_mut() {
             track.bind_range(start, end);

@@ -1,0 +1,384 @@
+use std::path::PathBuf;
+
+use zexium_actions::TimelineAction;
+use zexium_ecs::EcsWorld;
+use zexium_ecs::components::{GroupControl, MediaSource, ShapeParams, TextContent};
+use zexium_ecs::transform::Camera;
+use zexium_media_runtime::MediaKind;
+use zexium_object_api::{
+    AUDIO_STABLE_ID, CAMERA_STABLE_ID, GROUP_CONTROL_STABLE_ID, IMAGE_STABLE_ID, SCENE_STABLE_ID,
+    SHAPE_STABLE_ID, TEXT_STABLE_ID, VIDEO_STABLE_ID,
+};
+
+use crate::Workspace;
+use crate::command::enter_scene;
+
+const DEFAULT_DURATION: i32 = 90;
+
+/// アクティブシーン上の配置。
+pub(crate) struct Clip {
+    pub(crate) id: usize,
+    pub(crate) start: i32,
+    pub(crate) end: i32,
+    layer: i32,
+}
+
+/// アクティブシーンの全配置を開始順で返す。
+pub(crate) fn clips(world: &EcsWorld) -> Vec<Clip> {
+    let mut clips: Vec<Clip> = world
+        .get_timeline_objects()
+        .iter()
+        .filter_map(|o| {
+            Some(Clip {
+                id: usize::try_from(o.id).ok()?,
+                start: o.start_frame,
+                end: o.end_frame,
+                layer: o.layer,
+            })
+        })
+        .collect();
+    clips.sort_by_key(|clip| (clip.start, clip.id));
+    clips
+}
+
+pub(crate) fn require_object(world: &EcsWorld, id: usize) -> Result<(), String> {
+    if world.object_exists(id) {
+        Ok(())
+    } else {
+        Err(format!("存在しないオブジェクトです: {id}"))
+    }
+}
+
+fn require_objects(world: &EcsWorld, ids: &[usize]) -> Result<(), String> {
+    if ids.is_empty() {
+        return Err("対象オブジェクトが空です".to_owned());
+    }
+    ids.iter().try_for_each(|&id| require_object(world, id))
+}
+
+fn require_range(start: i32, end: i32) -> Result<(), String> {
+    if start < end {
+        Ok(())
+    } else {
+        Err(format!("範囲が不正です: {start}..{end}"))
+    }
+}
+
+fn object_id(world: &EcsWorld, id: i32) -> Result<usize, String> {
+    let id = usize::try_from(id).map_err(|_| format!("オブジェクトidが不正です: {id}"))?;
+    require_object(world, id)?;
+    Ok(id)
+}
+
+impl Workspace {
+    pub(crate) fn timeline(&mut self, action: TimelineAction) -> Result<(), String> {
+        let project = self.active_mut();
+        match action {
+            TimelineAction::AddObject { frame, layer, kind } => {
+                let id = project.edit(|world| add_object(world, frame, layer, kind))?;
+                project.world.select_id(id, true);
+            }
+            TimelineAction::AddMedia { frame, layer, path } => {
+                let id = project.edit(|world| add_media(world, frame, layer, path.into()))?;
+                project.world.select_id(id, true);
+            }
+            TimelineAction::MoveObject {
+                id,
+                start_frame,
+                layer,
+                ripple,
+            } => project.edit(|world| {
+                require_object(world, id)?;
+                if ripple {
+                    world.ripple_move_object(id, start_frame.max(0));
+                } else {
+                    world.move_object(id, start_frame.max(0), layer);
+                }
+                Ok(())
+            })?,
+            TimelineAction::TrimObject {
+                id,
+                start_frame,
+                end_frame,
+                ripple,
+            } => project.edit(|world| {
+                require_object(world, id)?;
+                require_range(start_frame, end_frame)?;
+                if ripple {
+                    world.ripple_resize_object(id, end_frame);
+                } else {
+                    world.resize_object(id, start_frame, end_frame);
+                }
+                Ok(())
+            })?,
+            TimelineAction::DeleteRange { start, end, pack } => {
+                project.edit(|world| {
+                    require_range(start, end)?;
+                    remove_range(world, start, end);
+                    if pack {
+                        pull_followers(world, None, end, end - start);
+                    }
+                    Ok(())
+                })?;
+                if pack {
+                    project.selection_range = None;
+                }
+            }
+            TimelineAction::PackLeft { ids } => project.edit(|world| {
+                require_objects(world, &ids)?;
+                pack_left(world, &ids);
+                Ok(())
+            })?,
+            TimelineAction::CutAndPack { ids } => {
+                self.clipboard = self.active_mut().edit(|world| {
+                    require_objects(world, &ids)?;
+                    let removed: Vec<Clip> = clips(world)
+                        .into_iter()
+                        .filter(|clip| ids.contains(&clip.id))
+                        .collect();
+                    let docs = world.cut_objects(&ids);
+                    // 後方から詰め、未処理の切除位置をずらさない。
+                    for clip in removed.iter().rev() {
+                        pull_followers(world, Some(clip.layer), clip.end, clip.end - clip.start);
+                    }
+                    Ok(docs)
+                })?;
+            }
+            TimelineAction::ExtractSelection {
+                ids,
+                range: (start, end),
+            } => project.edit(|world| {
+                require_objects(world, &ids)?;
+                require_range(start, end)?;
+                for &id in &ids {
+                    keep_range(world, id, start, end);
+                }
+                Ok(())
+            })?,
+            TimelineAction::ToggleLayerVisible { layer } => {
+                let (index, (visible, _)) = layer_state(&project.world, layer)?;
+                project.world.set_layer_visible(index, !visible);
+            }
+            TimelineAction::ToggleLayerLocked { layer } => {
+                let (index, (_, locked)) = layer_state(&project.world, layer)?;
+                project.world.set_layer_locked(index, !locked);
+            }
+            TimelineAction::SelectLayer { layer } => {
+                layer_state(&project.world, layer)?;
+                project.selected_layer = layer;
+            }
+            TimelineAction::MoveKeyframe {
+                id,
+                old_frame,
+                new_frame,
+            } => project.edit(|world| {
+                let id = object_id(world, id)?;
+                move_keyframes(world, id, old_frame, new_frame)
+            })?,
+            TimelineAction::SelectObject { id, additive } => {
+                let id = object_id(&project.world, id)?;
+                project.world.select_id(id, !additive);
+            }
+            TimelineAction::ToggleObjectSelection { id } => {
+                let id = object_id(&project.world, id)?;
+                let mut ids = project.world.selected_ids().clone();
+                if !ids.remove(&id) {
+                    ids.insert(id);
+                }
+                project.world.set_selected_ids(ids);
+            }
+            TimelineAction::ClearSelection => project.world.clear_selection(),
+            TimelineAction::SetSelectionRange { range } => {
+                if let Some((start, end)) = range {
+                    require_range(start, end)?;
+                }
+                project.selection_range = range;
+            }
+            TimelineAction::SwitchScene { id } => enter_scene(&mut project.world, id)?,
+            TimelineAction::CloseScene { id } => project.edit(|world| close_scene(world, id))?,
+        }
+        Ok(())
+    }
+}
+
+fn layer_state(world: &EcsWorld, layer: i32) -> Result<(usize, (bool, bool)), String> {
+    usize::try_from(layer)
+        .ok()
+        .and_then(|index| Some((index, *world.layer_states().get(index)?)))
+        .ok_or_else(|| format!("存在しないレイヤーです: {layer}"))
+}
+
+fn add_object(world: &mut EcsWorld, frame: i32, layer: i32, kind: i32) -> Result<usize, String> {
+    let registry = zexium_objects::registry();
+    let plugin = usize::try_from(kind)
+        .ok()
+        .and_then(|index| registry.get(index))
+        .ok_or_else(|| format!("存在しないオブジェクト種別です: {kind}"))?;
+    let (start, layer, kind_id) = (frame.max(0), layer.max(0), plugin.kind_id);
+    let duration = DEFAULT_DURATION;
+    Ok(match plugin.stable_id.as_str() {
+        VIDEO_STABLE_ID | IMAGE_STABLE_ID | AUDIO_STABLE_ID => {
+            return Err("メディアはAddMediaでファイルを指定してください".to_owned());
+        }
+        TEXT_STABLE_ID => world.add_object(
+            start,
+            duration,
+            kind_id,
+            layer,
+            Some(TextContent::default()),
+        ),
+        SHAPE_STABLE_ID => {
+            world.add_shape_object(start, duration, kind_id, layer, ShapeParams::default())
+        }
+        SCENE_STABLE_ID => {
+            let host = world.active_scene();
+            let target = world
+                .scenes()
+                .iter()
+                .map(|scene| scene.id)
+                .find(|&id| !world.would_create_scene_cycle(host, id))
+                .ok_or("配置可能なシーンがありません")?;
+            world.add_scene_object(start, duration, kind_id, layer, target)
+        }
+        GROUP_CONTROL_STABLE_ID => {
+            world.add_group_control_object(start, duration, kind_id, layer, GroupControl::default())
+        }
+        CAMERA_STABLE_ID => {
+            let project = world.get_project();
+            let camera = Camera::for_resolution(project.width as f32, project.height as f32);
+            world.add_camera_object(start, duration, kind_id, layer, camera)
+        }
+        _ => world.add_object(start, duration, kind_id, layer, None),
+    })
+}
+
+fn add_media(world: &mut EcsWorld, frame: i32, layer: i32, path: PathBuf) -> Result<usize, String> {
+    if !path.is_file() {
+        return Err(format!("ファイルがありません: {}", path.display()));
+    }
+    let kind = zexium_media_runtime::detect_kind(&path)
+        .ok_or_else(|| format!("未対応のメディア形式です: {}", path.display()))?;
+    let stable_id = match kind {
+        MediaKind::Video => VIDEO_STABLE_ID,
+        MediaKind::Image => IMAGE_STABLE_ID,
+        MediaKind::Audio => AUDIO_STABLE_ID,
+    };
+    let kind_id = zexium_objects::loader::by_stable_id(stable_id)
+        .ok_or_else(|| format!("プラグイン未登録です: {stable_id}"))?
+        .kind_id;
+    let media = MediaSource {
+        path,
+        kind,
+        trim_in_frame: 0,
+    };
+    Ok(world.add_media_object(frame.max(0), DEFAULT_DURATION, kind_id, layer.max(0), media))
+}
+
+fn remove_range(world: &mut EcsWorld, start: i32, end: i32) {
+    let inside: Vec<usize> = clips(world)
+        .into_iter()
+        .filter(|clip| clip.start < end && clip.end > start)
+        .filter_map(|clip| isolate_range(world, &clip, start, end))
+        .collect();
+    world.delete_objects(&inside);
+}
+
+/// 範囲境界で分割し、範囲内に収まる断片のidを返す。
+fn isolate_range(world: &mut EcsWorld, clip: &Clip, start: i32, end: i32) -> Option<usize> {
+    let inside = if clip.start < start {
+        world.split_object(clip.id, start)?
+    } else {
+        clip.id
+    };
+    if clip.end > end {
+        world.split_object(inside, end);
+    }
+    Some(inside)
+}
+
+fn keep_range(world: &mut EcsWorld, id: usize, start: i32, end: i32) {
+    let Some(clip) = clips(world).into_iter().find(|clip| clip.id == id) else {
+        return;
+    };
+    if clip.start >= end || clip.end <= start {
+        world.delete_object(id);
+        return;
+    }
+    if clip.end > end
+        && let Some(tail) = world.split_object(id, end)
+    {
+        world.delete_object(tail);
+    }
+    if clip.start < start && world.split_object(id, start).is_some() {
+        world.delete_object(id);
+    }
+}
+
+/// `from`以降に始まる配置を`distance`だけ左へ移す。`layer`がNoneなら全レイヤー。
+fn pull_followers(world: &mut EcsWorld, layer: Option<i32>, from: i32, distance: i32) {
+    for clip in clips(world) {
+        if clip.start >= from && layer.is_none_or(|layer| layer == clip.layer) {
+            world.place_object(clip.id, clip.start - distance, clip.layer);
+        }
+    }
+}
+
+fn pack_left(world: &mut EcsWorld, ids: &[usize]) {
+    let order: Vec<usize> = clips(world)
+        .into_iter()
+        .map(|clip| clip.id)
+        .filter(|id| ids.contains(id))
+        .collect();
+    for id in order {
+        let clips = clips(world);
+        let Some(target) = clips.iter().find(|clip| clip.id == id) else {
+            continue;
+        };
+        let start = clips
+            .iter()
+            .filter(|clip| clip.id != id && clip.layer == target.layer && clip.end <= target.start)
+            .map(|clip| clip.end)
+            .max()
+            .unwrap_or(0);
+        world.place_object(id, start, target.layer);
+    }
+}
+
+fn move_keyframes(world: &mut EcsWorld, id: usize, from: i32, to: i32) -> Result<(), String> {
+    let keys: Vec<String> = world
+        .copy_objects(&[id])
+        .into_iter()
+        .flat_map(|doc| doc.keyframes.into_keys())
+        .collect();
+    let moved = keys
+        .iter()
+        .filter(|key| world.move_keyframe(id, key, from, to))
+        .count();
+    if moved == 0 {
+        return Err(format!(
+            "{from}から{to}へ移動できるキーフレームがありません"
+        ));
+    }
+    Ok(())
+}
+
+fn close_scene(world: &mut EcsWorld, id: i32) -> Result<(), String> {
+    let scenes = world.scenes();
+    if !scenes.iter().any(|scene| scene.id == id) {
+        return Err(format!("存在しないシーンです: {id}"));
+    }
+    let next = scenes
+        .iter()
+        .map(|scene| scene.id)
+        .find(|&other| other != id)
+        .ok_or("最後のシーンは閉じられません")?;
+    if !world.scenes_referencing(id).is_empty() {
+        return Err(format!("他シーンから参照中のため閉じられません: {id}"));
+    }
+    if world.active_scene() == id {
+        enter_scene(world, next)?;
+    }
+    world.remove_scene(id);
+    world.update_total_frames();
+    Ok(())
+}

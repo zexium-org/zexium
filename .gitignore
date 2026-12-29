@@ -16,3 +16,6 @@ NiVE3
 wgpu-py
 aviutl2_sdk_mirror
 gpu-video
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/

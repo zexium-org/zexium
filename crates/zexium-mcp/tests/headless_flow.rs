@@ -1,31 +1,42 @@
-//! GUI無し全操作テスト: MCP経由でプロジェクト作成→オブジェクト追加→
-//! プロパティ編集→書き出しキューまで通す。
+//! MCP境界のテスト。編集の意味論は`zexium-session`側で検証する。
 
 use serde_json::{Value, json};
+use tempfile::TempDir;
 use zexium_actions::catalog;
 use zexium_mcp::McpServer;
+use zexium_session::Workspace;
+
+fn server() -> (McpServer, TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = Workspace::new(dir.path().to_path_buf());
+    (McpServer::new(workspace), dir)
+}
 
 fn call(server: &mut McpServer, name: &str, args: Value) -> Value {
-    let response = server
+    server
         .handle(&json!({
             "jsonrpc": "2.0",
             "id": 1,
             "method": "tools/call",
             "params": {"name": name, "arguments": args},
         }))
-        .expect("response");
-    assert_eq!(response["result"]["isError"], false, "{name}: {response}");
-    response["result"]["structuredContent"].clone()
+        .expect("response")["result"]
+        .clone()
+}
+
+fn succeed(server: &mut McpServer, name: &str, args: Value) -> Value {
+    let result = call(server, name, args);
+    assert_eq!(result["isError"], false, "{name}: {result}");
+    result["structuredContent"].clone()
 }
 
 #[test]
 fn tools_list_covers_entire_catalog() {
-    let mut server = McpServer::new();
+    let (mut server, _dir) = server();
     let response = server
         .handle(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))
         .unwrap();
     let tools = response["result"]["tools"].as_array().unwrap();
-    // カタログ全件 + zexium_state
     assert_eq!(tools.len(), catalog().len() + 1);
     for entry in catalog() {
         assert!(
@@ -37,8 +48,8 @@ fn tools_list_covers_entire_catalog() {
 }
 
 #[test]
-fn headless_project_to_export_queue() {
-    let mut server = McpServer::new();
+fn project_is_edited_saved_and_reopened_over_rpc() {
+    let (mut server, _dir) = server();
     let init = server
         .handle(&json!({
             "jsonrpc": "2.0", "id": 0, "method": "initialize",
@@ -47,86 +58,57 @@ fn headless_project_to_export_queue() {
         .unwrap();
     assert_eq!(init["result"]["serverInfo"]["name"], "zexium-mcp");
 
-    // プロジェクト作成＋設定
-    let s = call(&mut server, "zexium_command_new_project", json!({}));
-    assert_eq!(s["projects"], 2);
-    call(
+    succeed(
         &mut server,
         "zexium_settings_set_project_settings",
-        json!({"name": "Movie", "fps": 30, "width": 1920, "height": 1080,
+        json!({"name": "Movie", "fps": 24, "width": 1280, "height": 720,
                "audio_sample_rate": 48000, "audio_channels": 2}),
     );
-
-    // オブジェクト追加
-    let s = call(
-        &mut server,
-        "zexium_timeline_add_object",
-        json!({"frame": 0, "layer": 0, "kind": 1}),
+    let summary = succeed(&mut server, "zexium_command_new_scene", json!({}));
+    assert_eq!(
+        (&summary["scenes"], &summary["dirty"]),
+        (&json!(2), &json!(true))
     );
-    assert_eq!(s["objects"], 1);
-    let object_id = s["selection"][0].as_u64().unwrap();
+    succeed(&mut server, "zexium_command_save_project", json!({}));
 
-    // プロパティ編集
-    call(
-        &mut server,
-        "zexium_property_set_text",
-        json!({"id": object_id, "text": "Hello", "font_size": 48.0}),
-    );
-    call(
-        &mut server,
-        "zexium_property_set_transform_param",
-        json!({"id": object_id, "key": "x", "value": 120.0}),
-    );
-    call(
-        &mut server,
-        "zexium_property_add_effect",
-        json!({"id": object_id, "effect_id": "blur"}),
-    );
+    let state = succeed(&mut server, "zexium_state", json!({}));
+    let project = &state["projects"][0];
+    assert_eq!(project["dirty"], false);
+    assert_eq!(project["document"]["project_name"], "Movie");
+    assert_eq!(project["document"]["scenes"][0]["fps"], 24);
 
-    // クリップボード（未配線だったSessionAction）
-    call(&mut server, "zexium_command_copy", json!({}));
-    let s = call(&mut server, "zexium_command_paste", json!({}));
-    assert_eq!(s["objects"], 2);
-    assert_eq!(s["clipboard"], 1);
-    let s = call(&mut server, "zexium_session_clear_clipboard", json!({}));
-    assert_eq!(s["clipboard"], 0);
-
-    // システム設定（未配線だったSettingsAction）
-    call(
-        &mut server,
-        "zexium_settings_set_system_setting",
-        json!({"key": "autosave_enabled", "value": {"Bool": true}}),
-    );
-
-    // 保存→書き出しキュー
-    let s = call(&mut server, "zexium_command_save_project", json!({}));
-    assert_eq!(s["dirty"], false);
-    let s = call(
-        &mut server,
-        "zexium_session_enqueue_export",
-        json!({"output_path": "/tmp/out.mp4", "codec": "H264", "backend": "Auto",
-               "average_bitrate": 8000000, "max_bitrate": 12000000,
-               "start_frame": 0, "end_frame": 90}),
-    );
-    assert_eq!(s["export_queue"], 1);
-
-    // 状態確認: 編集内容が残っている
-    let state = call(&mut server, "zexium_state", json!({}));
-    let project = &state["projects"][state["active_project"].as_u64().unwrap() as usize];
-    assert_eq!(project["name"], "Movie");
-    let objects = project["scenes"][0]["objects"].as_array().unwrap();
-    assert_eq!(objects.len(), 2);
-    assert_eq!(objects[0]["props"]["text"], "Hello");
-    assert_eq!(objects[0]["props"]["transform.x"], 120.0);
-    assert_eq!(objects[0]["effects"][0]["id"], "blur");
-    assert_eq!(state["system_settings"]["autosave_enabled"], true);
-    assert_eq!(state["export_queue"][0]["output_path"], "/tmp/out.mp4");
-
-    // タブを閉じる（未配線だったCloseProjectTab）
-    let s = call(
+    succeed(&mut server, "zexium_command_new_project", json!({}));
+    succeed(
         &mut server,
         "zexium_session_close_project_tab",
         json!({"index": 0}),
     );
-    assert_eq!(s["projects"], 1);
+    let summary = succeed(
+        &mut server,
+        "zexium_session_open_project",
+        json!({"dir": project["dir"]}),
+    );
+    assert_eq!(summary["project_name"], "Movie");
+    assert_eq!(summary["scenes"], 2);
+}
+
+#[test]
+fn failed_action_is_reported_as_tool_error() {
+    let (mut server, _dir) = server();
+    for (name, args) in [
+        ("zexium_command_undo", json!({})),
+        (
+            "zexium_property_remove_effect",
+            json!({"id": 9, "index": 0}),
+        ),
+        (
+            "zexium_session_open_project",
+            json!({"dir": "/nonexistent"}),
+        ),
+        ("zexium_timeline_add_object", json!({"frame": 0})),
+    ] {
+        let result = call(&mut server, name, args);
+        assert_eq!(result["isError"], true, "{name}");
+        assert!(!result["content"][0]["text"].as_str().unwrap().is_empty());
+    }
 }

@@ -9,14 +9,14 @@ path = "src/main.rs"
 
 [features]
 default = ["runtime-init"]
-runtime-init = ["dep:zexium-foundation","dep:zexium-easings","dep:zexium-infra","dep:zexium-effects","dep:zexium-objects","dep:zexium-ecs","dep:zexium-audio","dep:zexium-project","dep:zexium-extensions","dep:zexium-media-runtime"]
+runtime-init = ["dep:zexium-foundation","dep:zexium-infra","dep:zexium-effects","dep:zexium-objects","dep:zexium-ecs","dep:zexium-audio","dep:zexium-project","dep:zexium-extensions"]
 
 [dependencies]
 contixion = { git = "https://github.com/zexium-org/contixion", features = ["gpu", "platform"] }
 zexium-actions.workspace = true
-zexium-mcp.workspace = true
+zexium-object-api.workspace = true
+zexium-session.workspace = true
 zexium-foundation = { workspace = true, optional = true }
-zexium-easings = { workspace = true, optional = true }
 zexium-infra = { workspace = true, optional = true }
 zexium-effects = { workspace = true, optional = true }
 zexium-objects = { workspace = true, optional = true }
@@ -24,4 +24,6 @@ zexium-ecs = { workspace = true, optional = true }
 zexium-audio = { workspace = true, optional = true }
 zexium-project = { workspace = true, optional = true }
 zexium-extensions = { workspace = true, optional = true }
-zexium-media-runtime = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true

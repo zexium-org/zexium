@@ -1,40 +1,21 @@
 //! Zexium MCPサーバー（stdio JSON-RPC）。
 //!
 //! 操作カタログ（`zexium_actions::catalog`）単一ソースから全Actionを
-//! MCPツールとして公開し、GUI無し状態へ適用する。
-
-mod reducers;
-mod reducers2;
-mod reducers3;
-mod state;
-
-pub use state::{HeadlessState, ObjectState, ProjectState, SceneState};
+//! MCPツールとして公開し、編集セッションへ適用する。
 
 use serde_json::{Value, json};
 use zexium_actions::{catalog, input_schema, parse_tool_call};
+use zexium_session::Workspace;
 
 /// MCPサーバー本体。1行JSON-RPCを受けて応答JSONを返す。
 pub struct McpServer {
-    state: HeadlessState,
-}
-
-impl Default for McpServer {
-    fn default() -> Self {
-        Self::new()
-    }
+    workspace: Workspace,
 }
 
 impl McpServer {
     #[must_use]
-    pub fn new() -> Self {
-        Self {
-            state: HeadlessState::new(),
-        }
-    }
-
-    #[must_use]
-    pub fn state(&self) -> &HeadlessState {
-        &self.state
+    pub const fn new(workspace: Workspace) -> Self {
+        Self { workspace }
     }
 
     /// tools/list応答のツール一覧。カタログ全件＋状態取得。
@@ -52,7 +33,7 @@ impl McpServer {
             .collect();
         tools.push(json!({
             "name": "zexium_state",
-            "description": "現在のGUI無し状態を返す",
+            "description": "全プロジェクトの文書・選択・設定と、追加可能な種別一覧を返す",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
         }));
         tools
@@ -61,10 +42,9 @@ impl McpServer {
     /// ツール呼び出し。結果は状態要約JSON文字列。
     pub fn call_tool(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         if name == "zexium_state" {
-            return Ok(serde_json::to_value(&self.state).unwrap_or(Value::Null));
+            return Ok(self.workspace.describe());
         }
-        let action = parse_tool_call(name, args)?;
-        Ok(self.state.apply(action))
+        self.workspace.apply(parse_tool_call(name, args)?)
     }
 
     /// JSON-RPCリクエスト1件を処理する。通知はNone。
@@ -112,7 +92,7 @@ impl McpServer {
         })
     }
 
-    /// stdioで1行ずつJSON-RPCを処理する。
+    /// stdioで1行ずつJSON-RPCを処理する。終了コマンドまたは入力終端で戻る。
     pub fn serve_stdio(&mut self) -> std::io::Result<()> {
         use std::io::{BufRead, Write};
         let stdin = std::io::stdin();
@@ -133,6 +113,9 @@ impl McpServer {
             if let Some(response) = response {
                 writeln!(stdout, "{response}")?;
                 stdout.flush()?;
+            }
+            if self.workspace.quit_requested() {
+                break;
             }
         }
         Ok(())

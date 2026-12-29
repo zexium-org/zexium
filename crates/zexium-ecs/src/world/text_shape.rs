@@ -20,6 +20,12 @@ impl EcsWorld {
             .run(|texts: View<TextContent>| texts.get(entity).ok().cloned())
     }
 
+    fn sync_text_tracks(&mut self, object_id: usize) {
+        if let Some(text) = self.get_text(object_id) {
+            self.sync_constant_tracks(object_id, &text);
+        }
+    }
+
     pub fn set_text(&mut self, object_id: usize, text: String, font_size: f32) {
         let Some(entity) = self.find_entity(object_id) else {
             return;
@@ -30,6 +36,7 @@ impl EcsWorld {
                 slot.font_size = font_size;
             }
         });
+        self.sync_text_tracks(object_id);
         self.touch();
     }
 
@@ -42,6 +49,7 @@ impl EcsWorld {
                 ParamAccess::set_param(&mut *slot, key, value);
             }
         });
+        self.sync_text_tracks(object_id);
         self.touch();
     }
 
@@ -76,6 +84,9 @@ impl EcsWorld {
                 ParamAccess::set_param(&mut *slot, key, value);
             }
         });
+        if let Some(shape) = self.get_shape(object_id) {
+            self.sync_constant_tracks(object_id, &shape);
+        }
         self.touch();
     }
 }

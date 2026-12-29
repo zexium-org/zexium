@@ -247,6 +247,19 @@ pub fn list_projects() -> Vec<ProjectMeta> {
     list
 }
 
+/// `base_dir`直下に、既存と衝突しないプロジェクトディレクトリを作成する。
+pub fn create_project_dir(base_dir: &Path, name: &str) -> std::io::Result<PathBuf> {
+    let base_name = sanitize_dir_name(name);
+    let mut dir = base_dir.join(&base_name);
+    let mut suffix = 2;
+    while dir.exists() {
+        dir = base_dir.join(format!("{base_name}_{suffix}"));
+        suffix += 1;
+    }
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
 pub fn create_project(
     name: &str,
     fps: u32,
@@ -255,18 +268,7 @@ pub fn create_project(
     audio_sample_rate: u32,
     audio_channels: u32,
 ) -> std::io::Result<ProjectMeta> {
-    let base_name = sanitize_dir_name(name);
-    let base_dir = projects_dir();
-    std::fs::create_dir_all(&base_dir)?;
-
-    let mut dir = base_dir.join(&base_name);
-    let mut suffix = 2;
-    while dir.exists() {
-        dir = base_dir.join(format!("{base_name}_{suffix}"));
-        suffix += 1;
-    }
-
-    std::fs::create_dir_all(&dir)?;
+    let dir = create_project_dir(&projects_dir(), name)?;
     let meta = ProjectMeta {
         name: name.trim().to_string(),
         dir,

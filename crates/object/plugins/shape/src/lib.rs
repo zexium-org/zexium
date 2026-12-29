@@ -54,7 +54,7 @@ static PROPERTY_GROUPS: &[zexium_object_api::PropertyGroup] = &[zexium_object_ap
     schema: zexium_object_api::FfiSlice::from_static(PARAM_SCHEMA),
 }];
 static META: ObjectMeta = ObjectMeta {
-    stable_id: zexium_object_api::StrRef::from_str("zexium.object.shape"),
+    stable_id: zexium_object_api::StrRef::from_str(zexium_object_api::SHAPE_STABLE_ID),
     name: zexium_object_api::StrRef::from_str("Shape"),
     dimensionality: Dimensionality::Both,
     property_groups: zexium_object_api::FfiSlice::from_static(PROPERTY_GROUPS),

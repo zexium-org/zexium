@@ -22,6 +22,12 @@ impl EcsWorld {
             .run(|project: UniqueView<ProjectResource>| project.clone())
     }
 
+    pub fn set_project_name(&mut self, name: String) {
+        self.world
+            .run(|mut project: UniqueViewMut<ProjectResource>| project.name = name);
+        self.touch();
+    }
+
     pub fn set_project_meta(&mut self, name: String, dir: std::path::PathBuf) {
         self.world
             .run(|mut project: UniqueViewMut<ProjectResource>| {

@@ -197,6 +197,29 @@ impl EcsWorld {
         self.touch();
     }
 
+    pub fn replace_effect_keyframes(
+        &mut self,
+        object_id: usize,
+        index: usize,
+        key: &str,
+        keys: Vec<crate::types::Keyframe>,
+    ) {
+        let Some(entity) = self.find_entity(object_id) else {
+            return;
+        };
+        self.world.run(|mut stacks: ViewMut<EffectStack>| {
+            if let Ok(mut stack) = (&mut stacks).get(entity)
+                && let Some(param) = stack
+                    .0
+                    .get_mut(index)
+                    .and_then(|effect| effect.params.get_mut(key))
+            {
+                param.keyframes = keys;
+            }
+        });
+        self.touch();
+    }
+
     pub fn get_effect_keyframes(
         &self,
         object_id: usize,

@@ -9,6 +9,12 @@ use serde::{Deserialize, Serialize};
 pub enum TimelineAction {
     /// オブジェクト追加（kindはレジストリ添字）。
     AddObject { frame: i32, layer: i32, kind: i32 },
+    /// メディアファイルを種別判定してオブジェクトとして追加。
+    AddMedia {
+        frame: i32,
+        layer: i32,
+        path: String,
+    },
     /// オブジェクト移動。ripple時は後続も連動する。
     MoveObject {
         id: usize,
@@ -57,9 +63,10 @@ pub enum TimelineAction {
     CloseScene { id: i32 },
 }
 
-/// 全TimelineAction種別名（17件）。操作カタログの網羅性確認に使う。
+/// 全TimelineAction種別名（18件）。操作カタログの網羅性確認に使う。
 pub const ALL_TIMELINE_ACTION_KINDS: &[&str] = &[
     "AddObject",
+    "AddMedia",
     "MoveObject",
     "TrimObject",
     "DeleteRange",
@@ -84,6 +91,7 @@ impl TimelineAction {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::AddObject { .. } => "AddObject",
+            Self::AddMedia { .. } => "AddMedia",
             Self::MoveObject { .. } => "MoveObject",
             Self::TrimObject { .. } => "TrimObject",
             Self::DeleteRange { .. } => "DeleteRange",
@@ -109,6 +117,7 @@ impl TimelineAction {
         matches!(
             self,
             Self::AddObject { .. }
+                | Self::AddMedia { .. }
                 | Self::MoveObject { .. }
                 | Self::TrimObject { .. }
                 | Self::DeleteRange { .. }
@@ -145,6 +154,11 @@ mod tests {
                 frame: 10,
                 layer: 1,
                 kind: 2,
+            },
+            TimelineAction::AddMedia {
+                frame: 0,
+                layer: 0,
+                path: "clip.mp4".into(),
             },
             TimelineAction::MoveObject {
                 id: 3,

@@ -26,7 +26,11 @@ pub enum SessionAction {
     SwitchProjectTabRelative { delta: i32 },
     /// プロジェクトタブを閉じる（確認済み前提）。
     CloseProjectTab { index: usize },
-    /// クリップボードへオブジェクト群を格納（docはJSON文字列）。
+    /// 保存済みプロジェクトを開く。開いていれば切替のみ。
+    OpenProject { dir: String },
+    /// アクティブプロジェクトを別名で新規ディレクトリへ保存。
+    SaveProjectAs { name: String },
+    /// クリップボードへオブジェクト群を格納（docはObjectDoc schemaの16進文字列）。
     SetClipboard { docs_json: Vec<String> },
     /// クリップボードを空にする。
     ClearClipboard,
@@ -44,11 +48,13 @@ pub enum SessionAction {
     CancelExport,
 }
 
-/// 全SessionAction種別名（7件）。
+/// 全SessionAction種別名（9件）。
 pub const ALL_SESSION_ACTION_KINDS: &[&str] = &[
     "SwitchProjectTab",
     "SwitchProjectTabRelative",
     "CloseProjectTab",
+    "OpenProject",
+    "SaveProjectAs",
     "SetClipboard",
     "ClearClipboard",
     "EnqueueExport",
@@ -62,6 +68,8 @@ impl SessionAction {
             Self::SwitchProjectTab { .. } => "SwitchProjectTab",
             Self::SwitchProjectTabRelative { .. } => "SwitchProjectTabRelative",
             Self::CloseProjectTab { .. } => "CloseProjectTab",
+            Self::OpenProject { .. } => "OpenProject",
+            Self::SaveProjectAs { .. } => "SaveProjectAs",
             Self::SetClipboard { .. } => "SetClipboard",
             Self::ClearClipboard => "ClearClipboard",
             Self::EnqueueExport { .. } => "EnqueueExport",
@@ -94,6 +102,12 @@ mod tests {
             SessionAction::SwitchProjectTab { index: 1 },
             SessionAction::SwitchProjectTabRelative { delta: -1 },
             SessionAction::CloseProjectTab { index: 0 },
+            SessionAction::OpenProject {
+                dir: "/tmp/project".into(),
+            },
+            SessionAction::SaveProjectAs {
+                name: "copy".into(),
+            },
             SessionAction::SetClipboard {
                 docs_json: vec!["{}".into()],
             },

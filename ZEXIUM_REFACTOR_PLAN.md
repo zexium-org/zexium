@@ -26,7 +26,8 @@ DoD: just一発で検証、CI 3OS判定。
 ## 段4 GUI剥離+TCA+MCP（本丸）
 操作カタログを先に作り、UIとMCPが同じActionを叩く。CommandIdを土台に細粒度操作を列挙。
 DoD: GUI無しで全操作がMCP経由で実行可能（モジュール化の証明）。操作カタログ網羅テスト。
-残: MCPとシェルの操作対象は模擬モデル`HeadlessState`。`EcsWorld`への接続が必要（段7の前提）。
+実施: `zexium-session`新設。MCPとシェルは`Workspace::apply`経由で`EcsWorld`を編集。模擬モデル`HeadlessState`廃止。
+残: 書き出しキューの実行（`ExportHost`未実装、登録のみ）、拡張機能の保存・読込イベント、カメラ値の保存（schemaに項目なし）。
 
 ## 段5 ephekta置換
 renderer+media側wgpuをephekta（一部ngpu）へ。プラグインABI生ポインタ→ngpu import設計が先。
@@ -46,4 +47,4 @@ DoD: 挙動不変、FFI境界テスト。
 
 ## 段7 GUI
 contixion TCA上に構築。
-DoD: 旧GUI操作の全再現、gallery相当の鳥瞰確認。
+DoD: 旧GUI（AviQtl / NeoUtl）操作の全再現。

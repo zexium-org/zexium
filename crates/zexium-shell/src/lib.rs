@@ -17,7 +17,8 @@ use contixion::widget::{PointerEvent, ScrollHost};
 use contixion::widgets::view::{self, View};
 use contixion::widgets::{ButtonState, Palette, ScrollAxes, ScrollViewState};
 use zexium_actions::{Action, AnyAction, TimelineAction};
-use zexium_mcp::HeadlessState;
+use zexium_object_api::TEXT_STABLE_ID;
+use zexium_session::{Workspace, object_kind};
 
 /// Effectは使わない最小Runner。
 struct Discard;
@@ -26,16 +27,17 @@ impl EffectRunner<AnyAction> for Discard {
     fn run(&self, _effect: Effect<AnyAction>, _send: Arc<dyn Fn(AnyAction) + Send + Sync>) {}
 }
 
-/// AnyActionをHeadlessStateへ適用するReducer。
-/// 実ECS/描画への接続は段5以降でこの内側を差し替える。
+/// AnyActionを編集セッションへ適用するReducer。
 struct ShellReducer;
 
 impl Reducer for ShellReducer {
-    type State = HeadlessState;
+    type State = Workspace;
     type Action = AnyAction;
 
     fn reduce(&mut self, state: &mut Self::State, action: Self::Action) -> Effect<Self::Action> {
-        state.apply(action);
+        if let Err(e) = state.apply(action) {
+            eprintln!("[Zexium] 操作失敗: {e}");
+        }
         Effect::none()
     }
 }
@@ -73,7 +75,7 @@ scrolls [
 
 impl ShellApp {
     #[must_use]
-    pub fn new(fonts: FontSystem) -> Self {
+    pub fn new(fonts: FontSystem, workspace: Workspace) -> Self {
         Self {
             theme: Theme::Dark,
             scale: Scale::Desktop,
@@ -81,7 +83,7 @@ impl ShellApp {
             ui: Ui::new(MenuLayers::declared()),
             editing: Editing::new(),
             scroll: ScrollViewState::new(ScrollAxes::Vertical),
-            store: Store::new(ShellReducer, HeadlessState::default(), Arc::new(Discard)),
+            store: Store::new(ShellReducer, workspace, Arc::new(Discard)),
             play: ButtonState::new("再生/停止"),
             step_back: ButtonState::new("◀ 1f"),
             step_fwd: ButtonState::new("1f ▶"),
@@ -108,17 +110,10 @@ impl ShellApp {
     /// プレビュー面。実フレーム描画は段5（ephekta接続）で差し替える。
     fn preview(&self, width: f32) -> View {
         let state = self.store.state();
-        let project = state.projects.get(state.active_project);
-        let scene = project.and_then(|p| p.scenes.iter().find(|s| s.id == p.active_scene));
-        let (name, scene_name, objects, resolution) = match (project, scene) {
-            (Some(p), Some(s)) => (
-                p.name.clone(),
-                s.name.clone(),
-                s.objects.len(),
-                format!("{}x{} / {}fps", s.width, s.height, s.fps),
-            ),
-            _ => ("-".to_owned(), "-".to_owned(), 0, "-".to_owned()),
-        };
+        let project = state.active();
+        let world = project.world();
+        let scene = world.get_scene(world.active_scene()).unwrap_or_default();
+        let resolution = format!("{}x{} / {}fps", scene.width, scene.height, scene.fps);
         let height = (width * 9.0 / 16.0).clamp(180.0, 540.0);
         View::column()
             .size(width, height)
@@ -127,15 +122,15 @@ impl ShellApp {
             .align_center()
             .justify_center()
             .gap(8.0)
-            .with(self.text(format!("{name} / {scene_name}"), 20.0))
+            .with(self.text(format!("{} / {}", project.name(), scene.name), 20.0))
             .with(self.text(resolution, 14.0))
             .with(self.text(
                 format!(
                     "frame {} {} / objects {} / selected {}",
-                    state.playhead,
-                    if state.playing { "▶" } else { "⏸" },
-                    objects,
-                    state.selection.len()
+                    world.current_frame(),
+                    if state.playing() { "▶" } else { "⏸" },
+                    world.get_timeline_objects().len(),
+                    project.selection().len()
                 ),
                 14.0,
             ))
@@ -182,7 +177,7 @@ impl Shell for ShellApp {
     }
 
     fn animating(&self) -> bool {
-        self.store.state().playing
+        self.store.state().playing()
     }
 
     fn apply(&mut self, event: PointerEvent<Slot>) {
@@ -191,11 +186,14 @@ impl Shell for ShellApp {
             PointerEvent::Clicked(Slot::StepBack) => AnyAction::Command(Action::StepFrameBack),
             PointerEvent::Clicked(Slot::StepFwd) => AnyAction::Command(Action::StepFrameFwd),
             PointerEvent::Clicked(Slot::AddObject) => {
-                let state = self.store.state();
+                let Some(kind) = object_kind(TEXT_STABLE_ID) else {
+                    return;
+                };
+                let project = self.store.state().active();
                 AnyAction::Timeline(TimelineAction::AddObject {
-                    frame: state.playhead,
-                    layer: state.selected_layer,
-                    kind: 0,
+                    frame: project.world().current_frame(),
+                    layer: project.selected_layer(),
+                    kind,
                 })
             }
             PointerEvent::Clicked(Slot::Undo) => AnyAction::Command(Action::Undo),
@@ -217,7 +215,7 @@ pub fn run_shell() -> Result<(), Box<dyn std::error::Error>> {
             title: "Zexium".to_owned(),
             size: [1280, 800],
         },
-        move |_| ShellApp::new(fonts),
+        move |_| ShellApp::new(fonts, Workspace::beside_executable()),
     )?;
     Ok(())
 }
@@ -228,18 +226,12 @@ mod tests {
 
     #[test]
     fn reducer_applies_actions_without_gui() {
-        let mut state = HeadlessState::default();
+        let dir = tempfile::tempdir().unwrap();
+        let mut state = Workspace::new(dir.path().to_path_buf());
         let mut reducer = ShellReducer;
-        reducer.reduce(
-            &mut state,
-            AnyAction::Timeline(TimelineAction::AddObject {
-                frame: 0,
-                layer: 0,
-                kind: 0,
-            }),
-        );
+        reducer.reduce(&mut state, AnyAction::Command(Action::NewScene));
         reducer.reduce(&mut state, AnyAction::Command(Action::TogglePlay));
-        assert!(state.playing);
-        assert_eq!(state.summary()["objects"], 1);
+        assert!(state.playing());
+        assert_eq!(state.active().world().scenes().len(), 2);
     }
 }

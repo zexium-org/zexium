@@ -28,15 +28,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::thread::Builder::new()
         .name("zexium-init".into())
         .spawn(move || {
-            zexium_objects::load_all(&zexium_objects::default_objects_dir());
-            zexium_effects::load_all(
-                &zexium_effects::default_effects_dir(),
-                &zexium_effects::default_effects_lua_dir(),
-            );
-            zexium_media_runtime::loader::load_all(
-                &zexium_media_runtime::loader::default_decoders_dir(),
-            );
-            zexium_easings::loader::load_all(&zexium_easings::loader::default_easings_dir());
+            zexium_session::load_plugins();
             zexium_extensions::global_extension_manager()
                 .lock()
                 .unwrap()

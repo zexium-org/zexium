@@ -1,8 +1,33 @@
 use crate::EcsWorld;
-use crate::components::{GroupControl, KeyframeTracks};
+use crate::components::{GroupControl, KeyframeTracks, ParamAccess};
+use crate::types::Keyframe;
 use shipyard::{Get, View, ViewMut};
 
 impl EcsWorld {
+    pub(super) fn sync_constant_tracks(&mut self, object_id: usize, params: &impl ParamAccess) {
+        let Some(entity) = self.find_entity(object_id) else {
+            return;
+        };
+        self.world.run(|mut tracks: ViewMut<KeyframeTracks>| {
+            if let Ok(mut tracks) = (&mut tracks).get(entity) {
+                tracks.sync_constants(params);
+            }
+        });
+    }
+
+    pub fn replace_keyframes(&mut self, object_id: usize, key: &str, keys: Vec<Keyframe>) {
+        let Some(entity) = self.find_entity(object_id) else {
+            return;
+        };
+        let mut tracks = self
+            .world
+            .run(|t: View<KeyframeTracks>| t.get(entity).ok().cloned())
+            .unwrap_or_default();
+        tracks.0.insert(key.to_owned(), keys);
+        self.world.add_component(entity, tracks);
+        self.touch();
+    }
+
     pub fn get_group_control(&self, object_id: usize) -> Option<GroupControl> {
         let entity = self.find_entity(object_id)?;
         self.world

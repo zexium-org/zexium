@@ -14,6 +14,9 @@ impl EcsWorld {
                 slot.mute = mute;
             }
         });
+        if let Some(audio) = self.get_audio_params(object_id) {
+            self.sync_constant_tracks(object_id, &audio);
+        }
     }
 
     pub fn get_audio_params(&self, object_id: usize) -> Option<AudioParams> {

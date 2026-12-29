@@ -4,6 +4,10 @@ version = "0.8.11"
 edition = "2024"
 
 [dependencies]
-serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 zexium-actions.workspace = true
+zexium-audio.workspace = true
+zexium-session.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

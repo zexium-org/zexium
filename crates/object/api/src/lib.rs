@@ -69,6 +69,8 @@ pub type EntryFn = unsafe extern "C" fn() -> *const ObjectVTable;
 
 pub const TEXT_STABLE_ID: &str = "zexium.object.text";
 
+pub const SHAPE_STABLE_ID: &str = "zexium.object.shape";
+
 pub const VIDEO_STABLE_ID: &str = "zexium.object.video";
 
 pub const IMAGE_STABLE_ID: &str = "zexium.object.image";

@@ -204,7 +204,6 @@ mod tests {
         let entries = catalog();
         let names: HashSet<&str> = entries.iter().map(|e| e.tool_name.as_str()).collect();
         assert_eq!(names.len(), entries.len());
-        // 38 + 17 + property + 7 + 6 + 7
         assert_eq!(
             entries.len(),
             38 + crate::ALL_TIMELINE_ACTION_KINDS.len()

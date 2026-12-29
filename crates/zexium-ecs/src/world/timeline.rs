@@ -179,6 +179,11 @@ impl EcsWorld {
 
     pub fn move_object(&mut self, object_id: usize, new_start: i32, new_layer: i32) {
         let new_start = self.snap_magnetic(new_start, new_layer, object_id);
+        self.place_object(object_id, new_start, new_layer);
+    }
+
+    /// スナップせず指定フレームへ配置する。詰め・連動移動で間隔を保つために使う。
+    pub fn place_object(&mut self, object_id: usize, new_start: i32, new_layer: i32) {
         self.world.run(
             |object_ids: View<ObjectId>,
              mut time_ranges: ViewMut<TimeRange>,
@@ -266,6 +271,15 @@ impl EcsWorld {
         })
     }
 
+    fn shift_followers(&mut self, object_id: usize, layer: i32, from: i32, delta: i32) {
+        for follower in self.get_timeline_objects() {
+            let id = follower.id as usize;
+            if id != object_id && follower.layer == layer && follower.start_frame >= from {
+                self.place_object(id, follower.start_frame + delta, layer);
+            }
+        }
+    }
+
     pub fn ripple_move_object(&mut self, object_id: usize, new_start: i32) {
         let Some(layer) = self.object_layer(object_id) else {
             return;
@@ -278,24 +292,11 @@ impl EcsWorld {
         };
         let snapped_start = self.snap_magnetic(new_start, layer, object_id);
         let delta = snapped_start - old_start;
-        self.move_object(object_id, snapped_start, layer);
+        self.place_object(object_id, snapped_start, layer);
         if delta == 0 {
             return;
         }
-        let followers: Vec<(usize, i32)> = self.world.run(
-            |object_ids: View<ObjectId>, time_ranges: View<TimeRange>, layers: View<Layer>| {
-                (&object_ids, &time_ranges, &layers)
-                    .iter()
-                    .filter(|(id, r, l)| {
-                        id.0 != object_id && l.0 == layer && r.start_frame >= old_start
-                    })
-                    .map(|(id, r, _)| (id.0, r.start_frame))
-                    .collect()
-            },
-        );
-        for (id, start) in followers {
-            self.move_object(id, start + delta, layer);
-        }
+        self.shift_followers(object_id, layer, old_start, delta);
     }
 
     pub fn ripple_resize_object(&mut self, object_id: usize, new_end: i32) {
@@ -320,19 +321,6 @@ impl EcsWorld {
         if delta == 0 {
             return;
         }
-        let followers: Vec<(usize, i32)> = self.world.run(
-            |object_ids: View<ObjectId>, time_ranges: View<TimeRange>, layers: View<Layer>| {
-                (&object_ids, &time_ranges, &layers)
-                    .iter()
-                    .filter(|(id, r, l)| {
-                        id.0 != object_id && l.0 == layer && r.start_frame >= old_end
-                    })
-                    .map(|(id, r, _)| (id.0, r.start_frame))
-                    .collect()
-            },
-        );
-        for (id, start) in followers {
-            self.move_object(id, start + delta, layer);
-        }
+        self.shift_followers(object_id, layer, old_end, delta);
     }
 }

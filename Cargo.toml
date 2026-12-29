@@ -37,6 +37,7 @@ members = [
     "crates/zexium-renderer",
     "crates/zexium-extensions",
     "crates/zexium-actions",
+    "crates/zexium-session",
     "crates/zexium-mcp",
     "crates/zexium-shell",
     "crates/zexium-ephekta",
@@ -92,7 +93,7 @@ zexium-project = { path = "crates/zexium-project" }
 zexium-ephekta = { path = "crates/zexium-ephekta" }
 zexium-extensions = { path = "crates/zexium-extensions" }
 zexium-actions = { path = "crates/zexium-actions" }
-zexium-mcp = { path = "crates/zexium-mcp" }
+zexium-session = { path = "crates/zexium-session" }
 shipyard = "0.11"
 notify = "8"
 tempfile = "3"

@@ -7480,9 +7480,11 @@ dependencies = [
 name = "zexium-mcp"
 version = "0.8.11"
 dependencies = [
- "serde",
  "serde_json",
+ "tempfile",
  "zexium-actions",
+ "zexium-audio",
+ "zexium-session",
 ]
 
 [[package]]
@@ -7683,6 +7685,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-session"
+version = "0.8.11"
+dependencies = [
+ "neo-media-ffmpeg",
+ "prost",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zexium-actions",
+ "zexium-audio",
+ "zexium-easings",
+ "zexium-ecs",
+ "zexium-effects",
+ "zexium-foundation",
+ "zexium-media-runtime",
+ "zexium-object-api",
+ "zexium-objects",
+ "zexium-project",
+ "zexium-schema",
+]
+
+[[package]]
 name = "zexium-shared-abi"
 version = "0.0.0"
 
@@ -7691,18 +7715,18 @@ name = "zexium-shell"
 version = "0.8.11"
 dependencies = [
  "contixion",
+ "tempfile",
  "zexium-actions",
  "zexium-audio",
- "zexium-easings",
  "zexium-ecs",
  "zexium-effects",
  "zexium-extensions",
  "zexium-foundation",
  "zexium-infra",
- "zexium-mcp",
- "zexium-media-runtime",
+ "zexium-object-api",
  "zexium-objects",
  "zexium-project",
+ "zexium-session",
 ]
 
 [[package]]

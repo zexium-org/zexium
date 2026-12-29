@@ -240,6 +240,41 @@ impl PropertyAction {
             Self::SetAudioPluginParam { .. } => "SetAudioPluginParam",
         }
     }
+
+    /// 編集対象のオブジェクトid。
+    #[must_use]
+    pub const fn object_id(&self) -> usize {
+        match self {
+            Self::SetTransformParam { id, .. }
+            | Self::SetText { id, .. }
+            | Self::SetTextParam { id, .. }
+            | Self::SetTextFontStack { id, .. }
+            | Self::SetShapeParam { id, .. }
+            | Self::SetAudioParams { id, .. }
+            | Self::SetGroupControlParam { id, .. }
+            | Self::SetClipTargetParam { id, .. }
+            | Self::SetBlendMode { id, .. }
+            | Self::SetTimeRemap { id, .. }
+            | Self::AddEffect { id, .. }
+            | Self::RemoveEffect { id, .. }
+            | Self::ReorderEffect { id, .. }
+            | Self::SetEffectEnabled { id, .. }
+            | Self::SetEffectParam { id, .. }
+            | Self::AddAudioPlugin { id, .. }
+            | Self::RemoveAudioPlugin { id, .. }
+            | Self::ReorderAudioPlugin { id, .. }
+            | Self::SetAudioPluginBypass { id, .. }
+            | Self::SetAudioPluginParam { id, .. } => *id,
+            Self::SetKeyframe { target, .. }
+            | Self::RemoveKeyframe { target, .. }
+            | Self::SeedKeyframeTrack { target, .. }
+            | Self::InsertKeyframePoint { target, .. }
+            | Self::DragKeyframeTrack { target, .. }
+            | Self::EqualizeKeyframeTrack { target } => match target {
+                TrackRef::Object { id, .. } | TrackRef::Effect { id, .. } => *id,
+            },
+        }
+    }
 }
 
 /// PropertyActionを受けて状態を更新する側。

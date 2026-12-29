@@ -1,0 +1,24 @@
+[package]
+name = "zexium-session"
+version = "0.8.11"
+edition = "2024"
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+prost.workspace = true
+neo-media-ffmpeg.workspace = true
+zexium-actions.workspace = true
+zexium-audio.workspace = true
+zexium-easings.workspace = true
+zexium-ecs.workspace = true
+zexium-effects.workspace = true
+zexium-foundation.workspace = true
+zexium-media-runtime.workspace = true
+zexium-object-api.workspace = true
+zexium-objects.workspace = true
+zexium-project.workspace = true
+zexium-schema.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
