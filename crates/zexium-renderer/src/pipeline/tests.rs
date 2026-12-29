@@ -261,10 +261,17 @@ fn effect_context_reaches_the_shader() {
             bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
         };
         assert!(engine.run_plugin_effect("in_out_fade", &HashMap::new(), &context, &src, &dst));
-        engine.read_texture_f32(&dst, 4, 4)[3]
+        let pixels = engine.read_texture_f32(&dst, 4, 4);
+        pixels.first_chunk::<4>().copied().unwrap_or_default()
     };
-    assert!(alpha_at(0) < 0.01);
-    assert!(alpha_at(30) > 0.99);
+    let [_, _, _, hidden] = alpha_at(0);
+    assert!(hidden < 0.01);
+    let [_, _, _, shown] = alpha_at(30);
+    assert!(shown > 0.99);
+    // 半透明の出力は乗算済みのまま書き込まれる（色とアルファが一致する）。
+    let [red, _, _, alpha] = alpha_at(1);
+    assert!(alpha > 0.05 && alpha < 0.95);
+    assert!((red - alpha).abs() < 0.01, "red={red} alpha={alpha}");
 }
 
 /// 共通の座標変換（回転の向き・切り抜きの辺）を出力画素で確認する。
@@ -317,4 +324,100 @@ fn transform_effects_move_the_expected_pixels() {
     // 下2画素を切ると、中心合わせで残りが1画素下がる。
     assert_eq!(lit("crop", "bottom", 2.0), [(0, 2)]);
     assert_eq!(lit("crop", "bottom", 3.0), []);
+    // 多段パス: 角を立てた太さ1の縁取りと、横3画素の膨張。
+    assert_eq!(
+        lit("outline", "angular", 1.0).len(),
+        16,
+        "太さ3の正方形膨張は画面全体を覆う"
+    );
+    assert_eq!(lit("morphology", "width", 3.0), [(0, 1), (1, 1)]);
+}
+
+/// Dual Kawase のぼかし幅、縁取りの太さ、影と角丸の合成を出力画素で確認する。
+#[test]
+fn blur_based_effects_keep_their_sizes() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug");
+    if !root.join("effects").is_dir() {
+        return;
+    }
+    zexium_effects::loader::load_all(&root.join("effects"), &root.join("scripts"));
+    const N: usize = 128;
+    let mut engine = RenderEngine::new(device, queue, N as u32, N as u32);
+    let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
+    let context = super::plugin_effect::EffectContext {
+        span: zexium_ecs::systems::ClipSpan::default(),
+        fps: 30,
+        seed: 0,
+        bounds: super::plugin_effect::screen_bounds(&[0.0; 16], N as f32, N as f32),
+    };
+    let mut run = |id: &str, square: std::ops::Range<usize>, params: &[(&str, f32)]| {
+        let one = half::f16::from_f32(1.0).to_le_bytes();
+        let pixels: Vec<u8> = (0..N * N)
+            .flat_map(|i| {
+                let lit = square.contains(&(i % N)) && square.contains(&(i / N));
+                [if lit { one } else { [0, 0] }; 4].concat()
+            })
+            .collect();
+        let layout = ngpu::api::TextureDataLayout {
+            mip_level: 0,
+            x: 0,
+            y: 0,
+            width: N as u32,
+            height: N as u32,
+        };
+        assert!(engine.queue.write_texture(&src, &pixels, &layout).is_ok());
+        let params = params
+            .iter()
+            .map(|&(key, value)| (key.to_owned(), Value::Number(value)))
+            .collect();
+        assert!(engine.run_plugin_effect(id, &params, &context, &src, &dst));
+        engine
+            .read_texture_f32(&dst, N as u32, N as u32)
+            .chunks_exact(4)
+            .map(|rgba| rgba.last().copied().unwrap_or_default())
+            .collect::<Vec<f32>>()
+    };
+    let at = |alpha: &[f32], x: usize, y: usize| alpha.get(y * N + x).copied().unwrap_or_default();
+
+    // 1画素を広げた分布の標準偏差が指定値になる。
+    for sigma in [2.0f32, 8.0, 16.0] {
+        let alpha = run("gaussian_blur", 64..65, &[("blur", sigma)]);
+        let total: f32 = alpha.iter().sum();
+        let moment = |power: i32, center: f32| {
+            let weighted = alpha
+                .iter()
+                .enumerate()
+                .map(|(i, a)| a * ((i % N) as f32 - center).powi(power));
+            weighted.sum::<f32>() / total
+        };
+        let measured = moment(2, moment(1, 0.0)).sqrt();
+        assert!((total - 1.0).abs() < 0.02, "total={total}");
+        assert!(
+            (measured - sigma).abs() < sigma * 0.05,
+            "{sigma}: {measured}"
+        );
+    }
+    // 直線の辺の縁は、指定の太さになる。縁のみでは内側が空く。
+    for thickness in [10.0f32, 20.0] {
+        let alpha = run("outline", 48..80, &[("thickness", thickness)]);
+        let width: f32 = (0..48).map(|x| at(&alpha, x, 64)).sum();
+        assert!((width - thickness).abs() < 1.5, "{thickness}: {width}");
+    }
+    let ring = run(
+        "outline",
+        48..80,
+        &[("thickness", 10.0), ("outline_only", 1.0)],
+    );
+    assert!(at(&ring, 64, 64) < 0.01 && at(&ring, 43, 64) > 0.99);
+    // 影は指定量だけずれ、角丸は角だけを落とす。
+    let shadow = run("shadow", 48..80, &[("x", 10.0), ("blur", 0.0)]);
+    assert!((at(&shadow, 85, 64) - 0.5).abs() < 0.01 && at(&shadow, 95, 64) < 0.01);
+    let inner = run("inner_shadow", 48..80, &[("x", 10.0), ("blur", 0.0)]);
+    assert!((at(&inner, 50, 64) - 1.0).abs() < 0.01 && at(&inner, 40, 64) < 0.01);
+    let round = run("round_corner", 48..80, &[("radius", 12.0)]);
+    assert!(at(&round, 48, 48) < 0.1 && at(&round, 64, 64) > 0.99);
 }

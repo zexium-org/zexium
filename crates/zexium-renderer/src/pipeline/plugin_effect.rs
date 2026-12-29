@@ -11,10 +11,9 @@
 
 use super::*;
 use ngpu::api::{
-    BlendState, BufferDesc, BufferFlags, BufferKind, ColorTargetState, ColorWrites,
-    CompareFunction, ComputePipeline, ComputePipelineDesc, DepthFormat, DepthStencilState,
-    PrimitiveTopology, RenderPipelineDesc, SampleCount, ShaderDesc, TextureFormat,
-    VertexBufferLayout,
+    BufferDesc, BufferFlags, BufferKind, ColorTargetState, ColorWrites, CompareFunction,
+    ComputePipeline, ComputePipelineDesc, DepthFormat, DepthStencilState, PrimitiveTopology,
+    RenderPipelineDesc, SampleCount, ShaderDesc, TextureFormat, VertexBufferLayout,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -154,7 +153,8 @@ impl RenderEngine {
                 topology: PrimitiveTopology::TriangleList,
                 targets: &[ColorTargetState {
                     format: TextureFormat::Rgba16Float,
-                    blend: Some(BlendState::ALPHA),
+                    // 出力は乗算済みアルファ。空の面へ書くため合成しない。
+                    blend: None,
                     write_mask: ColorWrites::ALL,
                 }],
                 depth_stencil: Some(DepthStencilState {
@@ -198,6 +198,7 @@ impl RenderEngine {
         src: &Texture,
         aux: Option<&Texture>,
         dst: &Texture,
+        size: (u32, u32),
         uniform_bytes: &[u8],
     ) -> bool {
         let Some(pipeline) = self.plugin_pipeline(key, source) else {
@@ -206,7 +207,7 @@ impl RenderEngine {
         let Some(uniforms) = self.uniform_buffer_for(uniform_bytes) else {
             return false;
         };
-        let target = create_render_target(&self.device, self.render_width, self.render_height);
+        let target = create_render_target(&self.device, size.0, size.1);
         let mut encoder = self
             .device
             .create_command_encoder(Some("Plugin Effect Encoder"));
@@ -392,7 +393,7 @@ impl RenderEngine {
             })
             .collect();
         if let Some(custom) = source.custom_render() {
-            return self.run_custom_render(effect_id, custom, &values, src, dst);
+            return self.run_custom_render(effect_id, custom, &values, context, src, dst);
         }
         let uniform_size = source.uniform_size().max(16) as usize;
         let mut uniform_bytes = vec![0u8; uniform_size];
@@ -419,6 +420,7 @@ impl RenderEngine {
             src,
             None,
             dst,
+            (self.render_width, self.render_height),
             &uniform_bytes,
         )
     }
@@ -428,6 +430,7 @@ impl RenderEngine {
         effect_id: &str,
         custom: unsafe extern "C" fn(*const EffectRenderContext, *const f32, u32) -> u32,
         values: &[f32],
+        context: &EffectContext,
         src: &Texture,
         dst: &Texture,
     ) -> bool {
@@ -436,10 +439,11 @@ impl RenderEngine {
             src: src.clone(),
             dst: dst.clone(),
             resources: HashMap::new(),
-            counter: 0,
+            context: *context,
         };
         CUSTOM_STATE.with(|cell| *cell.borrow_mut() = Some(Box::new(state)));
         let ctx = EffectRenderContext {
+            frame: context.values(),
             cache: &CACHE_HANDLE,
             cache_identifier: std::ptr::null(),
             exec_pixelshader: custom_exec_pixelshader,
@@ -469,8 +473,8 @@ pub(super) struct EffectContext {
 }
 
 impl EffectContext {
-    fn append_to(&self, uniform: &mut Vec<u8>) {
-        let values = [
+    fn values(&self) -> [f32; 8] {
+        [
             self.span.local_frame as f32,
             self.span.duration as f32,
             self.fps as f32,
@@ -479,9 +483,12 @@ impl EffectContext {
             self.bounds.y,
             self.bounds.w,
             self.bounds.h,
-        ];
+        ]
+    }
+
+    fn append_to(&self, uniform: &mut Vec<u8>) {
         uniform.resize(uniform.len().next_multiple_of(16), 0);
-        uniform.extend_from_slice(bytemuck::cast_slice(&values));
+        uniform.extend_from_slice(bytemuck::cast_slice(&self.values()));
     }
 }
 
@@ -524,7 +531,14 @@ struct CustomState {
     src: Texture,
     dst: Texture,
     resources: HashMap<String, Texture>,
-    counter: u64,
+    context: EffectContext,
+}
+
+/// パスのシェーダーを識別するキー。呼び出し順ではなく内容で決める。
+fn source_key(prefix: &str, source: &str) -> String {
+    let mut hasher = std::hash::DefaultHasher::new();
+    std::hash::Hash::hash(source, &mut hasher);
+    format!("{prefix}:{:x}", std::hash::Hasher::finish(&hasher))
 }
 
 thread_local! {
@@ -545,6 +559,19 @@ fn resource_key(resource: ResourceRef) -> String {
     format!("{:?}:{name}", resource.kind)
 }
 
+/// リソースの画素寸法。名前の末尾 `/N` は縦横を 1/2^N にした一時バッファを表す。
+fn resource_size(engine: &RenderEngine, resource: ResourceRef) -> (u32, u32) {
+    // Safety: 名前はプラグインの静的領域を指し、呼び出し中有効。
+    let name = unsafe { resource.name.try_as_str() }.unwrap_or("");
+    let level = name
+        .rsplit_once('/')
+        .and_then(|(_, level)| level.parse::<u32>().ok())
+        .filter(|_| resource.kind == ResourceKind::Named)
+        .unwrap_or(0);
+    let scaled = |length: u32| length.checked_shr(level).unwrap_or(0).max(1);
+    (scaled(engine.render_width), scaled(engine.render_height))
+}
+
 fn resolve_resource(
     state: &mut CustomState,
     engine: &mut RenderEngine,
@@ -559,8 +586,8 @@ fn resolve_resource(
             if let Some(tex) = state.resources.get(&key) {
                 return Some(tex.clone());
             }
-            let tex =
-                create_effect_texture(&engine.device, engine.render_width, engine.render_height);
+            let (width, height) = resource_size(engine, resource);
+            let tex = create_effect_texture(&engine.device, width, height);
             state.resources.insert(key, tex.clone());
             Some(tex)
         }
@@ -596,9 +623,11 @@ unsafe extern "C" fn custom_exec_pixelshader(
         let aux = refs
             .get(1)
             .and_then(|r| resolve_resource(state, engine, *r));
-        state.counter += 1;
-        let key = format!("custom-pixel:{}", state.counter);
-        engine.run_slang_fragment(&key, &source, &src, aux.as_ref(), &dst, &constant)
+        let mut constant = constant.clone();
+        state.context.append_to(&mut constant);
+        let key = source_key("custom-pixel", &source);
+        let size = resource_size(engine, target);
+        engine.run_slang_fragment(&key, &source, &src, aux.as_ref(), &dst, size, &constant)
     })
     .unwrap_or(false);
     if ok { 0 } else { 1 }
@@ -639,8 +668,7 @@ unsafe extern "C" fn custom_exec_computeshader(
             .first()
             .and_then(|r| resolve_resource(state, engine, *r))
             .unwrap_or_else(|| state.src.clone());
-        state.counter += 1;
-        let key = format!("custom-compute:{}", state.counter);
+        let key = source_key("custom-compute", &source);
         engine.run_slang_compute(&key, &source, &src, &dst, &constant, Some(dispatch))
     })
     .unwrap_or(false);

@@ -182,6 +182,70 @@ float inside(float2 uv)
     return all(uv >= 0.0) && all(uv <= 1.0) ? 1.0 : 0.0;
 }
 
+// Dual Kawase の1段。step_info = (段の向き -1:縮小 -2:拡大, 標本間隔, 端の固定, 元画像との混合率)。
+float4 kawase_tap(Interpolated<float4> image, Filter filtering, float2 at, bool hard, float2 low, float2 high)
+{
+    if (hard) at = clamp(at, low, high);
+    return image.Sample(filtering, at) * inside(at);
+}
+
+float4 kawase_pass(Interpolated<float4> image, Interpolated<float4> source, Filter filtering, float2 uv,
+                   float4 step_info, float4 bounds)
+{
+    float2 texel = 1.0 / tex_dims(image);
+    float2 canvas = tex_dims(source);
+    float2 low = (bounds.xy + 0.5) / canvas;
+    float2 high = (bounds.xy + bounds.zw - 0.5) / canvas;
+    bool hard = step_info.z > 0.5;
+    float2 d = texel * step_info.y;
+    float4 sum;
+    if (step_info.x > -1.5)
+    {
+        sum = kawase_tap(image, filtering, uv, hard, low, high) * 4.0
+            + kawase_tap(image, filtering, uv + float2(d.x, d.y), hard, low, high)
+            + kawase_tap(image, filtering, uv + float2(-d.x, d.y), hard, low, high)
+            + kawase_tap(image, filtering, uv + float2(d.x, -d.y), hard, low, high)
+            + kawase_tap(image, filtering, uv - d, hard, low, high);
+        sum /= 8.0;
+    }
+    else
+    {
+        float2 h = d * 0.5;
+        sum = kawase_tap(image, filtering, uv + float2(d.x, 0.0), hard, low, high)
+            + kawase_tap(image, filtering, uv - float2(d.x, 0.0), hard, low, high)
+            + kawase_tap(image, filtering, uv + float2(0.0, d.y), hard, low, high)
+            + kawase_tap(image, filtering, uv - float2(0.0, d.y), hard, low, high)
+            + (kawase_tap(image, filtering, uv + float2(h.x, h.y), hard, low, high)
+               + kawase_tap(image, filtering, uv + float2(-h.x, h.y), hard, low, high)
+               + kawase_tap(image, filtering, uv + float2(h.x, -h.y), hard, low, high)
+               + kawase_tap(image, filtering, uv - h, hard, low, high)) * 2.0;
+        sum /= 12.0;
+    }
+    if (step_info.w < 1.0) sum = lerp(source.Sample(filtering, uv), sum, step_info.w);
+    return sum;
+}
+
+// ジャンプ1回分の移動（xy）と拡大率（zw）。ground_first は着地の潰れを先に行う。
+float4 jump_motion(float time, float total_time, float period, float interval, float jump_height, float stretch,
+                   float distortion, float2 goal, float height, bool ground_first)
+{
+    float cycle = period + interval;
+    float jumps = cycle == 0.0 ? 0.0 : total_time / cycle;
+    int done = cycle == 0.0 ? 0 : int(time / cycle);
+    float local = time - cycle * float(done);
+    float air = ground_first ? clamp(local - interval, 0.0, period) : min(period, local);
+    float air_rate = period == 0.0 ? 0.0 : air / period;
+    bool grounded = ground_first ? local < interval : local >= period;
+    float ground_time = ground_first ? local : local - period;
+    float ground_rate = interval == 0.0 ? 0.0 : ground_time / interval;
+    float lift = grounded ? -distortion * sin(ground_rate * 3.14159265) : jump_height * sin(air_rate * 3.14159265);
+    float scale_y = height == 0.0 ? 1.0 : (height + min(lift * 2.0, stretch)) / height;
+    float scale_x = scale_y == 0.0 ? 1.0 : 1.0 / scale_y;
+    float2 per_jump = jumps == 0.0 ? float2(0.0, 0.0) : goal / jumps;
+    float2 moved = per_jump * (float(done) + air_rate);
+    return float4(moved.x, moved.y - lift, scale_x, scale_y);
+}
+
 struct VertexOutput
 {
     float4 position : SV_Position;

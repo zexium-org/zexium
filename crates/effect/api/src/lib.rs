@@ -1,3 +1,5 @@
+pub mod passes;
+
 pub use zexium_shared_abi::{
     AcceleratorBackend, AcceleratorHandleV2, CacheHandle, CacheImageRef, ComputeDispatch,
     EffectKind, FfiSlice, ParamKind, PropertyWriteback, ResourceKind, ResourceRef, Roi,
@@ -26,6 +28,9 @@ unsafe impl Sync for EffectMeta {}
 /// `set_image_resource_data` に相当する。CPU転送はRGBA8、GPU target/storageはRGBA16F。すべて戻り値は成功時0、失敗時非0。
 #[repr(C)]
 pub struct EffectRenderContext {
+    /// クリップ内の時刻4値と外接矩形4値（prelude の `EffectFrame`）。
+    pub frame: [f32; 8],
+
     /// フレーム間キャッシュ。`cache_identifier` は呼び出し元エフェクトの識別に使う任意の静的ポインタ。
     pub cache: *const CacheHandle,
     pub cache_identifier: *const (),
@@ -188,7 +193,7 @@ pub unsafe fn pack_uniform_std(params_ptr: *const f32, count: u32, out_ptr: *mut
     }
 }
 
-/// 全画面フラグメント 1 回で完結する画像エフェクトのエントリを定義する。
+/// 全画面フラグメントで完結する画像エフェクトのエントリを定義する。
 ///
 /// `$shader` は `build.rs` が生成する Slang のファイル名。各行は
 /// `key, label, kind, min, max, step, default` の順で、uniform へは宣言順に詰める。
@@ -199,6 +204,7 @@ macro_rules! fragment_effect {
         name: $name:literal,
         category: $category:literal,
         shader: $shader:literal,
+        $(render: $render:path,)?
         params: [$(($key:literal, $label:literal, $kind:ident, $min:expr, $max:expr, $step:expr, $default:expr $(, $options:literal)?)),* $(,)?] $(,)?
     ) => {
         static SLANG: &[u8] = include_str!(concat!(env!("OUT_DIR"), "/", $shader, ".slang")).as_bytes();
@@ -253,7 +259,33 @@ macro_rules! fragment_effect {
             vertex_slang: None,
             compute_slang: None,
             compute_dispatch: None,
-            custom_render: None,
+            custom_render: {
+                let custom: Option<
+                    unsafe extern "C" fn(*const $crate::EffectRenderContext, *const f32, u32) -> u32,
+                > = None;
+                $(
+                    unsafe extern "C" fn entry(
+                        context: *const $crate::EffectRenderContext,
+                        params_ptr: *const f32,
+                        count: u32,
+                    ) -> u32 {
+                        // Safety: ホストは呼び出し中有効な文脈と `count` 個の値を渡す。
+                        let Some(passes) = (unsafe {
+                            $crate::passes::Passes::new(context, SLANG, params_ptr, count)
+                        }) else {
+                            return 1;
+                        };
+                        match $render(&passes) {
+                            Ok(()) => 0,
+                            Err($crate::passes::PassError(code)) => code,
+                        }
+                    }
+                    let custom: Option<
+                        unsafe extern "C" fn(*const $crate::EffectRenderContext, *const f32, u32) -> u32,
+                    > = Some(entry);
+                )?
+                custom
+            },
             calc_roi: None,
             is_need_render_frame: None,
             process_audio: None,

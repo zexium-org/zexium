@@ -7350,6 +7350,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-gaussian-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-hexagon-mosaic"
 version = "0.0.0"
 dependencies = [
@@ -7378,6 +7387,24 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-in-out-fade"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-gaussian-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-jump"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7458,7 +7485,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-inner-shadow"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-invert"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-jump"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7511,6 +7556,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-morphology"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-mosaic"
 version = "0.0.0"
 dependencies = [
@@ -7530,6 +7584,15 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-opacity"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-outline"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7682,6 +7745,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-round-corner"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-sepia"
 version = "0.0.0"
 dependencies = [
@@ -7693,6 +7765,15 @@ dependencies = [
 [[package]]
 name = "zexium-effect-shader-build"
 version = "0.0.0"
+
+[[package]]
+name = "zexium-effect-shadow"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
 
 [[package]]
 name = "zexium-effect-skew"
