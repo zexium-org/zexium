@@ -17,6 +17,7 @@ impl EcsWorld {
         if let Some(audio) = self.get_audio_params(object_id) {
             self.sync_constant_tracks(object_id, &audio);
         }
+        self.touch();
     }
 
     pub fn get_audio_params(&self, object_id: usize) -> Option<AudioParams> {

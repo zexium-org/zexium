@@ -42,6 +42,7 @@ impl EcsWorld {
                 chains.add_component_unchecked(entity, chain);
             }
         });
+        self.touch();
     }
 
     pub fn remove_audio_plugin(&mut self, object_id: usize, index: usize) {
@@ -55,6 +56,7 @@ impl EcsWorld {
                 }
             }
         });
+        self.touch();
     }
 
     pub fn set_audio_plugin_bypass(&mut self, object_id: usize, index: usize, bypass: bool) {
@@ -68,6 +70,7 @@ impl EcsWorld {
                 }
             }
         });
+        self.touch();
     }
 
     pub fn reorder_audio_plugin(&mut self, object_id: usize, from: usize, to: usize) {
@@ -82,6 +85,7 @@ impl EcsWorld {
                 }
             }
         });
+        self.touch();
     }
 
     pub fn set_audio_plugin_param(
@@ -101,5 +105,6 @@ impl EcsWorld {
                 }
             }
         });
+        self.touch();
     }
 }

@@ -130,7 +130,10 @@ struct Outline {
 
 /// 描画に使う行列。描かないもの (グループ制御など) は自身の変形から求める。
 fn matrix(world: &EcsWorld, active: &[ActiveObject], id: usize) -> Option<([f32; 16], bool)> {
-    if let Some(object) = active.iter().find(|object| object.clip_instance == id as u64) {
+    if let Some(object) = active
+        .iter()
+        .find(|object| object.clip_instance == id as u64)
+    {
         return Some((object.mvp, true));
     }
     let (start, end) = properties::span(world, id)?;
@@ -151,12 +154,7 @@ fn matrix(world: &EcsWorld, active: &[ActiveObject], id: usize) -> Option<([f32;
     Some((mvp, false))
 }
 
-fn outline(
-    world: &EcsWorld,
-    active: &[ActiveObject],
-    id: usize,
-    image: Rect,
-) -> Option<Outline> {
+fn outline(world: &EcsWorld, active: &[ActiveObject], id: usize, image: Rect) -> Option<Outline> {
     let stage = Stage::of(world, id, image);
     let (mvp, drawn) = matrix(world, active, id)?;
     let [origin] = stage.place(&mvp, [[0.0; 2]])?;

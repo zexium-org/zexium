@@ -27,7 +27,7 @@ DoD: just一発で検証、CI 3OS判定。
 操作カタログを先に作り、UIとMCPが同じActionを叩く。CommandIdを土台に細粒度操作を列挙。
 DoD: GUI無しで全操作がMCP経由で実行可能（モジュール化の証明）。操作カタログ網羅テスト。
 実施: `zexium-session`新設。MCPとシェルは`Workspace::apply`経由で`EcsWorld`を編集。模擬モデル`HeadlessState`廃止。
-残: 書き出しキューの実行（`ExportHost`未実装、登録のみ）、拡張機能の保存・読込イベント、カメラ値の保存（schemaに項目なし）。
+残: 拡張機能の保存・読込イベント、カメラ値の保存（schemaに項目なし）。
 
 ## 段5 ephekta置換
 renderer+media側wgpuをephekta（一部ngpu）へ。プラグインABI生ポインタ→ngpu import設計が先。
@@ -48,3 +48,10 @@ DoD: 挙動不変、FFI境界テスト。
 ## 段7 GUI
 contixion TCA上に構築。
 DoD: 旧GUI（AviQtl / NeoUtl）操作の全再現。
+実施: `zexium-shell`をAviQtlの画面構成で再構築（メニュー、タブ、プレビュー＋ハンドル、プロパティ、タイムライン）。contixionへCanvas・画像ノード・`Shell`フックを追加し、位置指定メニューの当たり判定を修正。ngpuの`VkQueue`切替時の待ちとコピー時のレイアウト遷移を修正。ecsの版番号更新漏れを修正。
+残:
+- contixion・ngpuの反映後、`Cargo.toml`の`[patch]`2件を削除し`Cargo.lock`を更新
+- 未確認: メディア読込、ファイルダイアログ、書き出し、音声出力、IME、設定ダイアログ、Windows
+- `drop_shadow`は実行経路なし（`run_plugin_effect`が`false`）
+- オブジェクト名「Camera」が未翻訳
+- ngpu: swapchain画像の遷移で同期検証`SYNC-HAZARD-WRITE-AFTER-READ`

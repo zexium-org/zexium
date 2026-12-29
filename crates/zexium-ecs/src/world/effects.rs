@@ -36,6 +36,7 @@ impl EcsWorld {
                 stack.0.insert(to, item);
             }
         });
+        self.touch();
     }
 
     pub fn set_effect_enabled(&mut self, object_id: usize, index: usize, enabled: bool) {

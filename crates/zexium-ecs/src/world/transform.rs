@@ -113,5 +113,6 @@ impl EcsWorld {
     pub fn set_camera(&mut self, camera: Camera) {
         self.world
             .run(|mut slot: UniqueViewMut<Camera>| *slot = camera);
+        self.touch();
     }
 }

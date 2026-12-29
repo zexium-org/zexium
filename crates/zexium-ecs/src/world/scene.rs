@@ -8,7 +8,7 @@ use std::collections::HashMap;
 impl EcsWorld {
     pub fn add_scene(&mut self, name: impl Into<String>) -> i32 {
         let project = self.get_project();
-        self.world.run(|mut scenes: UniqueViewMut<SceneResource>| {
+        let id = self.world.run(|mut scenes: UniqueViewMut<SceneResource>| {
             let id = scenes.next_scene_id;
             scenes.next_scene_id += 1;
             let mut meta = SceneMeta::new(id, name);
@@ -17,7 +17,9 @@ impl EcsWorld {
             meta.fps = project.fps;
             scenes.scenes.push(meta);
             id
-        })
+        });
+        self.touch();
+        id
     }
 
     fn scene_edges(&self) -> HashMap<i32, Vec<i32>> {
@@ -94,6 +96,7 @@ impl EcsWorld {
                 scenes.active_scene = scenes.scenes.first().map_or(0, |s| s.id);
             }
         });
+        self.touch();
         true
     }
 

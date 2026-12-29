@@ -264,6 +264,7 @@ impl EcsWorld {
             },
         );
         self.update_total_frames();
+        self.touch();
     }
 
     pub fn find_entity(&self, object_id: usize) -> Option<shipyard::EntityId> {
@@ -327,5 +328,19 @@ impl EcsWorld {
             return;
         }
         self.shift_followers(object_id, layer, old_end, delta);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::EcsWorld;
+
+    #[test]
+    fn resizing_advances_the_revision() {
+        let mut world = EcsWorld::new();
+        let id = world.add_shape_object(0, 0, 100, 0, Default::default());
+        let before = world.revision();
+        world.set_object_span(id, 10, 50);
+        assert!(world.revision() > before);
     }
 }
