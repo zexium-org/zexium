@@ -66,20 +66,17 @@ jobs:
         env:
           PKG_CONFIG: pkg-config
         run: just verify
-        env:
-          CARGO_HOME: 'C:\c'
 
       - name: fmt / clippy / test (Windows / MSYS2)
         if: runner.os == 'Windows'
         shell: msys2 {0}
         env:
+          CARGO_HOME: 'C:\c'
           PKG_CONFIG: pkg-config
           CC: clang
           CXX: clang++
           LUA: luajit
         run: just verify
-        env:
-          CARGO_HOME: 'C:\c'
 
   build:
     name: build (${{ matrix.os_name }})
@@ -163,21 +160,18 @@ jobs:
           PKG_CONFIG: pkg-config
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: just build-release
-        env:
-          CARGO_HOME: 'C:\c'
 
       - name: ビルド (Windows / MSYS2)
         if: runner.os == 'Windows'
         shell: msys2 {0}
         env:
+          CARGO_HOME: 'C:\c'
           PKG_CONFIG: pkg-config
           CC: clang
           CXX: clang++
           LUA: luajit
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: just build-release
-        env:
-          CARGO_HOME: 'C:\c'
 
       - name: 成果物収集 (Linux)
         if: runner.os == 'Linux'
