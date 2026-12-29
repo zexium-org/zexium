@@ -13,13 +13,19 @@ use contixion::editing::{Editing, Editor};
 use contixion::host::{MenuLayers, Ui};
 use contixion::icons::IconName;
 use contixion::input::{Input, Key, PointerButton};
+use contixion::item::TAB_CLOSE;
 use contixion::platform::{Cursor, Waker, Window};
 use contixion::shell::{Chrome, Parts, Shell};
 use contixion::text::FontSystem;
 use contixion::tokens::{Scale, Theme};
-use contixion::widget::Widgets;
+use contixion::widget::ScrollHost;
+use contixion::widget::{Hit, PointerEvent, Widgets};
 use contixion::widgets::view::View;
-use contixion::widgets::{ContextMenuState, MenuBarState, MenuState, TextFieldState};
+use contixion::widgets::{
+    ContextMenuState, ListViewState, MenuBarState, MenuState, NumberFieldState, ProgressBarState,
+    ScrollViewAction, SelectionMode, SliderState, SplitViewState, TabItem, TabsState,
+    TextFieldState,
+};
 use zexium_actions::{
     Action, AnyAction, CommandId, PropertyAction, SessionAction, SettingsAction, TimelineAction,
     TrackDragKind, TrackRef,
@@ -35,12 +41,15 @@ use crate::menus;
 use crate::preview::{self, Gizmo, Held, Preview};
 use crate::properties::{Properties, set_actions};
 use crate::shortcuts;
-use crate::style::{ERROR, Rect, Style};
+use crate::style::{ERROR, Style};
 use crate::surface::{Axis, Part, Surface};
 use crate::timeline::{Draft, MIN_DURATION, Placement, Timeline, snap};
+use crate::widgets;
 
 const MENU_H: f32 = 32.0;
-const TAB_H: f32 = 28.0;
+const TAB_H: f32 = 36.0;
+/// 再生操作のうち、シークバー以外が使う幅。
+const TRANSPORT_FIXED: f32 = 480.0;
 const TRANSPORT_H: f32 = 38.0;
 const STATUS_H: f32 = 22.0;
 const SPLIT: f32 = 5.0;
@@ -100,20 +109,9 @@ impl EffectRunner<Event> for Inline {
 /// 押下から解放までの操作。編集は `at` までの移動から求める。
 enum Drag {
     /// 解放した位置にも同じ項目があれば実行する。
-    Button {
-        command: Command,
-        part: Part,
-    },
-    Seek,
     Ruler,
     /// 目盛の上で範囲を選ぶ。始点のフレーム。
     Range(i32),
-    Number {
-        target: Target,
-        spec: NumberSpec,
-        from: f32,
-        moved: bool,
-    },
     Clips {
         starts: Vec<(usize, Placement)>,
         from: [f32; 2],
@@ -134,8 +132,6 @@ enum Drag {
         axis: Axis,
         last: [f32; 2],
     },
-    SplitTimeline,
-    SplitProperties,
     Key {
         target: TrackRef,
         span: (i32, i32),
@@ -156,26 +152,35 @@ pub struct ShellApp {
     popup: ContextMenuState,
     popup_entries: Vec<Entry>,
     field: TextFieldState,
-    /// `field` が編集している値。
+    number: NumberFieldState,
+    /// `field` か `number` が編集している値。
     field_target: Option<Target>,
     /// 選択中のテキストの本文。
     area: TextFieldState,
     area_of: Option<usize>,
     surface: Surface,
+    widgets: widgets::Widgets,
+    project_tabs: TabsState,
+    scene_tabs: TabsState,
     drag: Option<Drag>,
     draft: Draft,
     dialog: Option<Dialog>,
+    dialog_list: ListViewState,
     timeline: Timeline,
     preview: Preview,
     properties: Properties,
     shown: menus::Shown,
     timeline_h: f32,
     properties_w: f32,
-    seek_bar: Rect,
+    seek: SliderState,
+    rows: SplitViewState,
+    columns: SplitViewState,
     viewport: [f32; 2],
     /// 再生中に再生位置を追うか。手動の送りで止まる。
     follow: bool,
     waker: Waker,
+    /// 数値欄のドラッグが履歴をまとめ始めたか。
+    scrubbing: bool,
     picks: (Sender<Picked>, Receiver<Picked>),
     waves: HashSet<PathBuf>,
     title: String,
@@ -186,11 +191,32 @@ contixion::editor_fields!(ShellApp, editing, chrome, scale);
 
 contixion::widget_slots!(ShellApp, ui, pub enum Slot {
     Surface [Canvas],
+    Buttons => widgets.buttons.pool,
+    Actions => widgets.actions.pool,
+    Checks => widgets.checks.pool,
+    Headers => widgets.headers.pool,
+    ProjectTabs => project_tabs,
+    SceneTabs => scene_tabs,
     MenuBar => menu_bar [Layer, Keyboard],
     Popup => popup [Layer],
     Field => field [Text, Ime],
+    Number => number [Text],
+    Numbers => widgets.numbers.pool [Drag],
+    Choices => widgets.choices.pool,
     Area => area [Text, Ime],
-});
+    PropertiesScroll => properties.scroll,
+    DialogList => dialog_list [Virtual],
+    Seek => seek [Drag],
+    Rows => rows [Drag],
+    Columns => columns [Drag],
+}
+menus {
+    Choices => widgets.choice_menu,
+}
+scrolls [
+    ScrollHost::embedded(Slot::PropertiesScroll),
+    ScrollHost::window(Slot::DialogList),
+]);
 
 impl ShellApp {
     #[must_use]
@@ -211,13 +237,18 @@ impl ShellApp {
             popup: ContextMenuState::new(),
             popup_entries: Vec::new(),
             field: TextFieldState::default(),
+            number: NumberFieldState::default().with_hidden_stepper(true),
             field_target: None,
             area: TextFieldState::default().with_multiline(true),
             area_of: None,
             surface: Surface::default(),
+            widgets: widgets::Widgets::default(),
+            project_tabs: TabsState::new().with_compact(true).with_quiet(true),
+            scene_tabs: TabsState::new().with_compact(true).with_quiet(true),
             drag: None,
             draft: Draft::default(),
             dialog: None,
+            dialog_list: ListViewState::new(0, SelectionMode::None),
             timeline: Timeline::default(),
             preview: Preview::default(),
             properties: Properties::default(),
@@ -227,10 +258,13 @@ impl ShellApp {
             },
             timeline_h: 320.0,
             properties_w: 360.0,
-            seek_bar: [0.0; 4],
+            seek: SliderState::default(),
+            rows: SplitViewState::default(),
+            columns: SplitViewState::default().with_horizontal(false),
             viewport: [0.0; 2],
             follow: true,
             waker,
+            scrubbing: false,
             picks: channel(),
             waves: HashSet::new(),
             title: String::new(),
@@ -308,6 +342,11 @@ impl ShellApp {
                 states.get(index).copied()
             })
             .is_some_and(|(_, locked)| locked)
+    }
+
+    fn scene_at(&self, index: usize) -> Option<i32> {
+        let scenes = self.workspace().active().world().scenes();
+        scenes.get(index).map(|scene| scene.id)
     }
 
     fn placement(&self, id: usize) -> Option<Placement> {
@@ -468,6 +507,7 @@ impl ShellApp {
 
     fn open_dialog(&mut self, window: &Window, kind: DialogKind) {
         self.focus(window, None);
+        self.dialog_list = ListViewState::new(0, SelectionMode::None);
         self.dialog = Some(Dialog::new(kind, self.workspace()));
     }
 
@@ -562,7 +602,8 @@ impl ShellApp {
                 }
             }
             Target::Speed => {
-                let percent = number as i32;
+                // 欄は倍率で表示する。
+                let percent = (number * 100.0).round() as i32;
                 self.act(AnyAction::Session(SessionAction::SetPlaybackSpeed {
                     percent,
                 }));
@@ -672,35 +713,48 @@ impl ShellApp {
 
 /// 文字入力。
 impl ShellApp {
+    /// 編集中の値が数を受けるか。
+    fn is_numeric(&self, target: &Target) -> bool {
+        match target {
+            Target::Param { param, .. } => param.is_numeric(),
+            Target::Field(index) => self.dialog.as_ref().is_some_and(|d| d.is_numeric(*index)),
+            Target::Speed | Target::Frame | Target::Zoom => true,
+        }
+    }
+
+    fn input_slot(&self) -> Slot {
+        match &self.field_target {
+            Some(target) if self.is_numeric(target) => Slot::Number,
+            _ => Slot::Field,
+        }
+    }
+
     fn edit(&mut self, window: &Window, target: Target, value: String) {
         self.focus(window, None);
-        self.field = TextFieldState::new(value);
+        let numeric = self.is_numeric(&target);
         self.field_target = Some(target);
-        self.focus(window, Some(Slot::Field));
-        self.send_text(Slot::Field, contixion::input::TextInputAction::SelectAll);
+        let slot = if numeric {
+            self.number = NumberFieldState::default().with_hidden_stepper(true);
+            Slot::Number
+        } else {
+            self.field = TextFieldState::default();
+            Slot::Field
+        };
+        self.focus(window, Some(slot));
+        self.send_text(slot, contixion::input::TextInputAction::Insert(value));
+        self.send_text(slot, contixion::input::TextInputAction::SelectAll);
     }
 
     fn commit_field(&mut self) {
         let Some(target) = self.field_target.take() else {
             return;
         };
-        let text = std::mem::take(&mut self.field.input.text);
-        let numeric = match &target {
-            Target::Param { param, .. } => param.is_numeric(),
-            Target::Field(index) => self.dialog.as_ref().is_some_and(|d| d.is_numeric(*index)),
-            Target::Speed | Target::Frame | Target::Zoom => true,
-        };
-        if !numeric {
+        if !self.is_numeric(&target) {
+            let text = std::mem::take(&mut self.field.input.text);
             self.set(&target, Setting::Text(text));
-        } else if let Ok(value) = text.trim().parse::<f64>()
+        } else if let Ok(value) = self.number.input.text.trim().parse::<f64>()
             && value.is_finite()
         {
-            // 速度は倍率で表示する。
-            let value = if target == Target::Speed {
-                value * 100.0
-            } else {
-                value
-            };
             self.set(&target, Setting::Number(value));
         }
     }
@@ -743,29 +797,14 @@ impl ShellApp {
         let world = project.world();
         let scale = world.zoom();
         self.drag = match part {
-            Part::Button { ref command, .. } => Some(Drag::Button {
-                command: command.clone(),
-                part,
-            }),
-            Part::Number { target, spec } => Some(Drag::Number {
-                target,
-                spec,
-                from: at[0],
-                moved: false,
-            }),
             Part::Text { target, value } => {
                 self.edit(window, target, value);
-                None
-            }
-            Part::Choice { target, choice } => {
-                self.open_popup(menus::choice(&target, &choice.options, choice.selected));
                 None
             }
             Part::Preview => {
                 let hit = preview::hit(world, self.preview.image, at);
                 self.press_preview(hit, at)
             }
-            Part::SeekBar => Some(Drag::Seek),
             Part::Ruler if event.modifiers.shift => {
                 Some(Drag::Range(self.timeline.frame_at(scale, at[0])))
             }
@@ -792,8 +831,6 @@ impl ShellApp {
                     .map(|start| Drag::Trim { id, start, end })
             }
             Part::TimelineBar(axis) => Some(Drag::TimelineBar { axis, last: at }),
-            Part::SplitTimeline => Some(Drag::SplitTimeline),
-            Part::SplitProperties => Some(Drag::SplitProperties),
             Part::Key {
                 target,
                 span,
@@ -813,9 +850,13 @@ impl ShellApp {
                 }));
                 None
             }
-            Part::Backdrop | Part::DialogBody | Part::PropertiesBody | Part::Track { .. } => None,
+            Part::Backdrop
+            | Part::Pane
+            | Part::DialogBody
+            | Part::PropertiesBody
+            | Part::Track { .. } => None,
         };
-        if matches!(self.drag, Some(Drag::Number { .. } | Drag::Gizmo(_))) {
+        if matches!(self.drag, Some(Drag::Gizmo(_))) {
             self.begin_group();
         }
         self.drag_to(at);
@@ -881,19 +922,6 @@ impl ShellApp {
         let project = self.workspace().active();
         let world = project.world();
         let entries = match part {
-            Part::Button {
-                secondary: Some(command),
-                ..
-            } => {
-                self.drag = Some(Drag::Button {
-                    command: command.clone(),
-                    part: Part::Button {
-                        command: command.clone(),
-                        secondary: Some(command),
-                    },
-                });
-                return;
-            }
             Part::Layer(layer) => menus::layer(world, layer),
             Part::Clip(id) | Part::ClipEdge { id, .. } => {
                 self.select(id, false);
@@ -941,15 +969,7 @@ impl ShellApp {
         };
         let shift = self.ui.modifiers.shift;
         match &mut drag {
-            Drag::Button { .. } | Drag::Key { .. } => {}
-            Drag::Seek => {
-                let [x, _, w, _] = self.seek_bar;
-                let last = self.workspace().active().world().total_frames() - 1;
-                let ratio = ((at[0] - x) / w.max(1.0)).clamp(0.0, 1.0);
-                self.timeline_act(TimelineAction::Seek {
-                    frame: (ratio * last as f32).round() as i32,
-                });
-            }
+            Drag::Key { .. } => {}
             Drag::Ruler => {
                 let world = self.workspace().active().world();
                 let frame = self.timeline.frame_at(world.zoom(), at[0]);
@@ -960,19 +980,6 @@ impl ShellApp {
                 let to = self.timeline.frame_at(world.zoom(), at[0]);
                 let range = (*from != to).then(|| ((*from).min(to), (*from).max(to)));
                 self.timeline_act(TimelineAction::SetSelectionRange { range });
-            }
-            Drag::Number {
-                target,
-                spec,
-                from,
-                moved,
-            } => {
-                let dx = at[0] - *from;
-                *moved = *moved || dx.abs() >= DRAG_START;
-                if *moved {
-                    let value = spec.scrubbed(dx, shift);
-                    self.set(target, Setting::Number(value));
-                }
             }
             Drag::Clips {
                 starts,
@@ -1002,8 +1009,6 @@ impl ShellApp {
                 self.follow = false;
                 *last = at;
             }
-            Drag::SplitTimeline => self.timeline_h = self.viewport[1] - STATUS_H - at[1],
-            Drag::SplitProperties => self.properties_w = self.viewport[0] - at[0],
             Drag::Gizmo(gizmo) => {
                 if at != gizmo.start() {
                     let actions = gizmo.drag(self.workspace().active().world(), at);
@@ -1084,7 +1089,7 @@ impl ShellApp {
         }
     }
 
-    fn release(&mut self, window: &Window, at: [f32; 2]) {
+    fn release(&mut self, at: [f32; 2]) {
         let Some(drag) = self.drag.take() else {
             return;
         };
@@ -1092,32 +1097,6 @@ impl ShellApp {
         let marquee = self.draft.marquee.take();
         let ripple = self.workspace().ripple();
         match drag {
-            Drag::Button { command, part } => {
-                let hit = self.ui.hit_at(self.ui.pointer).and_then(|hit| hit.item);
-                let same = match (self.surface.part(hit), &part) {
-                    (
-                        Some(Part::Button { command, secondary }),
-                        Part::Button {
-                            command: pressed, ..
-                        },
-                    ) => command == pressed || secondary.as_ref() == Some(pressed),
-                    _ => false,
-                };
-                if same {
-                    self.run(window, command);
-                }
-            }
-            Drag::Number {
-                target,
-                spec,
-                moved,
-                ..
-            } => {
-                self.end_group();
-                if !moved {
-                    self.edit(window, target, spec.text());
-                }
-            }
             Drag::Gizmo(_) => self.end_group(),
             Drag::Clips {
                 starts,
@@ -1207,11 +1186,7 @@ impl ShellApp {
         let world = self.workspace().active().world();
         match part {
             Some(Part::Backdrop) => {}
-            _ if self.dialog.is_some() => {
-                if let Some(dialog) = &mut self.dialog {
-                    dialog.wheel(dy);
-                }
-            }
+            _ if self.dialog.is_some() => {}
             Some(Part::Ruler) => self.zoom_wheel(at[0], dy),
             _ if self.timeline.contains(at) && (held.ctrl || held.alt) => {
                 self.zoom_wheel(at[0], dy);
@@ -1225,11 +1200,16 @@ impl ShellApp {
                     self.timeline.scroll_by(-dy - dx, 0.0);
                 }
             }
-            Some(Part::Preview | Part::SeekBar) => {
+            Some(Part::Preview) => {
                 let frame = world.current_frame() - dy.signum() as i32;
                 self.timeline_act(TimelineAction::Seek { frame });
             }
-            _ if at[0] >= self.viewport[0] - self.properties_w => self.properties.wheel(dy),
+            _ if at[0] >= self.viewport[0] - self.properties_w => {
+                self.send_scroll(
+                    Slot::PropertiesScroll,
+                    ScrollViewAction::Wheel { dx: 0.0, dy },
+                );
+            }
             _ => {}
         }
     }
@@ -1298,25 +1278,111 @@ impl ShellApp {
             top,
             split,
             bottom,
-            preview_w: w - properties_w,
+            preview_w: if self.shown.properties {
+                w - properties_w - SPLIT
+            } else {
+                w
+            },
         }
+    }
+
+    /// プレビューと値の欄、上段とタイムラインを分ける区切り。
+    fn splits(&mut self, pane: View, areas: &Areas, width: f32) -> View {
+        let style = self.style();
+        let height = areas.bottom - areas.top;
+        let upper_h = areas.split - areas.top;
+        let upper = if self.shown.properties {
+            self.columns.position = areas.preview_w / (width - SPLIT);
+            let view = self.columns.view_sized(
+                style.theme,
+                style.scale,
+                [width, upper_h],
+                SPLIT,
+                [pane.clone(), pane.clone()],
+            );
+            self.target_widget(Slot::Columns, view)
+        } else {
+            pane.clone()
+        };
+        if !self.shown.timeline {
+            return upper;
+        }
+        self.rows.position = upper_h / (height - SPLIT);
+        let view = self.rows.view_sized(
+            style.theme,
+            style.scale,
+            [width, height],
+            SPLIT,
+            [upper, pane],
+        );
+        self.target_widget(Slot::Rows, view)
+    }
+
+    /// 区切りの位置を、タイムラインの高さと値の欄の幅へ写す。
+    fn resize_panes(&mut self, slot: Slot) {
+        let [w, h] = self.viewport;
+        match slot {
+            Slot::Rows => {
+                let top = MENU_H + TAB_H;
+                let split = top + self.rows.position * (h - STATUS_H - top - SPLIT);
+                self.timeline_h = h - STATUS_H - split;
+            }
+            Slot::Columns => {
+                self.properties_w = w - SPLIT - self.columns.position * (w - SPLIT);
+            }
+            _ => {}
+        }
+    }
+
+    fn seek_view(&mut self, width: f32) -> View {
+        let style = self.style();
+        let world = self.workspace().active().world();
+        let frame = world.current_frame();
+        let last = (world.total_frames() - 1).max(1);
+        self.seek.bare_width = Some(width.max(40.0));
+        self.seek.options.min_value = 0.0;
+        self.seek.options.max_value = last.into();
+        self.seek.options.step = 1.0;
+        self.seek.options.value = Some(frame.into());
+        self.seek.view(style.theme, style.scale)
     }
 
     fn screen(&mut self, size @ [w, h]: [f32; 2]) -> View {
         let areas = self.layout(size);
         let style = self.style();
-        let hot = (self.ui.hot == Some(Slot::Surface))
-            .then_some(self.ui.hot_item)
-            .flatten();
-        let mut surface = Surface::hovering(hot);
-        let field = self.target_widget(Slot::Field, self.field.view(style.theme, style.scale));
+        let seek = self.seek_view(areas.preview_w - TRANSPORT_FIXED);
+        let seek = self.target_widget(Slot::Seek, seek);
+        let mut surface = Surface::default();
+        let pane = View::boxed().target(surface.tag(Part::Pane));
+        let splits = self.splits(pane, &areas, w);
+        let field = match self.input_slot() {
+            Slot::Number => self.number.view(style.theme, style.scale),
+            _ => self.field.view(style.theme, style.scale),
+        };
+        let field = self.target_widget(self.input_slot(), field);
         let area = self.area_view(style);
+        sync_tabs(
+            &mut self.project_tabs,
+            &mut self.scene_tabs,
+            &self.store.state().workspace,
+        );
+        let project_row = self.target_widget(
+            Slot::ProjectTabs,
+            self.project_tabs.view(style.theme, style.scale),
+        );
+        let scene_row = self.target_widget(
+            Slot::SceneTabs,
+            self.scene_tabs.view(style.theme, style.scale),
+        );
         let menu = self.menu_bar.view(style.theme, style.scale, |index| {
             Self::item_tag(Slot::MenuBar, index)
         });
+        self.widgets.begin();
         let mut painter = Painter {
             style,
             surface: &mut surface,
+            widgets: &mut self.widgets,
+            fine: self.ui.modifiers.shift,
             editing: EditingField {
                 target: self.field_target.as_ref(),
                 view: &field,
@@ -1329,52 +1395,60 @@ impl ShellApp {
             .size(w, h)
             .fill(style.panel())
             .target(contixion::widget::WidgetId::new(Slot::Surface, None).tag());
+        // 区切りは内容の下に敷き、内容のない位置の押下は面の項目が受ける。
+        screen = screen.with(splits.at(0.0, areas.top));
         // 重複する押下を同じ項目と数えられるよう、行数の変わりにくい面から登録する。
         if self.shown.timeline {
             let y = areas.split + SPLIT + TAB_H;
             let rect = [0.0, y, w, (areas.bottom - y).max(0.0)];
             screen = screen
                 .with(self.timeline.view(&mut painter, project, &self.draft, rect))
-                .with(scene_tabs(&mut painter, world, w).at(0.0, areas.split + SPLIT))
                 .with(
-                    View::boxed()
-                        .size(w, SPLIT)
-                        .fill(style.line())
-                        .target(painter.surface.tag(Part::SplitTimeline))
-                        .at(0.0, areas.split),
+                    tab_bar(
+                        &mut painter,
+                        scene_row,
+                        Command::Dialog(DialogKind::Scene(None)),
+                        w,
+                    )
+                    .at(0.0, areas.split + SPLIT),
                 );
         }
         let preview_h = (areas.split - areas.top - TRANSPORT_H).max(0.0);
         let rect = [0.0, areas.top, areas.preview_w, preview_h];
         screen = screen.with(self.preview.view(&mut painter, world, rect));
-        let (transport, seek_bar) = transport(&mut painter, workspace, areas.preview_w);
-        self.seek_bar = seek_bar;
+        let transport = transport(&mut painter, seek, workspace, areas.preview_w);
         screen = screen.with(transport.at(0.0, areas.split - TRANSPORT_H));
         if self.shown.properties {
             let rect = [
-                areas.preview_w,
+                areas.preview_w + SPLIT,
                 areas.top,
-                w - areas.preview_w,
+                w - areas.preview_w - SPLIT,
                 (areas.split - areas.top).max(0.0),
             ];
-            screen = screen
-                .with(self.properties.view(&mut painter, world, &area, rect))
-                .with(
-                    View::boxed()
-                        .size(SPLIT, rect[3])
-                        .fill(style.line())
-                        .target(painter.surface.tag(Part::SplitProperties))
-                        .at(rect[0] - SPLIT, rect[1]),
-                );
+            screen = screen.with(self.properties.view(&mut painter, world, &area, rect));
         }
         screen = screen
             .with(View::clip().size(w, MENU_H).fill(style.panel()).with(menu))
-            .with(project_tabs(&mut painter, workspace, w).at(0.0, MENU_H))
+            .with(
+                tab_bar(
+                    &mut painter,
+                    project_row,
+                    Command::action(Action::NewProject),
+                    w,
+                )
+                .at(0.0, MENU_H),
+            )
             .with(status(&mut painter, workspace, error.as_deref(), w).at(0.0, areas.bottom));
         if let Some(dialog) = &mut self.dialog {
             let query = (self.field_target == Some(Target::Field(0)))
                 .then_some(self.field.input.text.as_str());
-            screen = screen.with(dialog.view(&mut painter, workspace, query, size));
+            screen = screen.with(dialog.view(
+                &mut painter,
+                workspace,
+                query,
+                &mut self.dialog_list,
+                size,
+            ));
         }
         self.surface = surface;
         screen
@@ -1403,132 +1477,58 @@ struct Areas {
     preview_w: f32,
 }
 
-/// タブの並びの 1 つ。
-struct Tab {
-    label: String,
-    selected: bool,
-    open: Command,
-    menu: Option<Command>,
-    close: Option<Command>,
-}
-
-fn tab_row(painter: &mut Painter, tabs: Vec<Tab>, add: Command, width: f32) -> View {
-    const MIN: f32 = 100.0;
-    const MAX: f32 = 200.0;
+/// タブの並びと、右端の追加ボタン。
+fn tab_bar(painter: &mut Painter, tabs: View, add: Command, width: f32) -> View {
     let style = painter.style;
-    let count = tabs.len().max(1) as f32;
-    let tab_w = ((width - TAB_H) / count).clamp(MIN, MAX);
-    let row = View::row().size(width, TAB_H).fill(style.base());
-    let row = tabs.into_iter().fold(row, |row, tab| {
-        let hover = painter.surface.hovers_next();
-        let (fill, text) = if tab.selected {
-            (style.accent(), [1.0; 4])
-        } else if hover {
-            (style.hover(), style.text())
-        } else {
-            (style.raised(), style.text())
-        };
-        let body = View::row()
-            .size(tab_w - 1.0, TAB_H)
-            .fill(fill)
-            .target(painter.surface.tag(Part::Button {
-                command: tab.open,
-                secondary: tab.menu,
-            }));
-        let label_w = tab_w - 1.0 - if tab.close.is_some() { 24.0 } else { 0.0 };
-        let body = body.with(style.cell(tab.label, [label_w, TAB_H], text));
-        let close = tab.close.map(|command| {
-            style
-                .glyph(IconName::Close, [24.0, TAB_H], text)
-                .target(painter.surface.button(command))
-        });
-        row.with(body.with_all(close))
-            .with(View::empty().width(1.0))
-    });
     let add = painter.icon(IconName::Add, add, [TAB_H, TAB_H], false);
-    View::clip().size(width, TAB_H).with(row.with(add))
-}
-
-fn project_tabs(painter: &mut Painter, workspace: &Workspace, width: f32) -> View {
-    let tabs = workspace
-        .projects()
-        .iter()
-        .enumerate()
-        .map(|(index, project)| Tab {
-            label: format!(
-                "{}{}",
-                project.name(),
-                if project.dirty() { " *" } else { "" }
-            ),
-            selected: index == workspace.active_index(),
-            open: Command::Act(AnyAction::Session(SessionAction::SwitchProjectTab {
-                index,
-            })),
-            menu: None,
-            close: Some(Command::CloseProject(index)),
-        })
-        .collect();
-    tab_row(painter, tabs, Command::action(Action::NewProject), width)
-}
-
-fn scene_tabs(painter: &mut Painter, world: &zexium_ecs::EcsWorld, width: f32) -> View {
-    let tabs = world
-        .scenes()
-        .into_iter()
-        .map(|scene| Tab {
-            label: scene.name,
-            selected: scene.id == world.active_scene(),
-            open: Command::Act(AnyAction::Timeline(TimelineAction::SwitchScene {
-                id: scene.id,
-            })),
-            menu: Some(Command::SceneMenu(scene.id)),
-            close: (scene.id != 0).then_some(Command::Act(AnyAction::Timeline(
-                TimelineAction::CloseScene { id: scene.id },
-            ))),
-        })
-        .collect();
-    tab_row(
-        painter,
-        tabs,
-        Command::Dialog(DialogKind::Scene(None)),
-        width,
+    View::clip().size(width, TAB_H).with(
+        View::row()
+            .size(width, TAB_H)
+            .fill(style.base())
+            .align_center()
+            .pad_x(8.0)
+            .gap(12.0)
+            .with(tabs)
+            .with(add),
     )
 }
 
+/// 開いているプロジェクトとシーンから、タブの状態を作り直す。
+fn sync_tabs(projects: &mut TabsState, scenes: &mut TabsState, workspace: &Workspace) {
+    projects.items = workspace
+        .projects()
+        .iter()
+        .map(|project| {
+            let mark = if project.dirty() { " *" } else { "" };
+            TabItem::new(format!("{}{mark}", project.name())).with_closable(true)
+        })
+        .collect();
+    projects.selected_index = workspace.active_index();
+    let world = workspace.active().world();
+    let list = world.scenes();
+    scenes.selected_index = list
+        .iter()
+        .position(|scene| scene.id == world.active_scene())
+        .unwrap_or(0);
+    scenes.items = list
+        .into_iter()
+        .map(|scene| TabItem::new(scene.name).with_closable(scene.id != 0))
+        .collect();
+}
+
+/// タブの項目が指す番号と、閉じる印かどうか。
+fn tab_of(item: usize) -> (usize, bool) {
+    item.checked_sub(TAB_CLOSE)
+        .map_or((item, false), |index| (index, true))
+}
+
 /// 再生の操作帯と、シークバーの画面上の矩形 (x と幅だけを使う)。
-fn transport(painter: &mut Painter, workspace: &Workspace, width: f32) -> (View, Rect) {
+fn transport(painter: &mut Painter, bar: View, workspace: &Workspace, width: f32) -> View {
     const BUTTON: [f32; 2] = [32.0, 28.0];
-    const FIXED: f32 = 480.0;
     let style = painter.style;
     let world = workspace.active().world();
     let last = (world.total_frames() - 1).max(1);
     let frame = world.current_frame();
-    let bar_w = (width - FIXED).max(40.0);
-    let ratio = (frame as f32 / last as f32).clamp(0.0, 1.0);
-    let bar = View::boxed()
-        .size(bar_w, 28.0)
-        .with(
-            View::boxed()
-                .size(bar_w, 4.0)
-                .radius(2.0)
-                .fill(style.hover())
-                .at(0.0, 12.0),
-        )
-        .with(
-            View::boxed()
-                .size(bar_w * ratio, 4.0)
-                .radius(2.0)
-                .fill(style.accent())
-                .at(0.0, 12.0),
-        )
-        .with(
-            View::boxed()
-                .size(12.0, 12.0)
-                .radius(6.0)
-                .fill(style.text())
-                .at((bar_w - 12.0) * ratio, 8.0),
-        )
-        .target(painter.surface.tag(Part::SeekBar));
     let position = painter.number(
         Target::Frame,
         NumberSpec::integer(frame.into(), 0, last.into()),
@@ -1577,10 +1577,7 @@ fn transport(painter: &mut Painter, workspace: &Workspace, width: f32) -> (View,
         },
     );
     let row = row.with(speed).with(style.label("x", 12.0, style.sub()));
-    (
-        View::clip().size(width, TRANSPORT_H).with(row),
-        [10.0, 0.0, bar_w, 0.0],
-    )
+    View::clip().size(width, TRANSPORT_H).with(row)
 }
 
 fn status(painter: &mut Painter, workspace: &Workspace, error: Option<&str>, width: f32) -> View {
@@ -1603,13 +1600,13 @@ fn status(painter: &mut Painter, workspace: &Workspace, error: Option<&str>, wid
     };
     let export = workspace.export_progress().map(|(done, total)| {
         let cancel = Command::Act(AnyAction::Session(SessionAction::CancelExport));
+        let mut progress = ProgressBarState::default().with_label(tr("書き出し中"));
+        progress.options.value = Some(done as f64 / total.max(1) as f64);
+        progress.show_value_label = true;
         View::row()
             .align_center()
-            .with(style.cell(
-                format!("{} {done} / {total}", tr("書き出し中")),
-                [200.0, STATUS_H],
-                style.text(),
-            ))
+            .gap(8.0)
+            .with(progress.view(style.theme, style.scale))
             .with(painter.button(tr("中止"), cancel, [60.0, STATUS_H - 4.0], false))
     });
     View::row()
@@ -1624,6 +1621,9 @@ impl Shell for ShellApp {
     const LABEL: &'static str = "Zexium";
 
     fn parts(&mut self, size: [f32; 2]) -> Parts {
+        if let Some((target, index)) = self.widgets.sync_choices() {
+            self.set(&target, Setting::Choice(index));
+        }
         self.sync_menu();
         self.preview
             .refresh(&mut self.chrome, self.store.state().workspace.active());
@@ -1641,7 +1641,10 @@ impl Shell for ShellApp {
         }
     }
 
-    fn tick(&mut self, _lap: Lap) {
+    fn tick(&mut self, lap: Lap) {
+        self.widgets.tick(lap.elapsed);
+        self.project_tabs.tick(lap.elapsed);
+        self.scene_tabs.tick(lap.elapsed);
         self.send(Event::Tick(Instant::now()));
         self.sync_area();
         self.load_waves();
@@ -1662,12 +1665,136 @@ impl Shell for ShellApp {
     }
 
     fn animating(&self) -> bool {
-        self.workspace().playing()
+        self.widgets.animating()
+            || self.project_tabs.animating()
+            || self.scene_tabs.animating()
+            || self.workspace().playing()
             || self.workspace().export_progress().is_some()
             || matches!(
                 self.drag,
                 Some(Drag::Clips { moved: true, .. } | Drag::Trim { .. })
             )
+    }
+
+    fn apply(&mut self, window: &Window, event: PointerEvent<Slot>) {
+        let command = match event {
+            PointerEvent::Clicked(Slot::Numbers) => {
+                if let Some((target, spec)) = self.widgets.numbers.clicked()
+                    && !self.scrubbing
+                {
+                    self.edit(window, target, spec.text());
+                }
+                None
+            }
+            PointerEvent::Clicked(slot) => self.widgets.clicked(slot),
+            PointerEvent::Item {
+                slot: Slot::ProjectTabs,
+                item: Some(item),
+            } => {
+                let (index, close) = tab_of(item);
+                Some(if close {
+                    Command::CloseProject(index)
+                } else {
+                    Command::Act(AnyAction::Session(SessionAction::SwitchProjectTab {
+                        index,
+                    }))
+                })
+            }
+            PointerEvent::Item {
+                slot: Slot::SceneTabs,
+                item: Some(item),
+            } => {
+                let (index, close) = tab_of(item);
+                self.scene_at(index).map(|id| {
+                    Command::Act(AnyAction::Timeline(if close {
+                        TimelineAction::CloseScene { id }
+                    } else {
+                        TimelineAction::SwitchScene { id }
+                    }))
+                })
+            }
+            _ => None,
+        };
+        if let Some(command) = command {
+            self.run(window, command);
+        }
+    }
+
+    fn wheel_widget(&mut self, hit: Hit<Slot>, [_, dy]: [f32; 2]) -> bool {
+        if hit.slot != Slot::Seek {
+            return false;
+        }
+        let frame = self.workspace().active().world().current_frame() - dy.signum() as i32;
+        self.timeline_act(TimelineAction::Seek { frame });
+        true
+    }
+
+    fn row_clicked(&mut self, window: &Window, hit: Hit<Slot>) {
+        let command = hit
+            .item
+            .and_then(contixion::item::row_of)
+            .and_then(|row| usize::try_from(row).ok())
+            .and_then(|row| self.dialog.as_ref()?.command(row));
+        if let Some(command) = command {
+            self.run(window, command);
+        }
+    }
+
+    fn dragged(&mut self, _window: &Window, hit: Hit<Slot>) {
+        if hit.slot == Slot::Seek {
+            if let Some(frame) = self.seek.options.value {
+                let frame = frame.round() as i32;
+                self.timeline_act(TimelineAction::Seek { frame });
+            }
+            return;
+        }
+        if matches!(hit.slot, Slot::Rows | Slot::Columns) {
+            self.resize_panes(hit.slot);
+            return;
+        }
+        if hit.slot != Slot::Numbers {
+            return;
+        }
+        let numbers = &self.widgets.numbers;
+        let Some(index) = numbers.pool.held() else {
+            return;
+        };
+        let moved = numbers
+            .pool
+            .get(index)
+            .filter(|field| field.is_scrubbing())
+            .and_then(|field| field.value);
+        if let (Some(value), Some((target, spec))) = (moved, numbers.payload(index)) {
+            if !std::mem::replace(&mut self.scrubbing, true) {
+                self.begin_group();
+            }
+            self.set(&target, Setting::Number(spec.rounded(value)));
+        }
+    }
+
+    fn drag_ended(&mut self, _window: &Window, hit: Hit<Slot>) {
+        if hit.slot != Slot::Numbers {
+            return;
+        }
+        // 解放の通知で押下中の番号は消えるため、全ての欄のドラッグを終える。
+        for field in self.widgets.numbers.pool.iter_mut() {
+            field.end_scrub();
+        }
+        if std::mem::take(&mut self.scrubbing) {
+            self.end_group();
+        }
+    }
+
+    fn secondary_pressed(&mut self, window: &Window, hit: Hit<Slot>) -> bool {
+        let scene = (hit.slot == Slot::SceneTabs)
+            .then_some(hit.item)
+            .flatten()
+            .and_then(|item| self.scene_at(tab_of(item).0));
+        let Some(id) = scene else {
+            return false;
+        };
+        self.run(window, Command::SceneMenu(id));
+        true
     }
 
     fn canvas(&mut self, window: &Window, event: CanvasEvent<Slot>) {
@@ -1684,7 +1811,7 @@ impl Shell for ShellApp {
                 }
             }
             CanvasInput::Drag { .. } => self.drag_to(event.at),
-            CanvasInput::Release { .. } => self.release(window, event.at),
+            CanvasInput::Release { .. } => self.release(event.at),
             CanvasInput::Hover => {}
             CanvasInput::Wheel { delta } => self.wheel(part.as_ref(), event.at, delta),
         }
@@ -1717,10 +1844,13 @@ impl Shell for ShellApp {
                 ..
             }
         );
-        if matches!(self.ui.focus, Some(Slot::Field | Slot::Area)) {
-            if escape && self.ui.focus == Some(Slot::Field) {
+        if matches!(self.ui.focus, Some(Slot::Field | Slot::Number | Slot::Area)) {
+            if escape && self.ui.focus != Some(Slot::Area) {
                 self.field_target = None;
             }
+            return false;
+        }
+        if self.ui.focus == Some(Slot::Choices) && self.dropdown_open(Slot::Choices) {
             return false;
         }
         let Some(key) = shortcuts::pressed(input) else {
@@ -1751,7 +1881,7 @@ impl Shell for ShellApp {
 
     fn focus_moved(&mut self, from: Option<Slot>) {
         match from {
-            Some(Slot::Field) => self.commit_field(),
+            Some(Slot::Field | Slot::Number) => self.commit_field(),
             Some(Slot::Area) => {
                 self.sync_area();
                 self.end_group();
@@ -1766,21 +1896,27 @@ impl Shell for ShellApp {
     fn cursor(&self) -> Cursor {
         match &self.drag {
             Some(Drag::Clips { moved: true, .. }) => return Cursor::Grabbing,
-            Some(Drag::Trim { .. } | Drag::SplitProperties) => return Cursor::ResizeHorizontal,
-            Some(Drag::SplitTimeline) => return Cursor::ResizeVertical,
+            Some(Drag::Trim { .. }) => return Cursor::ResizeHorizontal,
+            _ if self.scrubbing => return Cursor::ResizeHorizontal,
             _ => {}
         }
         match self.ui.hot {
-            Some(Slot::Field | Slot::Area) => Cursor::Text,
+            Some(Slot::Field | Slot::Number | Slot::Area) => Cursor::Text,
+            Some(Slot::Numbers | Slot::Columns) => Cursor::ResizeHorizontal,
+            Some(Slot::Rows) => Cursor::ResizeVertical,
+            Some(
+                Slot::Buttons
+                | Slot::Actions
+                | Slot::Checks
+                | Slot::Headers
+                | Slot::Choices
+                | Slot::ProjectTabs
+                | Slot::SceneTabs,
+            ) => Cursor::Pointer,
             Some(Slot::Surface) => match self.surface.part(self.ui.hot_item) {
-                Some(Part::Button { .. } | Part::Choice { .. } | Part::Key { .. }) => {
-                    Cursor::Pointer
-                }
-                Some(Part::Number { .. } | Part::ClipEdge { .. } | Part::SplitProperties) => {
-                    Cursor::ResizeHorizontal
-                }
+                Some(Part::Key { .. }) => Cursor::Pointer,
+                Some(Part::ClipEdge { .. }) => Cursor::ResizeHorizontal,
                 Some(Part::Text { .. }) => Cursor::Text,
-                Some(Part::SplitTimeline) => Cursor::ResizeVertical,
                 Some(Part::Clip(_)) => Cursor::Grab,
                 _ => Cursor::Default,
             },

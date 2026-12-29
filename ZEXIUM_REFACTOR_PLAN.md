@@ -49,8 +49,10 @@ DoD: 挙動不変、FFI境界テスト。
 contixion TCA上に構築。
 DoD: 旧GUI（AviQtl / NeoUtl）操作の全再現。
 実施: `zexium-shell`をAviQtlの画面構成で再構築（メニュー、タブ、プレビュー＋ハンドル、プロパティ、タイムライン）。contixionへCanvas・画像ノード・`Shell`フックを追加し、位置指定メニューの当たり判定を修正。ngpuの`VkQueue`切替時の待ちとコピー時のレイアウト遷移を修正。ecsの版番号更新漏れを修正。
+部品: タイムラインとプレビュー操作ハンドル（Canvas自前描画）以外はcontixionの部品（button、checkbox、disclosure、tabs、number_field、text_field、picker、dialog、underlay、list_view、scroll_view、slider、split_view、progress_bar、swatch）。
 残:
-- contixion・ngpuの反映後、`Cargo.toml`の`[patch]`2件を削除し`Cargo.lock`を更新
+- contixionの反映後、`Cargo.toml`の`[patch]`を削除し`Cargo.lock`を更新
+- 保存確認は`dialog`。`alert_dialog`は内部ボタンへ操作を配線できないため未使用
 - 未確認: メディア読込、ファイルダイアログ、書き出し、音声出力、IME、設定ダイアログ、Windows
 - `drop_shadow`は実行経路なし（`run_plugin_effect`が`false`）
 - オブジェクト名「Camera」が未翻訳

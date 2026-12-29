@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 
 use contixion::icons::IconName;
+use contixion::widget::ScrollHost;
 use contixion::widgets::view::View;
+use contixion::widgets::{ScrollViewState, SwatchSize, SwatchState};
 use zexium_actions::{AnyAction, EffectValue, PropertyAction, TrackRef};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::components::ParamAccess;
@@ -16,10 +18,11 @@ use zexium_ecs::types::{EffectInstance, Keyframe, Value};
 use zexium_infra::localization::{effect_name, effect_param_label, tr};
 use zexium_shared_abi::{ParamKind, ParamRowOwned};
 
+use crate::app::Slot;
 use crate::command::{Command, Pick};
 use crate::control::{Choice, NumberSpec, Painter, Setting, Target};
 use crate::dialog::DialogKind;
-use crate::style::{Rect, with_alpha};
+use crate::style::Rect;
 use crate::surface::Part;
 
 const ROW: f32 = 24.0;
@@ -359,17 +362,11 @@ fn remap_keys(world: &EcsWorld, id: usize) -> Vec<(i32, f32)> {
 /// パネルの表示状態。
 #[derive(Default)]
 pub(crate) struct Properties {
-    scroll: f32,
+    pub(crate) scroll: ScrollViewState,
     closed: HashSet<String>,
-    height: f32,
-    view_height: f32,
 }
 
 impl Properties {
-    pub(crate) fn wheel(&mut self, dy: f32) {
-        self.scroll -= dy;
-    }
-
     pub(crate) fn toggle(&mut self, section: String) {
         if !self.closed.remove(&section) {
             self.closed.insert(section);
@@ -383,21 +380,14 @@ impl Properties {
         body: &View,
         [x, y, w, h]: Rect,
     ) -> View {
-        self.scroll = self
-            .scroll
-            .clamp(0.0, (self.height - self.view_height).max(0.0));
-        self.view_height = h;
         let style = painter.style;
+        let body_tag = painter.surface.tag(Part::PropertiesBody);
         let mut rows = Rows {
-            root: View::boxed()
-                .size(w, h)
-                .target(painter.surface.tag(Part::PropertiesBody)),
+            rows: Vec::new(),
             painter,
             world,
             closed: &self.closed,
-            y: PAD - self.scroll,
             width: w - PAD * 2.0,
-            height: h,
         };
         let mut ids: Vec<usize> = world.selected_ids().iter().copied().collect();
         ids.sort_unstable();
@@ -406,46 +396,39 @@ impl Properties {
             [id] => rows.object(*id, body),
             many => rows.caption(format!("{} {}", many.len(), tr("個のオブジェクトを選択中"))),
         }
-        self.height = rows.y + self.scroll + PAD;
-        let root = rows.root;
-        View::clip()
+        let content = View::column()
+            .width(w)
+            .gap(GAP)
+            .pad_all(PAD)
+            .with_all(rows.rows)
+            .target(body_tag);
+        let host = ScrollHost::embedded(Slot::PropertiesScroll);
+        let scroll = self
+            .scroll
+            .view_with(style.theme, style.scale, [w, h], content, |part| {
+                host.tag(part)
+            });
+        View::boxed()
             .size(w, h)
             .fill(style.panel())
-            .with(root)
+            .with(scroll)
             .at(x, y)
     }
 }
 
-/// 縦に積む行。画面の外の行は組み立てない。
+/// 縦に積む行。
 struct Rows<'a, 'p> {
     painter: &'a mut Painter<'p>,
     world: &'a EcsWorld,
     closed: &'a HashSet<String>,
-    root: View,
-    y: f32,
+    rows: Vec<View>,
     width: f32,
-    height: f32,
 }
 
 impl Rows<'_, '_> {
     fn row(&mut self, h: f32, build: impl FnOnce(&mut Painter, f32) -> View) {
-        let y = self.y;
-        self.y += h + GAP;
-        if y + h <= 0.0 || y >= self.height {
-            return;
-        }
         let row = build(self.painter, self.width);
-        let root = std::mem::replace(&mut self.root, View::empty());
-        // 負の位置へは置けないため、上端をまたぐ行は切り取って送る。
-        self.root = root.with(if y < 0.0 {
-            View::clip()
-                .size(self.width, y + h)
-                .scroll(0.0, -y)
-                .with(row)
-                .at(PAD, 0.0)
-        } else {
-            row.at(PAD, y)
-        });
+        self.rows.push(View::boxed().size(self.width, h).with(row));
     }
 
     fn caption(&mut self, text: String) {
@@ -457,20 +440,14 @@ impl Rows<'_, '_> {
         let open = !self.closed.contains(key);
         self.row(HEADER, |p, w| {
             let style = p.style;
-            let icon = if open {
-                IconName::ChevronDown
-            } else {
-                IconName::ChevronRight
-            };
+            let header = p.disclosure(key.to_owned(), title, open, style.text());
             View::row()
                 .size(w, HEADER)
                 .fill(style.raised())
                 .radius(3.0)
                 .align_center()
                 .pad_x(6.0)
-                .with(View::icon(icon, 12.0, style.sub()))
-                .with(style.cell(title, [w - 30.0, HEADER], style.text()))
-                .target(p.surface.button(Command::ToggleSection(key.to_owned())))
+                .with(header)
         });
         open
     }
@@ -509,8 +486,13 @@ impl Rows<'_, '_> {
             self.schema(id, SHAPE_SCHEMA, stage);
             for color in SHAPE_COLOR_SCHEMA {
                 let fill = shape.fill_color;
-                self.labeled(tr(color.label), |_, [w, h]| {
-                    View::boxed().size(w, h).fill(fill).radius(3.0)
+                self.labeled(tr(color.label), |p, [_, h]| {
+                    let style = p.style;
+                    View::row().height(h).align_center().with(
+                        SwatchState::new(fill)
+                            .with_size(SwatchSize::S)
+                            .view(style.theme, style.scale),
+                    )
                 });
                 for (key, channel) in color.keys.into_iter().zip(["R", "G", "B", "A"]) {
                     self.animated(object_track(id, key), channel.to_owned(), 0.0, 1.0);
@@ -615,7 +597,6 @@ impl Rows<'_, '_> {
         };
         self.row(ROW, |p, w| {
             let side = [(w - NAME_W) / 2.0 - 4.0, ROW];
-            let style = p.style;
             let field = |end| Target::Param {
                 param: Param::Track(target.clone()),
                 end,
@@ -626,15 +607,12 @@ impl Rows<'_, '_> {
                 spec(end.unwrap_or(start), min, max, false),
                 side,
             );
-            let name = style
-                .centered(label, [NAME_W, ROW], style.text())
-                .fill(if end.is_some() {
-                    with_alpha(style.accent(), 0.45)
-                } else {
-                    style.raised()
-                })
-                .radius(3.0)
-                .target(p.surface.button(Command::EasingMenu(target.clone())));
+            let name = p.button(
+                label,
+                Command::EasingMenu(target.clone()),
+                [NAME_W, ROW],
+                end.is_some(),
+            );
             View::row()
                 .size(w, ROW)
                 .gap(4.0)
@@ -746,11 +724,12 @@ impl Rows<'_, '_> {
                 .size(w, ROW)
                 .fill(style.raised())
                 .radius(3.0)
+                .align_center()
                 .with(p.toggle(param(to), enabled, [ROW, ROW]))
                 .with(
-                    style
-                        .cell(name, [w - ROW * 2.0, ROW], color)
-                        .target(p.surface.button(Command::ToggleSection(section))),
+                    View::clip()
+                        .size(w - ROW * 2.0, ROW)
+                        .with(p.disclosure(section, name, open, color)),
                 )
                 .with(p.icon(IconName::More, menu, [ROW, ROW], false))
         });

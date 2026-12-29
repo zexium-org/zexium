@@ -1,11 +1,21 @@
 //! 値の欄。プロパティとダイアログが同じ部品で値を表示・編集する。
 
+use contixion::core::Reducer;
 use contixion::icons::IconName;
 use contixion::widgets::view::View;
+use contixion::widgets::{
+    ActionButtonState, ButtonSize, ButtonState, ButtonTreatment, ButtonVariant, CheckboxState,
+    Disclosure, DisclosureAction, DisclosureState, MenuItemData, NumberFieldState, PickerState,
+    TextFieldState,
+};
+use contixion::widgets_core::Size;
 
+use crate::app::Slot;
+use crate::command::Command;
 use crate::properties::Param;
 use crate::style::{Style, with_alpha};
 use crate::surface::{Part, Surface};
+use crate::widgets::Widgets;
 
 /// 欄が編集する値。
 #[derive(Debug, Clone, PartialEq)]
@@ -53,12 +63,15 @@ impl NumberSpec {
         format!("{:.*}", self.decimals, self.value)
     }
 
-    /// 横へ `dx` px 引いた値。`fine` は 1/10 の感度。
-    pub(crate) fn scrubbed(&self, dx: f32, fine: bool) -> f64 {
-        let sensitivity = if fine { 2500.0 } else { 250.0 };
-        let step = (self.max - self.min).min(2000.0) / sensitivity;
+    /// 横ドラッグ 1 px あたりの増減。
+    fn rate(&self, fine: bool) -> f64 {
+        let pixels = if fine { 2500.0 } else { 250.0 };
+        (self.max - self.min).min(2000.0) / pixels
+    }
+
+    /// 表示する桁へ丸めた値。
+    pub(crate) fn rounded(&self, value: f64) -> f64 {
         let unit = 10f64.powi(i32::try_from(self.decimals).unwrap_or(0));
-        let value = (self.value + f64::from(dx) * step).clamp(self.min, self.max);
         (value * unit).round() / unit
     }
 
@@ -93,6 +106,9 @@ impl EditingField<'_> {
 pub(crate) struct Painter<'a> {
     pub(crate) style: Style,
     pub(crate) surface: &'a mut Surface,
+    pub(crate) widgets: &'a mut Widgets,
+    /// 数値欄の感度を下げる。
+    pub(crate) fine: bool,
     pub(crate) editing: EditingField<'a>,
 }
 
@@ -100,10 +116,10 @@ impl Painter<'_> {
     fn input(&self, [w, h]: [f32; 2]) -> View {
         View::clip()
             .size(w, h)
-            .with(self.editing.view.clone().width(w))
+            .with(self.editing.view.clone().min_width(w).width(w))
     }
 
-    /// 数値欄。横ドラッグで増減し、クリックで文字入力になる。
+    /// 数値欄。横ドラッグで増減し、クリックで文字入力になる。`Shift` は 1/10 の感度。
     pub(crate) fn number(
         &mut self,
         target: Target,
@@ -114,18 +130,39 @@ impl Painter<'_> {
             return self.input(size);
         }
         let style = self.style;
-        let text = style.centered(spec.text(), size, style.text());
-        let bar = View::boxed()
+        let rate = spec.rate(self.fine);
+        let level = View::boxed()
             .size(w * spec.ratio(), h)
-            .fill(with_alpha(style.accent(), 0.35))
+            .fill(with_alpha(style.accent(), 0.3))
             .radius(3.0);
-        View::boxed()
-            .size(w, h)
-            .fill(style.base())
-            .radius(3.0)
-            .with(bar)
-            .with(text)
-            .target(self.surface.tag(Part::Number { target, spec }))
+        self.widgets.numbers.place(
+            Slot::Numbers,
+            (target, spec.clone()),
+            || {
+                NumberFieldState::new(None)
+                    .with_hidden_stepper(true)
+                    .with_size(Size::S)
+            },
+            |field| {
+                field.precision = Some(spec.decimals);
+                field.scrub_rate = rate;
+                field.min = Some(spec.min);
+                field.max = Some(spec.max);
+                if !field.is_scrubbing() {
+                    field.set_value(Some(spec.value));
+                }
+                View::boxed()
+                    .size(w, h)
+                    .with(
+                        field
+                            .view(style.theme, style.scale)
+                            .min_width(w)
+                            .width(w)
+                            .height(h),
+                    )
+                    .with(level)
+            },
+        )
     }
 
     pub(crate) fn text(&mut self, target: Target, value: String, size: [f32; 2]) -> View {
@@ -133,93 +170,131 @@ impl Painter<'_> {
             return self.input(size);
         }
         let style = self.style;
-        style
-            .cell(value.clone(), size, style.text())
-            .fill(style.base())
-            .radius(3.0)
+        let [w, h] = size;
+        let field = TextFieldState::new(value.clone())
+            .view(style.theme, style.scale)
+            .min_width(w)
+            .width(w)
+            .height(h);
+        View::clip()
+            .size(w, h)
+            .with(field)
             .target(self.surface.tag(Part::Text { target, value }))
     }
 
     pub(crate) fn choice(&mut self, target: Target, choice: Choice, [w, h]: [f32; 2]) -> View {
         let style = self.style;
-        let label = choice
-            .options
-            .get(choice.selected)
-            .cloned()
-            .unwrap_or_default();
-        View::row()
-            .size(w, h)
-            .align_center()
-            .fill(style.raised())
-            .radius(3.0)
-            .with(style.cell(label, [w - 18.0, h], style.text()))
-            .with(View::icon(IconName::ChevronDown, 12.0, style.sub()))
-            .target(self.surface.tag(Part::Choice { target, choice }))
+        let options = choice.options.clone();
+        let selected = choice.selected;
+        self.widgets.choices.place(
+            Slot::Choices,
+            (target, choice),
+            PickerState::new,
+            |picker| {
+                if !picker.open {
+                    picker.items = options.iter().map(MenuItemData::new).collect();
+                    picker.value = options.get(selected).cloned();
+                }
+                picker
+                    .field_view(style.theme, style.scale)
+                    .min_width(w)
+                    .width(w)
+                    .height(h)
+            },
+        )
     }
 
     pub(crate) fn toggle(&mut self, target: Target, on: bool, [_, h]: [f32; 2]) -> View {
         let style = self.style;
-        let command = crate::command::Command::Set(target, Setting::Toggle(!on));
-        let mark = View::row()
-            .size(16.0, 16.0)
-            .align_center()
-            .justify_center()
-            .radius(3.0);
-        let mark = if on {
-            mark.fill(style.accent())
-                .with(View::icon(IconName::Checkmark, 12.0, [1.0; 4]))
-        } else {
-            mark.fill(style.base()).border(1.0, style.hover())
-        };
-        View::row()
-            .size(h, h)
-            .align_center()
-            .justify_center()
-            .with(mark)
-            .target(self.surface.button(command))
+        let command = Command::Set(target, Setting::Toggle(!on));
+        let mark = self.widgets.checks.place(
+            Slot::Checks,
+            command,
+            || CheckboxState::new(""),
+            |checkbox| {
+                checkbox.options.is_selected = on;
+                checkbox.view(style.theme, style.scale)
+            },
+        );
+        View::row().height(h).align_center().with(mark)
     }
 
     /// 文字のボタン。`primary` は強調色。
     pub(crate) fn button(
         &mut self,
         label: impl Into<String>,
-        command: crate::command::Command,
-        size: [f32; 2],
+        command: Command,
+        [w, h]: [f32; 2],
         primary: bool,
     ) -> View {
         let style = self.style;
-        let (fill, text) = if primary {
-            (style.accent(), [1.0; 4])
-        } else if self.surface.hovers_next() {
-            (style.hover(), style.text())
-        } else {
-            (style.raised(), style.text())
-        };
-        style
-            .centered(label, size, text)
-            .fill(fill)
-            .radius(4.0)
-            .target(self.surface.button(command))
+        self.widgets.buttons.place(
+            Slot::Buttons,
+            command,
+            || ButtonState::new("").with_size(ButtonSize::S),
+            |button| {
+                button.label = label.into();
+                button.options.variant = if primary {
+                    ButtonVariant::Accent
+                } else {
+                    ButtonVariant::Secondary
+                };
+                button.options.style = if primary {
+                    ButtonTreatment::Fill
+                } else {
+                    ButtonTreatment::Outline
+                };
+                button.view(style.theme, style.scale).width(w).height(h)
+            },
+        )
     }
 
     /// アイコンのボタン。`on` は選択中の表示。
     pub(crate) fn icon(
         &mut self,
         icon: IconName,
-        command: crate::command::Command,
-        size: [f32; 2],
+        command: Command,
+        [w, h]: [f32; 2],
         on: bool,
     ) -> View {
         let style = self.style;
-        let glyph = style.glyph(icon, size, if on { [1.0; 4] } else { style.text() });
-        let glyph = if on {
-            glyph.fill(style.accent()).radius(4.0)
-        } else if self.surface.hovers_next() {
-            glyph.fill(style.hover()).radius(4.0)
-        } else {
-            glyph
-        };
-        glyph.target(self.surface.button(command))
+        self.widgets
+            .actions
+            .place(Slot::Actions, command, ActionButtonState::new, |button| {
+                button.options.icon = Some(icon);
+                button.options.is_quiet = !on;
+                button.options.is_selected = on;
+                button.view(style.theme, style.scale).width(w).height(h)
+            })
+    }
+
+    /// 開閉の見出し。解放で `section` を切り替える。
+    pub(crate) fn disclosure(
+        &mut self,
+        section: String,
+        title: String,
+        open: bool,
+        color: [f32; 4],
+    ) -> View {
+        let style = self.style;
+        self.widgets.headers.place(
+            Slot::Headers,
+            Command::ToggleSection(section),
+            || DisclosureState::new("", ""),
+            |header| {
+                header.title = title;
+                header.size = Size::S;
+                header.color = Some(color);
+                let action = if open {
+                    DisclosureAction::Open
+                } else {
+                    DisclosureAction::Close
+                };
+                // 開閉の状態は描画のたびに呼び出し側の値へ揃え、戻る副作用は無い。
+                let _ = Disclosure.reduce(header, action);
+                header.view(style.theme, style.scale)
+            },
+        )
     }
 
     pub(crate) fn caption(&self, text: impl Into<String>, size: [f32; 2]) -> View {
@@ -232,16 +307,15 @@ mod tests {
     use super::NumberSpec;
 
     #[test]
-    fn scrub_rounds_to_the_shown_digits_and_stays_in_range() {
+    fn rate_covers_the_range_and_values_round_to_the_shown_digits() {
         let spec = NumberSpec {
             value: 0.5,
             min: 0.0,
             max: 1.0,
             decimals: 2,
         };
-        assert_eq!(spec.scrubbed(10.0, false), 0.54);
-        assert_eq!(spec.scrubbed(1000.0, false), 1.0);
-        assert_eq!(spec.scrubbed(-1000.0, false), 0.0);
-        assert_eq!(NumberSpec::integer(5, 0, 1000).scrubbed(1.0, true), 5.0);
+        assert_eq!(spec.rate(false), 0.004);
+        assert_eq!(spec.rate(true), 0.0004);
+        assert_eq!(spec.rounded(0.5449), 0.54);
     }
 }

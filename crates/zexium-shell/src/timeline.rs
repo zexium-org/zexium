@@ -217,10 +217,9 @@ impl Sheet<'_, '_> {
         let [_, _, gw, gh] = self.grid;
         let rows = self.rows(layers.len());
         let zoom = format!("{}%", zoom_percent(self.scale));
-        let zoom = style
-            .centered(zoom, [HEADER_W, RULER_H], style.text())
-            .fill(style.raised())
-            .target(self.painter.surface.button(Command::ZoomMenu));
+        let zoom = self
+            .painter
+            .button(zoom, Command::ZoomMenu, [HEADER_W, RULER_H], false);
         let ruler = self.ruler(gw);
         let headers = self.headers(layers, rows.clone(), gh);
         let body = self.body(objects, layers, draft, rows, extent);

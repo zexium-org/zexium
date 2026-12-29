@@ -1,7 +1,10 @@
 //! 画面中央の対話。欄の並びか、選択肢の一覧を持つ。
 
 use contixion::icons::IconName;
+use contixion::widget::{ScrollHost, WidgetId};
 use contixion::widgets::view::View;
+use contixion::widgets::{DialogState, ListViewPart, ListViewState, UnderlayState};
+
 use zexium_actions::{
     ALL_COMMANDS, AnyAction, CommandId, EncoderBackendKind, ExportCodecKind, PropertyAction,
     SessionAction, SettingsAction, SystemSettingValue, TimelineAction, TrackRef,
@@ -13,6 +16,7 @@ use zexium_infra::localization::{effect_category, effect_name, tr};
 use zexium_project::ProjectMeta;
 use zexium_session::Workspace;
 
+use crate::app::Slot;
 use crate::command::{Command, Pick};
 use crate::control::{Choice, NumberSpec, Painter, Setting, Target};
 use crate::properties;
@@ -21,8 +25,6 @@ use crate::style::{ERROR, Style};
 use crate::surface::Part;
 
 const ROW: f32 = 28.0;
-const TITLE: f32 = 40.0;
-const PAD: f32 = 16.0;
 const LABEL_W: f32 = 210.0;
 const CURVE: f32 = 140.0;
 
@@ -79,7 +81,8 @@ pub(crate) struct Dialog {
     pub(crate) kind: DialogKind,
     title: String,
     fields: Vec<Field>,
-    scroll: f32,
+    /// 一覧の行が実行する操作。直前の描画の順。
+    commands: Vec<Command>,
     pub(crate) error: Option<String>,
     /// 割当を待っているコマンド。
     pub(crate) capture: Option<CommandId>,
@@ -375,14 +378,10 @@ impl Dialog {
             kind,
             title: tr(title),
             fields,
-            scroll: 0.0,
+            commands: Vec::new(),
             error: None,
             capture: None,
         }
-    }
-
-    pub(crate) fn wheel(&mut self, dy: f32) {
-        self.scroll = (self.scroll - dy).max(0.0);
     }
 
     pub(crate) fn set(&mut self, index: usize, setting: Setting) {
@@ -612,20 +611,27 @@ impl Dialog {
         items.into_iter().filter(hit).collect()
     }
 
+    /// 一覧の `index` 行目の操作。
+    pub(crate) fn command(&self, index: usize) -> Option<Command> {
+        self.commands.get(index).cloned()
+    }
+
     /// `query` は入力中の検索語。
     pub(crate) fn view(
         &mut self,
         painter: &mut Painter,
         workspace: &Workspace,
         query: Option<&str>,
+        state: &mut ListViewState,
         [w, h]: [f32; 2],
     ) -> View {
         let style = painter.style;
         let width = 560.0f32.min(w - 32.0);
-        let inner = width - PAD * 2.0;
-        let backdrop = View::boxed()
-            .size(w, h)
-            .fill([0.0, 0.0, 0.0, 0.45])
+        // `Dialog` の左右の余白。
+        let inner = width - 48.0;
+        let backdrop = UnderlayState::new()
+            .with_open(true)
+            .view(style.theme, style.scale, [w, h])
             .target(painter.surface.tag(Part::Backdrop));
         let body_tag = painter.surface.tag(Part::DialogBody);
         let fields: Vec<View> = (0..self.fields.len())
@@ -636,40 +642,34 @@ impl Dialog {
         } else {
             Vec::new()
         };
+        self.commands = items.iter().map(|item| item.command.clone()).collect();
         let list_h = if self.searches() {
             (h * 0.5).max(ROW)
         } else {
             0.0
         };
-        self.scroll = self
-            .scroll
-            .min((items.len() as f32 * ROW - list_h).max(0.0));
-        let mut body = View::column()
-            .width(width)
-            .pad(PAD, 0.0, PAD, PAD)
-            .gap(4.0)
-            .fill(style.panel())
-            .border(1.0, style.line())
-            .radius(8.0)
-            .shadow([0.0, 0.0, 0.0, 0.5], [0.0, 8.0], 24.0, 0.0)
-            .with(
-                View::row()
-                    .size(inner, TITLE)
-                    .align_center()
-                    .with(style.label(self.title.clone(), 16.0, style.text())),
-            )
-            .with_all(fields)
-            .with_all(self.notes(style, inner));
+        let mut content = fields;
+        content.extend(self.notes(style, inner));
         if self.searches() {
-            body = body.with(list(painter, &items, self.scroll, [inner, list_h]));
+            content.push(list(painter, state, &items, [inner, list_h]));
         }
         if matches!(self.kind, DialogKind::Curve(_)) {
-            body = body.with(self.curve_view(style));
+            content.push(self.curve_view(style));
         }
         if let Some(error) = &self.error {
-            body = body.with(style.cell(error.clone(), [inner, ROW], ERROR));
+            content.push(style.cell(error.clone(), [inner, ROW], ERROR));
         }
-        let body = body.with(self.buttons(painter, inner)).target(body_tag);
+        content.push(self.buttons(painter, inner));
+        let mut frame = DialogState::new(self.title.clone());
+        // 閉じる操作は下段のボタンが持つ。
+        frame.dismissable = false;
+        // 欄の間隔は各行の高さが持つため、まとめて 1 つの子にする。
+        let rows = View::column().width(inner).gap(4.0).with_all(content);
+        let body = frame
+            .view_with(style.theme, style.scale, vec![rows])
+            .min_width(width)
+            .max_width(width)
+            .target(body_tag);
         View::boxed().size(w, h).with(backdrop).with(
             View::column()
                 .size(w, h)
@@ -794,30 +794,26 @@ fn shift_layers(first: i32, last: i32, delta: i32) -> AnyAction {
     AnyAction::Timeline(TimelineAction::ShiftLayers { first, last, delta })
 }
 
-fn list(painter: &mut Painter, items: &[Item], scroll: f32, [w, h]: [f32; 2]) -> View {
+fn list(painter: &Painter, state: &mut ListViewState, items: &[Item], [w, h]: [f32; 2]) -> View {
     let style = painter.style;
-    let first = (scroll / ROW) as usize;
-    let count = (h / ROW) as usize + 2;
-    let rows = items.iter().enumerate().skip(first).take(count);
-    let rows = rows.map(|(index, item)| {
-        let fill = if painter.surface.hovers_next() {
-            style.hover()
-        } else {
-            style.base()
-        };
-        View::row()
-            .size(w, ROW)
-            .fill(fill)
-            .with(style.cell(item.label.clone(), [w * 0.6, ROW], style.text()))
-            .with(style.cell(item.detail.clone(), [w * 0.4, ROW], style.sub()))
-            .target(painter.surface.button(item.command.clone()))
-            .at(0.0, index as f32 * ROW)
-    });
-    View::clip()
-        .size(w, h)
-        .fill(style.base())
-        .scroll(0.0, scroll)
-        .with_all(rows)
+    state.row_count = items.len();
+    state.view_rows(
+        style.theme,
+        style.scale,
+        [w, h],
+        |index| {
+            let item = &items[index];
+            // 行の左右の余白を除く幅。
+            let inner = w - 18.0;
+            View::row()
+                .with(style.cell(item.label.clone(), [inner * 0.6, ROW], style.text()))
+                .with(style.cell(item.detail.clone(), [inner * 0.4, ROW], style.sub()))
+        },
+        |part| match part {
+            ListViewPart::Row(index) => WidgetId::new(Slot::DialogList, Some(index)).tag(),
+            ListViewPart::Scroll(part) => ScrollHost::window(Slot::DialogList).tag(part),
+        },
+    )
 }
 
 #[cfg(test)]

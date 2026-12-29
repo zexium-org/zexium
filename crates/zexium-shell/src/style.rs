@@ -1,6 +1,5 @@
 //! 配色と、寸法を固定した小さな部品。
 
-use contixion::icons::IconName;
 use contixion::tokens::{Scale, Theme};
 use contixion::widgets::view::{self, View};
 
@@ -35,10 +34,6 @@ impl Style {
         self.gray(200)
     }
 
-    pub(crate) fn line(self) -> Color {
-        self.gray(300)
-    }
-
     pub(crate) fn hover(self) -> Color {
         self.gray(400)
     }
@@ -68,26 +63,6 @@ impl Style {
                 .align_center()
                 .with(self.label(text, LABEL_SIZE, color)),
         )
-    }
-
-    /// `w` × `h` の中央に置く文字。
-    pub(crate) fn centered(self, text: impl Into<String>, [w, h]: [f32; 2], color: Color) -> View {
-        View::clip().size(w, h).with(
-            View::row()
-                .size(w, h)
-                .align_center()
-                .justify_center()
-                .with(self.label(text, LABEL_SIZE, color)),
-        )
-    }
-
-    /// `w` × `h` の中央に置くアイコン。
-    pub(crate) fn glyph(self, icon: IconName, [w, h]: [f32; 2], color: Color) -> View {
-        View::row()
-            .size(w, h)
-            .align_center()
-            .justify_center()
-            .with(View::icon(icon, 16.0, color))
     }
 }
 

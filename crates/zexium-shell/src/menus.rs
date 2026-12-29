@@ -501,20 +501,6 @@ pub(crate) fn stack(id: usize, index: usize, count: usize, plugin: bool) -> Vec<
     ]
 }
 
-pub(crate) fn choice(target: &Target, options: &[String], selected: usize) -> Vec<Entry> {
-    options
-        .iter()
-        .enumerate()
-        .map(|(index, label)| {
-            Entry::new(
-                label.clone(),
-                Command::Set(target.clone(), Setting::Choice(index)),
-            )
-            .checked(index == selected)
-        })
-        .collect()
-}
-
 pub(crate) fn preview(world: &EcsWorld, id: usize) -> Vec<Entry> {
     let reset = |label: &str, values: &[(&str, f32)]| {
         let actions = values
