@@ -42,7 +42,8 @@ impl RenderEngine {
                 )
             );
         }
-        // エフェクトパイプラインは保持しない（ephekta経路のみ）。
+        self.plugin_pipelines.clear();
+        self.plugin_compute_pipelines.clear();
     }
 
     fn apply_script_reload(&mut self, _path: &std::path::Path) {
@@ -60,16 +61,9 @@ impl RenderEngine {
             );
             return;
         }
-        let computes = sys.drain_computes();
-        if !computes.is_empty() {
-            eprintln!(
-                "{}",
-                t!(
-                    "[Zexium] Lua compute %{arg0}件はWGSLのためngpuでは未実行（ABI v2でSlang化）",
-                    arg0 = format!("{}", computes.len())
-                )
-            );
-        }
+        self.lua_computes = sys.drain_computes();
+        self.plugin_pipelines.clear();
+        self.plugin_compute_pipelines.clear();
         zexium_effects::loader::reload_lua(sys.drain_effects());
         eprintln!(
             "{}",

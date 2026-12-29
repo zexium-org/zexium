@@ -4,10 +4,9 @@
 //! ngpu平面／ephekta合成テクスチャを直接受け渡す。テキストグリフ
 //! 描画のみwgpu前提のため、境界ブリッジ（text）がCPU読み戻し→
 //! ngpuアップロードを行う。
-//! プラグイン公開WGSL（エフェクト／Lua compute／custom_render／
-//! オブジェクトrenderフック）はngpuで実行できないため、
-//! エフェクトはephekta写像経路のみ有効で、未写像はログして素通しする。
-//! ABI v2（Slang公開）で復旧する。
+//! ABI v2: プラグイン公開Slang（エフェクト／Lua compute／
+//! custom_render／オブジェクト）は plugin_effect 経由でngpu実行する。
+//! ephekta写像可能なチェーンはephekta経路を優先する。
 
 use shipyard::EntityId;
 use std::collections::{HashMap, HashSet};
@@ -27,6 +26,7 @@ mod draw;
 mod ephekta_path;
 mod frame;
 mod hot_reload;
+mod plugin_effect;
 mod shaders;
 #[cfg(test)]
 mod tests;
@@ -124,6 +124,9 @@ pub struct RenderEngine {
     hot_reload_rx: Option<std::sync::mpsc::Receiver<ReloadEvent>>,
     scripts_dir: std::path::PathBuf,
     ephekta_chain: Option<zexium_ephekta::EphektaChain>,
+    plugin_pipelines: HashMap<String, RenderPipeline>,
+    plugin_compute_pipelines: HashMap<String, ngpu::api::ComputePipeline>,
+    lua_computes: Vec<zexium_lua_runtime::ComputeDef>,
 }
 
 impl RenderEngine {
@@ -151,16 +154,6 @@ impl RenderEngine {
                     sys.set_script_bridge(bridge);
                 }
                 sys.load_dir(&scripts_dir);
-                let computes = sys.drain_computes();
-                if !computes.is_empty() {
-                    eprintln!(
-                        "{}",
-                        t!(
-                            "[Zexium] Lua compute %{arg0}件はWGSLのためngpuでは未実行（ABI v2でSlang化）",
-                            arg0 = format!("{}", computes.len())
-                        )
-                    );
-                }
                 Some(sys)
             }
             Err(err) => {
@@ -174,6 +167,10 @@ impl RenderEngine {
                 None
             }
         };
+        let lua_computes = lua_system
+            .as_ref()
+            .map(|sys| sys.drain_computes())
+            .unwrap_or_default();
         let reduce_mean_buffer = device
             .create_buffer(&BufferDesc {
                 label: Some("Reduce Mean Accumulator"),
@@ -218,6 +215,9 @@ impl RenderEngine {
             hot_reload_rx,
             scripts_dir,
             ephekta_chain: None,
+            plugin_pipelines: HashMap::new(),
+            plugin_compute_pipelines: HashMap::new(),
+            lua_computes,
             device,
             queue,
         }
@@ -259,6 +259,8 @@ impl RenderEngine {
         self.scene_texture_cache.clear();
         self.text_targets.clear();
         self.ephekta_chain = None;
+        self.plugin_pipelines.clear();
+        self.plugin_compute_pipelines.clear();
         self.device = new_device;
         self.queue = new_queue;
         let handle = zexium_shared_abi::AcceleratorHandleV2::new(backend_kind, host_table_id);

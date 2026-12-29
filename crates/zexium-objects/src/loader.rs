@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock},
 };
-use zexium_object_api::{ENTRY_SYMBOL, EntryFn, ObjectVTable};
+use zexium_object_api::{ENTRY_SYMBOL, EntryFn, LEGACY_ENTRY_SYMBOLS, ObjectVTable};
 use zexium_shared_abi::PluginError;
 
 pub struct ObjectPlugin {
@@ -20,7 +20,7 @@ pub struct ObjectPlugin {
 impl ObjectPlugin {
     pub fn setup_accelerator(
         &self,
-        handle: &zexium_object_api::AcceleratorHandle,
+        handle: &zexium_object_api::AcceleratorHandleV2,
     ) -> Result<(), u32> {
         if let Some(f) = self.vtable.setup_accelerator {
             let res = unsafe { f(handle as *const _) };
@@ -31,7 +31,7 @@ impl ObjectPlugin {
     }
 }
 
-pub fn broadcast_setup_accelerator(handle: &zexium_object_api::AcceleratorHandle) {
+pub fn broadcast_setup_accelerator(handle: &zexium_object_api::AcceleratorHandleV2) {
     let plugins = registry();
     for plugin in plugins.iter() {
         if let Err(code) = plugin.setup_accelerator(handle) {
@@ -231,8 +231,15 @@ pub fn default_objects_dir() -> PathBuf {
 fn load_one(path: &Path) -> Result<ObjectPlugin, PluginError> {
     zexium_infra::localization::load_plugin_catalog(path);
     let lib = unsafe { Library::new(path) }.map_err(|e| PluginError::Load(e.to_string()))?;
-    let entry: Symbol<EntryFn> =
-        unsafe { lib.get(ENTRY_SYMBOL) }.map_err(|e| PluginError::Load(e.to_string()))?;
+    for legacy in LEGACY_ENTRY_SYMBOLS {
+        if unsafe { lib.get::<EntryFn>(legacy) }.is_ok() {
+            return Err(PluginError::Load(
+                "旧ABIプラグインは非対応（ABI v2で再ビルドが必要）".to_owned(),
+            ));
+        }
+    }
+    let entry: Symbol<EntryFn> = unsafe { lib.get(ENTRY_SYMBOL) }
+        .map_err(|_| PluginError::Load("ABI v2エントリが無いため拒否".to_owned()))?;
     let vtable: &'static ObjectVTable = unsafe { &*entry() };
     let meta = unsafe { &*((vtable.meta)()) };
     let stable_id = unsafe { meta.stable_id.try_as_str() }

@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, OnceLock},
 };
-use zexium_effect_api::{ENTRY_SYMBOL, EffectVTable, EntryFn};
+use zexium_effect_api::{ENTRY_SYMBOL, EffectVTable, EntryFn, LEGACY_ENTRY_SYMBOLS};
 use zexium_effect_lua::LuaEffectSource;
 use zexium_shared_abi::{ParamRowOwned, PluginError};
 
@@ -62,13 +62,13 @@ impl EffectSource {
         }
     }
 
-    pub fn wgsl_bytes(&self) -> &[u8] {
+    pub fn slang_bytes(&self) -> &[u8] {
         match self {
             Self::Native(p) => {
-                let src = unsafe { (p.vtable.wgsl)() };
+                let src = unsafe { (p.vtable.slang)() };
                 unsafe { src.as_slice() }
             }
-            Self::Lua(s) => s.wgsl.as_bytes(),
+            Self::Lua(s) => s.slang.as_bytes(),
         }
     }
 
@@ -112,9 +112,45 @@ impl EffectSource {
         }
     }
 
+    pub fn custom_render(
+        &self,
+    ) -> Option<
+        unsafe extern "C" fn(*const zexium_effect_api::EffectRenderContext, *const f32, u32) -> u32,
+    > {
+        match self {
+            Self::Native(p) => p.vtable.custom_render,
+            Self::Lua(_) => None,
+        }
+    }
+
+    pub fn compute_slang(&self) -> Option<&str> {
+        match self {
+            Self::Native(p) => p.vtable.compute_slang.map(|f| {
+                let src = unsafe { f() };
+                std::str::from_utf8(unsafe { src.as_slice() }).unwrap_or("")
+            }),
+            Self::Lua(_) => None,
+        }
+    }
+
+    pub fn compute_dispatch(
+        &self,
+        values: &[f32],
+        width: u32,
+        height: u32,
+    ) -> Option<zexium_shared_abi::ComputeDispatch> {
+        match self {
+            Self::Native(p) => p
+                .vtable
+                .compute_dispatch
+                .map(|f| unsafe { f(values.as_ptr(), values.len() as u32, width, height) }),
+            Self::Lua(_) => None,
+        }
+    }
+
     pub fn setup_accelerator(
         &self,
-        handle: &zexium_effect_api::AcceleratorHandle,
+        handle: &zexium_effect_api::AcceleratorHandleV2,
     ) -> Result<(), u32> {
         match self {
             Self::Native(p) => {
@@ -130,7 +166,7 @@ impl EffectSource {
     }
 }
 
-pub fn broadcast_setup_accelerator(handle: &zexium_effect_api::AcceleratorHandle) {
+pub fn broadcast_setup_accelerator(handle: &zexium_effect_api::AcceleratorHandleV2) {
     let sources = registry();
     for source in sources.iter() {
         if let Err(code) = source.setup_accelerator(handle) {
@@ -327,8 +363,15 @@ pub fn default_effects_lua_dir() -> PathBuf {
 fn load_one(path: &Path) -> Result<EffectPlugin, PluginError> {
     zexium_infra::localization::load_plugin_catalog(path);
     let lib = unsafe { Library::new(path) }.map_err(|e| PluginError::Load(e.to_string()))?;
-    let entry: Symbol<EntryFn> =
-        unsafe { lib.get(ENTRY_SYMBOL) }.map_err(|e| PluginError::Load(e.to_string()))?;
+    for legacy in LEGACY_ENTRY_SYMBOLS {
+        if unsafe { lib.get::<EntryFn>(legacy) }.is_ok() {
+            return Err(PluginError::Load(
+                "旧ABIプラグインは非対応（ABI v2で再ビルドが必要）".to_owned(),
+            ));
+        }
+    }
+    let entry: Symbol<EntryFn> = unsafe { lib.get(ENTRY_SYMBOL) }
+        .map_err(|_| PluginError::Load("ABI v2エントリが無いため拒否".to_owned()))?;
     let vtable: &'static EffectVTable = unsafe { &*entry() };
     let meta = unsafe { &*((vtable.meta)()) };
     let id = unsafe { meta.id.try_as_str() }

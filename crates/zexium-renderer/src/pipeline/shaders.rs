@@ -1,13 +1,11 @@
 //! ngpuパイプライン生成（段5 sliceB）。
 //!
-//! wgpu版（WGSLモジュール生成・BindGroupLayout前提のパイプライン）は
+//! wgpu版（Slangモジュール生成・BindGroupLayout前提のパイプライン）は
 //! 削除した。内蔵シェーダはngpu形式のSlangを直接埋め込み、
 //! bindlessスロットは宣言名でマージされる（bind_layouts参照）。
 //!
-//! オブジェクト／エフェクトプラグインが公開するWGSLはngpuでは
-//! 実行できないため、標準オブジェクトは内蔵shapeシェーダで描画し、
-//! エフェクトはephekta写像経路のみが有効（draw.rs参照）。
-//! プラグインABI v2でSlang公開に切り替えた時点で差し替える。
+//! ABI v2: オブジェクトプラグインが公開するSlangがあればそれを使い、
+//! 無ければ内蔵shapeシェーダで描画する。エフェクトはdraw.rs参照。
 
 use super::*;
 use ngpu::api::{
@@ -440,12 +438,12 @@ fn build_blend_pipelines(
     blend_variants(|_, blend| build_render_pipeline(device, &shader, Some(blend), depth_write))
 }
 
-/// 標準オブジェクト（shape）パイプライン。プラグインWGSLの代替として
+/// 標準オブジェクト（shape）パイプライン。プラグインSlangの代替として
 /// 内蔵shapeシェーダを使う。頂点数はプラグイン申告値を保持する。
 pub(super) fn build_standard_pipelines(
     device: &ngpu::api::Device,
 ) -> HashMap<u32, ([RenderPipeline; BLEND_VARIANT_COUNT], u32)> {
-    let pipelines = build_blend_pipelines(device, "Standard Object", STANDARD_SLANG, true);
+    let fallback = build_blend_pipelines(device, "Standard Object", STANDARD_SLANG, true);
     registry()
         .iter()
         .filter_map(|plugin| {
@@ -453,7 +451,32 @@ pub(super) fn build_standard_pipelines(
             if vertex_count == 0 {
                 return None;
             }
-            Some((plugin.kind_id, (pipelines.clone(), vertex_count)))
+            // ABI v2: プラグイン公開Slangがあればそれをコンパイルする。
+            let slang = unsafe { (plugin.vtable.slang)() };
+            let slang = unsafe { slang.as_slice() };
+            let pipelines = if slang.is_empty() {
+                fallback.clone()
+            } else {
+                let source = String::from_utf8_lossy(slang).into_owned();
+                let wrapped = super::plugin_effect::wrap_object_slang(&source);
+                match device.create_shader(&ShaderDesc {
+                    label: Some(&plugin.stable_id),
+                    source: &wrapped,
+                    gpu_types: &[],
+                }) {
+                    Ok(shader) => blend_variants(|_, blend| {
+                        build_render_pipeline(device, &shader, Some(blend), true)
+                    }),
+                    Err(err) => {
+                        eprintln!(
+                            "[Zexium] オブジェクトSlang生成失敗 {}: {err}",
+                            plugin.stable_id
+                        );
+                        fallback.clone()
+                    }
+                }
+            };
+            Some((plugin.kind_id, (pipelines, vertex_count)))
         })
         .collect()
 }

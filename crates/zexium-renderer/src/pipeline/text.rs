@@ -3,7 +3,7 @@
 //! グリフ描画はwgpu_textブラシがwgpuテクスチャへ描くため、
 //! ここが境界になる。描画結果はCPU読み戻し→ngpuテクスチャへ
 //! アップロードし、frame/draw側はngpu型だけを見る。
-//! アウトラインは旧text_outlineエフェクト（WGSL）代替として
+//! アウトラインは旧text_outlineエフェクト（Slang）代替として
 //! CPU膨張で適用する。
 
 use super::*;

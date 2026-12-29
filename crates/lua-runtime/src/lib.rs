@@ -38,7 +38,7 @@ fn mlua_err(err: mlua::Error) -> PluginError {
 #[derive(Clone, Debug)]
 pub struct ComputeDef {
     pub id: String,
-    pub wgsl: String,
+    pub slang: String,
 }
 
 #[derive(Default)]
@@ -207,8 +207,8 @@ fn install_system_table(
 
     {
         let regs = regs.clone();
-        let register_compute = lua.create_function(move |_, (id, wgsl): (String, String)| {
-            regs.lock().unwrap().computes.push(ComputeDef { id, wgsl });
+        let register_compute = lua.create_function(move |_, (id, slang): (String, String)| {
+            regs.lock().unwrap().computes.push(ComputeDef { id, slang });
             Ok(())
         })?;
         system.set("register_compute", register_compute)?;

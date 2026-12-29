@@ -463,8 +463,8 @@ mod tests {
         0
     }
 
-    unsafe extern "C" fn dummy_wgsl() -> zexium_object_api::WgslSource {
-        zexium_object_api::WgslSource {
+    unsafe extern "C" fn dummy_slang() -> zexium_object_api::SlangSource {
+        zexium_object_api::SlangSource {
             ptr: std::ptr::null(),
             len: 0,
         }
@@ -475,7 +475,7 @@ mod tests {
     static DUMMY_CAMERA_VTABLE: zexium_object_api::ObjectVTable = zexium_object_api::ObjectVTable {
         meta: dummy_camera_meta,
         vertex_count: dummy_vertex_count,
-        wgsl: dummy_wgsl,
+        slang: dummy_slang,
         render: dummy_render,
         read_ref_layer: None,
         setup_accelerator: None,
@@ -484,7 +484,7 @@ mod tests {
     static DUMMY_LIGHT_VTABLE: zexium_object_api::ObjectVTable = zexium_object_api::ObjectVTable {
         meta: dummy_light_meta,
         vertex_count: dummy_vertex_count,
-        wgsl: dummy_wgsl,
+        slang: dummy_slang,
         render: dummy_render,
         read_ref_layer: None,
         setup_accelerator: None,

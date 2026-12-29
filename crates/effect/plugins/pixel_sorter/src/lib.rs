@@ -1,11 +1,11 @@
 use std::sync::OnceLock;
 use zexium_effect_api::{
-    EffectKind, EffectMeta, EffectParamSchema, EffectVTable, ParamKind, StrRef, WgslSource,
+    EffectKind, EffectMeta, EffectParamSchema, EffectVTable, ParamKind, SlangSource, StrRef,
     pack_uniform_std, uniform_size_std,
 };
 
 static FRAGMENT_SPV: &[u8] =
-    include_str!(concat!(env!("OUT_DIR"), "/pixel_sorter.wgsl")).as_bytes();
+    include_str!(concat!(env!("OUT_DIR"), "/pixel_sorter.slang")).as_bytes();
 
 static PARAM_SCHEMA: &[EffectParamSchema] = &[
     EffectParamSchema {
@@ -47,8 +47,8 @@ static VTABLE: OnceLock<EffectVTable> = OnceLock::new();
 unsafe extern "C" fn meta() -> *const EffectMeta {
     &raw const META
 }
-unsafe extern "C" fn wgsl() -> WgslSource {
-    WgslSource {
+unsafe extern "C" fn slang() -> SlangSource {
+    SlangSource {
         ptr: FRAGMENT_SPV.as_ptr(),
         len: FRAGMENT_SPV.len(),
     }
@@ -61,23 +61,23 @@ unsafe extern "C" fn pack_uniform(params_ptr: *const f32, count: u32, out_ptr: *
 }
 
 unsafe extern "C" fn setup_accelerator(
-    accelerator: *const zexium_effect_api::AcceleratorHandle,
+    accelerator: *const zexium_effect_api::AcceleratorHandleV2,
 ) -> u32 {
     if accelerator.is_null() {
         return 1;
     }
     let handle = unsafe { &*accelerator };
-    if handle.version != zexium_effect_api::AcceleratorHandle::CURRENT_VERSION {
+    if handle.version != zexium_effect_api::AcceleratorHandleV2::CURRENT_VERSION {
         return 2;
     }
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn zexium_effect_entry_v2() -> *const EffectVTable {
+pub unsafe extern "C" fn zexium_effect_entry_abi2() -> *const EffectVTable {
     VTABLE.get_or_init(|| EffectVTable {
         meta,
-        wgsl,
+        slang,
         uniform_size,
         pack_uniform,
         requires_texture_param: None,
@@ -87,14 +87,14 @@ pub unsafe extern "C" fn zexium_effect_entry_v2() -> *const EffectVTable {
         on_property_edited: None,
         on_property_restored: None,
         poll_writeback: None,
-        vertex_wgsl: None,
-        compute_wgsl: None,
+        vertex_slang: None,
+        compute_slang: None,
         compute_dispatch: None,
         custom_render: None,
         setup_accelerator: Some(setup_accelerator),
     })
 }
 
-const _: zexium_effect_api::EntryFn = zexium_effect_entry_v2;
+const _: zexium_effect_api::EntryFn = zexium_effect_entry_abi2;
 rust_i18n::i18n!("../../../../i18n");
 extern crate rust_i18n;

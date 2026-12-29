@@ -1,6 +1,7 @@
 pub use zexium_shared_abi::{
-    AcceleratorBackend, AcceleratorHandle, CacheHandle, CacheImageRef, ComputeDispatch, EffectKind,
-    FfiSlice, ParamKind, PropertyWriteback, ResourceKind, ResourceRef, Roi, StrRef, WgslSource,
+    AcceleratorBackend, AcceleratorHandleV2, CacheHandle, CacheImageRef, ComputeDispatch,
+    EffectKind, FfiSlice, ParamKind, PropertyWriteback, ResourceKind, ResourceRef, Roi,
+    SlangSource, StrRef,
 };
 pub type EffectParamSchema = zexium_shared_abi::ParamSchema;
 
@@ -22,15 +23,16 @@ unsafe impl Sync for EffectMeta {}
 
 /// フィルタ処理中に呼び出せるGPUリソースアクセス関数群。
 /// AviUtl2の `exec_pixelshader_data` / `exec_computeshader_data` / `get_image_resource_*` /
-/// `set_image_resource_data` に相当する。CPU転送はRGBA8、GPU target/storageはNamed/Temp/CacheのRGBA8Unormに限定。すべて戻り値は成功時0、失敗時非0。
+/// `set_image_resource_data` に相当する。CPU転送はRGBA8、GPU target/storageはRGBA16F。すべて戻り値は成功時0、失敗時非0。
 #[repr(C)]
 pub struct EffectRenderContext {
     /// フレーム間キャッシュ。`cache_identifier` は呼び出し元エフェクトの識別に使う任意の静的ポインタ。
     pub cache: *const CacheHandle,
     pub cache_identifier: *const (),
 
-    /// コンパイル済みピクセルシェーダーを実行する。
-    /// `data` はWGSLテキスト。ホストはvs_main/fs_mainとbinding 0/1 source+sampler、2 uniform、3/4 auxiliary+samplerを使う。targetはNamed/Temp/CacheのRGBA8UnormまたはFramebuffer(現在のRGBA16F出力)です。
+    /// ピクセルシェーダーを実行する（ABI v2）。
+    /// `data` はSlangフラグメント（prelude込み、または `fs_main(VertexOutput)` のみ）。
+    /// resources[0] が `input_tex`、resources[1] が `map_tex`、constant が `u` uniform。
     pub exec_pixelshader: unsafe extern "C" fn(
         data: *const u8,
         data_len: usize,
@@ -82,18 +84,21 @@ unsafe impl Sync for EffectRenderContext {}
 #[repr(C)]
 pub struct EffectVTable {
     pub meta: unsafe extern "C" fn() -> *const EffectMeta,
-    pub wgsl: unsafe extern "C" fn() -> WgslSource,
+    pub slang: unsafe extern "C" fn() -> SlangSource,
     pub uniform_size: unsafe extern "C" fn() -> u32,
     pub pack_uniform: unsafe extern "C" fn(params_ptr: *const f32, count: u32, out_ptr: *mut u8),
     pub requires_texture_param: Option<unsafe extern "C" fn() -> u32>,
 
     /// 頂点シェーダーソース。`None` の場合ホスト標準の全画面矩形頂点シェーダーを使う。
-    pub vertex_wgsl: Option<unsafe extern "C" fn() -> WgslSource>,
+    pub vertex_slang: Option<unsafe extern "C" fn() -> SlangSource>,
 
-    /// コンピュートシェーダーソース。指定時は `compute_dispatch` も併せて指定する。ホストはcs_mainを使い、RGBA8Unorm storage targetsをbinding 0..N、sampled texture群を次のbinding、uniformを最後のbindingに置く。
-    pub compute_wgsl: Option<unsafe extern "C" fn() -> WgslSource>,
+    /// コンピュートシェーダーソース（Slang）。指定時は `compute_dispatch` も併せて指定する。
+    /// 規約: `[ngpu_compute] cs_main(DirectSpatial<float4> target,
+    /// Interpolated<float4> input_tex, Filter input_sampler,
+    /// BufRO<Uniforms> uniforms, uint index, ThreadId id)`。
+    pub compute_slang: Option<unsafe extern "C" fn() -> SlangSource>,
 
-    /// `compute_wgsl` 実行時のスレッドグループ数を算出する。現行ホストではcs_main、RGBA8Unorm storage targets、sampled resources、最後にuniformのbinding順。
+    /// `compute_slang` 実行時のスレッドグループ数を算出する。
     pub compute_dispatch: Option<
         unsafe extern "C" fn(
             params_ptr: *const f32,
@@ -103,9 +108,9 @@ pub struct EffectVTable {
         ) -> ComputeDispatch,
     >,
 
-    /// 固定パイプライン(`wgsl`/`uniform_size`/`pack_uniform`)を介さず、
-    /// `EffectRenderContext` を通じてホスト対応範囲のリソースアクセスとシェーダー実行を行う。pixel shaderはvs_main/fs_main、binding 0/1入力画像とsampler、2 uniform、3/4補助画像とsampler。
-    /// `Some` の場合、ホストは `wgsl` の代わりにこちらを呼び出す。
+    /// 固定パイプライン(`slang`/`uniform_size`/`pack_uniform`)を介さず、
+    /// `EffectRenderContext` を通じてリソースアクセスとSlang実行を行う。
+    /// `Some` の場合、ホストは `slang` の代わりにこちらを呼び出す。
     pub custom_render: Option<
         unsafe extern "C" fn(
             ctx: *const EffectRenderContext,
@@ -147,10 +152,16 @@ pub struct EffectVTable {
         Option<unsafe extern "C" fn(out_ptr: *mut PropertyWriteback, out_cap: u32) -> u32>,
 
     pub setup_accelerator:
-        Option<unsafe extern "C" fn(accelerator: *const AcceleratorHandle) -> u32>,
+        Option<unsafe extern "C" fn(accelerator: *const AcceleratorHandleV2) -> u32>,
 }
 
-pub const ENTRY_SYMBOL: &[u8] = b"zexium_effect_entry_v2\0";
+pub const ENTRY_SYMBOL: &[u8] = b"zexium_effect_entry_abi2\0";
+/// ABI v2 以前のエントリシンボル。見つけた場合は旧ABIとして拒否する。
+pub const LEGACY_ENTRY_SYMBOLS: &[&[u8]] = &[
+    b"zexium_effect_entry_v2\0",
+    b"zexium_effect_entry_v1\0",
+    b"zexium_effect_entry\0",
+];
 pub type EntryFn = unsafe extern "C" fn() -> *const EffectVTable;
 
 pub const fn uniform_size_std(count: u32) -> u32 {
@@ -181,12 +192,12 @@ pub unsafe fn pack_uniform_std(params_ptr: *const f32, count: u32, out_ptr: *mut
 mod tests {
     use super::*;
 
-    unsafe extern "C" fn dummy_setup_accelerator(acc: *const AcceleratorHandle) -> u32 {
+    unsafe extern "C" fn dummy_setup_accelerator(acc: *const AcceleratorHandleV2) -> u32 {
         if acc.is_null() {
             return 1;
         }
         let h = unsafe { &*acc };
-        if h.version != AcceleratorHandle::CURRENT_VERSION {
+        if h.version != AcceleratorHandleV2::CURRENT_VERSION {
             return 2;
         }
         0
@@ -195,8 +206,8 @@ mod tests {
     unsafe extern "C" fn dummy_meta() -> *const EffectMeta {
         std::ptr::null()
     }
-    unsafe extern "C" fn dummy_wgsl() -> WgslSource {
-        WgslSource {
+    unsafe extern "C" fn dummy_slang() -> SlangSource {
+        SlangSource {
             ptr: std::ptr::null(),
             len: 0,
         }
@@ -210,12 +221,12 @@ mod tests {
     fn test_vtable_setup_accelerator_invocation() {
         let vtable = EffectVTable {
             meta: dummy_meta,
-            wgsl: dummy_wgsl,
+            slang: dummy_slang,
             uniform_size: dummy_uniform_size,
             pack_uniform: dummy_pack_uniform,
             requires_texture_param: None,
-            vertex_wgsl: None,
-            compute_wgsl: None,
+            vertex_slang: None,
+            compute_slang: None,
             compute_dispatch: None,
             custom_render: None,
             calc_roi: None,
@@ -227,11 +238,7 @@ mod tests {
             setup_accelerator: Some(dummy_setup_accelerator),
         };
 
-        let handle = AcceleratorHandle::new(
-            AcceleratorBackend::Vulkan,
-            0x10 as *const (),
-            0x20 as *const (),
-        );
+        let handle = AcceleratorHandleV2::new(AcceleratorBackend::Vulkan, 1);
         let f = vtable.setup_accelerator.unwrap();
         assert_eq!(unsafe { f(&handle as *const _) }, 0);
         assert_eq!(unsafe { f(std::ptr::null()) }, 1);

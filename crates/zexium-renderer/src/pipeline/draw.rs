@@ -1,11 +1,9 @@
-//! 描画パス（段5 sliceB: ngpu）。
+//! 描画パス（ABI v2）。
 //!
-//! エフェクトはephekta写像経路のみ実行する。プラグイン公開WGSL
-//! （custom_render / compute_wgsl / フルスクリーンパス）と
-//! オブジェクトrenderフックはngpuで実行できないため、未写像
-//! エフェクトは初回だけログして素通しする（ABI v2でSlang化）。
-//! ROI scissorはngpuにscissor APIが無いため適用しない
-//! （ephekta経路は全画面処理で影響なし）。
+//! エフェクトチェーンは1件ずつ実行する。ephekta写像可能なものは
+//! ephekta経路、それ以外はプラグイン公開Slang（フラグメント／
+//! compute_slang／custom_render／Lua compute）をngpuで実行する。
+//! ROI scissorはngpuにscissor APIが無いため適用しない。
 
 use super::shaders::EffectObjectDrawKind;
 use super::*;
@@ -22,7 +20,7 @@ fn log_skipped_effect_once(effect_id: &str) {
         eprintln!(
             "{}",
             t!(
-                "[Zexium] エフェクト %{arg0} はephekta未写像のため未実行（ABI v2でSlang化）",
+                "[Zexium] エフェクト %{arg0} は実行経路が無いため未実行",
                 arg0 = effect_id.to_string()
             )
         );
@@ -73,15 +71,45 @@ impl RenderEngine {
         ) {
             return;
         }
-        for (effect_id, _) in chain {
+        // 1件ずつ ping-pong 実行する（ephekta単体写像→プラグインSlang）。
+        self.copy_texture(
+            src,
+            &self.effect_ping.clone(),
+            self.render_width,
+            self.render_height,
+        );
+        let mut current_is_ping = true;
+        for ((effect_id, params), converted_one) in chain.iter().zip(converted.iter()) {
             let is_audio = effects::loader::by_id(effect_id).is_some_and(|source| {
                 matches!(source.kind(), zexium_effect_api::EffectKind::Audio)
             });
-            if !is_audio {
+            if is_audio {
+                continue;
+            }
+            let (step_src, step_dst) = if current_is_ping {
+                (self.effect_ping.clone(), self.effect_pong.clone())
+            } else {
+                (self.effect_pong.clone(), self.effect_ping.clone())
+            };
+            let done = self.run_effect_chain_ephekta(
+                std::slice::from_ref(converted_one),
+                &step_src,
+                &step_dst,
+                self.render_width,
+                self.render_height,
+            ) || self.run_plugin_effect(effect_id, params, &step_src, &step_dst);
+            if done {
+                current_is_ping = !current_is_ping;
+            } else {
                 log_skipped_effect_once(effect_id);
             }
         }
-        self.copy_texture(src, dst, self.render_width, self.render_height);
+        let current = if current_is_ping {
+            self.effect_ping.clone()
+        } else {
+            self.effect_pong.clone()
+        };
+        self.copy_texture(&current, dst, self.render_width, self.render_height);
     }
 
     pub(super) fn draw_standard_pass(
@@ -102,6 +130,18 @@ impl RenderEngine {
             debug_assert_eq!(NGPU_STANDARD_BINDINGS.len(), 1);
             pass.set_bindings(&[uniforms], &[index]);
             pass.draw(0..*vertex_count, 0..1);
+        }
+        // ABI v2 renderフック（描画宣言はプラグインSlang、ここは通知）。
+        if let Some(plugin) = by_kind_id(obj.kind_id) {
+            let ctx = zexium_object_api::RenderContext {
+                version: zexium_object_api::RenderContext::CURRENT_VERSION,
+                vertex_count: *vertex_count,
+                mvp_matrix: obj.mvp,
+                opacity: obj.opacity,
+                depth_enabled: true,
+                ref_layer_texture_count: 0,
+            };
+            unsafe { (plugin.vtable.render)(&ctx) };
         }
     }
 

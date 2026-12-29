@@ -132,7 +132,7 @@ impl<T> FfiSlice<T> {
 unsafe impl<T> Send for FfiSlice<T> {}
 unsafe impl<T> Sync for FfiSlice<T> {}
 
-pub type WgslSource = FfiSlice<u8>;
+pub type SlangSource = FfiSlice<u8>;
 
 /// GPUリソース参照先の種別。文字列プレフィックス解析ではなくタグ付き共用体で表現する。
 #[repr(u8)]
@@ -381,22 +381,14 @@ pub enum AcceleratorBackend {
     Mock = 5,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct AcceleratorHandle {
-    pub version: u32,
-    pub backend_kind: u32,
-    pub device_ptr: *const (),
-    pub queue_ptr: *const (),
-}
-unsafe impl Send for AcceleratorHandle {}
-unsafe impl Sync for AcceleratorHandle {}
-
-/// 段5: ngpu import 前提の後継ハンドル（version=2）。
-/// 生ポインタを渡さず、ホスト所有の import/export コールバックを
-/// IDで参照する。テクスチャは外部ハンドル
-/// （dma-buf / Win32Shared / IOSurface）経由でのみ受け渡し、
-/// 同期は外部フェンスで行う。version=1 は段5完了時に拒否する。
+/// ABI v2 のアクセラレータハンドル（version=2）。
+///
+/// 生ポインタ（旧 version=1 の device_ptr/queue_ptr）は廃止した。
+/// ホスト所有の import/export テーブルをIDで参照し、テクスチャは
+/// 外部ハンドル（dma-buf / Win32Shared / IOSurface）経由でのみ
+/// 受け渡す。同期は外部フェンスで行い、生キューへの直接submitは
+/// させない。version=1 のプラグインは読み込みを拒否する
+/// （エントリシンボル `*_entry_abi2` のみ受理）。
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct AcceleratorHandleV2 {
@@ -405,6 +397,8 @@ pub struct AcceleratorHandleV2 {
     /// ホスト側 import/export テーブルのID（0 = 無効）。
     pub host_table_id: u64,
 }
+unsafe impl Send for AcceleratorHandleV2 {}
+unsafe impl Sync for AcceleratorHandleV2 {}
 
 impl AcceleratorHandleV2 {
     pub const CURRENT_VERSION: u32 = 2;
@@ -417,22 +411,11 @@ impl AcceleratorHandleV2 {
             host_table_id,
         }
     }
-}
 
-impl AcceleratorHandle {
-    pub const CURRENT_VERSION: u32 = 1;
-
-    pub fn new(
-        backend_kind: AcceleratorBackend,
-        device_ptr: *const (),
-        queue_ptr: *const (),
-    ) -> Self {
-        Self {
-            version: Self::CURRENT_VERSION,
-            backend_kind: backend_kind as u32,
-            device_ptr,
-            queue_ptr,
-        }
+    /// version が現行（2）で host_table_id が有効な場合のみ真。
+    #[must_use]
+    pub const fn is_valid(&self) -> bool {
+        self.version == Self::CURRENT_VERSION && self.host_table_id != 0
     }
 }
 
@@ -441,13 +424,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_accelerator_handle_creation() {
-        let dev = 0x1000 as *const ();
-        let q = 0x2000 as *const ();
-        let handle = AcceleratorHandle::new(AcceleratorBackend::Vulkan, dev, q);
-        assert_eq!(handle.version, AcceleratorHandle::CURRENT_VERSION);
+    fn test_accelerator_handle_v2_creation() {
+        let handle = AcceleratorHandleV2::new(AcceleratorBackend::Vulkan, 7);
+        assert_eq!(handle.version, 2);
         assert_eq!(handle.backend_kind, AcceleratorBackend::Vulkan as u32);
-        assert_eq!(handle.device_ptr, dev);
-        assert_eq!(handle.queue_ptr, q);
+        assert_eq!(handle.host_table_id, 7);
+        assert!(handle.is_valid());
+        assert!(!AcceleratorHandleV2::new(AcceleratorBackend::Vulkan, 0).is_valid());
     }
 }

@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 use zexium_object_api::{
     CAMERA_STABLE_ID, DEFAULT_PROPERTY_GROUP_ID, Dimensionality, EntryFn, FfiSlice, ObjectMeta,
-    ObjectVTable, ParamKind, ParamSchema, PropertyGroup, RenderContext, StrRef, WgslSource,
+    ObjectVTable, ParamKind, ParamSchema, PropertyGroup, RenderContext, SlangSource, StrRef,
 };
 
 static PARAM_SCHEMA: &[ParamSchema] = &[
@@ -79,8 +79,8 @@ unsafe extern "C" fn vertex_count() -> u32 {
     0
 }
 
-unsafe extern "C" fn wgsl() -> WgslSource {
-    WgslSource {
+unsafe extern "C" fn slang() -> SlangSource {
+    SlangSource {
         ptr: std::ptr::null(),
         len: 0,
     }
@@ -88,28 +88,28 @@ unsafe extern "C" fn wgsl() -> WgslSource {
 
 unsafe extern "C" fn render(_ctx: *const RenderContext) {}
 unsafe extern "C" fn setup_accelerator(
-    accelerator: *const zexium_object_api::AcceleratorHandle,
+    accelerator: *const zexium_object_api::AcceleratorHandleV2,
 ) -> u32 {
     if accelerator.is_null() {
         return 1;
     }
     let handle = unsafe { &*accelerator };
-    if handle.version != zexium_object_api::AcceleratorHandle::CURRENT_VERSION {
+    if handle.version != zexium_object_api::AcceleratorHandleV2::CURRENT_VERSION {
         return 2;
     }
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn zexium_object_entry_v2() -> *const ObjectVTable {
+pub unsafe extern "C" fn zexium_object_entry_abi2() -> *const ObjectVTable {
     VTABLE.get_or_init(|| ObjectVTable {
         meta,
         vertex_count,
-        wgsl,
+        slang,
         render,
         read_ref_layer: None,
         setup_accelerator: Some(setup_accelerator),
     })
 }
 
-const _: EntryFn = zexium_object_entry_v2;
+const _: EntryFn = zexium_object_entry_abi2;

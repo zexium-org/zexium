@@ -1,8 +1,8 @@
 use std::sync::{Mutex, OnceLock};
 
-/// プラグインへアクセラレータを通知するコールバック。
+/// プラグインへ ABI v2 アクセラレータを通知するコールバック。
 /// infraがeffects/objectsを直接参照しないよう、合成ルート（main）が登録する。
-pub type AcceleratorBroadcastFn = fn(&zexium_shared_abi::AcceleratorHandle);
+pub type AcceleratorBroadcastFn = fn(&zexium_shared_abi::AcceleratorHandleV2);
 
 fn broadcasts() -> &'static Mutex<Vec<AcceleratorBroadcastFn>> {
     static BROADCASTS: OnceLock<Mutex<Vec<AcceleratorBroadcastFn>>> = OnceLock::new();
@@ -16,7 +16,7 @@ pub fn register_broadcast(f: AcceleratorBroadcastFn) {
     }
 }
 
-pub fn broadcast(handle: &zexium_shared_abi::AcceleratorHandle) {
+pub fn broadcast(handle: &zexium_shared_abi::AcceleratorHandleV2) {
     let fns: Vec<AcceleratorBroadcastFn> = broadcasts().lock().unwrap().clone();
     for f in fns {
         f(handle);

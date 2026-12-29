@@ -129,12 +129,8 @@ fn resize_render_target_updates_dimensions_and_survives_render() {
 
 #[test]
 fn test_broadcast_setup_accelerator_to_all_plugins() {
-    let dummy_ptr = 0x1234 as *const ();
-    let handle = zexium_shared_abi::AcceleratorHandle::new(
-        zexium_shared_abi::AcceleratorBackend::Mock,
-        dummy_ptr,
-        dummy_ptr,
-    );
+    let handle =
+        zexium_shared_abi::AcceleratorHandleV2::new(zexium_shared_abi::AcceleratorBackend::Mock, 1);
     zexium_objects::broadcast_setup_accelerator(&handle);
     zexium_effects::broadcast_setup_accelerator(&handle);
 }

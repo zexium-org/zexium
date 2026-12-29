@@ -8,7 +8,7 @@ pub struct LuaEffectSource {
     pub name: String,
     pub category: String,
     pub param_schema: Vec<ParamRowOwned>,
-    pub wgsl: String,
+    pub slang: String,
     pub script_path: PathBuf,
 }
 
@@ -70,9 +70,9 @@ pub fn build_effect_source(table: &Table, path: &Path) -> Result<LuaEffectSource
     let category: String = table
         .get("category")
         .map_err(|_| PluginError::MissingField("category"))?;
-    let wgsl: String = table
-        .get("wgsl")
-        .map_err(|_| PluginError::MissingField("wgsl"))?;
+    let slang: String = table
+        .get("slang")
+        .map_err(|_| PluginError::MissingField("slang"))?;
     let params_table: Table = table
         .get("params")
         .map_err(|_| PluginError::MissingField("params"))?;
@@ -88,7 +88,7 @@ pub fn build_effect_source(table: &Table, path: &Path) -> Result<LuaEffectSource
         name,
         category,
         param_schema,
-        wgsl,
+        slang,
         script_path: path.to_path_buf(),
     })
 }

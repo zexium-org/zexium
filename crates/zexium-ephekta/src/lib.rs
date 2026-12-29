@@ -9,13 +9,13 @@
 //!
 //! # プラグインABI → ngpu import 設計
 //!
-//! 現行 `AcceleratorHandle`（shared-abi）は生ポインタ
+//! 現行 `AcceleratorHandleV2`（shared-abi）は生ポインタ
 //! （device_ptr/queue_ptr、version=1）で、プラグインがwgpu-halの
 //! ネイティブハンドルを直接触る前提になっている。ngpu移行後は
 //! ポインタを渡さず、ホストが所有する ngpu Device 上で
 //! ephekta が合成し、プラグインには次を渡す形にする:
 //!
-//! - `AcceleratorHandle` version=2: backend_kind は維持し、
+//! - `AcceleratorHandleV2` version=2: backend_kind は維持し、
 //!   device_ptr/queue_ptr は廃止。代わりにホスト側コールバック
 //!   （import/export）へのハンドルIDを持つ。
 //! - テクスチャ受け渡しは `ephekta::ImportedTexture` /
@@ -26,7 +26,7 @@
 //!   で行い、生キューへの直接submitは禁止する。
 //!
 //! 互換は切る方針（2026-12-28決定）のため、version=1 の
-//! プラグインは段5完了時に読み込みを拒否する。
+//! プラグインはABI v2移行で読み込みを拒否する（実施済み）。
 
 use std::collections::HashMap;
 

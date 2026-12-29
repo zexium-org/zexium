@@ -13,7 +13,6 @@
 //! ホストは通常のデバイス生成だけを行う。
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
 
 use ngpu::api::{
     Adapter, BackendType, Device, Instance, Queue, RequestAdapterOptions, RuntimeDescriptor,
@@ -57,37 +56,11 @@ impl SharedGpu {
     }
 }
 
-/// プラグインへ `AcceleratorHandleV2` を通知するコールバック。
-///
-/// foundation の broadcast は version=1（生ポインタ）専用のため、
-/// V2 用レジストリを暫定的にここへ置く。foundation 側に V2 が
-/// 入った時点でそちらへ移し、本レジストリは削除する。
-/// 合成ルート（shell）が effects/objects の V2 受付を登録するまでは
-/// 登録者ゼロで、broadcast は何もしない。
-pub type AcceleratorBroadcastV2Fn = fn(&zexium_shared_abi::AcceleratorHandleV2);
-
-fn broadcasts_v2() -> &'static Mutex<Vec<AcceleratorBroadcastV2Fn>> {
-    static BROADCASTS: OnceLock<Mutex<Vec<AcceleratorBroadcastV2Fn>>> = OnceLock::new();
-    BROADCASTS.get_or_init(|| Mutex::new(Vec::new()))
-}
-
-pub fn register_broadcast_v2(f: AcceleratorBroadcastV2Fn) {
-    let mut guard = broadcasts_v2()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if !guard.iter().any(|g| std::ptr::fn_addr_eq(*g, f)) {
-        guard.push(f);
-    }
-}
-
+/// プラグインへ `AcceleratorHandleV2` を通知する。
+/// 登録先は foundation の broadcast レジストリに一本化した
+/// （合成ルートが effects/objects の受付を登録する）。
 pub fn broadcast_accelerator_v2(handle: &zexium_shared_abi::AcceleratorHandleV2) {
-    let fns: Vec<AcceleratorBroadcastV2Fn> = broadcasts_v2()
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .clone();
-    for f in fns {
-        f(handle);
-    }
+    zexium_foundation::accelerator::broadcast(handle);
 }
 
 fn next_host_table_id() -> u64 {
