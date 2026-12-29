@@ -44,14 +44,17 @@ pub fn get_active_audio_system(
                 if let Some(kt) = keyframes {
                     kt.apply(&mut audio, frame);
                 }
-                let source_frame =
-                    media_source.trim_in_frame + i64::from(frame - range.start_frame);
+                let source_frame = media_source
+                    .trim_in_frame
+                    .saturating_add(i64::from(frame.saturating_sub(range.start_frame)));
 
                 active.push(zexium_foundation::ActiveAudioEntity {
                     id: object_ids.get(id).map_or(0, |o| o.0 as usize),
                     audio,
                     media_source: Some(media_source.clone()),
                     source_frame,
+                    clip_frame: i64::from(frame.saturating_sub(range.start_frame)),
+                    clip_frames: i64::from(range.end_frame.saturating_sub(range.start_frame)),
                     timeline_frame: i64::from(frame),
                     fps,
                     plugin_chain: plugin_chains

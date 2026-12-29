@@ -7,7 +7,7 @@ struct Uniforms
     float figure;
     float4 fill_color;
     // 0: (線幅, クリップ内フレーム, 0, 0)。1 以降: 図形固有の値（`FIGURE_PARAMS` の並び）。
-    float4 extra[6];
+    float4 extra[8];
 };
 [[vk::binding(0, 0)]] ConstantBuffer<Uniforms> u;
 
@@ -25,6 +25,8 @@ struct VertexOutput
     nointerpolation float4 values2 : TEXCOORD6;
     nointerpolation float4 values3 : TEXCOORD7;
     nointerpolation float4 values4 : TEXCOORD8;
+    nointerpolation float4 values5 : TEXCOORD9;
+    nointerpolation float4 values6 : TEXCOORD10;
 };
 
 static const uint MAX_SIDES = 32u;
@@ -40,6 +42,7 @@ static const int SUPERFORMULA = 9;
 static const int ARROW = 10;
 static const int CONCENTRATION = 11;
 static const int BACKGROUND = 12;
+static const int LINE = 13;
 
 [shader("vertex")]
 VertexOutput vs_main(uint in_vertex_index : SV_VertexID)
@@ -76,6 +79,12 @@ VertexOutput vs_main(uint in_vertex_index : SV_VertexID)
         pos = float3(corner_ * extent, 0.0);
         // 矢印の軸は原点から下へ、長さ 2 × 軸の長さだけ伸びる。
         if (figure == ARROW && corner_.y < 0.0) pos.y = -(extent + 2.0 * u.extra[4].x / 100.0);
+        // 線は両端の点と太さを含む矩形。
+        if (figure == LINE)
+        {
+            float2 reach = max(abs(u.extra[5].zw), abs(u.extra[6].xy)) + max(u.extra[0].x, 6.0) + 2.0;
+            pos = float3(corner_ * reach / UNIT, 0.0);
+        }
     }
 
     out.position = figure == BACKGROUND ? float4(pos.xy / 0.55, 0.0, 1.0) : mul(u.mvp, float4(pos, 1.0));
@@ -89,6 +98,8 @@ VertexOutput vs_main(uint in_vertex_index : SV_VertexID)
     out.values2 = u.extra[3];
     out.values3 = u.extra[4];
     out.values4 = u.extra[5];
+    out.values5 = u.extra[6];
+    out.values6 = u.extra[7];
     return out;
 }
 
@@ -212,6 +223,32 @@ float concentration_cover(float2 p, float density, float length_, float thicknes
     return sum / total * radial_soft;
 }
 
+// 2 点を結ぶ線の被覆率。cap: 丸, 平ら, 四角。dash が 0 なら実線。
+float line_cover(float2 p, float2 start, float2 end, float width, float rate, float dash, float gap, int cap)
+{
+    float2 delta = end - start;
+    float full = max(length(delta), 1e-4);
+    float2 along = delta / full;
+    float shown = full * saturate(rate);
+    if (shown <= 0.0) return 0.0;
+    float x = dot(p - start, along);
+    float y = abs(dot(p - start, float2(-along.y, along.x)));
+    float half_width = width * 0.5;
+    // 線分（破線なら各区間）の端からはみ出した長さ。内側は負。
+    float over_end = max(-x, x - shown);
+    if (dash > 0.0)
+    {
+        float period = dash + max(gap, 0.0);
+        float at = x - floor(x / period) * period;
+        float in_dash = max(-at, at - dash);
+        float to_next = period - at;
+        over_end = max(over_end, min(max(in_dash, 0.0), to_next) + min(in_dash, 0.0));
+    }
+    float d = cap == 0 ? length(float2(max(over_end, 0.0), y)) - half_width
+            : max(y - half_width, over_end - (cap == 2 ? half_width : 0.0));
+    return saturate(0.5 - d / max(fwidth(d), 1e-4));
+}
+
 [shader("fragment")]
 float4 fs_main(VertexOutput in) : SV_Target
 {
@@ -227,7 +264,13 @@ float4 fs_main(VertexOutput in) : SV_Target
     float2 half_size = max(UNIT * 0.5 * float2(1.0 - max(aspect, 0.0), 1.0 + min(aspect, 0.0)), float2(0.5));
     float2 p = in.pixel;
     float cover;
-    if (figure == CONCENTRATION)
+    if (figure == LINE)
+    {
+        float width = in.line_width > 0.0 ? in.line_width : 6.0;
+        cover = line_cover(p, in.values4.zw, in.values5.xy, width, in.values5.z / 100.0, in.values5.w,
+                           in.values6.x, int(in.values6.y));
+    }
+    else if (figure == CONCENTRATION)
     {
         cover = concentration_cover(p, in.values1.w, in.values2.x, in.values2.y, in.values2.z, in.values2.w, in.frame);
     }

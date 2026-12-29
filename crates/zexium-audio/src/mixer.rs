@@ -1,3 +1,4 @@
+use crate::effects::{AudioEffects, Span};
 use maolan_host_adapter::{
     HostError, PluginFormat, PluginHost, PluginParamInfo, default_binary_path,
 };
@@ -29,6 +30,9 @@ pub struct AudioMixer {
     channels: u16,
     decode_cache: HashMap<PathBuf, Arc<AudioBuffer>>,
     clip_phase: HashMap<usize, f64>,
+    /// クリップごとの、次のブロックの先頭サンプル位置。
+    clip_position: HashMap<usize, u64>,
+    audio_effects: AudioEffects,
     clip_last_tick: HashMap<usize, Instant>,
     plugin_instances: HashMap<u64, CachedPlugin>,
     plugin_host: PluginHost,
@@ -62,6 +66,8 @@ impl AudioMixer {
             channels,
             decode_cache: HashMap::new(),
             clip_phase: HashMap::new(),
+            clip_position: HashMap::new(),
+            audio_effects: AudioEffects::default(),
             clip_last_tick: HashMap::new(),
             plugin_instances: HashMap::new(),
             plugin_host,
@@ -76,6 +82,8 @@ impl AudioMixer {
             channels: 2,
             decode_cache: HashMap::new(),
             clip_phase: HashMap::new(),
+            clip_position: HashMap::new(),
+            audio_effects: AudioEffects::default(),
             clip_last_tick: HashMap::new(),
             plugin_instances: HashMap::new(),
             plugin_host: PluginHost::new(
@@ -115,6 +123,8 @@ impl AudioMixer {
 
     pub fn reset(&mut self) {
         self.clip_phase.clear();
+        self.clip_position.clear();
+        self.audio_effects = AudioEffects::default();
         self.clip_last_tick.clear();
         self.ring.lock().unwrap().clear();
     }
@@ -180,6 +190,11 @@ impl AudioMixer {
             .filter(|uid| *uid != 0)
             .collect();
         self.evict_inactive_plugins(&active_uids);
+        let active_clips: HashSet<usize> = get_active_audio_system(world, current_frame)
+            .iter()
+            .map(|entity| entity.id)
+            .collect();
+        self.audio_effects.retain(&active_clips);
 
         for entity in get_active_audio_system(world, current_frame) {
             if entity.audio.mute {
@@ -289,13 +304,31 @@ impl AudioMixer {
         }
 
         self.apply_plugin_chain(entity.id, &entity.plugin_chain, &mut chan_l, &mut chan_r);
-        process_audio_effects(
-            &entity.effects,
-            entity.timeline_frame,
-            entity.fps,
-            &mut chan_l,
-            &mut chan_r,
+        let samples = |frames: i64| {
+            let frames = u32::try_from(frames.max(0)).unwrap_or(u32::MAX);
+            let time = Duration::try_from_secs_f64(f64::from(frames) / entity.fps);
+            let nanos = time.unwrap_or_default().as_nanos();
+            let samples = nanos.saturating_mul(u128::from(self.sample_rate)) / 1_000_000_000;
+            u64::try_from(samples).unwrap_or(u64::MAX)
+        };
+        let position = match self.clip_position.get(&entity.id) {
+            Some(&next) if continuous => next,
+            _ => {
+                self.audio_effects.reset(entity.id);
+                samples(entity.clip_frame)
+            }
+        };
+        self.clip_position.insert(
+            entity.id,
+            position.saturating_add(u64::try_from(samples_per_tick).unwrap_or(0)),
         );
+        let span = Span {
+            sample_rate: self.sample_rate,
+            position,
+            length: samples(entity.clip_frames),
+        };
+        self.audio_effects
+            .apply(entity.id, &entity.effects, span, &mut chan_l, &mut chan_r);
 
         for frame_idx in 0..samples_per_tick {
             master[frame_idx * 2] += chan_l[frame_idx];
@@ -399,62 +432,6 @@ impl AudioMixer {
                         .unwrap_or_default();
                     self.handle_plugin_failure(&spec, &err);
                 }
-            }
-        }
-    }
-}
-
-fn process_audio_effects(
-    effects: &[(String, HashMap<String, zexium_ecs::types::Value>)],
-    timeline_frame: i64,
-    fps: f64,
-    left: &mut [f32],
-    right: &mut [f32],
-) {
-    for (id, params) in effects {
-        let Some(source) = zexium_effects::loader::by_id(id) else {
-            continue;
-        };
-        let zexium_effects::loader::EffectSource::Native(plugin) = source.as_ref() else {
-            continue;
-        };
-        if matches!(source.kind(), zexium_effect_api::EffectKind::Image) {
-            continue;
-        }
-        let Some(process) = plugin.vtable.process_audio else {
-            continue;
-        };
-        let values: Vec<f32> = source
-            .param_schema()
-            .iter()
-            .map(|schema| {
-                params
-                    .get(&schema.key)
-                    .map_or(schema.default_float, |value| match value {
-                        zexium_ecs::types::Value::Number(n) => *n,
-                        zexium_ecs::types::Value::Bool(b) => u8::from(*b) as f32,
-                        zexium_ecs::types::Value::Enum(e) => *e as f32,
-                        _ => schema.default_float,
-                    })
-            })
-            .collect();
-        let layer_time_us = (timeline_frame as f64 * 1_000_000.0 / fps.max(1.0)) as i64;
-        if let Some(needs_frame) = plugin.vtable.is_need_render_frame
-            && unsafe { needs_frame(values.as_ptr(), values.len() as u32, layer_time_us) } == 0
-        {
-            continue;
-        }
-        for samples in [&mut *left, &mut *right] {
-            let status = unsafe {
-                process(
-                    samples.as_mut_ptr(),
-                    samples.len().min(u32::MAX as usize) as u32,
-                    values.as_ptr(),
-                    values.len() as u32,
-                )
-            };
-            if status != 0 {
-                eprintln!("[Zexium] effect process_audio failed: id={id}, code={status}");
             }
         }
     }

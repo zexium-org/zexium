@@ -85,6 +85,11 @@ message TextContent {
   float line_height = 8;
   float outline_width = 9;
   repeated float outline_color = 10;
+  // 0 は本文を表示し、1 以降は時刻の書式。
+  uint32 timer_format = 11;
+  bool timer_count_down = 12;
+  float timer_start = 13;
+  float timer_rate = 14;
 }
 
 message ShapeParams {

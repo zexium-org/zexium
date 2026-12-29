@@ -414,15 +414,38 @@ impl RenderEngine {
         if slang.trim().is_empty() {
             return false;
         }
+        // 画像ファイルを指定するエフェクトは、その画像を `map_tex` で受け取る。
+        let map = source
+            .requires_texture_param_index()
+            .and_then(|index| schema.get(index as usize))
+            .and_then(|row| match params.get(&row.key) {
+                Some(Value::FilePath(path)) if !path.is_empty() => self.image_texture(path),
+                _ => None,
+            });
         self.run_slang_fragment(
             &format!("effect:{effect_id}"),
             &slang,
             src,
-            None,
+            map.as_ref(),
             dst,
             (self.render_width, self.render_height),
             &uniform_bytes,
         )
+    }
+
+    /// 画像ファイルのテクスチャ。読めないファイルは `None`。
+    fn image_texture(&self, path: &str) -> Option<Texture> {
+        let frame = zexium_media_runtime::cache::global().frame_at(
+            std::path::Path::new(path),
+            0,
+            0,
+            &self.device,
+            &self.queue,
+        );
+        match frame {
+            Ok(zexium_media_api::MediaFrame::Rgba(texture)) => Some(texture),
+            _ => None,
+        }
     }
 
     fn run_custom_render(

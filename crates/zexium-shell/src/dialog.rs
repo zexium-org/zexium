@@ -559,6 +559,10 @@ impl Dialog {
         let items: Vec<Item> = match &self.kind {
             DialogKind::AddEffect(id) => zexium_effects::loader::registry()
                 .iter()
+                .filter(|plugin| {
+                    // 音声オブジェクトには音声エフェクトだけ、他には画像エフェクトだけを出す。
+                    plugin.audio().is_some() == workspace.active().world().is_audio_object(*id)
+                })
                 .map(|plugin| Item {
                     label: effect_name(plugin.name()),
                     detail: effect_category(plugin.category()),

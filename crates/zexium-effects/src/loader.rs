@@ -55,6 +55,15 @@ impl EffectSource {
         }
     }
 
+    /// 音声エフェクトの処理。画像エフェクトと Lua は `None`。
+    #[must_use]
+    pub fn audio(&self) -> Option<&'static zexium_effect_api::audio::AudioVTable> {
+        match self {
+            Self::Native(plugin) => plugin.vtable.audio,
+            Self::Lua(_) => None,
+        }
+    }
+
     pub fn kind(&self) -> zexium_effect_api::EffectKind {
         match self {
             Self::Native(plugin) => unsafe { &*((plugin.vtable.meta)()) }.kind,

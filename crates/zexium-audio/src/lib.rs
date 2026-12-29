@@ -9,6 +9,7 @@ macro_rules! t {
         rust_i18n::t!($($args)*).to_string()
     };
 }
+mod effects;
 pub mod mixer;
 pub mod plugin_registry;
 pub mod plugin_settings;

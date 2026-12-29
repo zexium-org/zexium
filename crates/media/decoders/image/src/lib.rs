@@ -11,12 +11,58 @@ pub struct StaticImageDecoder {
 
 impl StaticImageDecoder {
     pub fn open(path: &Path) -> Result<Self, String> {
+        if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+        {
+            return Self::rasterize(path);
+        }
         let img = image::open(path).map_err(|e| e.to_string())?;
         let (width, height) = img.dimensions();
         Ok(Self {
             width,
             height,
             rgba: img.to_rgba8().into_raw(),
+        })
+    }
+
+    /// SVG を文書の寸法で画素にする。
+    fn rasterize(path: &Path) -> Result<Self, String> {
+        use resvg::{tiny_skia, usvg};
+        let data = std::fs::read(path).map_err(|e| e.to_string())?;
+        let options = usvg::Options {
+            resources_dir: path.parent().map(Path::to_path_buf),
+            ..usvg::Options::default()
+        };
+        // フォントは `<text>` があるときだけ読み込まれる。
+        let fonts = usvg::FontdbResolver::system();
+        let resolvers = usvg::Resolvers {
+            font: &fonts,
+            ..usvg::Resolvers::default()
+        };
+        let tree = usvg::Tree::from_data(&data, &options, &resolvers).map_err(|e| e.to_string())?;
+        let size = tree.size().to_int_size();
+        let (width, height) = (size.width(), size.height());
+        let mut pixmap = tiny_skia::Pixmap::new(width, height)
+            .ok_or_else(|| "SVG の寸法が大きすぎます".to_owned())?;
+        resvg::render(
+            &tree,
+            tiny_skia::Transform::identity(),
+            &mut pixmap.as_mut(),
+        );
+        // `ImageSource` は非乗算アルファを持つ。
+        let rgba = pixmap
+            .pixels()
+            .iter()
+            .flat_map(|pixel| {
+                let c = pixel.demultiply();
+                [c.red(), c.green(), c.blue(), c.alpha()]
+            })
+            .collect();
+        Ok(Self {
+            width,
+            height,
+            rgba,
         })
     }
 }
@@ -59,7 +105,7 @@ impl ImageSource for StaticImageDecoder {
 
 use zexium_media_api::{EntryFn, MediaKind, MediaMeta, MediaVTable};
 
-static EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "bmp", "webp", "gif", "tiff"];
+static EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "bmp", "webp", "gif", "tiff", "svg"];
 
 static META: MediaMeta = MediaMeta {
     id: "zexium.media.image",
@@ -89,3 +135,23 @@ pub unsafe extern "C" fn zexium_media_entry() -> *const MediaVTable {
 }
 
 const _: EntryFn = zexium_media_entry;
+
+#[cfg(test)]
+mod tests {
+    use super::StaticImageDecoder;
+
+    #[test]
+    fn svg_is_rasterized_at_its_document_size() {
+        let path = std::env::temp_dir().join(format!("zexium-svg-{}.svg", std::process::id()));
+        std::fs::write(
+            &path,
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"><rect width="2" height="2" fill="#f00"/></svg>"##,
+        )
+        .expect("svg");
+        let image = StaticImageDecoder::open(&path).expect("decode");
+        let _ = std::fs::remove_file(path);
+        assert_eq!((image.width, image.height), (4, 2));
+        assert_eq!(image.rgba[..4], [255, 0, 0, 255]);
+        assert_eq!(image.rgba[12..16], [0, 0, 0, 0]);
+    }
+}

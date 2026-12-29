@@ -461,6 +461,8 @@ fn every_plugin_effect_runs() {
     let plugins = std::fs::read_dir(root.join("../effect/plugins")).expect("plugins");
     let failed: Vec<String> = plugins
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        // 音声エフェクトは描画しない。
+        .filter(|id| !id.starts_with("audio_"))
         .filter(|id| {
             assert!(engine.queue.write_texture(&src, &pixels, &layout).is_ok());
             !engine.run_plugin_effect(id, &HashMap::new(), &context, &src, &dst)
@@ -522,11 +524,73 @@ fn shape_figures_draw() {
             .count()
     };
     let center = (N * N / 2 + N / 2) as usize * 4;
-    for figure in 0..=12 {
-        let count = lit(&draw(figure, 0.0));
+    for figure in 0..=13 {
+        // 線は太さを指定しないと面積が小さい。
+        let count = lit(&draw(figure, if figure == 13 { 12.0 } else { 0.0 }));
         assert!(count > 500, "{figure}: {count}");
     }
     let ring = draw(1, 10.0);
     assert_eq!(ring.get(center), outside.first());
     assert!(lit(&ring) > 4000 && lit(&ring) < 8000, "{}", lit(&ring));
+}
+
+/// 画像を指定するエフェクトへ、ファイルの画素が届く。
+#[test]
+fn image_file_effect_samples_the_file() {
+    const N: u16 = 32;
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let built = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug");
+    if !built.join("effects").is_dir() || !built.join("decoders").is_dir() {
+        return;
+    }
+    zexium_effects::loader::load_all(&built.join("effects"), &built.join("scripts"));
+    zexium_media_runtime::loader::load_all(&built.join("decoders"));
+    // 赤一色の 2x2 の 24bit BMP。
+    let mut bmp = b"BM".to_vec();
+    for v in [70u32, 0, 54, 40, 2, 2] {
+        bmp.extend(v.to_le_bytes());
+    }
+    bmp.extend([1, 0, 24, 0]);
+    bmp.extend([0; 24]);
+    for _ in 0..2 {
+        bmp.extend([0, 0, 255, 0, 0, 255, 0, 0]);
+    }
+    let path = std::env::temp_dir().join(format!("zexium-test-{}.bmp", std::process::id()));
+    std::fs::write(&path, bmp).expect("bmp");
+
+    let n = u32::from(N);
+    let mut engine = RenderEngine::new(device, queue, n, n);
+    let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
+    let white = half::f16::from_f32(1.0).to_le_bytes();
+    let pixels = vec![[white; 4].concat(); usize::from(N) * usize::from(N)].concat();
+    let layout = ngpu::api::TextureDataLayout {
+        mip_level: 0,
+        x: 0,
+        y: 0,
+        width: n,
+        height: n,
+    };
+    assert!(engine.queue.write_texture(&src, &pixels, &layout).is_ok());
+    let context = super::plugin_effect::EffectContext {
+        span: zexium_ecs::systems::ClipSpan::default(),
+        fps: 30,
+        seed: 0,
+        bounds: super::plugin_effect::screen_bounds(&[0.0; 16], f32::from(N), f32::from(N)),
+    };
+    let params = HashMap::from([(
+        "file".to_owned(),
+        zexium_ecs::types::Value::FilePath(path.to_string_lossy().into_owned()),
+    )]);
+    assert!(engine.run_plugin_effect("texture", &params, &context, &src, &dst));
+    let out = engine.read_texture_f32(&dst, n, n);
+    let _ = std::fs::remove_file(path);
+    let center = (usize::from(N) * usize::from(N) / 2 + usize::from(N) / 2) * 4;
+    let pixel: Vec<f32> = out.iter().skip(center).take(2).copied().collect();
+    assert!(
+        matches!(pixel[..], [red, green] if red > 0.9 && green < 0.1),
+        "{pixel:?}"
+    );
 }

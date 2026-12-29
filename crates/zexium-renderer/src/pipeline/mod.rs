@@ -61,7 +61,7 @@ enum ComposeCacheKey {
     EffectMapScene(i32),
 }
 
-const STANDARD_UNIFORM_SIZE: u64 = 192;
+const STANDARD_UNIFORM_SIZE: u64 = 224;
 const MEDIA_UNIFORM_SIZE: u64 = 80;
 const MAX_OBJECTS: u64 = config::MAX_SCENE_OBJECTS;
 

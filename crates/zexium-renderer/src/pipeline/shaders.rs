@@ -87,7 +87,7 @@ struct Uniforms {
     float extrude_depth;
     float figure;
     float4 fill_color;
-    float4 extra[6];
+    float4 extra[8];
 };
 
 struct VertexOutput {

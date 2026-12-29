@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod passes;
 
 pub use zexium_shared_abi::{
@@ -140,14 +141,8 @@ pub struct EffectVTable {
     pub is_need_render_frame:
         Option<unsafe extern "C" fn(params_ptr: *const f32, count: u32, layer_time_us: i64) -> u32>,
 
-    pub process_audio: Option<
-        unsafe extern "C" fn(
-            samples_ptr: *mut f32,
-            sample_count: u32,
-            params_ptr: *const f32,
-            param_count: u32,
-        ) -> u32,
-    >,
+    /// 音声エフェクトの処理。画像エフェクトは `None`。
+    pub audio: Option<&'static audio::AudioVTable>,
 
     pub on_property_edited: Option<unsafe extern "C" fn(params_ptr: *const f32, count: u32)>,
 
@@ -255,6 +250,8 @@ macro_rules! fragment_effect {
         category: $category:literal,
         shader: $shader:literal,
         $(render: $render:path,)?
+        // `map_tex` に読む画像を指定する `FilePath` パラメータの位置。
+        $(texture: $texture:literal,)?
         params: [$($row:tt),* $(,)?] $(,)?
     ) => {
         static SLANG: &[u8] = include_str!(concat!(env!("OUT_DIR"), "/", $shader, ".slang")).as_bytes();
@@ -296,7 +293,16 @@ macro_rules! fragment_effect {
             slang,
             uniform_size,
             pack_uniform,
-            requires_texture_param: None,
+            requires_texture_param: {
+                let texture: Option<unsafe extern "C" fn() -> u32> = None;
+                $(
+                    unsafe extern "C" fn texture_param() -> u32 {
+                        $texture
+                    }
+                    let texture: Option<unsafe extern "C" fn() -> u32> = Some(texture_param);
+                )?
+                texture
+            },
             vertex_slang: None,
             compute_slang: None,
             compute_dispatch: None,
@@ -329,7 +335,7 @@ macro_rules! fragment_effect {
             },
             calc_roi: None,
             is_need_render_frame: None,
-            process_audio: None,
+            audio: None,
             on_property_edited: None,
             on_property_restored: None,
             poll_writeback: None,
@@ -389,7 +395,7 @@ mod tests {
             custom_render: None,
             calc_roi: None,
             is_need_render_frame: None,
-            process_audio: None,
+            audio: None,
             on_property_edited: None,
             on_property_restored: None,
             poll_writeback: None,

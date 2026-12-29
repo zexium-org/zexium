@@ -409,7 +409,8 @@ fn generate_japanese_i18n(root: &Path) {
         let Ok(source) = fs::read_to_string(&path) else {
             continue;
         };
-        for literal in string_literals(&source) {
+        let rust = path.extension().is_some_and(|ext| ext == "rs");
+        for literal in string_literals(&source, rust) {
             if literal.chars().any(|c| ('ぁ'..='龯').contains(&c)) {
                 messages.insert(literal);
             }
@@ -467,10 +468,16 @@ fn escape_yaml_double_quoted(message: &str) -> String {
     escaped
 }
 
-fn string_literals(source: &str) -> Vec<String> {
+/// `'` に続く `rest` がライフタイム名か。`'a'` のような文字リテラルは含まない。
+fn is_lifetime(rest: &str) -> bool {
+    let mut chars = rest.chars();
+    matches!(chars.next(), Some(c) if c.is_alphabetic() || c == '_') && chars.next() != Some('\'')
+}
+
+fn string_literals(source: &str, rust: bool) -> Vec<String> {
     let mut result = Vec::new();
     let mut chars = source.char_indices().peekable();
-    while let Some((_, c)) = chars.next() {
+    while let Some((at, c)) = chars.next() {
         if c == '/' {
             if let Some(&(_, '/')) = chars.peek() {
                 chars.next();
@@ -499,6 +506,9 @@ fn string_literals(source: &str) -> Vec<String> {
             }
         }
         if c == '\'' {
+            if rust && is_lifetime(&source[at + 1..]) {
+                continue;
+            }
             let mut is_escaped = false;
             for (_, ch) in chars.by_ref() {
                 if is_escaped {
@@ -577,4 +587,16 @@ fn string_literals(source: &str) -> Vec<String> {
         }
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::string_literals;
+
+    #[test]
+    fn lifetimes_do_not_hide_later_literals() {
+        let source = "fn f(x: &'static str) { g('\"', \"文言\"); }";
+        assert_eq!(string_literals(source, true), ["文言"]);
+        assert_eq!(string_literals("a = 'x\"y' b = \"文言\"", false), ["文言"]);
+    }
 }

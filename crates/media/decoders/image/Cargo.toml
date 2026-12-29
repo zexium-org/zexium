@@ -13,3 +13,4 @@ zexium-color.workspace = true
 bytemuck.workspace = true
 image = "0.25"
 ngpu = { git = "https://github.com/zexium-org/ngpu" }
+resvg = "0.51.0"

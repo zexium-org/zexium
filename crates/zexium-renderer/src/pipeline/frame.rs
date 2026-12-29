@@ -7,6 +7,7 @@
 use super::plugin_effect::{EffectContext, screen_bounds};
 use super::shaders::EffectObjectDrawKind;
 use super::*;
+use zexium_ecs::components::TextContent;
 
 impl RenderEngine {
     pub fn render(
@@ -238,6 +239,12 @@ impl RenderEngine {
                     continue;
                 }
                 seen.insert(obj.clip_instance);
+                // 時刻表示は、本文をクリップ内の時刻に置き換える。
+                let elapsed = f64::from(obj.span.local_frame) / f64::from(project.fps.max(1));
+                let timed = tc
+                    .timer_text(elapsed)
+                    .map(|text| TextContent { text, ..tc.clone() });
+                let tc = timed.as_ref().unwrap_or(tc);
                 let Some((tex_w, tex_h)) = self.render_text_target(obj.clip_instance, tc) else {
                     continue;
                 };

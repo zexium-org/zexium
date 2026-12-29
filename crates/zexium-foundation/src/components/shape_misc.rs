@@ -5,7 +5,7 @@ use shipyard::Component;
 use std::collections::HashMap;
 
 /// 図形固有の値のキーと既定値。`ShapeParams::figure_params` の並び。
-pub const FIGURE_PARAMS: [(&str, f32); 18] = [
+pub const FIGURE_PARAMS: [(&str, f32); 26] = [
     ("aspect", 0.0),
     ("corner_radius", 0.0),
     ("inflation", 50.0),
@@ -24,6 +24,14 @@ pub const FIGURE_PARAMS: [(&str, f32); 18] = [
     ("round_target", 0.0),
     ("central_base", 0.0),
     ("bar_type", 0.0),
+    ("start_x", -100.0),
+    ("start_y", 0.0),
+    ("end_x", 100.0),
+    ("end_y", 0.0),
+    ("length_rate", 100.0),
+    ("dash_length", 0.0),
+    ("dash_gap", 6.0),
+    ("cap", 0.0),
 ];
 
 #[derive(Clone, Copy, Debug, Component, Serialize, Deserialize)]

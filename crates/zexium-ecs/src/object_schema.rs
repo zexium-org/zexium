@@ -109,6 +109,18 @@ pub const TRANSFORM_SCHEMA: &[ParamSchema] = &[
 ];
 
 const TEXT_ALIGN_OPTIONS: &[&str] = &["左寄せ", "中央", "右寄せ"];
+const TIMER_OPTIONS: &[&str] = &[
+    "本文",
+    "s",
+    "ss",
+    "sss",
+    "ssss",
+    "ss.ff",
+    "mm:ss",
+    "mm:ss.ff",
+    "hh:mm:ss",
+    "hh:mm:ss.ff",
+];
 
 pub const TEXT_SCHEMA: &[ParamSchema] = &[
     text_field("text", "本文"),
@@ -122,6 +134,10 @@ pub const TEXT_SCHEMA: &[ParamSchema] = &[
     float_fixed("outline_g", "縁取りG", 0.0, 1.0),
     float_fixed("outline_b", "縁取りB", 0.0, 1.0),
     float_fixed("outline_a", "縁取りA", 0.0, 1.0),
+    enum_field("timer_format", "時刻表示", TIMER_OPTIONS),
+    bool_field("timer_count_down", "カウントダウン"),
+    float_fixed("timer_start", "初期値(秒)", -86400.0, 86400.0),
+    float_fixed("timer_rate", "再生速度(%)", 0.0, 1000.0),
 ];
 
 const FIGURE_OPTIONS: &[&str] = &[
@@ -138,10 +154,12 @@ const FIGURE_OPTIONS: &[&str] = &[
     "矢印",
     "集中線",
     "背景",
+    "線",
 ];
 
 const ROUND_TARGET_OPTIONS: &[&str] = &["外側", "内側", "両方"];
 const BAR_TYPE_OPTIONS: &[&str] = &["三角", "矩形", "両矢印"];
+const CAP_OPTIONS: &[&str] = &["丸", "平ら", "四角"];
 
 pub const SHAPE_SCHEMA: &[ParamSchema] = &[
     enum_field("figure", "図形の種類", FIGURE_OPTIONS),
@@ -214,6 +232,42 @@ pub const SHAPE_SCHEMA: &[ParamSchema] = &[
         "figure",
         10.0,
     ),
+    dep(
+        float_fixed("start_x", "始点X", -4000.0, 4000.0),
+        "figure",
+        13.0,
+    ),
+    dep(
+        float_fixed("start_y", "始点Y", -4000.0, 4000.0),
+        "figure",
+        13.0,
+    ),
+    dep(
+        float_fixed("end_x", "終点X", -4000.0, 4000.0),
+        "figure",
+        13.0,
+    ),
+    dep(
+        float_fixed("end_y", "終点Y", -4000.0, 4000.0),
+        "figure",
+        13.0,
+    ),
+    dep(
+        float_fixed("length_rate", "長さ", 0.0, 100.0),
+        "figure",
+        13.0,
+    ),
+    dep(
+        float_fixed("dash_length", "破線の長さ", 0.0, 1000.0),
+        "figure",
+        13.0,
+    ),
+    dep(
+        float_fixed("dash_gap", "破線の間隔", 0.0, 1000.0),
+        "figure",
+        13.0,
+    ),
+    dep(enum_field("cap", "端の形", CAP_OPTIONS), "figure", 13.0),
 ];
 
 #[derive(Clone, Copy, Debug)]

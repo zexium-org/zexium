@@ -1,0 +1,12 @@
+[package]
+name    = "zexium-effect-audio-acoustic-wave"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+name       = "zexium_effect_audio_acoustic_wave"
+crate-type = ["cdylib"]
+
+[dependencies]
+rust-i18n.workspace = true
+zexium-effect-api.workspace = true

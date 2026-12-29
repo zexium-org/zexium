@@ -55,6 +55,48 @@ static PARAM_SCHEMA: &[ParamSchema] = &[
         default_float: 0.0,
         enum_options: StrRef::from_str(""),
     },
+    ParamSchema {
+        key: StrRef::from_str("timer_format"),
+        label: StrRef::from_str("時刻表示"),
+        kind: ParamKind::Enum,
+        min: 0.0,
+        max: 9.0,
+        step: 1.0,
+        default_float: 0.0,
+        enum_options: StrRef::from_str(
+            "本文\0s\0ss\0sss\0ssss\0ss.ff\0mm:ss\0mm:ss.ff\0hh:mm:ss\0hh:mm:ss.ff",
+        ),
+    },
+    ParamSchema {
+        key: StrRef::from_str("timer_count_down"),
+        label: StrRef::from_str("カウントダウン"),
+        kind: ParamKind::Bool,
+        min: 0.0,
+        max: 1.0,
+        step: 1.0,
+        default_float: 0.0,
+        enum_options: StrRef::from_str(""),
+    },
+    ParamSchema {
+        key: StrRef::from_str("timer_start"),
+        label: StrRef::from_str("初期値(秒)"),
+        kind: ParamKind::Float,
+        min: -86400.0,
+        max: 86400.0,
+        step: 0.01,
+        default_float: 0.0,
+        enum_options: StrRef::from_str(""),
+    },
+    ParamSchema {
+        key: StrRef::from_str("timer_rate"),
+        label: StrRef::from_str("再生速度(%)"),
+        kind: ParamKind::Float,
+        min: 0.0,
+        max: 1000.0,
+        step: 0.1,
+        default_float: 100.0,
+        enum_options: StrRef::from_str(""),
+    },
 ];
 
 static PROPERTY_GROUPS: &[zexium_object_api::PropertyGroup] = &[zexium_object_api::PropertyGroup {
