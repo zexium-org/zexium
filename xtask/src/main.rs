@@ -110,7 +110,6 @@ fn build_all<'a>(
     offline: bool,
     groups: &[(&str, &'a [DiscoveredCrate])],
     extra_packages: &[&str],
-    lua_feature: &str,
 ) {
     let mut cmd = Command::new("cargo");
     cmd.current_dir(workspace_root).arg("build").arg("--locked");
@@ -123,12 +122,10 @@ fn build_all<'a>(
     if let Some(triple) = target {
         cmd.arg("--target").arg(triple);
     }
+    // mluaのLua版はworkspace依存でLuaJITに固定済み（feature選択は無い）。
     const MLUA_CONSUMER_CRATES: &[&str] = &["zexium-lua-runtime", "zexium-effect-lua"];
     for pkg in MLUA_CONSUMER_CRATES {
-        cmd.arg("-p")
-            .arg(pkg)
-            .arg("--features")
-            .arg(format!("{pkg}/{lua_feature}"));
+        cmd.arg("-p").arg(pkg);
     }
 
     let mut package_count = 0usize;
@@ -331,7 +328,6 @@ fn main() {
     let mut offline = false;
     let mut task = "run".to_string();
     let mut target: Option<String> = None;
-    let mut lua_feature = "luajit".to_string();
 
     let mut i = 0;
     while i < args.len() {
@@ -344,10 +340,8 @@ fn main() {
                 target = args.get(i).cloned();
             }
             "--lua-feature" => {
-                i += 1;
-                if let Some(v) = args.get(i) {
-                    lua_feature = v.clone();
-                }
+                eprintln!("[xtask] --lua-featureは廃止されました（mluaはLuaJIT固定）");
+                std::process::exit(2);
             }
             _ => {}
         }
@@ -380,7 +374,6 @@ fn main() {
             ("decoders", decoders.as_slice()),
         ],
         &["Zexium"],
-        &lua_feature,
     );
 
     stage_plugin_host(&root, profile, target, offline);

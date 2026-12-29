@@ -11,7 +11,3 @@ zexium-shared-abi.workspace = true
 zexium-effect-api.workspace = true
 mlua.workspace = true
 
-[features]
-default = []
-luajit = ["mlua/luajit"]
-lua54 = ["mlua/lua54"]

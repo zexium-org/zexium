@@ -79,7 +79,9 @@ prost-types = "0.14"
 prost-build = "0.14"
 wgpu = "30"
 wgpu_text = "30"
-mlua = { version = "0.12", default-features = false, features = ["vendored", "send"] }
+# mluaのLua版はここでLuaJITに固定する。luajit/lua54を各クレートのfeatureにすると
+# --all-featuresで同時有効化されmlua-sysがcompile_errorになる（Cargo featureは加算式）。
+mlua = { version = "0.12", default-features = false, features = ["vendored", "send", "luajit"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 arc-swap = "1"
 libloading = "0.9"
@@ -92,7 +94,6 @@ zexium-objects = { path = "crates/zexium-objects" }
 zexium-ecs = { path = "crates/zexium-ecs" }
 zexium-audio = { path = "crates/zexium-audio" }
 zexium-project = { path = "crates/zexium-project" }
-zexium-renderer = { path = "crates/zexium-renderer" }
 zexium-ephekta = { path = "crates/zexium-ephekta" }
 zexium-extensions = { path = "crates/zexium-extensions" }
 zexium-actions = { path = "crates/zexium-actions" }
@@ -102,7 +103,6 @@ notify = "8"
 tempfile = "3"
 font-kit = "0.14"
 pollster = "1"
-ash = "0.38"
 
 [profile.release]
 opt-level = 3

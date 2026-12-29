@@ -13,7 +13,3 @@ zexium-effect-lua.workspace = true
 zexium-sdk.workspace = true
 mlua.workspace = true
 
-[features]
-default = ["luajit"]
-luajit = ["mlua/luajit"]
-lua54 = ["mlua/lua54"]
