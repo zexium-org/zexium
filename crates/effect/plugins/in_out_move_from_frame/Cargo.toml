@@ -1,0 +1,15 @@
+[package]
+name    = "zexium-effect-in-out-move-from-frame"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+name       = "zexium_effect_in_out_move_from_frame"
+crate-type = ["cdylib"]
+
+[dependencies]
+rust-i18n.workspace = true
+zexium-effect-api.workspace = true
+
+[build-dependencies]
+zexium-effect-shader-build.workspace = true

@@ -203,6 +203,7 @@ fn bundled_effects_run_on_gpu() {
     let context = super::plugin_effect::EffectContext {
         span: zexium_ecs::systems::ClipSpan::default(),
         fps: 30,
+        seed: 0,
         bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 32.0, 32.0),
     };
     let failed: Vec<String> = zexium_effects::loader::registry()
@@ -256,6 +257,7 @@ fn effect_context_reaches_the_shader() {
                 duration: 60,
             },
             fps: 30,
+            seed: 0,
             bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
         };
         assert!(engine.run_plugin_effect("in_out_fade", &HashMap::new(), &context, &src, &dst));
@@ -263,4 +265,56 @@ fn effect_context_reaches_the_shader() {
     };
     assert!(alpha_at(0) < 0.01);
     assert!(alpha_at(30) > 0.99);
+}
+
+/// 共通の座標変換（回転の向き・切り抜きの辺）を出力画素で確認する。
+#[test]
+fn transform_effects_move_the_expected_pixels() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let effects_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug");
+    if !effects_dir.join("effects").is_dir() {
+        return;
+    }
+    zexium_effects::loader::load_all(&effects_dir.join("effects"), &effects_dir.join("scripts"));
+    let mut engine = RenderEngine::new(device, queue, 4, 4);
+    let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
+    // (0, 1) の1画素だけを不透明にする。
+    let one = half::f16::from_f32(1.0).to_le_bytes();
+    let mut pixels = vec![0u8; 4 * 4 * 8];
+    for (index, byte) in pixels.iter_mut().skip(4 * 8).take(8).enumerate() {
+        *byte = one.get(index % 2).copied().unwrap_or_default();
+    }
+    let layout = ngpu::api::TextureDataLayout {
+        mip_level: 0,
+        x: 0,
+        y: 0,
+        width: 4,
+        height: 4,
+    };
+    assert!(engine.queue.write_texture(&src, &pixels, &layout).is_ok());
+    let context = super::plugin_effect::EffectContext {
+        span: zexium_ecs::systems::ClipSpan::default(),
+        fps: 30,
+        seed: 0,
+        bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
+    };
+    let mut lit = |id: &str, key: &str, value: f32| {
+        let params = HashMap::from([(key.to_owned(), Value::Number(value))]);
+        assert!(engine.run_plugin_effect(id, &params, &context, &src, &dst));
+        engine
+            .read_texture_f32(&dst, 4, 4)
+            .chunks_exact(4)
+            .enumerate()
+            .filter(|(_, rgba)| rgba.last().is_some_and(|alpha| *alpha > 0.5))
+            .map(|(index, _)| (index % 4, index / 4))
+            .collect::<Vec<_>>()
+    };
+    // 時計回りに 90 度。
+    assert_eq!(lit("rotate", "angle", 90.0), [(2, 0)]);
+    // 下2画素を切ると、中心合わせで残りが1画素下がる。
+    assert_eq!(lit("crop", "bottom", 2.0), [(0, 2)]);
+    assert_eq!(lit("crop", "bottom", 3.0), []);
 }

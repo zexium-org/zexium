@@ -10,7 +10,7 @@ import ngpu_std;
 // と宣言する。
 struct EffectFrame
 {
-    float4 time;   // x: クリップ内フレーム, y: クリップのフレーム数, z: fps
+    float4 time;   // x: クリップ内フレーム, y: クリップのフレーム数, z: fps, w: オブジェクト固有の種
     float4 bounds; // オブジェクトの外接矩形（画素）: x, y, 幅, 高さ
 };
 
@@ -74,6 +74,112 @@ float in_out_rate(EffectFrame frame, bool is_in, bool is_out, float seconds)
     float in_rate = is_in ? saturate(position / seconds) : 1.0;
     float out_rate = is_out ? saturate((total - position) / seconds) : 1.0;
     return min(in_rate, out_rate);
+}
+
+// 反復の進行率。値は from + (to - from) * この値。中心合わせでは -0.5..0.5。
+float repeat_rate(EffectFrame frame, float span, int type, int mode, bool centering)
+{
+    float rate;
+    float shift = centering ? 0.5 : 0.0;
+    if (span <= 0.0)
+    {
+        rate = (int(frame.time.x) % 2) != 0 ? 1.0 : 0.0;
+    }
+    else
+    {
+        float seconds = frame.time.x / max(frame.time.z, 1.0);
+        if (centering && (mode == 2 || type == 11)) seconds += span / 4.0;
+        if (type == 11)
+        {
+            float phase = frac((seconds + 1e-6) / span);
+            rate = phase >= 0.25 && phase < 0.75 ? 1.0 : 0.0;
+        }
+        else
+        {
+            float phase = frac(seconds / span) * 2.0;
+            rate = ease(type, mode, phase < 1.0 ? phase : 2.0 - phase);
+        }
+    }
+    return rate - shift;
+}
+
+float random_unit(uint seed, uint channel, int step)
+{
+    uint h = seed * 0x9E3779B9u ^ channel * 0x85EBCA6Bu ^ uint(step) * 0xC2B2AE35u;
+    h = (h ^ (h >> 16)) * 0x7FEB352Du;
+    h = (h ^ (h >> 15)) * 0x846CA68Bu;
+    h ^= h >> 16;
+    return float(h >> 8) / 16777216.0;
+}
+
+// 間隔ごとの乱数を3次補間（A = -0.5）した値。間隔0はフレームごとの乱数。
+float random_rate(EffectFrame frame, float span, uint channel)
+{
+    uint seed = uint(frame.time.w);
+    if (span <= 0.0) return random_unit(seed, channel, int(frame.time.x));
+    float position = frame.time.x / max(frame.time.z, 1.0) / span;
+    int base = int(position);
+    float sum = 0.0;
+    for (int i = -2; i <= 2; i++)
+    {
+        float d = abs(float(base + i) - position);
+        float weight = d < 1.0 ? (1.5 * d - 2.5) * d * d + 1.0 : d < 2.0 ? ((-0.5 * d + 2.5) * d - 4.0) * d + 2.0 : 0.0;
+        sum += random_unit(seed, channel, base + i) * weight;
+    }
+    return sum;
+}
+
+// 傾斜の基準点（外接矩形の中心が原点）。mode: Center, Top, Bottom, Left, Right, Custom。
+float2 skew_pivot(EffectFrame frame, int mode, float2 custom)
+{
+    float2 half_size = frame.bounds.zw * 0.5;
+    switch (mode)
+    {
+    case 1: return float2(0.0, -half_size.y);
+    case 2: return float2(0.0, half_size.y);
+    case 3: return float2(-half_size.x, 0.0);
+    case 4: return float2(half_size.x, 0.0);
+    case 5: return custom;
+    default: return float2(0.0, 0.0);
+    }
+}
+
+// 傾斜→拡大→回転→移動（角度は度、長さは画素、中心は外接矩形の中心）の逆変換。
+// 画素 uv に写る元画像の uv を返す。写るものがない場合は画面外の値。
+float2 transform_source(EffectFrame frame, float2 uv, float2 dims, float2 move, float2 scale, float degrees,
+                        float2 skew, float2 pivot)
+{
+    float2 center = frame.bounds.xy + frame.bounds.zw * 0.5;
+    float2 p = uv * dims - center - move;
+    float c = cos(radians(degrees));
+    float s = sin(radians(degrees));
+    p = float2(p.x * c + p.y * s, p.y * c - p.x * s);
+    if (abs(scale.x) < 1e-6 || abs(scale.y) < 1e-6) return float2(-1.0, -1.0);
+    p /= scale;
+    float2 t = tan(radians(skew));
+    float det = 1.0 - t.x * t.y;
+    if (abs(det) < 1e-6) return float2(-1.0, -1.0);
+    float2 q = p - pivot;
+    p = float2(q.x - t.x * q.y, q.y - t.y * q.x) / det + pivot;
+    return (p + center) / dims;
+}
+
+// 乗算済みアルファの重ね合わせ。
+float4 over(float4 top, float4 bottom)
+{
+    return top + bottom * (1.0 - top.a);
+}
+
+// 画素 pixel（中心座標）が矩形 [low, high] に覆われる割合。
+float box_coverage(float2 pixel, float2 low, float2 high)
+{
+    float2 covered = saturate(min(pixel + 0.5, high) - max(pixel - 0.5, low));
+    return covered.x * covered.y;
+}
+
+float inside(float2 uv)
+{
+    return all(uv >= 0.0) && all(uv <= 1.0) ? 1.0 : 0.0;
 }
 
 struct VertexOutput

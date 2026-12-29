@@ -7197,6 +7197,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-copy-and-reverse"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-crop"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-crop-by-angle"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-diagonal-clipping"
 version = "0.0.0"
 dependencies = [
@@ -7287,6 +7314,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-fill-background"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-fill-foreground"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-frame-line"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-gamma-correction"
 version = "0.0.0"
 dependencies = [
@@ -7324,6 +7378,78 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-in-out-fade"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-mosaic"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-move"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-move-from-frame"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-move-from-image"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-random-line"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-rotate"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-skew"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-zoom"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7448,7 +7574,106 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-random-line"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-random-move"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-random-opacity"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-random-rotate"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-random-skew"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-random-zoom"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-repeat-move"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-repeat-opacity"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-repeat-rotate"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-repeat-skew"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-repeat-zoom"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-rotate"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7470,7 +7695,25 @@ name = "zexium-effect-shader-build"
 version = "0.0.0"
 
 [[package]]
+name = "zexium-effect-skew"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-text-outline"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-tiling"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7507,6 +7750,15 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-vibration"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-zoom"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",

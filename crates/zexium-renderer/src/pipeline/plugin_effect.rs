@@ -464,6 +464,8 @@ pub(super) struct EffectContext {
     pub(super) span: ClipSpan,
     pub(super) fps: u32,
     pub(super) bounds: Roi,
+    /// ランダム系の乱数列をオブジェクトごとに分ける種。
+    pub(super) seed: u16,
 }
 
 impl EffectContext {
@@ -472,7 +474,7 @@ impl EffectContext {
             self.span.local_frame as f32,
             self.span.duration as f32,
             self.fps as f32,
-            0.0,
+            f32::from(self.seed),
             self.bounds.x,
             self.bounds.y,
             self.bounds.w,

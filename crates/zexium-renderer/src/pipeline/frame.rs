@@ -312,6 +312,7 @@ impl RenderEngine {
                 let context = EffectContext {
                     span: obj.span,
                     fps: project.fps,
+                    seed: obj.clip_instance as u16,
                     bounds: screen_bounds(
                         drawn_mvp,
                         self.render_width as f32,

@@ -1,0 +1,15 @@
+[package]
+name    = "zexium-effect-rotate"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+name       = "zexium_effect_rotate"
+crate-type = ["cdylib"]
+
+[dependencies]
+rust-i18n.workspace = true
+zexium-effect-api.workspace = true
+
+[build-dependencies]
+zexium-effect-shader-build.workspace = true
