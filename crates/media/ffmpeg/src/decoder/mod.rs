@@ -12,10 +12,10 @@ mod av_errors;
 mod codec_registry;
 mod frame_convert;
 mod hw_device;
+mod hw_export;
 mod open;
 mod packet_queue;
 mod pixfmt;
-pub(crate) mod staging_pool;
 mod worker;
 
 pub use codec_registry::CODEC_KIND_LIST;
@@ -24,11 +24,17 @@ pub use hw_device::{
     set_force_sw_decode, set_hw_device_type_priority, set_hw_device_type_priority_for_codec,
 };
 
-use staging_pool::StagingPool;
+/// 共有ngpuデバイス／キューとephekta合成チェーン（段6）。
+/// 合成ルート（renderer）が `set_shared_ngpu_device` で登録する。
+/// 再登録時は差し替える（旧キャッシュは保持中のフレームが所有）。
+pub(crate) struct SharedGpu {
+    pub(crate) device: ngpu::api::Device,
+    pub(crate) queue: ngpu::api::Queue,
+    pub(crate) cache: Arc<NeoMediaCache>,
+    pub(crate) chain: Option<zexium_ephekta::EphektaChain>,
+}
 
-static SHARED_WGPU: OnceLock<(Arc<wgpu::Device>, Arc<wgpu::Queue>)> = OnceLock::new();
-static SHARED_CACHE: OnceLock<Arc<NeoMediaCache>> = OnceLock::new();
-static SHARED_STAGING: OnceLock<Arc<StagingPool>> = OnceLock::new();
+static SHARED_GPU: std::sync::RwLock<Option<Arc<SharedGpu>>> = std::sync::RwLock::new(None);
 static SHARED_QUEUE_SUBMIT_LOCK: OnceLock<Arc<Mutex<()>>> = OnceLock::new();
 static HW_DECODE_EXTRA_FRAMES: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(16);
 
@@ -59,43 +65,57 @@ pub(crate) fn effective_decode_thread_cap() -> i32 {
     }
 }
 
-pub fn shared_wgpu_submit_lock() -> Arc<Mutex<()>> {
+pub fn shared_ngpu_submit_lock() -> Arc<Mutex<()>> {
     SHARED_QUEUE_SUBMIT_LOCK
         .get_or_init(|| Arc::new(Mutex::new(())))
         .clone()
 }
 
-pub fn set_shared_wgpu_device(device: Arc<wgpu::Device>, queue: Arc<wgpu::Queue>) {
-    let budget_provider: Option<Arc<neo_media_cache::VramBudgetProvider>> = None;
-    let ram_budget_provider: Option<Arc<neo_media_cache::RamBudgetProvider>> = None;
-    let _ = SHARED_CACHE.set(Arc::new(NeoMediaCache::new(
-        (*device).clone(),
-        budget_provider,
-        ram_budget_provider,
-    )));
-    if let Some(cache) = SHARED_CACHE.get() {
-        cache.register_consumer(neo_media_cache::KIND_PLAYBACK, 3);
-        cache.register_consumer(neo_media_cache::KIND_THUMBNAIL, 1);
-        cache.register_consumer(neo_media_cache::KIND_LUA_SAMPLE, 1);
-    }
-    let _ = SHARED_STAGING.set(StagingPool::new(device.clone()));
-    let _ = SHARED_WGPU.set((device, queue));
+pub fn set_shared_ngpu_device(device: ngpu::api::Device, queue: ngpu::api::Queue) {
+    let cache = Arc::new(NeoMediaCache::new(
+        device.clone(),
+        queue.clone(),
+        None,
+        None,
+    ));
+    cache.register_consumer(neo_media_cache::KIND_PLAYBACK, 3);
+    cache.register_consumer(neo_media_cache::KIND_THUMBNAIL, 1);
+    cache.register_consumer(neo_media_cache::KIND_LUA_SAMPLE, 1);
+    let chain = match zexium_ephekta::EphektaChain::with_device(device.clone(), queue.clone()) {
+        Ok(chain) => Some(chain),
+        Err(err) => {
+            eprintln!("[zexium-video-decoder][診断] ephekta初期化失敗 HW面合成不可 err={err}");
+            None
+        }
+    };
+    let shared = Arc::new(SharedGpu {
+        device,
+        queue,
+        cache,
+        chain,
+    });
+    *SHARED_GPU
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(shared);
 }
 
-pub fn shared_wgpu_device() -> Option<Arc<wgpu::Device>> {
-    SHARED_WGPU.get().map(|(device, _)| device.clone())
+pub(crate) fn shared_gpu() -> Option<Arc<SharedGpu>> {
+    SHARED_GPU
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
 }
 
-pub fn shared_wgpu_queue() -> Option<Arc<wgpu::Queue>> {
-    SHARED_WGPU.get().map(|(_, queue)| queue.clone())
+pub fn shared_ngpu_device() -> Option<ngpu::api::Device> {
+    shared_gpu().map(|s| s.device.clone())
+}
+
+pub fn shared_ngpu_queue() -> Option<ngpu::api::Queue> {
+    shared_gpu().map(|s| s.queue.clone())
 }
 
 pub(crate) fn shared_media_cache() -> Option<Arc<NeoMediaCache>> {
-    SHARED_CACHE.get().cloned()
-}
-
-pub(crate) fn shared_staging_pool() -> Option<Arc<StagingPool>> {
-    SHARED_STAGING.get().cloned()
+    shared_gpu().map(|s| s.cache.clone())
 }
 
 pub struct VideoMeta {
@@ -122,8 +142,8 @@ impl VideoDecoder {
         path: impl AsRef<Path>,
         clip_key: String,
         store: Arc<VideoFrameStore>,
-        gpu_device: Option<Arc<wgpu::Device>>,
-        gpu_queue: Option<Arc<wgpu::Queue>>,
+        gpu_device: Option<ngpu::api::Device>,
+        gpu_queue: Option<ngpu::api::Queue>,
         on_ready: impl FnOnce(VideoMeta) + Send + 'static,
     ) -> Self {
         let shared = Arc::new((

@@ -63,7 +63,7 @@ impl RenderEngine {
         if is_device_lost() {
             return;
         }
-        let mut media_frames: Vec<Option<MediaTexture>> = Vec::with_capacity(active_objects.len());
+        let mut media_frames: Vec<Option<MediaFrame>> = Vec::with_capacity(active_objects.len());
         let mut media_color_metas: Vec<zexium_media_api::ColorMeta> =
             Vec::with_capacity(active_objects.len());
         for obj in active_objects {
@@ -77,8 +77,13 @@ impl RenderEngine {
                         obj.clip_instance,
                         obj.source_frame,
                     ));
-                    match fetch_media_texture(self, &src.path, obj.clip_instance, obj.source_frame)
-                    {
+                    match cache.frame_at(
+                        &src.path,
+                        obj.clip_instance,
+                        obj.source_frame,
+                        &self.device,
+                        &self.queue,
+                    ) {
                         Ok(texture) => Some(texture),
                         Err(err) => {
                             eprintln!(
@@ -144,7 +149,7 @@ impl RenderEngine {
                     }
                     None => None,
                 };
-                composed.map(MediaTexture::Rgba)
+                composed.map(MediaFrame::Rgba)
             };
             media_frames.push(tex);
         }

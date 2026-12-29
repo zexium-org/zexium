@@ -13,7 +13,6 @@ neo-media-swscale.workspace = true
 bytemuck.workspace = true
 ffmpeg-sys-next = { version = "9", features = ["swscale"] }
 libc = "0.2"
-wgpu = { workspace = true, features = ["vulkan-portability"] }
+ngpu = { git = "https://github.com/zexium-org/ngpu" }
+zexium-ephekta.workspace = true
 
-[build-dependencies]
-zexium-object-shader-build.workspace = true

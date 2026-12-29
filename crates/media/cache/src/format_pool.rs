@@ -1,7 +1,11 @@
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use neo_media_core::{PixelFormat, PoolError};
+use neo_media_core::{PixelFormat, PoolError, PooledTexture};
+use ngpu::api::{
+    Device, Maintain, Queue, SubmissionIndex, Texture, TextureDesc, TextureFlags, TextureFormat,
+    TextureKind,
+};
 
 use super::pool_types::{
     ConsumerQuota, RECENT_DURATION_SAMPLES, STALL_MEDIAN_MULTIPLIER, Slot, SlotState,
@@ -15,12 +19,16 @@ pub(super) struct FormatPool {
     recent_write_durations_micros: Vec<u64>,
 }
 
-fn wgpu_texture_format(format: PixelFormat) -> Result<wgpu::TextureFormat, PoolError> {
+static NEXT_SLOT_ID: AtomicU64 = AtomicU64::new(1);
+
+/// プールは単一平面RGBAのみ。平面（NV12/P010等）は
+/// `PlanarVideoFrame`／ephekta import側で扱い、プール対象外。
+fn ngpu_texture_format(format: PixelFormat) -> Result<TextureFormat, PoolError> {
     match format {
-        PixelFormat::Nv12 => Ok(wgpu::TextureFormat::NV12),
-        PixelFormat::Rgba8 => Ok(wgpu::TextureFormat::Rgba8Unorm),
-        PixelFormat::Rgba16Float => Ok(wgpu::TextureFormat::Rgba16Float),
-        PixelFormat::P010
+        PixelFormat::Rgba8 => Ok(TextureFormat::Rgba8Unorm),
+        PixelFormat::Rgba16Float => Ok(TextureFormat::Rgba16Float),
+        PixelFormat::Nv12
+        | PixelFormat::P010
         | PixelFormat::P012
         | PixelFormat::P016
         | PixelFormat::Yuv444
@@ -28,55 +36,28 @@ fn wgpu_texture_format(format: PixelFormat) -> Result<wgpu::TextureFormat, PoolE
     }
 }
 
-fn texture_usage(format: PixelFormat) -> wgpu::TextureUsages {
-    match format {
-        PixelFormat::Rgba8 | PixelFormat::Rgba16Float => {
-            wgpu::TextureUsages::COPY_DST
-                | wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::STORAGE_BINDING
-                | wgpu::TextureUsages::RENDER_ATTACHMENT
-        }
-        _ => wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
-    }
-}
-
-fn hal_texture_uses(format: PixelFormat) -> wgpu::TextureUses {
-    match format {
-        PixelFormat::Rgba8 | PixelFormat::Rgba16Float => {
-            wgpu::TextureUses::COPY_DST
-                | wgpu::TextureUses::RESOURCE
-                | wgpu::TextureUses::STORAGE_READ_WRITE
-                | wgpu::TextureUses::COLOR_TARGET
-        }
-        _ => wgpu::TextureUses::COPY_DST | wgpu::TextureUses::RESOURCE,
-    }
-}
-
 fn create_texture(
-    device: &wgpu::Device,
+    device: &Device,
     format: PixelFormat,
     width: u32,
     height: u32,
-) -> Result<wgpu::Texture, PoolError> {
-    let texture_format = wgpu_texture_format(format)?;
-    Ok(device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("neo-media-cache-slot"),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: texture_format,
-        usage: texture_usage(format),
-        view_formats: &[],
-    }))
+) -> Result<Texture, PoolError> {
+    device
+        .create_texture(&TextureDesc {
+            label: Some("neo-media-cache-slot"),
+            width: width.max(1),
+            height: height.max(1),
+            format: ngpu_texture_format(format)?,
+            kind: TextureKind::DirectInterpolated,
+            flags: TextureFlags::COPY_DST | TextureFlags::COPY_SRC,
+            mip_levels: 1,
+        })
+        .map_err(|_| PoolError::Exhausted)
 }
 
 pub(super) struct AcquireWriteRequest<'a> {
-    pub(super) device: &'a wgpu::Device,
+    pub(super) device: &'a Device,
+    pub(super) queue: &'a Queue,
     pub(super) capacity: usize,
     pub(super) kind_id: u8,
     pub(super) quotas: &'a [ConsumerQuota],
@@ -95,16 +76,15 @@ impl FormatPool {
         }
     }
 
-    fn reclaim_completed(&mut self, device: &wgpu::Device) {
+    fn reclaim_completed(&mut self, queue: &Queue) {
         for slot in self.slots.iter_mut() {
             if slot.state != SlotState::Reading {
                 continue;
             }
-            if slot.fence.is_none() {
+            let Some(fence) = slot.fence else {
                 continue;
-            }
-            let poll = device.poll(wgpu::PollType::Poll);
-            if poll.is_ok_and(|status| status.wait_finished()) {
+            };
+            if queue.is_complete(fence) {
                 slot.state = SlotState::Free;
                 slot.fence = None;
             }
@@ -182,16 +162,17 @@ impl FormatPool {
     pub(super) fn acquire_for_write(
         &mut self,
         ctx: AcquireWriteRequest<'_>,
-    ) -> Result<wgpu::Texture, PoolError> {
+    ) -> Result<PooledTexture, PoolError> {
         let AcquireWriteRequest {
             device,
+            queue,
             capacity,
             kind_id,
             quotas,
             acquire_seq,
             clip_key_hint,
         } = ctx;
-        self.reclaim_completed(device);
+        self.reclaim_completed(queue);
         let write_started = Instant::now();
 
         if let Some(slot) = self.slots.iter_mut().find(|s| s.state == SlotState::Free) {
@@ -199,12 +180,17 @@ impl FormatPool {
             slot.kind_id = kind_id;
             slot.last_used = acquire_seq;
             slot.write_started_at = Some(write_started);
-            return Ok(slot.texture.clone());
+            return Ok(PooledTexture {
+                id: slot.id,
+                texture: slot.texture.clone(),
+            });
         }
 
         if self.slots.len() < capacity {
             let texture = create_texture(device, self.format, self.width, self.height)?;
+            let id = NEXT_SLOT_ID.fetch_add(1, Ordering::Relaxed);
             self.slots.push(Slot {
+                id,
                 texture: texture.clone(),
                 state: SlotState::Writing,
                 fence: None,
@@ -212,7 +198,7 @@ impl FormatPool {
                 last_used: acquire_seq,
                 write_started_at: Some(write_started),
             });
-            return Ok(texture);
+            return Ok(PooledTexture { id, texture });
         }
 
         let reserved_for_kind = quotas
@@ -228,131 +214,69 @@ impl FormatPool {
             slot.kind_id = kind_id;
             slot.last_used = acquire_seq;
             slot.write_started_at = Some(write_started);
-            return Ok(slot.texture.clone());
+            return Ok(PooledTexture {
+                id: slot.id,
+                texture: slot.texture.clone(),
+            });
         }
 
         self.detect_stalled_writers(clip_key_hint);
         Err(PoolError::Exhausted)
     }
 
-    pub(super) fn mark_ready(
-        &mut self,
-        texture: &wgpu::Texture,
-        submission_index: wgpu::SubmissionIndex,
-    ) {
-        if let Some(slot) = self.slots.iter_mut().find(|s| s.matches(texture)) {
+    pub(super) fn mark_ready(&mut self, id: u64, submission_index: Option<SubmissionIndex>) {
+        if let Some(slot) = self.slots.iter_mut().find(|s| s.matches(id)) {
             slot.state = SlotState::Ready;
-            slot.fence = Some(submission_index);
+            slot.fence = submission_index;
             if let Some(started) = slot.write_started_at.take() {
                 self.record_write_duration(started.elapsed().as_micros() as u64);
             }
         }
     }
 
-    pub(super) unsafe fn finalize_write(
+    /// 外部書き込み完了を確定する。ngpuでは同一テクスチャのまま
+    /// Ready化する（旧wgpu-hal再ラップは不要）。
+    pub(super) fn finalize_write(
         &mut self,
-        device: &wgpu::Device,
-        texture: wgpu::Texture,
-    ) -> Result<wgpu::Texture, PoolError> {
-        let Some(slot) = self.slots.iter_mut().find(|s| s.matches(&texture)) else {
+        pooled: PooledTexture,
+        submission: Option<SubmissionIndex>,
+    ) -> Result<Texture, PoolError> {
+        if !self.slots.iter().any(|s| s.matches(pooled.id)) {
             return Err(PoolError::Exhausted);
-        };
-
-        let vk_image = unsafe {
-            let Some(hal_texture) = texture.as_hal::<wgpu_hal::api::Vulkan>() else {
-                return Err(PoolError::Exhausted);
-            };
-            hal_texture.raw_handle()
-        };
-
-        let hal_desc = wgpu_hal::TextureDescriptor {
-            label: Some("neo-media-cache-slot-finalized"),
-            size: wgpu::Extent3d {
-                width: self.width,
-                height: self.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu_texture_format(self.format)?,
-            usage: hal_texture_uses(self.format),
-            memory_flags: wgpu_hal::MemoryFlags::empty(),
-            view_formats: vec![],
-        };
-
-        let hal_wrapped = unsafe {
-            let Some(hal_device) = device.as_hal::<wgpu_hal::api::Vulkan>() else {
-                return Err(PoolError::Exhausted);
-            };
-            hal_device.texture_from_raw(
-                vk_image,
-                &hal_desc,
-                Some(Box::new(|| {})),
-                wgpu_hal::vulkan::TextureMemory::External,
-            )
-        };
-
-        let wgpu_desc = wgpu::TextureDescriptor {
-            label: Some("neo-media-cache-slot-finalized"),
-            size: wgpu::Extent3d {
-                width: self.width,
-                height: self.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu_texture_format(self.format)?,
-            usage: texture_usage(self.format),
-            view_formats: &[],
-        };
-
-        let finalized = unsafe {
-            device.create_texture_from_hal::<wgpu_hal::api::Vulkan>(
-                hal_wrapped,
-                &wgpu_desc,
-                wgpu::TextureUses::RESOURCE,
-            )
-        };
-
-        slot.texture = finalized.clone();
-        Ok(finalized)
+        }
+        self.mark_ready(pooled.id, submission);
+        Ok(pooled.texture)
     }
 
     pub(super) fn acquire_for_read(
         &mut self,
-        device: &wgpu::Device,
+        queue: &Queue,
         acquire_seq: u64,
-    ) -> Option<wgpu::Texture> {
+    ) -> Option<PooledTexture> {
         if let Some(slot) = self.slots.iter_mut().find(|s| s.state == SlotState::Ready) {
-            if let Some(index) = slot.fence.clone() {
-                let _ = device.poll(wgpu::PollType::Wait {
-                    submission_index: Some(index),
-                    timeout: None,
-                });
+            if let Some(index) = slot.fence {
+                let _ = queue.poll(Maintain::WaitForSubmission(index));
             }
             slot.state = SlotState::Reading;
             slot.fence = None;
             slot.last_used = acquire_seq;
-            return Some(slot.texture.clone());
+            return Some(PooledTexture {
+                id: slot.id,
+                texture: slot.texture.clone(),
+            });
         }
         None
     }
 
-    pub(super) fn release_read(
-        &mut self,
-        texture: &wgpu::Texture,
-        submission_index: wgpu::SubmissionIndex,
-    ) {
-        if let Some(slot) = self.slots.iter_mut().find(|s| s.matches(texture)) {
+    pub(super) fn release_read(&mut self, id: u64, submission_index: SubmissionIndex) {
+        if let Some(slot) = self.slots.iter_mut().find(|s| s.matches(id)) {
             slot.state = SlotState::Reading;
             slot.fence = Some(submission_index);
         }
     }
 
-    pub(super) fn release_free(&mut self, texture: &wgpu::Texture) {
-        if let Some(slot) = self.slots.iter_mut().find(|s| s.matches(texture)) {
+    pub(super) fn release_free(&mut self, id: u64) {
+        if let Some(slot) = self.slots.iter_mut().find(|s| s.matches(id)) {
             slot.state = SlotState::Free;
             slot.fence = None;
         }

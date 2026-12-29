@@ -1,7 +1,6 @@
 use std::collections::HashMap;
-use std::sync::Arc;
 
-use zexium_media_api::{ColorMeta, VideoSource};
+use zexium_media_api::{ColorMeta, Device, MediaFrame, Queue, VideoSource};
 
 #[derive(Clone, Debug)]
 pub enum PropertyValue {
@@ -12,9 +11,8 @@ pub enum PropertyValue {
 }
 
 pub enum FrameImage {
-    Rgba(wgpu::Texture),
-    Planar {
-        texture: wgpu::Texture,
+    Frame {
+        frame: MediaFrame,
         color_meta: ColorMeta,
     },
     None,
@@ -43,17 +41,16 @@ impl Frame {
         }
     }
 
-    pub fn texture(&self) -> Option<&wgpu::Texture> {
+    pub fn frame(&self) -> Option<&MediaFrame> {
         match &self.image {
-            FrameImage::Rgba(tex) => Some(tex),
-            FrameImage::Planar { texture, .. } => Some(texture),
+            FrameImage::Frame { frame, .. } => Some(frame),
             FrameImage::None => None,
         }
     }
 
     pub fn color_meta(&self) -> ColorMeta {
         match &self.image {
-            FrameImage::Planar { color_meta, .. } => *color_meta,
+            FrameImage::Frame { color_meta, .. } => *color_meta,
             _ => ColorMeta::default(),
         }
     }
@@ -104,16 +101,12 @@ impl Default for FilterChain {
 
 pub struct VideoSourceProducer {
     source: Box<dyn VideoSource>,
-    device: Arc<wgpu::Device>,
-    queue: Arc<wgpu::Queue>,
+    device: Device,
+    queue: Queue,
 }
 
 impl VideoSourceProducer {
-    pub fn new(
-        source: Box<dyn VideoSource>,
-        device: Arc<wgpu::Device>,
-        queue: Arc<wgpu::Queue>,
-    ) -> Self {
+    pub fn new(source: Box<dyn VideoSource>, device: Device, queue: Queue) -> Self {
         Self {
             source,
             device,
@@ -125,15 +118,9 @@ impl VideoSourceProducer {
 impl Producer for VideoSourceProducer {
     fn get_frame(&mut self, position: i64) -> Frame {
         match self.source.frame_gpu(position, &self.device, &self.queue) {
-            Ok(texture) => {
+            Ok(frame) => {
                 let color_meta = self.source.last_color_meta();
-                Frame::with_image(
-                    position,
-                    FrameImage::Planar {
-                        texture,
-                        color_meta,
-                    },
-                )
+                Frame::with_image(position, FrameImage::Frame { frame, color_meta })
             }
             Err(_) => Frame::empty(position),
         }

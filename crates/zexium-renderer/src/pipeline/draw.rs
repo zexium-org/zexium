@@ -108,7 +108,7 @@ impl RenderEngine {
     pub(super) fn draw_media_pass(
         &self,
         pass: &mut RenderPass<'_>,
-        texture: &MediaTexture,
+        texture: &MediaFrame,
         index: u32,
         blend_mode: BlendMode,
     ) {
@@ -120,7 +120,7 @@ impl RenderEngine {
             return;
         };
         match texture {
-            MediaTexture::Planar { y, uv } => {
+            MediaFrame::Planar { y, uv } => {
                 pass.declare_uses(&[
                     ResourceUse::buffer(&self.media_uniform_buffer, Access::READ | Access::UNIFORM),
                     ResourceUse::texture(y, Access::READ | Access::SAMPLED),
@@ -136,7 +136,7 @@ impl RenderEngine {
                     pass.draw(0..6, 0..1);
                 }
             }
-            MediaTexture::Rgba(texture) => {
+            MediaFrame::Rgba(texture) => {
                 pass.declare_uses(&[
                     ResourceUse::buffer(&self.media_uniform_buffer, Access::READ | Access::UNIFORM),
                     ResourceUse::texture(texture, Access::READ | Access::SAMPLED),
@@ -165,7 +165,7 @@ impl RenderEngine {
         else {
             return;
         };
-        let media = MediaTexture::Rgba(texture.clone());
+        let media = MediaFrame::Rgba(texture.clone());
         self.draw_media_pass(pass, &media, index, blend_mode);
     }
 

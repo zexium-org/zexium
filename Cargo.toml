@@ -80,7 +80,6 @@ prost = "0.14"
 prost-types = "0.14"
 prost-build = "0.14"
 wgpu = "30"
-wgpu-hal = "30"
 wgpu_text = "30"
 mlua = { version = "0.12", default-features = false, features = ["vendored", "send"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }

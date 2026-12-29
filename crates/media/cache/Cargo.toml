@@ -4,6 +4,5 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-wgpu = { workspace = true, features = ["vulkan-portability"] }
-wgpu-hal = { workspace = true, features = ["vulkan"] }
+ngpu = { git = "https://github.com/zexium-org/ngpu" }
 neo-media-core.workspace = true

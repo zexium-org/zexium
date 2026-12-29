@@ -1,3 +1,5 @@
+use ngpu::api::{Device, SubmissionIndex, Texture};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Size {
     pub width: u32,
@@ -74,7 +76,7 @@ pub enum SourceBackend {
 }
 
 pub struct NeoFrame {
-    pub texture: wgpu::Texture,
+    pub texture: Texture,
     pub width: u32,
     pub height: u32,
     pub coded_size: Size,
@@ -120,14 +122,22 @@ pub trait HwDecoder: Send {
     fn flush(&mut self);
 }
 
+/// プールから貸し出されたテクスチャ。ngpu `Texture` は同一性比較を
+/// 持たないため、スロット特定は `id` で行う。
+#[derive(Clone)]
+pub struct PooledTexture {
+    pub id: u64,
+    pub texture: Texture,
+}
+
 pub trait NeoFramePool: Send + Sync {
     fn acquire(
         &self,
         format: PixelFormat,
         width: u32,
         height: u32,
-    ) -> Result<wgpu::Texture, PoolError>;
-    fn release(&self, texture: wgpu::Texture);
+    ) -> Result<PooledTexture, PoolError>;
+    fn release(&self, id: u64);
     /// Finalizes a texture after an external decoder has written its pixels.
     ///
     /// # Safety
@@ -137,7 +147,8 @@ pub trait NeoFramePool: Send + Sync {
     /// use or submit the texture concurrently with that external write.
     unsafe fn finalize_write(
         &self,
-        device: &wgpu::Device,
-        texture: wgpu::Texture,
-    ) -> Result<wgpu::Texture, PoolError>;
+        device: &Device,
+        pooled: PooledTexture,
+        submission: Option<SubmissionIndex>,
+    ) -> Result<Texture, PoolError>;
 }

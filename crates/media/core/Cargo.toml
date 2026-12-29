@@ -4,4 +4,4 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-wgpu.workspace = true
+ngpu = { git = "https://github.com/zexium-org/ngpu" }

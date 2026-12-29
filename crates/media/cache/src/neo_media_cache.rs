@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use neo_media_core::{PixelFormat, PoolError};
+use neo_media_core::{PixelFormat, PoolError, PooledTexture};
+use ngpu::api::{Device, Queue, SubmissionIndex};
 
 use super::format_pool::{AcquireWriteRequest, FormatPool};
 use super::pool_types::{
@@ -20,7 +21,8 @@ pub type VramBudgetProvider = dyn Fn() -> Option<u64> + Send + Sync;
 pub type RamBudgetProvider = dyn Fn() -> Option<u64> + Send + Sync;
 
 pub struct NeoMediaCache {
-    device: wgpu::Device,
+    device: Device,
+    queue: Queue,
     pub(super) pools: Mutex<HashMap<(PixelFormat, u32, u32), FormatPool>>,
     quotas: Mutex<Vec<ConsumerQuota>>,
     vram_budget_bytes: AtomicU64,
@@ -35,7 +37,8 @@ pub struct NeoMediaCache {
 
 impl NeoMediaCache {
     pub fn new(
-        device: wgpu::Device,
+        device: Device,
+        queue: Queue,
         budget_provider: Option<Arc<VramBudgetProvider>>,
         ram_budget_provider: Option<Arc<RamBudgetProvider>>,
     ) -> Self {
@@ -53,6 +56,7 @@ impl NeoMediaCache {
         }
         Self {
             device,
+            queue,
             pools: Mutex::new(HashMap::new()),
             quotas: Mutex::new(Vec::new()),
             vram_budget_bytes: AtomicU64::new(initial_budget),
@@ -162,7 +166,7 @@ impl NeoMediaCache {
         format: PixelFormat,
         width: u32,
         height: u32,
-    ) -> Result<wgpu::Texture, PoolError> {
+    ) -> Result<PooledTexture, PoolError> {
         self.acquire_for_write_as(KIND_PLAYBACK, format, width, height)
     }
 
@@ -172,7 +176,7 @@ impl NeoMediaCache {
         format: PixelFormat,
         width: u32,
         height: u32,
-    ) -> Result<wgpu::Texture, PoolError> {
+    ) -> Result<PooledTexture, PoolError> {
         self.maybe_requery_budget();
         let frame_bytes = bytes_per_frame(format, width, height);
         let capacity = self.effective_capacity(frame_bytes);
@@ -186,6 +190,7 @@ impl NeoMediaCache {
         let acquire_seq = self.acquire_counter.load(Ordering::Relaxed);
         pool.acquire_for_write(AcquireWriteRequest {
             device: &self.device,
+            queue: &self.queue,
             capacity,
             kind_id,
             quotas: &quotas_guard,
@@ -199,12 +204,12 @@ impl NeoMediaCache {
         format: PixelFormat,
         width: u32,
         height: u32,
-        texture: &wgpu::Texture,
-        submission_index: wgpu::SubmissionIndex,
+        id: u64,
+        submission_index: Option<SubmissionIndex>,
     ) {
         let mut pools = self.pools.lock().expect("pools mutex poisoned");
         if let Some(pool) = pools.get_mut(&(format, width, height)) {
-            pool.mark_ready(texture, submission_index);
+            pool.mark_ready(id, submission_index);
         }
     }
 
@@ -213,11 +218,11 @@ impl NeoMediaCache {
         format: PixelFormat,
         width: u32,
         height: u32,
-    ) -> Option<wgpu::Texture> {
+    ) -> Option<PooledTexture> {
         let acquire_seq = self.acquire_counter.load(Ordering::Relaxed);
         let mut pools = self.pools.lock().expect("pools mutex poisoned");
         let pool = pools.get_mut(&(format, width, height))?;
-        pool.acquire_for_read(&self.device, acquire_seq)
+        pool.acquire_for_read(&self.queue, acquire_seq)
     }
 
     pub fn release_read(
@@ -225,25 +230,19 @@ impl NeoMediaCache {
         format: PixelFormat,
         width: u32,
         height: u32,
-        texture: &wgpu::Texture,
-        submission_index: wgpu::SubmissionIndex,
+        id: u64,
+        submission_index: SubmissionIndex,
     ) {
         let mut pools = self.pools.lock().expect("pools mutex poisoned");
         if let Some(pool) = pools.get_mut(&(format, width, height)) {
-            pool.release_read(texture, submission_index);
+            pool.release_read(id, submission_index);
         }
     }
 
-    pub fn release_free_as(
-        &self,
-        format: PixelFormat,
-        width: u32,
-        height: u32,
-        texture: &wgpu::Texture,
-    ) {
+    pub fn release_free_as(&self, format: PixelFormat, width: u32, height: u32, id: u64) {
         let mut pools = self.pools.lock().expect("pools mutex poisoned");
         if let Some(pool) = pools.get_mut(&(format, width, height)) {
-            pool.release_free(texture);
+            pool.release_free(id);
         }
     }
 }

@@ -1,8 +1,9 @@
 //! 描画エンジン（段5 sliceB: wgpu→ngpu差し替え）。
 //!
-//! 消費側（mod/draw/frame）はngpu型だけを見る。mediaキャッシュと
-//! テキストグリフ描画は現時点でwgpu前提のため、境界ブリッジ
-//! （media_bridge / text）がCPU読み戻し→ngpuアップロードを行う。
+//! 消費側（mod/draw/frame）はngpu型だけを見る。mediaは段6で
+//! ngpu平面／ephekta合成テクスチャを直接受け渡す。テキストグリフ
+//! 描画のみwgpu前提のため、境界ブリッジ（text）がCPU読み戻し→
+//! ngpuアップロードを行う。
 //! プラグイン公開WGSL（エフェクト／Lua compute／custom_render／
 //! オブジェクトrenderフック）はngpuで実行できないため、
 //! エフェクトはephekta写像経路のみ有効で、未写像はログして素通しする。
@@ -26,7 +27,6 @@ mod draw;
 mod ephekta_path;
 mod frame;
 mod hot_reload;
-mod media_bridge;
 mod shaders;
 #[cfg(test)]
 mod tests;
@@ -37,7 +37,6 @@ use bind_layouts::{
     NGPU_CLIP_COMPOSITE_BINDINGS, NGPU_COMPOSITE_BINDINGS, NGPU_MEDIA_BINDINGS,
     NGPU_READBACK_BINDINGS, NGPU_REDUCE_MEAN_BINDINGS, NGPU_STANDARD_BINDINGS, NGPU_VIDEO_BINDINGS,
 };
-use media_bridge::{MediaTexture, fetch_media_texture};
 use ngpu::api::{
     Access, AddressMode, Buffer, BufferDesc, BufferFlags, BufferKind, Color, ColorAttachment,
     ComputePipeline, FilterMode, LoadOp, RenderPass, RenderPassDesc, RenderPipeline, RenderTarget,
@@ -56,6 +55,7 @@ use textures::{
 pub use zexium_infra::device_lost::{
     install_device_lost_watcher, is_device_lost, reset_device_lost,
 };
+use zexium_media_api::MediaFrame;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum ComposeCacheKey {
@@ -134,6 +134,7 @@ impl RenderEngine {
         height: u32,
     ) -> Self {
         install_device_lost_watcher(&device);
+        zexium_media_runtime::set_shared_ngpu_device(device.clone(), queue.clone());
         let scripts_dir = zexium_effects::default_effects_lua_dir();
         let hot_reload_rx = if config::SYSTEM_DEFAULT_HOT_RELOAD_ENABLED {
             Some(hot_reload_crate::spawn_watcher(
@@ -232,6 +233,7 @@ impl RenderEngine {
     ) {
         install_device_lost_watcher(&new_device);
         reset_device_lost();
+        zexium_media_runtime::set_shared_ngpu_device(new_device.clone(), new_queue.clone());
         let (width, height) = (self.render_width, self.render_height);
         self.target = create_render_target(&new_device, width, height);
         self.texture = create_texture(&new_device, "Main Texture", width, height);

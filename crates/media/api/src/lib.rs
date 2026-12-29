@@ -1,3 +1,36 @@
+//! media境界（段6: wgpu→ngpu）。フレームはngpuテクスチャ／
+//! 平面テクスチャ対で受け渡し、HWデコード面は外部ハンドルimport
+//! （ephekta `ImportedFrame`）でゼロコピー合成される。
+
+pub use ngpu::api::{Device, ExternalFence, ExternalHandle, Queue, Texture};
+
+/// デコード済みフレーム。`Planar` はNV12相当（Y=R8、UV=Rg8）の
+/// 平面対で、rendererのvideoパイプラインが直接サンプルする。
+/// HW面・10bit超はephekta合成済み `Rgba` で届く。
+#[derive(Clone)]
+pub enum MediaFrame {
+    Rgba(Texture),
+    Planar { y: Texture, uv: Texture },
+}
+
+impl MediaFrame {
+    #[must_use]
+    pub fn width(&self) -> u32 {
+        match self {
+            Self::Rgba(t) => t.width(),
+            Self::Planar { y, .. } => y.width(),
+        }
+    }
+
+    #[must_use]
+    pub fn height(&self) -> u32 {
+        match self {
+            Self::Rgba(t) => t.height(),
+            Self::Planar { y, .. } => y.height(),
+        }
+    }
+}
+
 pub const DEFAULT_DECODE_CACHE_BYTES: i64 = 512 * 1024 * 1024;
 
 pub const VIDEO_TEXTURE_POOL_CAPACITY: usize = 32;
@@ -30,9 +63,9 @@ pub trait VideoSource: Send {
     fn frame_gpu(
         &mut self,
         frame_index: i64,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-    ) -> Result<wgpu::Texture, String>;
+        device: &Device,
+        queue: &Queue,
+    ) -> Result<MediaFrame, String>;
     fn last_color_meta(&self) -> ColorMeta {
         ColorMeta::default()
     }
@@ -42,7 +75,7 @@ pub trait VideoSource: Send {
 pub trait ImageSource: Send {
     fn width(&self) -> u32;
     fn height(&self) -> u32;
-    fn texture(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Texture;
+    fn texture(&self, device: &Device, queue: &Queue) -> Texture;
 }
 
 pub struct AudioBuffer {
@@ -127,9 +160,9 @@ pub struct EncodedChunk {
 pub trait VideoEncoder: Send {
     fn encode_rgba(
         &mut self,
-        rgba: &wgpu::Texture,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        rgba: &Texture,
+        device: &Device,
+        queue: &Queue,
         pts: i64,
         force_keyframe: bool,
     ) -> Result<Vec<EncodedChunk>, String>;

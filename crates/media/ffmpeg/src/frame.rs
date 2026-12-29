@@ -3,43 +3,65 @@ use std::sync::{Arc, Mutex};
 
 use neo_media_cache::NeoMediaCache;
 use neo_media_core::PixelFormat;
+use zexium_media_api::MediaFrame;
 
-type FrameUpdateListener = Box<dyn Fn(&str) + Send + Sync>;
-
+/// GPU化済みフレーム。`pooled_id` がある場合のみDropで
+/// プールへ返却する（平面／ephekta合成テクスチャは所有のみ）。
 pub struct GpuFrame {
-    pub texture: wgpu::Texture,
+    pub frame: MediaFrame,
     pub width: u32,
     pub height: u32,
     pub color_meta: zexium_media_api::ColorMeta,
-    cache: Arc<NeoMediaCache>,
+    cache: Option<Arc<NeoMediaCache>>,
     format: PixelFormat,
+    pooled_id: Option<u64>,
 }
 
 impl GpuFrame {
     pub fn new(
-        texture: wgpu::Texture,
+        frame: MediaFrame,
         width: u32,
         height: u32,
         color_meta: zexium_media_api::ColorMeta,
-        cache: Arc<NeoMediaCache>,
+        cache: Option<Arc<NeoMediaCache>>,
         format: PixelFormat,
+        pooled_id: Option<u64>,
     ) -> Self {
         Self {
-            texture,
+            frame,
             width,
             height,
             color_meta,
             cache,
             format,
+            pooled_id,
         }
     }
 }
 
 impl Drop for GpuFrame {
     fn drop(&mut self) {
-        self.cache
-            .release_free_as(self.format, self.width, self.height, &self.texture);
+        if let (Some(cache), Some(id)) = (&self.cache, self.pooled_id) {
+            cache.release_free_as(self.format, self.width, self.height, id);
+        }
     }
+}
+
+/// HWデコード面の外部ハンドル。`keepalive` はAVFrame参照等で、
+/// ephekta import完了まで面を生かす。
+pub struct HwSurface {
+    pub handle: zexium_media_api::ExternalHandle,
+    pub format: zexium_ephekta::VideoFormat,
+    pub width: u32,
+    pub height: u32,
+    pub color_meta: zexium_media_api::ColorMeta,
+    pub keepalive: Box<dyn Send>,
+}
+
+/// デコード結果。HW面はキャッシュせず即時合成する。
+pub enum DecodedFrame {
+    Ram(RamFrame),
+    Hw(HwSurface),
 }
 
 #[derive(Clone)]
@@ -57,9 +79,8 @@ impl VideoFrame {
 
 #[derive(Clone)]
 pub struct PlaneBuffer {
-    /// デコーダ出力プレーンのCPUヒープコピー。GPUへは
-    /// `StagingPool::upload_plane`が都度mappedバッファへコピーするため、
-    /// ここではOS固有のページ固定を行わない。
+    /// デコーダ出力プレーンのCPUヒープコピー（SWデコード／
+    /// HW転送フォールバック用）。
     pub bytes: Arc<[u8]>,
     pub stride: u32,
 }

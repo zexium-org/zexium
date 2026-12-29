@@ -507,7 +507,7 @@ pub(super) enum EffectObjectDrawKind<'a> {
         index: u32,
     },
     Media {
-        texture: &'a MediaTexture,
+        texture: &'a MediaFrame,
         index: u32,
         blend_mode: BlendMode,
     },

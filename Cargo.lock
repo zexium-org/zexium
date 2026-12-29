@@ -3132,15 +3132,14 @@ name = "neo-media-cache"
 version = "0.0.0"
 dependencies = [
  "neo-media-core",
- "wgpu",
- "wgpu-hal",
+ "ngpu",
 ]
 
 [[package]]
 name = "neo-media-core"
 version = "0.0.0"
 dependencies = [
- "wgpu",
+ "ngpu",
 ]
 
 [[package]]
@@ -3154,10 +3153,10 @@ dependencies = [
  "neo-media-core",
  "neo-media-support",
  "neo-media-swscale",
- "wgpu",
+ "ngpu",
  "zexium-color",
+ "zexium-ephekta",
  "zexium-media-api",
- "zexium-object-shader-build",
 ]
 
 [[package]]
@@ -8074,8 +8073,8 @@ dependencies = [
 name = "zexium-media-api"
 version = "0.0.0"
 dependencies = [
+ "ngpu",
  "serde",
- "wgpu",
 ]
 
 [[package]]
@@ -8084,7 +8083,7 @@ version = "0.0.0"
 dependencies = [
  "bytemuck",
  "image",
- "wgpu",
+ "ngpu",
  "zexium-color",
  "zexium-media-api",
 ]
@@ -8098,7 +8097,6 @@ dependencies = [
  "neo-media-ffmpeg",
  "rust-i18n",
  "tokio",
- "wgpu",
  "wgpu_text",
  "zexium-media-api",
 ]
@@ -8115,7 +8113,6 @@ dependencies = [
 name = "zexium-mlt-api"
 version = "0.0.0"
 dependencies = [
- "wgpu",
  "zexium-media-api",
 ]
 

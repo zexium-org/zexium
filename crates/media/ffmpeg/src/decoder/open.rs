@@ -16,7 +16,7 @@ use super::hw_device::{
     poisoned_hw_types_for, sw_forced_get_format, try_init_hw_device,
 };
 use super::packet_queue::{PacketQueue, SeekLock};
-use super::{effective_decode_thread_cap, hw_decode_extra_frames, shared_wgpu_queue};
+use super::{effective_decode_thread_cap, hw_decode_extra_frames, shared_ngpu_queue};
 
 pub(crate) struct OpenContext {
     pub(crate) fmt_ctx: *mut sys::AVFormatContext,
@@ -28,8 +28,8 @@ pub(crate) struct OpenContext {
     pub(crate) index: FrameIndex,
     pub(crate) hw_device_ctx: *mut sys::AVBufferRef,
     pub(crate) hw_pix_fmt_box: Option<Box<HwPixFmtBox>>,
-    pub(crate) gpu_device: Option<Arc<wgpu::Device>>,
-    pub(crate) gpu_queue: Option<Arc<wgpu::Queue>>,
+    pub(crate) gpu_device: Option<ngpu::api::Device>,
+    pub(crate) gpu_queue: Option<ngpu::api::Queue>,
     pub(crate) last_good_frame: Option<VideoFrame>,
     pub(crate) packet_queue: Arc<PacketQueue>,
     pub(crate) seek_lock: Arc<SeekLock>,
@@ -76,7 +76,7 @@ impl Drop for OpenContext {
 
 pub(crate) fn open_input(
     path: &Path,
-    gpu_device: &Option<Arc<wgpu::Device>>,
+    gpu_device: &Option<ngpu::api::Device>,
 ) -> Result<OpenContext, String> {
     unsafe {
         let mut fmt_ctx: *mut sys::AVFormatContext = ptr::null_mut();
@@ -186,7 +186,7 @@ pub(crate) fn open_input(
         let height = (*dec_ctx).height.max(0) as u32;
 
         let gpu_device_owned = gpu_device.clone();
-        let gpu_queue_owned = shared_wgpu_queue();
+        let gpu_queue_owned = shared_ngpu_queue();
 
         if sys::av_seek_frame(fmt_ctx, stream_index, 0, sys::AVSEEK_FLAG_BACKWARD) < 0 {
             sys::av_seek_frame(fmt_ctx, -1, 0, sys::AVSEEK_FLAG_BACKWARD);

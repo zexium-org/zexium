@@ -1,6 +1,7 @@
 use image::GenericImageView;
+use ngpu::api::{TextureDataLayout, TextureDesc, TextureFlags, TextureFormat, TextureKind};
 use std::path::Path;
-use zexium_media_api::ImageSource;
+use zexium_media_api::{Device, ImageSource, Queue, Texture};
 
 pub struct StaticImageDecoder {
     width: u32,
@@ -28,39 +29,28 @@ impl ImageSource for StaticImageDecoder {
         self.height
     }
 
-    fn texture(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Texture {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("static-image"),
-            size: wgpu::Extent3d {
-                width: self.width,
-                height: self.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba16Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
+    fn texture(&self, device: &Device, queue: &Queue) -> Texture {
+        let texture = device
+            .create_texture(&TextureDesc {
+                label: Some("static-image"),
+                width: self.width.max(1),
+                height: self.height.max(1),
+                format: TextureFormat::Rgba16Float,
+                kind: TextureKind::Interpolated,
+                flags: TextureFlags::COPY_DST,
+                mip_levels: 1,
+            })
+            .expect("static-image texture");
         let float_data = zexium_color::u8_to_rgba16f(&self.rgba);
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
+        let _ = queue.write_texture(
+            &texture,
             bytemuck::cast_slice(&float_data),
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(self.width * 8),
-                rows_per_image: Some(self.height),
-            },
-            wgpu::Extent3d {
+            &TextureDataLayout {
+                mip_level: 0,
+                x: 0,
+                y: 0,
                 width: self.width,
                 height: self.height,
-                depth_or_array_layers: 1,
             },
         );
         texture

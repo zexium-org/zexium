@@ -98,10 +98,9 @@ fn next_host_table_id() -> u64 {
 /// ngpuデバイスを生成し、device-lost監視を付け、V2ハンドルを
 /// broadcast して返す。
 ///
-/// 旧経路が担っていた media 側への共有デバイス登録
-/// （`neo_media_ffmpeg::set_shared_wgpu_device`）は、wgpu型前提の
-/// ためここでは行わない。media の ngpu import 化スライスで
-/// `device`/`queue` の Clone を渡す形に置き換える。
+/// media 側への共有デバイス登録は段6で
+/// `zexium_media_runtime::set_shared_ngpu_device`（rendererの
+/// 合成ルートが呼ぶ）に移った。ここでは行わない。
 ///
 /// # Errors
 /// インスタンス／アダプタ／ランタイム／デバイス生成の失敗。

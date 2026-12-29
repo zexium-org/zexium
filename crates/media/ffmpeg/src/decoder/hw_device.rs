@@ -369,7 +369,7 @@ unsafe fn config_supports_sw_format(
 pub(crate) unsafe fn try_init_hw_device(
     codec: *const sys::AVCodec,
     stream_sw_format: sys::AVPixelFormat,
-    gpu_device: &Option<Arc<wgpu::Device>>,
+    gpu_device: &Option<ngpu::api::Device>,
     excluded_device_types: &HashSet<i32>,
 ) -> Option<(*mut sys::AVBufferRef, i32, i32)> {
     let _ = gpu_device;

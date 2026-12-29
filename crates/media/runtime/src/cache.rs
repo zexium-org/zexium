@@ -5,10 +5,12 @@ use super::{MediaKind, detect_kind};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
-use zexium_media_api::{AudioBuffer, ColorMeta, ImageSource, VideoSource};
+use zexium_media_api::{
+    AudioBuffer, ColorMeta, Device, ImageSource, MediaFrame, Queue, VideoSource,
+};
 
 struct TextureLru {
-    map: HashMap<i64, wgpu::Texture>,
+    map: HashMap<i64, MediaFrame>,
     order: VecDeque<i64>,
     capacity: usize,
 }
@@ -22,11 +24,11 @@ impl TextureLru {
         }
     }
 
-    fn get(&self, index: i64) -> Option<wgpu::Texture> {
+    fn get(&self, index: i64) -> Option<MediaFrame> {
         self.map.get(&index).cloned()
     }
 
-    fn put(&mut self, index: i64, texture: wgpu::Texture) {
+    fn put(&mut self, index: i64, texture: MediaFrame) {
         if self.map.contains_key(&index) {
             return;
         }
@@ -74,7 +76,7 @@ struct VideoEntry {
 
 struct ImageEntry {
     decoder: Box<dyn ImageSource>,
-    texture: Option<wgpu::Texture>,
+    texture: Option<MediaFrame>,
 }
 
 enum PathEntry {
@@ -477,9 +479,9 @@ impl MediaCache {
         path: &Path,
         instance_key: u64,
         frame_index: i64,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-    ) -> Result<wgpu::Texture, String> {
+        device: &Device,
+        queue: &Queue,
+    ) -> Result<MediaFrame, String> {
         let entry = self.entry(path);
         let mut guard = entry.lock().unwrap();
         match &mut *guard {
@@ -531,8 +533,8 @@ impl MediaCache {
                     instance.worker = Some(DecodeWorker::spawn(
                         generation,
                         decoder,
-                        Arc::new(device.clone()),
-                        Arc::new(queue.clone()),
+                        device.clone(),
+                        queue.clone(),
                         redraw,
                         on_fail,
                     ));
@@ -544,23 +546,23 @@ impl MediaCache {
                 let worker = instance.worker.as_ref().unwrap();
                 worker.request(frame_index);
 
-                if let Some(tex) = instance.texture_cache.get(frame_index) {
-                    return Ok(tex);
+                if let Some(frame) = instance.texture_cache.get(frame_index) {
+                    return Ok(frame);
                 }
 
-                if let Some(tex) = worker.poll_texture(frame_index) {
-                    instance.texture_cache.put(frame_index, tex.clone());
+                if let Some(frame) = worker.poll_frame(frame_index) {
+                    instance.texture_cache.put(frame_index, frame.clone());
                     instance.last_index = Some(frame_index);
-                    return Ok(tex);
+                    return Ok(frame);
                 }
 
                 if let Some(last) = instance.last_index {
-                    if let Some(tex) = instance.texture_cache.get(last) {
-                        return Ok(tex);
+                    if let Some(frame) = instance.texture_cache.get(last) {
+                        return Ok(frame);
                     }
-                    if let Some(tex) = worker.poll_texture(last) {
-                        instance.texture_cache.put(last, tex.clone());
-                        return Ok(tex);
+                    if let Some(frame) = worker.poll_frame(last) {
+                        instance.texture_cache.put(last, frame.clone());
+                        return Ok(frame);
                     }
                 }
 
@@ -573,7 +575,7 @@ impl MediaCache {
             }
             PathEntry::Image(image) => {
                 if image.texture.is_none() {
-                    image.texture = Some(image.decoder.texture(device, queue));
+                    image.texture = Some(MediaFrame::Rgba(image.decoder.texture(device, queue)));
                 }
                 Ok(image.texture.clone().unwrap())
             }

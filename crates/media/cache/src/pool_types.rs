@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use neo_media_core::PixelFormat;
+use ngpu::api::{SubmissionIndex, Texture};
 
 pub const KIND_PLAYBACK: u8 = 0;
 pub const KIND_THUMBNAIL: u8 = 1;
@@ -33,17 +34,18 @@ pub(super) enum SlotState {
 }
 
 pub(super) struct Slot {
-    pub(super) texture: wgpu::Texture,
+    pub(super) id: u64,
+    pub(super) texture: Texture,
     pub(super) state: SlotState,
-    pub(super) fence: Option<wgpu::SubmissionIndex>,
+    pub(super) fence: Option<SubmissionIndex>,
     pub(super) kind_id: u8,
     pub(super) last_used: u64,
     pub(super) write_started_at: Option<Instant>,
 }
 
 impl Slot {
-    pub(super) fn matches(&self, texture: &wgpu::Texture) -> bool {
-        &self.texture == texture
+    pub(super) fn matches(&self, id: u64) -> bool {
+        self.id == id
     }
 }
 

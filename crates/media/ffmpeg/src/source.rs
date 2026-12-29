@@ -5,7 +5,8 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use zexium_media_api::{
-    ColorMeta, DECODE_WATCHDOG_TIMEOUT, MediaKind, MediaMeta, MediaVTable, VideoSource,
+    ColorMeta, DECODE_WATCHDOG_TIMEOUT, Device, MediaFrame, MediaKind, MediaMeta, MediaVTable,
+    Queue, VideoSource,
 };
 
 use crate::decoder::{VideoDecoder, VideoMeta};
@@ -44,8 +45,8 @@ impl FfmpegVideoSource {
             path,
             CLIP_KEY.to_owned(),
             store_thread,
-            crate::decoder::shared_wgpu_device(),
-            crate::decoder::shared_wgpu_queue(),
+            crate::decoder::shared_ngpu_device(),
+            crate::decoder::shared_ngpu_queue(),
             move |meta| {
                 let _ = tx.send(meta);
             },
@@ -87,12 +88,12 @@ impl VideoSource for FfmpegVideoSource {
     fn frame_gpu(
         &mut self,
         frame_index: i64,
-        _device: &wgpu::Device,
-        _queue: &wgpu::Queue,
-    ) -> Result<wgpu::Texture, String> {
+        _device: &Device,
+        _queue: &Queue,
+    ) -> Result<MediaFrame, String> {
         if let Some(frame) = self.store.frame(CLIP_KEY, frame_index) {
             self.last_color_meta.set(frame.0.color_meta);
-            return Ok(frame.0.texture.clone());
+            return Ok(frame.0.frame.clone());
         }
 
         self.decoder.seek_to_frame(frame_index);
@@ -102,19 +103,19 @@ impl VideoSource for FfmpegVideoSource {
             .wait_for_frame(CLIP_KEY, frame_index, FRAME_RENDER_BUDGET)
         {
             self.last_color_meta.set(frame.0.color_meta);
-            return Ok(frame.0.texture.clone());
+            return Ok(frame.0.frame.clone());
         }
 
         if let Some(frame) = self.store.any_frame(CLIP_KEY) {
             self.last_color_meta.set(frame.0.color_meta);
-            return Ok(frame.0.texture.clone());
+            return Ok(frame.0.frame.clone());
         }
 
         self.store
             .wait_for_frame(CLIP_KEY, frame_index, UNBOUNDED_WAIT)
             .map(|frame| {
                 self.last_color_meta.set(frame.0.color_meta);
-                frame.0.texture.clone()
+                frame.0.frame.clone()
             })
             .ok_or_else(|| format!("フレーム取得失敗: frame_index={frame_index}"))
     }

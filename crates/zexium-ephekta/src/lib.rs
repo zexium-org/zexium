@@ -39,6 +39,7 @@ use ephekta::{
     Transform,
 };
 
+pub use ephekta::VideoFormat;
 /// ホストと共有する ngpu デバイス／キューと、ゼロコピー入力の
 /// 外部ハンドル。呼び出し側が型を名指しできるよう再公開する。
 pub use ephekta::ngpu::api::{Device, ExternalHandle, Queue};
@@ -346,4 +347,89 @@ mod tests {
         let effects = vec![("color_correction".to_string(), HashMap::new())];
         assert!(chain.run_imported([8, 8], &handle, &effects).is_err());
     }
+}
+
+/// HWデコード面／平面フレームのephekta受け渡し（段6）。
+impl EphektaChain {
+    /// 外部ハンドル（dma-buf / Win32Shared / IOSurface）のHWデコード面を
+    /// ephekta `ImportedFrame` でゼロコピーimportし、sRGB RGBA16F
+    /// テクスチャへ合成して返す。CPUコピーは行わない。
+    /// ハンドルの所有権は呼び出し側に残り、本関数の完了まで
+    /// 解放・再利用してはならない（import自体は参照を複製する）。
+    ///
+    /// # Errors
+    /// サイズ0・奇数、外部import非対応・失敗、ephekta実行の失敗。
+    pub fn composite_imported(
+        &self,
+        format: ephekta::VideoFormat,
+        size: [u32; 2],
+        meta: ColorMeta,
+        handle: &ExternalHandle,
+    ) -> Result<Texture, String> {
+        let imported = ephekta::ImportedFrame::new(&self.device, format, size, meta, handle, None)
+            .map_err(|e| format!("{e}"))?;
+        self.composite_planar(imported.frame(), imported.meta())
+    }
+
+    /// 平面フレーム（NV12/YUV420P/P010）をephektaで合成し、
+    /// sRGB RGBA16Fテクスチャを返す。10bit超・4:4:4相当の
+    /// 色変換はephekta側の行列／レンジ処理に委ねる。
+    ///
+    /// # Errors
+    /// テクスチャ生成、ephekta実行の失敗。
+    pub fn composite_planar(
+        &self,
+        frame: &ephekta::PlanarVideoFrame,
+        meta: ColorMeta,
+    ) -> Result<Texture, String> {
+        let size = [frame.width(), frame.height()];
+        let target = self
+            .device
+            .create_texture(&TextureDesc {
+                label: Some("zexium-ephekta-media"),
+                width: size[0].max(1),
+                height: size[1].max(1),
+                format: TextureFormat::Rgba16Float,
+                kind: TextureKind::DirectInterpolated,
+                flags: TextureFlags::COPY_SRC,
+                mip_levels: 1,
+            })
+            .map_err(|e| format!("{e}"))?;
+        let desc = FrameDesc::new(size)
+            .with_output(Output::SdrSrgb)
+            .with_tone_map(ToneMap::None);
+        let mut fx_frame = self.fx.begin(desc).map_err(|e| format!("{e}"))?;
+        fx_frame
+            .layer(
+                LayerSource::Video(frame),
+                meta,
+                Transform::identity(),
+                Blend::Normal,
+                1.0,
+            )
+            .map_err(|e| format!("{e}"))?;
+        fx_frame.finish_to(&target).map_err(|e| format!("{e}"))?;
+        Ok(target)
+    }
+}
+
+/// media側の色メタ（行列ID: 0=BT601, 1=BT709, 2=BT2020、
+/// レンジ: 0=limited, 1=full）をephekta `ColorMeta` へ写像する。
+#[must_use]
+pub fn video_color_meta(color_matrix: u32, color_range: u32) -> ColorMeta {
+    use ephekta::{Matrix, Primaries, Range, Transfer};
+    let (primaries, matrix) = match color_matrix {
+        0 => (Primaries::Bt601, Matrix::Bt601),
+        2 => (Primaries::Bt2020, Matrix::Bt2020Ncl),
+        _ => (Primaries::Bt709, Matrix::Bt709),
+    };
+    ColorMeta::bt709_limited()
+        .with_primaries(primaries)
+        .with_transfer(Transfer::Bt709)
+        .with_range(if color_range == 1 {
+            Range::Full
+        } else {
+            Range::Limited
+        })
+        .with_matrix(matrix)
 }

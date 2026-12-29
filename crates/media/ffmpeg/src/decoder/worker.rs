@@ -5,7 +5,6 @@ use std::sync::{Arc, Condvar, Mutex};
 use ffmpeg_sys_next as sys;
 
 use crate::cache::{GopCache, GopCacheBlock, RamFrameCache};
-use crate::colorconv::P0xxGpuResources;
 use crate::frame::VideoFrameStore;
 
 use super::av_errors::{averror_eagain, averror_eof, ignore_send_packet_result};
@@ -13,7 +12,7 @@ use super::frame_convert::{compose_output_frame, convert_frame};
 use super::hw_device::mark_hw_device_poisoned;
 use super::open::{OpenContext, open_input, seek_to_keyframe};
 use super::packet_queue::{SendPtr, packet_reader_loop};
-use super::{Mailbox, VideoMeta, shared_media_cache};
+use super::{Mailbox, VideoMeta, shared_gpu, shared_media_cache};
 
 const GOP_CACHE_CAPACITY: usize = 3;
 const FORWARD_DECODE_THRESHOLD: i64 = 120;
@@ -35,8 +34,8 @@ pub(crate) struct WorkerSpawnRequest<F: FnOnce(VideoMeta) + Send + 'static> {
     pub(crate) path: std::path::PathBuf,
     pub(crate) clip_key: String,
     pub(crate) store: Arc<VideoFrameStore>,
-    pub(crate) gpu_device: Option<Arc<wgpu::Device>>,
-    pub(crate) gpu_queue: Option<Arc<wgpu::Queue>>,
+    pub(crate) gpu_device: Option<ngpu::api::Device>,
+    pub(crate) gpu_queue: Option<ngpu::api::Queue>,
     pub(crate) shared: Arc<(Mutex<Mailbox>, Condvar)>,
     pub(crate) is_ready: Arc<AtomicBool>,
     pub(crate) last_requested_frame: Arc<AtomicI64>,
@@ -99,7 +98,6 @@ pub(crate) fn run_worker<F: FnOnce(VideoMeta) + Send + 'static>(req: WorkerSpawn
 
     let mut caches = DecodeCaches {
         ram_cache: RamFrameCache::new(ram_frame_cache_capacity(ctx.width, ctx.height)),
-        p0xx_resources: None,
         gop_cache: GopCache::new(GOP_CACHE_CAPACITY),
         last_decoded_frame: -1,
     };
@@ -148,30 +146,32 @@ pub(crate) fn run_worker<F: FnOnce(VideoMeta) + Send + 'static>(req: WorkerSpawn
 
 struct DecodeCaches {
     ram_cache: RamFrameCache,
-    p0xx_resources: Option<P0xxGpuResources>,
     gop_cache: GopCache,
     last_decoded_frame: i64,
 }
 
-/// ram_frame→GPU化→store反映→last_good_frame更新を1箇所に統一する。
+/// デコード結果→GPU化→store反映→last_good_frame更新を1箇所に統一する。
 /// GPUデバイス未取得時はfalseを返し、呼び出し側がフォールバック分岐を判断する。
 fn dispatch_frame(
     ctx: &mut OpenContext,
     store: &Arc<VideoFrameStore>,
     clip_key: &str,
     index: i64,
-    ram_frame: &crate::frame::RamFrame,
-    p0xx_resources: &mut Option<P0xxGpuResources>,
+    decoded: &crate::frame::DecodedFrame,
 ) -> bool {
-    let media_cache = shared_media_cache();
-    let (Some(_), Some(queue), Some(cache)) = (
-        ctx.gpu_device.as_ref(),
-        ctx.gpu_queue.as_ref(),
-        media_cache.as_ref(),
-    ) else {
+    let Some(shared) = shared_gpu() else {
         return false;
     };
-    let Some(frame) = compose_output_frame(ram_frame, queue, cache, p0xx_resources) else {
+    if ctx.gpu_device.is_none() || ctx.gpu_queue.is_none() {
+        return false;
+    }
+    let Some(frame) = compose_output_frame(
+        decoded,
+        &shared.device,
+        &shared.queue,
+        &shared.cache,
+        shared.chain.as_ref(),
+    ) else {
         return false;
     };
     store.set_frame(clip_key, index, frame.clone());
@@ -189,7 +189,6 @@ fn decode_task(
 ) {
     let DecodeCaches {
         ram_cache,
-        p0xx_resources,
         gop_cache,
         last_decoded_frame,
     } = caches;
@@ -200,7 +199,13 @@ fn decode_task(
     let max_index = (ctx.index.len() as i64 - 1).max(0);
 
     if let Some(ram_frame) = gop_cache.get(target, ram_cache)
-        && dispatch_frame(ctx, store, clip_key, target, &ram_frame, p0xx_resources)
+        && dispatch_frame(
+            ctx,
+            store,
+            clip_key,
+            target,
+            &crate::frame::DecodedFrame::Ram(ram_frame),
+        )
     {
         eprintln!(
             "[zexium-video-decoder][診断][decode_task終了][gop_cache即応] requested_target={requested_target} target={target}"
@@ -208,7 +213,13 @@ fn decode_task(
         return;
     }
     if let Some(ram_frame) = ram_cache.get(target)
-        && dispatch_frame(ctx, store, clip_key, target, &ram_frame, p0xx_resources)
+        && dispatch_frame(
+            ctx,
+            store,
+            clip_key,
+            target,
+            &crate::frame::DecodedFrame::Ram(ram_frame),
+        )
     {
         eprintln!(
             "[zexium-video-decoder][診断][decode_task終了][ram_cache即応] requested_target={requested_target} target={target}"
@@ -307,23 +318,18 @@ fn decode_task(
             frames_since_dispatch += 1;
 
             if !ram_cache.contains(decoded_index) {
-                if let Some(ram_frame) = convert_frame(ctx, av_frame) {
-                    ram_cache.insert(decoded_index, ram_frame.clone());
-                    new_gop_block.frame_indices.push(decoded_index);
-
+                if let Some(decoded) = convert_frame(ctx, av_frame) {
+                    // HW面はキャッシュせず、対象フレームのみ即時合成する。
+                    if let crate::frame::DecodedFrame::Ram(ram_frame) = &decoded {
+                        ram_cache.insert(decoded_index, ram_frame.clone());
+                        new_gop_block.frame_indices.push(decoded_index);
+                    }
                     if decoded_index == target && !target_dispatched {
-                        if dispatch_frame(
-                            ctx,
-                            store,
-                            clip_key,
-                            decoded_index,
-                            &ram_frame,
-                            p0xx_resources,
-                        ) {
+                        if dispatch_frame(ctx, store, clip_key, decoded_index, &decoded) {
                             target_dispatched = true;
                         } else if ctx.gpu_device.is_none() || ctx.gpu_queue.is_none() {
                             eprintln!(
-                                "[zexium-video-decoder][非対応] wgpuデバイス未取得、昇格スキップ"
+                                "[zexium-video-decoder][非対応] ngpuデバイス未取得、昇格スキップ"
                             );
                         }
                     }
@@ -335,8 +341,7 @@ fn decode_task(
                         store,
                         clip_key,
                         decoded_index,
-                        &ram_frame,
-                        p0xx_resources,
+                        &crate::frame::DecodedFrame::Ram(ram_frame),
                     );
                 }
                 target_dispatched = true;

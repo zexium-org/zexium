@@ -12,4 +12,4 @@ zexium-media-api.workspace = true
 zexium-color.workspace = true
 bytemuck.workspace = true
 image = "0.25"
-wgpu.workspace = true
+ngpu = { git = "https://github.com/zexium-org/ngpu" }

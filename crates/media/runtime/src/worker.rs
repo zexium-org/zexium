@@ -5,7 +5,9 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
-use zexium_media_api::{ColorMeta, DECODE_WATCHDOG_TIMEOUT, VideoSource};
+use zexium_media_api::{
+    ColorMeta, DECODE_WATCHDOG_TIMEOUT, Device, MediaFrame, Queue, VideoSource,
+};
 
 static NEXT_WORKER_TOKEN: AtomicU64 = AtomicU64::new(1);
 
@@ -46,7 +48,7 @@ const STOP_SENTINEL: i64 = i64::MIN + 1;
 const NONE_SENTINEL: i64 = i64::MIN;
 
 struct TextureStore {
-    map: HashMap<i64, (wgpu::Texture, ColorMeta)>,
+    map: HashMap<i64, (MediaFrame, ColorMeta)>,
     order: VecDeque<i64>,
 }
 
@@ -67,7 +69,7 @@ impl TextureStore {
         self.order.push_back(index);
     }
 
-    fn get(&mut self, index: i64) -> Option<(wgpu::Texture, ColorMeta)> {
+    fn get(&mut self, index: i64) -> Option<(MediaFrame, ColorMeta)> {
         let tex = self.map.get(&index).cloned();
         if tex.is_some() {
             self.touch(index);
@@ -75,7 +77,7 @@ impl TextureStore {
         tex
     }
 
-    fn put(&mut self, index: i64, texture: wgpu::Texture, color_meta: ColorMeta) {
+    fn put(&mut self, index: i64, texture: MediaFrame, color_meta: ColorMeta) {
         if self.map.contains_key(&index) {
             self.touch(index);
             return;
@@ -97,7 +99,7 @@ enum DecodeRequest {
 
 enum DecodeResponse {
     PrefetchDone(i64, Result<(), String>),
-    FrameDone(i64, Result<(wgpu::Texture, ColorMeta), String>),
+    FrameDone(i64, Result<(MediaFrame, ColorMeta), String>),
 }
 
 struct DecodeThreadHandle {
@@ -108,11 +110,7 @@ struct DecodeThreadHandle {
 }
 
 impl DecodeThreadHandle {
-    fn spawn(
-        mut decoder: Box<dyn VideoSource>,
-        device: Arc<wgpu::Device>,
-        queue: Arc<wgpu::Queue>,
-    ) -> Self {
+    fn spawn(mut decoder: Box<dyn VideoSource>, device: Device, queue: Queue) -> Self {
         let (req_tx, req_rx) = mpsc::channel::<DecodeRequest>();
         let (resp_tx, resp_rx) = mpsc::channel::<DecodeResponse>();
 
@@ -196,10 +194,7 @@ impl DecodeThreadHandle {
         }
     }
 
-    fn frame_gpu_watched(
-        &mut self,
-        frame_index: i64,
-    ) -> Result<(wgpu::Texture, ColorMeta), String> {
+    fn frame_gpu_watched(&mut self, frame_index: i64) -> Result<(MediaFrame, ColorMeta), String> {
         if self.hung {
             return Err(format!(
                 "decoderは既にwatchdogタイムアウトでhung状態 (frame={frame_index})"
@@ -286,8 +281,8 @@ impl DecodeWorker {
     pub fn spawn(
         generation: u64,
         decoder: Box<dyn VideoSource>,
-        device: Arc<wgpu::Device>,
-        queue: Arc<wgpu::Queue>,
+        device: Device,
+        queue: Queue,
         on_ready: Arc<dyn Fn() + Send + Sync>,
         on_fail: Arc<dyn Fn(String) + Send + Sync>,
     ) -> Self {
@@ -460,7 +455,7 @@ impl DecodeWorker {
         cvar.notify_one();
     }
 
-    pub fn poll_texture(&self, frame_index: i64) -> Option<wgpu::Texture> {
+    pub fn poll_frame(&self, frame_index: i64) -> Option<MediaFrame> {
         self.store.lock().unwrap().get(frame_index).map(|(t, _)| t)
     }
 
