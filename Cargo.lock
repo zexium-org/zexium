@@ -953,6 +953,7 @@ dependencies = [
 [[package]]
 name = "contixion"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "contixion-core",
  "contixion-design-data",
@@ -974,6 +975,7 @@ dependencies = [
 [[package]]
 name = "contixion-core"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "futures",
 ]
@@ -981,6 +983,7 @@ dependencies = [
 [[package]]
 name = "contixion-design-data"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "contixion-icons",
  "serde",
@@ -991,6 +994,7 @@ dependencies = [
 [[package]]
 name = "contixion-gpu"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "bytemuck",
  "contixion-layout",
@@ -1002,6 +1006,7 @@ dependencies = [
 [[package]]
 name = "contixion-icons"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "roxmltree",
  "serde_json",
@@ -1010,6 +1015,7 @@ dependencies = [
 [[package]]
 name = "contixion-input"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "contixion-core",
  "unicode-segmentation",
@@ -1018,6 +1024,7 @@ dependencies = [
 [[package]]
 name = "contixion-layout"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "bytemuck",
  "thiserror 2.0.27",
@@ -1026,6 +1033,7 @@ dependencies = [
 [[package]]
 name = "contixion-macros"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1035,6 +1043,7 @@ dependencies = [
 [[package]]
 name = "contixion-platform"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -1049,6 +1058,7 @@ dependencies = [
 [[package]]
 name = "contixion-runtime"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "contixion-core",
  "futures",
@@ -1057,6 +1067,7 @@ dependencies = [
 [[package]]
 name = "contixion-text"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "contixion-icons",
  "fontique",
@@ -1071,6 +1082,7 @@ dependencies = [
 [[package]]
 name = "contixion-widgets"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "accesskit",
  "contixion-core",
@@ -1084,6 +1096,7 @@ dependencies = [
 [[package]]
 name = "contixion-widgets-core"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "accesskit",
  "contixion-core",
@@ -1096,6 +1109,7 @@ dependencies = [
 [[package]]
 name = "contixion-widgets-extras"
 version = "0.1.0"
+source = "git+https://github.com/zexium-org/contixion#9e9892c998451a5b56d7094d619ee1f4d1ecbfdf"
 dependencies = [
  "accesskit",
  "contixion-core",
@@ -2906,7 +2920,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 [[package]]
 name = "ngpu"
 version = "0.3.0"
-source = "git+https://github.com/zexium-org/ngpu#223e87b14d31e00e034abe3f9268453729fe18f3"
+source = "git+https://github.com/zexium-org/ngpu#d3b1f950179f753ecfde509a4360e00d23858257"
 dependencies = [
  "anyhow",
  "bitflags 2.13.3",

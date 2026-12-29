@@ -108,6 +108,3 @@ codegen-units = 16
 panic = "unwind"
 strip = false
 debug = 1
-
-[patch."https://github.com/zexium-org/contixion"]
-contixion = { path = "../contixion/crates/contixion" }
