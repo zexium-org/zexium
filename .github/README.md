@@ -141,7 +141,6 @@ flowchart TB
         IMGDEC["media/image-decoder"]
         MEDIA_CORE["neo-media-core"]
         MEDIA_CACHE["neo-media-cache"]
-        MEDIA_SUPPORT["neo-media-support"]
     end
 
     subgraph PLUGINHOST["crates/maolan-host-adapter — プラグインホスト"]
@@ -289,7 +288,6 @@ flowchart TB
     SYMPHONIA --> MEDIA_CORE
     IMGDEC --> MEDIA_CORE
     MEDIA_CORE --> MEDIA_CACHE
-    MEDIA_CORE --> MEDIA_SUPPORT
 
     AUDIO_MIXER --> MEDIABACK
     AUDIO_PLUGREG --> PLUGINHOST

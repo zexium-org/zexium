@@ -19,7 +19,6 @@ members = [
     "crates/media/decoders/image",
     "crates/media/core",
     "crates/media/cache",
-    "crates/media/support",
     "crates/media/swscale",
     "crates/media/ffmpeg",
     "crates/effect/shader-build",
@@ -62,7 +61,6 @@ zexium-effect-shader-build = { path = "crates/effect/shader-build" }
 zexium-object-shader-build = { path = "crates/object/shader-build" }
 neo-media-core = { path = "crates/media/core" }
 neo-media-cache = { path = "crates/media/cache" }
-neo-media-support = { path = "crates/media/support" }
 neo-media-swscale = { path = "crates/media/swscale" }
 neo-media-ffmpeg = { path = "crates/media/ffmpeg" }
 zexium-schema = { path = "crates/core/schema" }

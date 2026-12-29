@@ -1,7 +1,8 @@
-use std::ptr;
-use std::sync::Arc;
+//! デコードフレームの変換。FFmpeg 直叩き（HW転送・平面抽出）は
+//! C++23 側 `cpp/ffmpeg_core.cc` が担い、ここでは抽出結果から
+//! `RamFrame` を組み立て、GPUフレーム化する。
 
-use ffmpeg_sys_next as sys;
+use std::sync::Arc;
 
 use neo_media_cache::NeoMediaCache;
 use neo_media_core::PixelFormat;
@@ -9,164 +10,82 @@ use ngpu::api::video::{PlanarVideoFrame, VideoFormat};
 use ngpu::api::{Device, Queue, TextureDataLayout};
 use zexium_media_api::MediaFrame;
 
+use crate::bridge::ffi::{self, FrameCore, FrameExtract};
 use crate::frame::{ChannelOrder, DecodedFrame, GpuFrame, PlaneBuffer, RamFrame, VideoFrame};
 
 use super::hw_export::export_hw_surface;
-use super::open::OpenContext;
-use super::pixfmt::{
-    av_color_meta_to_uniform, av_pix_fmt_bgr0, av_pix_fmt_nv12, av_pix_fmt_p010le,
-    av_pix_fmt_p012le, av_pix_fmt_p016le, av_pix_fmt_rgb0, av_pix_fmt_rgba, av_pix_fmt_yuv420p,
-    av_pix_fmt_yuvj420p,
-};
+use super::pixfmt::av_color_meta_to_uniform;
 
-pub(crate) fn copy_plane(data_ptr: *const u8, stride: i32, height: u32) -> PlaneBuffer {
-    let stride = stride.max(0) as u32;
-    let byte_len = (stride as usize) * (height as usize);
-    let bytes: Arc<[u8]> = unsafe { Arc::from(std::slice::from_raw_parts(data_ptr, byte_len)) };
-    PlaneBuffer { bytes, stride }
+fn plane(extract: &FrameExtract, index: usize) -> PlaneBuffer {
+    let offset = extract.plane_offsets[index];
+    let length = extract.plane_lengths[index];
+    PlaneBuffer {
+        bytes: Arc::from(&extract.bytes[offset..offset + length]),
+        stride: extract.plane_strides[index],
+    }
 }
 
-pub(crate) fn copy_plane_half_height(
-    data_ptr: *const u8,
-    stride: i32,
-    luma_height: u32,
-) -> PlaneBuffer {
-    copy_plane(data_ptr, stride, luma_height.div_ceil(2))
-}
+pub(crate) fn convert_frame(hw_pix_fmt: Option<i32>, frame: &FrameCore) -> Option<DecodedFrame> {
+    let is_hw_frame = hw_pix_fmt.is_some_and(|fmt| ffi::frame_format(frame) == fmt);
 
-pub(crate) fn convert_frame(
-    ctx: &mut OpenContext,
-    av_frame: *mut sys::AVFrame,
-) -> Option<DecodedFrame> {
-    unsafe {
-        let hw_pix_fmt = ctx.hw_pix_fmt_box.as_ref().map(|b| b.pix_fmt);
-        let is_hw_frame = hw_pix_fmt.is_some_and(|fmt| (*av_frame).format == fmt);
+    // HW面は外部ハンドルexport→ephekta importのゼロコピー経路。
+    // 非対応backend・export失敗時のみCPU転送へフォールバックする。
+    if is_hw_frame && let Some(surface) = export_hw_surface(frame) {
+        return Some(DecodedFrame::Hw(surface));
+    }
 
-        // HW面は外部ハンドルexport→ephekta importのゼロコピー経路。
-        // 非対応backend・export失敗時のみCPU転送へフォールバックする。
-        if is_hw_frame && let Some(surface) = export_hw_surface(av_frame) {
-            return Some(DecodedFrame::Hw(surface));
+    let extract = ffi::extract_frame(frame, is_hw_frame);
+    // kind: 0=なし 1=P0xx 2=Yuv420p 3=Rgba 4=Bgra
+    //       -1=HW転送失敗 -2=未対応pixel_format。
+    match extract.kind {
+        -1 => {
+            eprintln!("[zexium-video-decoder] av_hwframe_transfer_data失敗、フレームを破棄");
+            None
         }
-
-        let mut owned_sw_frame: *mut sys::AVFrame = ptr::null_mut();
-        let src_frame: *mut sys::AVFrame = if is_hw_frame {
-            let sw = sys::av_frame_alloc();
-            if sw.is_null() || sys::av_hwframe_transfer_data(sw, av_frame, 0) < 0 {
-                if !sw.is_null() {
-                    sys::av_frame_free(&mut { sw });
+        0 => None,
+        _ => {
+            let (color_matrix, color_range) =
+                av_color_meta_to_uniform(extract.colorspace, extract.color_range);
+            let (width, height) = (extract.width, extract.height);
+            let ram = match extract.kind {
+                1 => RamFrame::P0xx {
+                    y: plane(&extract, 0),
+                    uv: plane(&extract, 1),
+                    width,
+                    height,
+                    bit_depth: extract.bit_depth,
+                    color_matrix,
+                    color_range,
+                },
+                2 => RamFrame::Yuv420p {
+                    y: plane(&extract, 0),
+                    u: plane(&extract, 1),
+                    v: plane(&extract, 2),
+                    width,
+                    height,
+                    color_matrix,
+                    color_range,
+                },
+                3 | 4 => RamFrame::Rgba8 {
+                    plane: plane(&extract, 0),
+                    width,
+                    height,
+                    channel_order: if extract.kind == 3 {
+                        ChannelOrder::Rgba
+                    } else {
+                        ChannelOrder::Bgra
+                    },
+                },
+                _ => {
+                    eprintln!(
+                        "[zexium-video-decoder][診断] 未対応pixel_format={} CPUフォールバック廃止のため破棄",
+                        extract.format
+                    );
+                    return None;
                 }
-                eprintln!("[zexium-video-decoder] av_hwframe_transfer_data失敗、フレームを破棄");
-                return None;
-            }
-            owned_sw_frame = sw;
-            sw
-        } else {
-            av_frame
-        };
-
-        let width = (*src_frame).width.max(0) as u32;
-        let height = (*src_frame).height.max(0) as u32;
-        if width == 0 || height == 0 {
-            if !owned_sw_frame.is_null() {
-                sys::av_frame_free(&mut owned_sw_frame);
-            }
-            return None;
-        }
-        let mut src_format = (*src_frame).format;
-        if src_format == av_pix_fmt_yuvj420p() {
-            src_format = av_pix_fmt_yuv420p();
-        }
-
-        let (color_matrix, color_range) =
-            av_color_meta_to_uniform((*src_frame).colorspace, (*src_frame).color_range);
-
-        let result = if src_format == av_pix_fmt_nv12() {
-            let y = copy_plane((*src_frame).data[0], (*src_frame).linesize[0], height);
-            let uv = copy_plane_half_height((*src_frame).data[1], (*src_frame).linesize[1], height);
-            RamFrame::P0xx {
-                y,
-                uv,
-                width,
-                height,
-                bit_depth: 8,
-                color_matrix,
-                color_range,
-            }
-        } else if src_format == av_pix_fmt_p010le()
-            || src_format == av_pix_fmt_p012le()
-            || src_format == av_pix_fmt_p016le()
-        {
-            let bit_depth: u32 = if src_format == av_pix_fmt_p010le() {
-                10
-            } else if src_format == av_pix_fmt_p012le() {
-                12
-            } else {
-                16
             };
-            let y = copy_plane((*src_frame).data[0], (*src_frame).linesize[0], height);
-            let uv = copy_plane_half_height((*src_frame).data[1], (*src_frame).linesize[1], height);
-            RamFrame::P0xx {
-                y,
-                uv,
-                width,
-                height,
-                bit_depth,
-                color_matrix,
-                color_range,
-            }
-        } else if src_format == av_pix_fmt_yuv420p() {
-            let chroma_height = height.div_ceil(2);
-            let y = copy_plane((*src_frame).data[0], (*src_frame).linesize[0], height);
-            let u = copy_plane(
-                (*src_frame).data[1],
-                (*src_frame).linesize[1],
-                chroma_height,
-            );
-            let v = copy_plane(
-                (*src_frame).data[2],
-                (*src_frame).linesize[2],
-                chroma_height,
-            );
-            RamFrame::Yuv420p {
-                y,
-                u,
-                v,
-                width,
-                height,
-                color_matrix,
-                color_range,
-            }
-        } else if src_format == av_pix_fmt_rgba() || src_format == av_pix_fmt_rgb0() {
-            let plane = copy_plane((*src_frame).data[0], (*src_frame).linesize[0], height);
-            RamFrame::Rgba8 {
-                plane,
-                width,
-                height,
-                channel_order: ChannelOrder::Rgba,
-            }
-        } else if src_format == av_pix_fmt_bgr0() {
-            let plane = copy_plane((*src_frame).data[0], (*src_frame).linesize[0], height);
-            RamFrame::Rgba8 {
-                plane,
-                width,
-                height,
-                channel_order: ChannelOrder::Bgra,
-            }
-        } else {
-            eprintln!(
-                "[zexium-video-decoder][診断] 未対応pixel_format={src_format} CPUフォールバック廃止のため破棄"
-            );
-            if !owned_sw_frame.is_null() {
-                sys::av_frame_free(&mut owned_sw_frame);
-            }
-            return None;
-        };
-
-        if !owned_sw_frame.is_null() {
-            sys::av_frame_free(&mut owned_sw_frame);
+            Some(DecodedFrame::Ram(ram))
         }
-
-        Some(DecodedFrame::Ram(result))
     }
 }
 

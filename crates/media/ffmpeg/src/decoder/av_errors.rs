@@ -1,17 +1,13 @@
-use ffmpeg_sys_next as sys;
+use crate::bridge::ffi;
 
 pub(crate) fn averror_eagain() -> i32 {
-    -libc::EAGAIN
+    ffi::averror_eagain()
 }
 
 pub(crate) fn averror_eof() -> i32 {
-    sys::AVERROR_EOF
+    ffi::averror_eof()
 }
 
 pub(crate) fn ignore_send_packet_result(result: i32) -> bool {
-    result >= 0
-        || result == averror_eagain()
-        || result == averror_eof()
-        || result == sys::AVERROR_INVALIDDATA
-        || result == -libc::EINVAL
+    ffi::ignore_send_packet_result(result)
 }

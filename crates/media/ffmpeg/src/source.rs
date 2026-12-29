@@ -31,7 +31,7 @@ pub struct FfmpegVideoSource {
 
 impl FfmpegVideoSource {
     fn open(path: &Path) -> Result<Self, String> {
-        if let Err(failure) = neo_media_support::probe(path) {
+        if let Err(failure) = crate::probe::probe(path) {
             return Err(format!(
                 "動画を開けません: {} ({failure:?})",
                 failure.message()

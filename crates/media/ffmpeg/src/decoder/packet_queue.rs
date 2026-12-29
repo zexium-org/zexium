@@ -1,26 +1,20 @@
-use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 
-use ffmpeg_sys_next as sys;
+use cxx::UniquePtr;
+
+use crate::bridge::ffi::{self, PacketCore};
+
+use super::open::SharedDecoderCore;
 
 pub(crate) struct PacketSlot {
-    pub(crate) packet: *mut sys::AVPacket,
+    pub(crate) packet: Option<UniquePtr<PacketCore>>,
     pub(crate) eof: bool,
 }
 
+// SAFETY: PacketCore は移動のみで同時アクセスしない。
 unsafe impl Send for PacketSlot {}
-
-impl Drop for PacketSlot {
-    fn drop(&mut self) {
-        unsafe {
-            if !self.packet.is_null() {
-                sys::av_packet_free(&mut self.packet);
-            }
-        }
-    }
-}
 
 /// 容量1のリングバッファ。単一生産者(packet_reader_loop)・単一消費者
 /// (decode_task)が前提。`sync_channel(1)`が停止/満杯待ちを提供するため、
@@ -75,54 +69,48 @@ impl SeekLock {
     }
 }
 
-pub(crate) struct SendPtr(pub(crate) *mut sys::AVFormatContext);
-unsafe impl Send for SendPtr {}
-
 pub(crate) fn packet_reader_loop(
-    fmt_ctx: *mut sys::AVFormatContext,
-    stream_index: i32,
+    core: SharedDecoderCore,
     queue: Arc<PacketQueue>,
     seek_lock: Arc<SeekLock>,
     stop: Arc<AtomicBool>,
 ) {
-    let fmt_ctx = SendPtr(fmt_ctx);
     loop {
         if stop.load(Ordering::Acquire) {
             return;
         }
-        let pkt = unsafe { sys::av_packet_alloc() };
-        let read_ret = {
+        let packet = {
             let _guard = seek_lock.0.lock().expect("seek lock poisoned");
-            unsafe { sys::av_read_frame(fmt_ctx.0, pkt) }
+            let mut core = core.lock().expect("decoder core mutex poisoned");
+            ffi::decoder_read_packet(core.pin_mut())
         };
-        if read_ret < 0 {
-            unsafe { sys::av_packet_free(&mut { pkt }) };
-            let pushed = queue.push_blocking(
-                PacketSlot {
-                    packet: ptr::null_mut(),
-                    eof: true,
-                },
-                &stop,
-            );
-            if !pushed {
-                return;
+        // kind: 0=映像パケット 1=EOF 2=他ストリーム（破棄済み）。
+        match ffi::packet_kind(&packet) {
+            0 => {
+                let pushed = queue.push_blocking(
+                    PacketSlot {
+                        packet: Some(packet),
+                        eof: false,
+                    },
+                    &stop,
+                );
+                if !pushed {
+                    return;
+                }
             }
-            continue;
-        }
-        if unsafe { (*pkt).stream_index } != stream_index {
-            unsafe { sys::av_packet_free(&mut { pkt }) };
-            continue;
-        }
-        let pushed = queue.push_blocking(
-            PacketSlot {
-                packet: pkt,
-                eof: false,
-            },
-            &stop,
-        );
-        if !pushed {
-            unsafe { sys::av_packet_free(&mut { pkt }) };
-            return;
+            2 => continue,
+            _ => {
+                let pushed = queue.push_blocking(
+                    PacketSlot {
+                        packet: None,
+                        eof: true,
+                    },
+                    &stop,
+                );
+                if !pushed {
+                    return;
+                }
+            }
         }
     }
 }

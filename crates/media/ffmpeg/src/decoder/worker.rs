@@ -1,8 +1,7 @@
-use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
-use ffmpeg_sys_next as sys;
+use crate::bridge::ffi;
 
 use crate::cache::{GopCache, GopCacheBlock, RamFrameCache};
 use crate::frame::VideoFrameStore;
@@ -11,7 +10,7 @@ use super::av_errors::{averror_eagain, averror_eof, ignore_send_packet_result};
 use super::frame_convert::{compose_output_frame, convert_frame};
 use super::hw_device::mark_hw_device_poisoned;
 use super::open::{OpenContext, open_input, seek_to_keyframe};
-use super::packet_queue::{SendPtr, packet_reader_loop};
+use super::packet_queue::packet_reader_loop;
 use super::{Mailbox, VideoMeta, shared_gpu, shared_media_cache};
 
 const GOP_CACHE_CAPACITY: usize = 3;
@@ -57,7 +56,7 @@ pub(crate) fn run_worker<F: FnOnce(VideoMeta) + Send + 'static>(req: WorkerSpawn
     let mut ctx = match open_input(&path, &gpu_device) {
         Ok(ctx) => ctx,
         Err(e) => {
-            match neo_media_support::probe(&path) {
+            match crate::probe::probe(&path) {
                 Ok(_) => {
                     eprintln!("[zexium-video-decoder] open失敗: {e}");
                 }
@@ -73,17 +72,13 @@ pub(crate) fn run_worker<F: FnOnce(VideoMeta) + Send + 'static>(req: WorkerSpawn
     };
 
     {
-        let fmt_ctx = SendPtr(ctx.fmt_ctx);
-        let stream_index = ctx.stream_index;
+        let core = ctx.core.clone();
         let queue = ctx.packet_queue.clone();
         let seek_lock = ctx.seek_lock.clone();
         let stop = ctx.reader_stop.clone();
         let join = std::thread::Builder::new()
             .name("zexium-packet-reader".into())
-            .spawn(move || {
-                let fmt_ctx = fmt_ctx;
-                packet_reader_loop(fmt_ctx.0, stream_index, queue, seek_lock, stop)
-            })
+            .spawn(move || packet_reader_loop(core, queue, seek_lock, stop))
             .expect("packet reader thread spawn failed");
         ctx.reader_join = Some(join);
     }
@@ -251,7 +246,7 @@ fn decode_task(
     let mut target_dispatched = false;
     let mut decode_budget = (gop_end - key_index + 10).max(500);
     let mut eof = false;
-    let av_frame = unsafe { sys::av_frame_alloc() };
+    let mut av_frame = ffi::new_frame();
     let mut frames_since_dispatch: u32 = 0;
 
     while decode_budget > 0 {
@@ -263,9 +258,9 @@ fn decode_task(
                 Some(mut slot) => {
                     if slot.eof {
                         eof = true;
-                    } else {
-                        send_ret = unsafe { sys::avcodec_send_packet(ctx.dec_ctx, slot.packet) };
-                        unsafe { sys::av_packet_free(&mut slot.packet) };
+                    } else if let Some(packet) = slot.packet.as_mut() {
+                        let mut core = ctx.core.lock().expect("decoder core mutex poisoned");
+                        send_ret = ffi::decoder_send_packet(core.pin_mut(), packet.pin_mut());
                     }
                 }
                 None => {
@@ -274,14 +269,18 @@ fn decode_task(
             }
         }
         if eof {
-            send_ret = unsafe { sys::avcodec_send_packet(ctx.dec_ctx, ptr::null()) };
+            let mut core = ctx.core.lock().expect("decoder core mutex poisoned");
+            send_ret = ffi::decoder_send_eof(core.pin_mut());
         }
         if send_ret < 0 && !ignore_send_packet_result(send_ret) {
             break;
         }
 
         loop {
-            let recv_ret = unsafe { sys::avcodec_receive_frame(ctx.dec_ctx, av_frame) };
+            let recv_ret = {
+                let mut core = ctx.core.lock().expect("decoder core mutex poisoned");
+                ffi::decoder_receive_frame(core.pin_mut(), av_frame.pin_mut())
+            };
             if recv_ret == averror_eagain() {
                 break;
             }
@@ -290,8 +289,12 @@ fn decode_task(
                 break;
             }
             if recv_ret < 0 {
-                if !ctx.hw_device_ctx.is_null() {
+                if ctx.has_hw_device {
                     ctx.hw_poisoned = true;
+                    {
+                        let mut core = ctx.core.lock().expect("decoder core mutex poisoned");
+                        ffi::decoder_set_hw_poisoned(core.pin_mut(), true);
+                    }
                     mark_hw_device_poisoned(&ctx.source_path, ctx.hw_device_type);
                     eprintln!(
                         "[zexium-video-decoder][診断][hw_poisoned検出] recv_ret={recv_ret} target={target} hwaccel致命的エラー、以後dec_ctx解放を禁止、backend={}除外登録",
@@ -301,13 +304,7 @@ fn decode_task(
                 break;
             }
 
-            let pts = unsafe {
-                if (*av_frame).pts != sys::AV_NOPTS_VALUE {
-                    (*av_frame).pts
-                } else {
-                    (*av_frame).pkt_dts
-                }
-            };
+            let pts = ffi::frame_pts(&av_frame);
             let Some(decoded_index) = ctx.index.index_of_pts(pts) else {
                 eprintln!(
                     "[zexium-video-decoder][診断] index_of_pts不一致 pts={pts} target={target} (このフレームは破棄される)"
@@ -318,7 +315,7 @@ fn decode_task(
             frames_since_dispatch += 1;
 
             if !ram_cache.contains(decoded_index) {
-                if let Some(decoded) = convert_frame(ctx, av_frame) {
+                if let Some(decoded) = convert_frame(ctx.hw_pix_fmt, &av_frame) {
                     // HW面はキャッシュせず、対象フレームのみ即時合成する。
                     if let crate::frame::DecodedFrame::Ram(ram_frame) = &decoded {
                         ram_cache.insert(decoded_index, ram_frame.clone());
@@ -362,9 +359,6 @@ decoded_frame_count={}",
                 if !new_gop_block.frame_indices.is_empty() {
                     gop_cache.put(new_gop_block);
                 }
-                unsafe {
-                    sys::av_frame_free(&mut { av_frame });
-                }
                 return;
             }
 
@@ -381,10 +375,6 @@ decoded_frame_count={}",
         {
             break;
         }
-    }
-
-    unsafe {
-        sys::av_frame_free(&mut { av_frame });
     }
 
     let decoded_count = new_gop_block.frame_indices.len();

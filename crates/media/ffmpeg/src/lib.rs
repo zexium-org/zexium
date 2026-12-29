@@ -1,8 +1,10 @@
+mod bridge;
 pub mod cache;
 pub mod decoder;
 pub mod encoder;
 pub mod frame;
 pub mod index;
+pub mod probe;
 mod source;
 
 pub use decoder::{
@@ -14,5 +16,6 @@ pub use decoder::{
 };
 pub use encoder::{EncoderBackend, EncoderCodec, EncoderConfig, VideoEncoder, is_hw_encoder_name};
 pub use frame::{DecodedFrame, GpuFrame, HwSurface, VideoFrame, VideoFrameStore};
-pub use index::{FrameIndex, FrameIndexEntry, build_index};
+pub use index::{FrameIndex, FrameIndexEntry};
+pub use probe::{ProbeFailure, ProbeReport, probe};
 pub use source::native_vtable;
