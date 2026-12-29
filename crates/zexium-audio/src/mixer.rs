@@ -10,7 +10,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::audio_plugins::PluginInstanceRef;
-use zexium_ecs::components::{AudioParams, MediaSource};
 use zexium_ecs::systems::get_active_audio_system;
 use zexium_media_api::AudioBuffer;
 use zexium_media_runtime as media;

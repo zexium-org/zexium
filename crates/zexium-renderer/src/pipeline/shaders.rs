@@ -95,7 +95,6 @@ struct VertexOutput {
 };
 
 static const uint MAX_SIDES = 32u;
-static const float PI = 3.14159265358979;
 
 [ngpu_vertex]
 VertexOutput vs_main(BufRO<Uniforms> uniforms, uint index, VertexId vertex_id) {

@@ -232,7 +232,7 @@ fn load_one(path: &Path) -> Result<ObjectPlugin, PluginError> {
     zexium_infra::localization::load_plugin_catalog(path);
     let lib = unsafe { Library::new(path) }.map_err(|e| PluginError::Load(e.to_string()))?;
     for legacy in LEGACY_ENTRY_SYMBOLS {
-        if unsafe { lib.get::<EntryFn>(legacy) }.is_ok() {
+        if unsafe { lib.get::<EntryFn>(*legacy) }.is_ok() {
             return Err(PluginError::Load(
                 "旧ABIプラグインは非対応（ABI v2で再ビルドが必要）".to_owned(),
             ));

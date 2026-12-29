@@ -38,22 +38,13 @@ impl RenderEngine {
     /// 未写像エフェクト・失敗時はfalse（呼び出し側で従来経路）。
     pub(super) fn run_effect_chain_ephekta(
         &mut self,
-        effects: &[(String, HashMap<String, f64>)],
+        chain: &[(String, HashMap<String, f32>)],
         in_texture: &Texture,
         out_texture: &Texture,
         width: u32,
         height: u32,
     ) -> bool {
-        let chain: Vec<(String, HashMap<String, f32>)> = effects
-            .iter()
-            .map(|(id, params)| {
-                (
-                    id.clone(),
-                    params.iter().map(|(k, v)| (k.clone(), *v as f32)).collect(),
-                )
-            })
-            .collect();
-        if !zexium_ephekta::chain_mappable(&chain) {
+        if !zexium_ephekta::chain_mappable(chain) {
             return false;
         }
         if !self.ensure_ephekta_chain() {
@@ -67,7 +58,7 @@ impl RenderEngine {
         let Some(executor) = self.ephekta_chain.as_ref() else {
             return false;
         };
-        let result = match executor.run([width, height], &pixels, &chain) {
+        let result = match executor.run([width, height], &pixels, chain) {
             Ok(result) => result,
             Err(err) => {
                 eprintln!(

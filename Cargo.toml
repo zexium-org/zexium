@@ -55,13 +55,11 @@ zexium-easing-api = { path = "crates/easing/api" }
 zexium-expression-api = { path = "crates/expression/api" }
 zexium-media-api = { path = "crates/media/api" }
 zexium-media-runtime = { path = "crates/media/runtime" }
-zexium-mlt-api = { path = "crates/media/mlt-api" }
 zexium-easing-standard = { path = "crates/easing/standard" }
 zexium-effect-shader-build = { path = "crates/effect/shader-build" }
 zexium-object-shader-build = { path = "crates/object/shader-build" }
 neo-media-core = { path = "crates/media/core" }
 neo-media-cache = { path = "crates/media/cache" }
-neo-media-swscale = { path = "crates/media/swscale" }
 neo-media-ffmpeg = { path = "crates/media/ffmpeg" }
 zexium-schema = { path = "crates/core/schema" }
 zexium-sdk = { path = "sdk/zexium/0.8.11/rust" }
@@ -75,10 +73,7 @@ rust-i18n = "4"
 ureq = { version = "3", features = ["json", "_tls"] }
 zip = "8"
 prost = "0.14"
-prost-types = "0.14"
 prost-build = "0.14"
-wgpu = "30"
-wgpu_text = "30"
 # mluaのLua版はここでLuaJITに固定する。luajit/lua54を各クレートのfeatureにすると
 # --all-featuresで同時有効化されmlua-sysがcompile_errorになる（Cargo featureは加算式）。
 mlua = { version = "0.12", default-features = false, features = ["vendored", "send", "luajit"] }
@@ -101,8 +96,8 @@ zexium-mcp = { path = "crates/zexium-mcp" }
 shipyard = "0.11"
 notify = "8"
 tempfile = "3"
-font-kit = "0.14"
-pollster = "1"
+ab_glyph = "0.2"
+fontique = { version = "0.14", features = ["fontconfig-dlopen"] }
 
 [profile.release]
 opt-level = 3

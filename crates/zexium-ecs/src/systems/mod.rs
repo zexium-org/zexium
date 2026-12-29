@@ -438,14 +438,14 @@ mod tests {
     }
 
     static DUMMY_CAMERA_META: zexium_object_api::ObjectMeta = zexium_object_api::ObjectMeta {
-        stable_id: zexium_object_api::CAMERA_STABLE_ID,
+        stable_id: zexium_object_api::StrRef::from_str(zexium_object_api::CAMERA_STABLE_ID),
         name: zexium_object_api::StrRef::from_str("Camera"),
         dimensionality: zexium_object_api::Dimensionality::ThreeD,
         property_groups: zexium_object_api::FfiSlice::from_static(&[]),
     };
 
     static DUMMY_LIGHT_META: zexium_object_api::ObjectMeta = zexium_object_api::ObjectMeta {
-        stable_id: zexium_object_api::LIGHT_STABLE_ID,
+        stable_id: zexium_object_api::StrRef::from_str(zexium_object_api::LIGHT_STABLE_ID),
         name: zexium_object_api::StrRef::from_str("Light"),
         dimensionality: zexium_object_api::Dimensionality::ThreeD,
         property_groups: zexium_object_api::FfiSlice::from_static(&[]),

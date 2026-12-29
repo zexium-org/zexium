@@ -8,18 +8,10 @@
 //! 呼び出し側が `av_hwframe_transfer_data` のCPU転送へフォールバックする。
 //! 実機でのゼロコピー成功は未検証（ephekta import自体が実機未検証）。
 
-use cxx::UniquePtr;
-
-use crate::bridge::ffi::{self, FrameCore, HwExport};
+use crate::bridge::ffi::{self, FrameCore};
 use crate::frame::HwSurface;
 
 use super::pixfmt::{av_color_meta_to_uniform, av_pix_fmt_nv12, av_pix_fmt_p010le};
-
-/// C++ export の所有。AVFrame 参照を保持し、HW面をimport完了まで生かす。
-struct OwnedHwExport(UniquePtr<HwExport>);
-
-// SAFETY: HwExport はスレッド間で移動のみし、同時アクセスしない。
-unsafe impl Send for OwnedHwExport {}
 
 fn video_format_of_sw(sw_format: i32) -> Option<zexium_ephekta::VideoFormat> {
     if sw_format == av_pix_fmt_nv12() {
@@ -120,6 +112,6 @@ pub(crate) fn export_hw_surface(frame: &FrameCore) -> Option<HwSurface> {
         width,
         height,
         color_meta,
-        keepalive: Box::new(OwnedHwExport(export)),
+        keepalive: Box::new(export),
     })
 }

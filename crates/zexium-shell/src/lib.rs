@@ -13,7 +13,7 @@ use contixion::platform::WindowConfig;
 use contixion::shell::{Chrome, Parts, Shell, run};
 use contixion::text::FontSystem;
 use contixion::tokens::{Scale, Theme};
-use contixion::widget::{PointerEvent, ScrollHost, Widgets};
+use contixion::widget::{PointerEvent, ScrollHost};
 use contixion::widgets::view::{self, View};
 use contixion::widgets::{ButtonState, Palette, ScrollAxes, ScrollViewState};
 use zexium_actions::{Action, AnyAction, TimelineAction};

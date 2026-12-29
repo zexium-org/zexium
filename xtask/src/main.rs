@@ -373,7 +373,7 @@ fn main() {
             ("effects", effects.as_slice()),
             ("decoders", decoders.as_slice()),
         ],
-        &["Zexium"],
+        &["zexium-shell"],
     );
 
     stage_plugin_host(&root, profile, target, offline);

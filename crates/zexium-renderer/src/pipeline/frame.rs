@@ -236,21 +236,8 @@ impl RenderEngine {
                 if media_next_index >= MAX_OBJECTS {
                     continue;
                 }
-                let Some(font) =
-                    self.resolve_font_stack(&tc.font_family_stack, &tc.text, tc.bold, tc.italic)
-                else {
-                    continue;
-                };
-                let text_layout = zexium_media_runtime::text::layout(
-                    &font,
-                    &tc.text,
-                    tc.font_size,
-                    tc.line_height,
-                );
                 seen.insert(obj.clip_instance);
-                let Some((tex_w, tex_h)) =
-                    self.render_text_target(obj.clip_instance, &font, tc, &text_layout)
-                else {
+                let Some((tex_w, tex_h)) = self.render_text_target(obj.clip_instance, tc) else {
                     continue;
                 };
                 let ratio_w = tex_w as f32 / UNIT_SIZE_PX;

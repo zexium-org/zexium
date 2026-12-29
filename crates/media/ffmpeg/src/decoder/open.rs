@@ -23,7 +23,6 @@ pub(crate) type SharedDecoderCore = Arc<Mutex<UniquePtr<DecoderCore>>>;
 
 pub(crate) struct OpenContext {
     pub(crate) core: SharedDecoderCore,
-    pub(crate) stream_index: i32,
     pub(crate) fps: f64,
     pub(crate) width: u32,
     pub(crate) height: u32,
@@ -64,7 +63,6 @@ pub(crate) fn open_input(
     if !error.is_empty() {
         return Err(error);
     }
-    let stream_index = ffi::decoder_stream_index(&core);
     let fps = ffi::decoder_fps(&core);
     let width = ffi::decoder_width(&core);
     let height = ffi::decoder_height(&core);
@@ -75,7 +73,6 @@ pub(crate) fn open_input(
 
     Ok(OpenContext {
         core: Arc::new(Mutex::new(core)),
-        stream_index,
         fps,
         width,
         height,

@@ -169,7 +169,6 @@ impl RamFrame {
 
 pub struct VideoFrameStore {
     frames: Mutex<HashMap<String, (i64, VideoFrame)>>,
-    listeners: Mutex<Vec<FrameUpdateListener>>,
     updated: std::sync::Condvar,
 }
 
@@ -177,34 +176,16 @@ impl VideoFrameStore {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             frames: Mutex::new(HashMap::new()),
-            listeners: Mutex::new(Vec::new()),
             updated: std::sync::Condvar::new(),
         })
     }
 
-    pub fn on_frame_updated(&self, listener: impl Fn(&str) + Send + Sync + 'static) {
-        self.listeners
-            .lock()
-            .expect("listeners mutex poisoned")
-            .push(Box::new(listener));
-    }
-
     pub fn set_frame(&self, key: &str, frame_index: i64, frame: VideoFrame) {
-        {
-            self.frames
-                .lock()
-                .expect("frames mutex poisoned")
-                .insert(key.to_owned(), (frame_index, frame));
-        }
-        self.updated.notify_all();
-        for listener in self
-            .listeners
+        self.frames
             .lock()
-            .expect("listeners mutex poisoned")
-            .iter()
-        {
-            listener(key);
-        }
+            .expect("frames mutex poisoned")
+            .insert(key.to_owned(), (frame_index, frame));
+        self.updated.notify_all();
     }
 
     pub fn wait_for_frame(

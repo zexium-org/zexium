@@ -26,18 +26,23 @@ DoD: just一発で検証、CI 3OS判定。
 ## 段4 GUI剥離+TCA+MCP（本丸）
 操作カタログを先に作り、UIとMCPが同じActionを叩く。CommandIdを土台に細粒度操作を列挙。
 DoD: GUI無しで全操作がMCP経由で実行可能（モジュール化の証明）。操作カタログ網羅テスト。
+残: MCPとシェルの操作対象は模擬モデル`HeadlessState`。`EcsWorld`への接続が必要（段7の前提）。
 
 ## 段5 ephekta置換
 renderer+media側wgpuをephekta（一部ngpu）へ。プラグインABI生ポインタ→ngpu import設計が先。
 DoD: wgpu依存ゼロ、WARP id1332判定取得。
+実施: テキストをfontique＋ab_glyphのCPU描画へ置換、wgpu依存ゼロ。
+残: `displacement_map_*`のマップ入力（`run_plugin_effect`が常に`None`を渡す）、WARP判定。
 
 ## 段6 FFmpeg接続
 HWデコード面→ephekta受け渡し。
 DoD: RAMコピー無しでプレビュー、4K実測。
+残: 実機でのゼロコピー確認、4K実測。
 
 ## 段2 C++23化
 FFmpegクレートをC++23へ。接続面確定後に実施。
 DoD: 挙動不変、FFI境界テスト。
+実施: `bridge.rs`にエンコード→デコード往復・エラー伝播テストを追加。
 
 ## 段7 GUI
 contixion TCA上に構築。

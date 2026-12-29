@@ -10,7 +10,7 @@ pub enum TextAlign {
     Right,
 }
 
-#[derive(Clone, Debug, Component, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Component, Serialize, Deserialize)]
 pub struct TextContent {
     pub text: String,
     pub font_size: f32,

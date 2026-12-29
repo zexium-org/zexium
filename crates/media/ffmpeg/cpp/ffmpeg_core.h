@@ -2,8 +2,17 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "rust/cxx.h"
+
+struct AVBufferRef;
+struct AVCodecContext;
+struct AVFormatContext;
+struct AVFrame;
+struct AVPacket;
+struct SwsContext;
 
 namespace zexium::ffmpeg {
 
@@ -16,19 +25,101 @@ struct FrameExtract;
 struct EncoderOpenConfig;
 struct ProbeResult;
 
-// 不透明所有型。定義は ffmpeg_core.cc 内（FFmpeg 型をヘッダへ漏らさない）。
-struct DecoderCore;
-struct PacketCore;
-struct FrameCore;
-struct HwExport;
-struct EncoderCore;
+struct HwPixFmtBox;
+
+// 所有型。cxx の UniquePtr は完全型を要求するため、レイアウトのみここで定義する。
+// FFmpeg 型は前方宣言に留め、解放処理は ffmpeg_core.cc に置く。
+// 生ポインタは全て単独所有であり、コピー禁止とデストラクタにより解放は 1 回となる。
+struct DecoderCore {
+    AVFormatContext* fmt_ctx = nullptr;
+    AVCodecContext* dec_ctx = nullptr;
+    AVBufferRef* hw_device_ctx = nullptr;
+    std::unique_ptr<HwPixFmtBox> hw_pix_fmt_box;
+    std::int32_t stream_index = -1;
+    double fps = 30.0;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    std::int32_t hw_device_type = 0;
+    bool hw_poisoned = false;
+    std::string error;
+    std::unique_ptr<IndexData> index;
+
+    DecoderCore();
+    DecoderCore(const DecoderCore&) = delete;
+    DecoderCore& operator=(const DecoderCore&) = delete;
+    ~DecoderCore();
+};
+
+struct PacketCore {
+    // kind: 0=映像パケット 1=EOF 2=他ストリーム（破棄済み）。
+    std::int32_t kind = 1;
+    AVPacket* packet = nullptr;
+
+    PacketCore() = default;
+    PacketCore(const PacketCore&) = delete;
+    PacketCore& operator=(const PacketCore&) = delete;
+    ~PacketCore();
+};
+
+struct FrameCore {
+    AVFrame* frame;
+
+    FrameCore();
+    FrameCore(const FrameCore&) = delete;
+    FrameCore& operator=(const FrameCore&) = delete;
+    ~FrameCore();
+};
+
+struct EncoderCore {
+    AVFormatContext* fmt_ctx = nullptr;
+    AVCodecContext* enc_ctx = nullptr;
+    SwsContext* sws_ctx = nullptr;
+    AVFrame* frame = nullptr;
+    AVPacket* packet = nullptr;
+    std::int32_t stream_index = 0;
+    std::int32_t fps = 30;
+    std::int64_t next_pts = 0;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    bool output_opened = false;
+    std::string error;
+
+    EncoderCore() = default;
+    EncoderCore(const EncoderCore&) = delete;
+    EncoderCore& operator=(const EncoderCore&) = delete;
+    ~EncoderCore();
+
+    // 空文字列なら成功。
+    std::string drain_packets();
+    std::string send_frame_and_drain(AVFrame* send_frame);
+};
+
+struct HwExport {
+    // 0=なし 1=dma-buf 2=Win32 shared 3=IOSurface。
+    std::int32_t kind = 0;
+    // AV_PIX_FMT_NONE。
+    std::int32_t sw_format = -1;
+    std::int32_t colorspace = 0;
+    std::int32_t color_range = 0;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    std::uint64_t modifier = 0;
+    std::vector<std::int32_t> fds;
+    std::vector<PlaneDesc> planes;
+    std::uintptr_t native_handle = 0;
+    // HW面をimport完了まで生かす AVFrame 参照（clone＋map 先）。
+    std::unique_ptr<FrameCore> keepalive;
+    std::unique_ptr<FrameCore> mapped;
+
+    HwExport();
+    HwExport(const HwExport&) = delete;
+    HwExport& operator=(const HwExport&) = delete;
+    ~HwExport();
+};
 
 std::int32_t averror_eagain();
 std::int32_t averror_eof();
 bool ignore_send_packet_result(std::int32_t result);
-
-// CODEC_KIND_LIST の添字。対象外は -1。
-std::int32_t codec_kind_index(std::int32_t codec_id);
 
 std::int32_t av_pix_fmt_nv12();
 std::int32_t av_pix_fmt_p010le();
@@ -40,7 +131,6 @@ ColorMeta av_color_meta(std::int32_t colorspace, std::int32_t color_range);
 std::unique_ptr<DecoderCore> open_decoder(rust::Str path,
                                           const OpenConfig& config);
 rust::String decoder_error(const DecoderCore& core);
-std::int32_t decoder_stream_index(const DecoderCore& core);
 double decoder_fps(const DecoderCore& core);
 std::uint32_t decoder_width(const DecoderCore& core);
 std::uint32_t decoder_height(const DecoderCore& core);

@@ -28,6 +28,24 @@ fn render_engine_new_succeeds() {
 }
 
 #[test]
+fn text_is_rasterized_inside_layout() {
+    use zexium_media_runtime::text::{HAlign, layout, rasterize};
+
+    let Some(font) = text::FontSource::system().load("", false, false) else {
+        return;
+    };
+    let text_layout = layout(&font, "Zexium\n段", 32.0, 1.0);
+    let pixels = rasterize(&font, &text_layout, [1.0, 0.5, 0.0, 1.0], HAlign::Center);
+    assert_eq!(
+        pixels.len(),
+        (text_layout.width * text_layout.height) as usize
+    );
+    assert!(pixels.iter().any(|p| p[3] > 0.9));
+    assert!(pixels.iter().any(|p| p[3] == 0.0));
+    assert!(pixels.iter().all(|p| p[..3] == [1.0, 0.5, 0.0]));
+}
+
+#[test]
 fn render_empty_scene_clears_target() {
     let Some((device, queue)) = headless_device() else {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));

@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 use crate::bridge::ffi;
 
@@ -122,7 +122,7 @@ pub(crate) fn run_worker<F: FnOnce(VideoMeta) + Send + 'static>(req: WorkerSpawn
             &last_requested_frame,
         );
 
-        let max_index = (ctx.index.len() as i64 - 1).max(0);
+        let max_index = (ctx.index.len() - 1).max(0);
         let latest_requested = last_requested_frame.load(Ordering::Acquire);
         let latest_clamped = latest_requested.clamp(0, max_index);
         let dispatched_clamped = target.clamp(0, max_index);
@@ -160,12 +160,16 @@ fn dispatch_frame(
     if ctx.gpu_device.is_none() || ctx.gpu_queue.is_none() {
         return false;
     }
+    let chain = shared
+        .chain
+        .as_ref()
+        .map(|chain| chain.lock().unwrap_or_else(PoisonError::into_inner));
     let Some(frame) = compose_output_frame(
         decoded,
         &shared.device,
         &shared.queue,
         &shared.cache,
-        shared.chain.as_ref(),
+        chain.as_deref(),
     ) else {
         return false;
     };
@@ -191,7 +195,7 @@ fn decode_task(
         return;
     }
     let target = requested_target.clamp(0, ctx.index.len() - 1);
-    let max_index = (ctx.index.len() as i64 - 1).max(0);
+    let max_index = (ctx.index.len() - 1).max(0);
 
     if let Some(ram_frame) = gop_cache.get(target, ram_cache)
         && dispatch_frame(

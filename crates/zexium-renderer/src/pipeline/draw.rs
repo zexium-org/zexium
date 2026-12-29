@@ -45,7 +45,7 @@ impl RenderEngine {
             self.copy_texture(src, dst, self.render_width, self.render_height);
             return;
         }
-        let converted: Vec<(String, HashMap<String, f64>)> = chain
+        let converted: Vec<(String, HashMap<String, f32>)> = chain
             .iter()
             .map(|(id, params)| {
                 (
@@ -55,7 +55,7 @@ impl RenderEngine {
                         .filter_map(|(key, value)| match value {
                             Value::Number(n) => Some((key.clone(), *n)),
                             Value::Bool(b) => Some((key.clone(), if *b { 1.0 } else { 0.0 })),
-                            Value::Enum(idx) => Some((key.clone(), f64::from(*idx))),
+                            Value::Enum(idx) => Some((key.clone(), *idx as f32)),
                             Value::Text(_) | Value::FilePath(_) | Value::TrackRef(_) => None,
                         })
                         .collect(),
@@ -201,7 +201,7 @@ impl RenderEngine {
         let Some(texture) = self
             .text_targets
             .get(&clip_instance)
-            .and_then(|target| target.ngpu_texture.as_ref())
+            .map(|target| &target.texture)
         else {
             return;
         };

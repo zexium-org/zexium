@@ -5,10 +5,8 @@ edition = "2024"
 
 [dependencies]
 zexium-media-api.workspace = true
-zexium-color.workspace = true
 neo-media-core.workspace = true
 neo-media-cache.workspace = true
-neo-media-swscale.workspace = true
 bytemuck.workspace = true
 ngpu = { git = "https://github.com/zexium-org/ngpu" }
 zexium-ephekta.workspace = true

@@ -8,6 +8,5 @@ crate-type = ["rlib"]
 
 [dependencies]
 zexium-shared-abi.workspace = true
-zexium-effect-api.workspace = true
 mlua.workspace = true
 

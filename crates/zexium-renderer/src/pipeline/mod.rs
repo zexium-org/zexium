@@ -1,17 +1,14 @@
-//! 描画エンジン（段5 sliceB: wgpu→ngpu差し替え）。
+//! 描画エンジン。
 //!
-//! 消費側（mod/draw/frame）はngpu型だけを見る。mediaは段6で
-//! ngpu平面／ephekta合成テクスチャを直接受け渡す。テキストグリフ
-//! 描画のみwgpu前提のため、境界ブリッジ（text）がCPU読み戻し→
-//! ngpuアップロードを行う。
+//! 描画資源は全てngpu型とする。mediaはngpu平面／ephekta合成
+//! テクスチャを直接受け渡す。
 //! ABI v2: プラグイン公開Slang（エフェクト／Lua compute／
 //! custom_render／オブジェクト）は plugin_effect 経由でngpu実行する。
 //! ephekta写像可能なチェーンはephekta経路を優先する。
 
+use ab_glyph::{Font, FontArc};
 use shipyard::EntityId;
 use std::collections::{HashMap, HashSet};
-use wgpu_text::glyph_brush::ab_glyph::{Font, FontArc};
-use wgpu_text::{BrushBuilder, TextBrush};
 use zexium_ecs::resources::ProjectResource;
 use zexium_ecs::systems::{ActiveObject, CapturedObjects};
 use zexium_ecs::types::Value;
@@ -43,11 +40,11 @@ use ngpu::api::{
     ResourceAccess, ResourceUse, Sampler, SamplerDesc, StoreOp, Texture, TextureCopyRegion,
 };
 use shaders::{
-    BLEND_VARIANT_COUNT, EffectObjectDrawKind, build_clip_composite_pipeline,
-    build_composite_pipelines, build_media_pipelines, build_readback_pipeline,
-    build_reduce_mean_pipeline, build_standard_pipelines, build_video_pipelines,
+    BLEND_VARIANT_COUNT, build_clip_composite_pipeline, build_composite_pipelines,
+    build_media_pipelines, build_readback_pipeline, build_reduce_mean_pipeline,
+    build_standard_pipelines, build_video_pipelines,
 };
-use text::TextRenderTarget;
+use text::{FontSource, TextRenderTarget};
 use textures::{
     create_dummy_map_texture, create_effect_texture, create_render_target, create_texture,
     stable_id_of,
@@ -102,6 +99,7 @@ pub struct RenderEngine {
     pub texture: Texture,
     uniform_buffer: Buffer,
     media_uniform_buffer: Buffer,
+    font_source: FontSource,
     fonts: HashMap<(String, bool, bool), FontArc>,
     text_targets: HashMap<u64, TextRenderTarget>,
     pub render_width: u32,
@@ -193,6 +191,7 @@ impl RenderEngine {
                 "Media Uniform Buffer",
                 MEDIA_UNIFORM_SIZE,
             ),
+            font_source: FontSource::system(),
             fonts: HashMap::new(),
             text_targets: HashMap::new(),
             render_width: width,

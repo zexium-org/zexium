@@ -1,7 +1,5 @@
-use wgpu_text::glyph_brush::ab_glyph::{Font, FontArc, ScaleFont};
-use wgpu_text::glyph_brush::{HorizontalAlign, Layout, Section, Text, VerticalAlign};
+use ab_glyph::{Font, FontArc, GlyphId, PxScaleFont, ScaleFont, point};
 
-#[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HAlign {
     Left,
@@ -9,67 +7,96 @@ pub enum HAlign {
     Right,
 }
 
+impl HAlign {
+    fn origin_x(self, line_width: f32, target_width: f32) -> f32 {
+        match self {
+            Self::Left => 0.0,
+            Self::Center => (target_width - line_width) / 2.0,
+            Self::Right => target_width - line_width,
+        }
+    }
+}
+
+struct TextLine {
+    glyphs: Vec<(GlyphId, f32)>,
+    width: f32,
+}
+
 pub struct TextLayout {
-    pub lines: Vec<String>,
+    lines: Vec<TextLine>,
+    font_size: f32,
+    line_height_px: f32,
     pub width: u32,
     pub height: u32,
-    pub line_height_px: f32,
+}
+
+fn layout_line(font: &PxScaleFont<&FontArc>, line: &str) -> TextLine {
+    let mut previous = None;
+    let mut width = 0.0;
+    let glyphs = line
+        .chars()
+        .filter(|c| !c.is_control())
+        .map(|c| {
+            let id = font.glyph_id(c);
+            width += previous.map_or(0.0, |previous| font.kern(previous, id));
+            let x = width;
+            width += font.h_advance(id);
+            previous = Some(id);
+            (id, x)
+        })
+        .collect();
+    TextLine { glyphs, width }
 }
 
 pub fn layout(font: &FontArc, text: &str, font_size: f32, line_height: f32) -> TextLayout {
     let scaled = font.as_scaled(font_size);
-    let line_height_px = (scaled.ascent() - scaled.descent()) * line_height.max(0.01);
-    let lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
-    let width: f32 = lines
-        .iter()
-        .map(|line| {
-            line.chars()
-                .map(|c| scaled.h_advance(font.glyph_id(c)))
-                .sum::<f32>()
-        })
-        .fold(0.0_f32, f32::max);
-    let height = line_height_px * lines.len().max(1) as f32;
+    let line_height_px = scaled.height() * line_height.max(0.01);
+    let lines: Vec<TextLine> = text
+        .split('\n')
+        .map(|line| layout_line(&scaled, line))
+        .collect();
+    let width = lines.iter().map(|line| line.width).fold(0.0_f32, f32::max);
+    let height = line_height_px * lines.len() as f32;
     TextLayout {
+        lines,
+        font_size,
+        line_height_px,
         width: width.ceil().max(1.0) as u32,
         height: height.ceil().max(1.0) as u32,
-        line_height_px,
-        lines,
     }
 }
 
-pub fn build_sections<'a>(
+/// `layout.width * layout.height` 画素の非乗算アルファ画像を返す。
+/// 補間時の縁の変色を防ぐため、透明画素も`color`のRGBを持つ。
+pub fn rasterize(
+    font: &FontArc,
+    layout: &TextLayout,
     color: [f32; 4],
-    font_size: f32,
     align: HAlign,
-    text_layout: &'a TextLayout,
-    tex_width: u32,
-    tex_height: u32,
-) -> Vec<Section<'a>> {
-    let h_align = match align {
-        HAlign::Left => HorizontalAlign::Left,
-        HAlign::Center => HorizontalAlign::Center,
-        HAlign::Right => HorizontalAlign::Right,
-    };
-    let x = match h_align {
-        HorizontalAlign::Left => 0.0,
-        HorizontalAlign::Center => tex_width as f32 / 2.0,
-        HorizontalAlign::Right => tex_width as f32,
-    };
-    text_layout
-        .lines
-        .iter()
-        .enumerate()
-        .map(|(row, line)| {
-            let y = row as f32 * text_layout.line_height_px;
-            Section::default()
-                .add_text(Text::new(line).with_color(color).with_scale(font_size))
-                .with_screen_position((x, y))
-                .with_bounds((tex_width as f32, tex_height as f32))
-                .with_layout(
-                    Layout::default_single_line()
-                        .h_align(h_align)
-                        .v_align(VerticalAlign::Top),
-                )
-        })
-        .collect()
+) -> Vec<[f32; 4]> {
+    let (width, height) = (layout.width as i32, layout.height as i32);
+    let [red, green, blue, opacity] = color;
+    let mut pixels = vec![[red, green, blue, 0.0]; layout.width as usize * layout.height as usize];
+    let ascent = font.as_scaled(layout.font_size).ascent();
+    for (row, line) in layout.lines.iter().enumerate() {
+        let origin_x = align.origin_x(line.width, layout.width as f32);
+        let baseline = row as f32 * layout.line_height_px + ascent;
+        let outlines = line.glyphs.iter().filter_map(|&(id, x)| {
+            font.outline_glyph(
+                id.with_scale_and_position(layout.font_size, point(origin_x + x, baseline)),
+            )
+        });
+        for outline in outlines {
+            let min = outline.px_bounds().min;
+            let (left, top) = (min.x as i32, min.y as i32);
+            outline.draw(|x, y, coverage| {
+                let (x, y) = (left + x as i32, top + y as i32);
+                if (0..width).contains(&x) && (0..height).contains(&y) {
+                    let alpha = &mut pixels[(y * width + x) as usize][3];
+                    *alpha += (1.0 - *alpha) * opacity * coverage.clamp(0.0, 1.0);
+                }
+            });
+        }
+    }
+    pixels
 }

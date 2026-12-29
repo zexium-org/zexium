@@ -38,6 +38,12 @@ extern "C" {
 #include "neo-media-ffmpeg/src/bridge.rs.h"
 
 namespace zexium::ffmpeg {
+
+// get_format コールバックが参照する HW pix_fmt。DecoderCore が所有する。
+struct HwPixFmtBox {
+    AVPixelFormat pix_fmt = AV_PIX_FMT_NONE;
+};
+
 namespace {
 
 struct PacketDeleter {
@@ -162,8 +168,9 @@ bool ignore_send_packet_result(std::int32_t result) {
            result == AVERROR(EINVAL);
 }
 
-std::int32_t codec_kind_index(std::int32_t codec_id) {
-    switch (static_cast<AVCodecID>(codec_id)) {
+// kCodecKindList の添字。対象外は -1。
+static std::int32_t codec_kind_index(AVCodecID codec_id) {
+    switch (codec_id) {
     case AV_CODEC_ID_AV1:
         return 0;
     case AV_CODEC_ID_HEVC:
@@ -234,7 +241,7 @@ constexpr const char* kCodecKindList[] = {"av1", "hevc", "h264", "vp9",
                                           "vp8", "mpeg2", "mpeg4", "vc1"};
 
 std::string_view codec_kind_of(AVCodecID codec_id) {
-    const std::int32_t index = codec_kind_index(static_cast<std::int32_t>(codec_id));
+    const std::int32_t index = codec_kind_index(codec_id);
     if (index < 0) {
         return {};
     }
@@ -261,11 +268,6 @@ bool force_sw_for(const OpenConfig& config, std::string_view codec_kind) {
         return std::string_view(k) == codec_kind;
     });
 }
-
-// get_format コールバックが参照する HW pix_fmt。DecoderCore が所有する。
-struct HwPixFmtBox {
-    AVPixelFormat pix_fmt = AV_PIX_FMT_NONE;
-};
 
 AVPixelFormat hw_get_format(AVCodecContext* ctx, const AVPixelFormat* pixfmts) {
     const auto* box = static_cast<const HwPixFmtBox*>(ctx->opaque);
@@ -528,76 +530,45 @@ std::optional<HwDeviceResult> try_init_hw_device(const AVCodec* codec,
 
 } // namespace
 
-struct DecoderCore {
-    AVFormatContext* fmt_ctx = nullptr;
-    AVCodecContext* dec_ctx = nullptr;
-    AVBufferRef* hw_device_ctx = nullptr;
-    std::unique_ptr<HwPixFmtBox> hw_pix_fmt_box;
-    std::int32_t stream_index = -1;
-    double fps = 30.0;
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-    std::int32_t hw_device_type = 0;
-    bool hw_poisoned = false;
-    std::string error;
-    std::optional<IndexData> index;
+DecoderCore::DecoderCore() = default;
 
-    DecoderCore() = default;
-    DecoderCore(const DecoderCore&) = delete;
-    DecoderCore& operator=(const DecoderCore&) = delete;
-
-    ~DecoderCore() {
-        if (hw_poisoned) {
-            std::fprintf(stderr,
-                         "[zexium-video-decoder][診断][hw_poisoned] "
-                         "dec_ctx/hw_device_ctx解放省略（ドライバクラッシュ回避、"
-                         "意図的リーク）\n");
-            if (fmt_ctx != nullptr) {
-                avformat_close_input(&fmt_ctx);
-            }
-            // dec_ctx / hw_device_ctx / hw_pix_fmt_box は意図的にリークする。
-            (void)hw_pix_fmt_box.release();
-            return;
-        }
-        if (dec_ctx != nullptr) {
-            avcodec_free_context(&dec_ctx);
-        }
+DecoderCore::~DecoderCore() {
+    if (hw_poisoned) {
+        std::fprintf(stderr,
+                     "[zexium-video-decoder][診断][hw_poisoned] "
+                     "dec_ctx/hw_device_ctx解放省略（ドライバクラッシュ回避、"
+                     "意図的リーク）\n");
         if (fmt_ctx != nullptr) {
             avformat_close_input(&fmt_ctx);
         }
-        if (hw_device_ctx != nullptr) {
-            av_buffer_unref(&hw_device_ctx);
-        }
+        // dec_ctx / hw_device_ctx / hw_pix_fmt_box は意図的にリークする。
+        (void)hw_pix_fmt_box.release();
+        return;
     }
-};
-
-struct PacketCore {
-    // kind: 0=映像パケット 1=EOF 2=他ストリーム（破棄済み）。
-    std::int32_t kind = 1;
-    AVPacket* packet = nullptr;
-
-    PacketCore() = default;
-    PacketCore(const PacketCore&) = delete;
-    PacketCore& operator=(const PacketCore&) = delete;
-    ~PacketCore() {
-        if (packet != nullptr) {
-            av_packet_free(&packet);
-        }
+    if (dec_ctx != nullptr) {
+        avcodec_free_context(&dec_ctx);
     }
-};
-
-struct FrameCore {
-    AVFrame* frame = av_frame_alloc();
-
-    FrameCore() = default;
-    FrameCore(const FrameCore&) = delete;
-    FrameCore& operator=(const FrameCore&) = delete;
-    ~FrameCore() {
-        if (frame != nullptr) {
-            av_frame_free(&frame);
-        }
+    if (fmt_ctx != nullptr) {
+        avformat_close_input(&fmt_ctx);
     }
-};
+    if (hw_device_ctx != nullptr) {
+        av_buffer_unref(&hw_device_ctx);
+    }
+}
+
+PacketCore::~PacketCore() {
+    if (packet != nullptr) {
+        av_packet_free(&packet);
+    }
+}
+
+FrameCore::FrameCore() : frame(av_frame_alloc()) {}
+
+FrameCore::~FrameCore() {
+    if (frame != nullptr) {
+        av_frame_free(&frame);
+    }
+}
 
 std::unique_ptr<DecoderCore> open_decoder(rust::Str path,
                                           const OpenConfig& config) {
@@ -700,7 +671,8 @@ std::unique_ptr<DecoderCore> open_decoder(rust::Str path,
     if (av_seek_frame(fmt_ctx, stream_index, 0, AVSEEK_FLAG_BACKWARD) < 0) {
         av_seek_frame(fmt_ctx, -1, 0, AVSEEK_FLAG_BACKWARD);
     }
-    core->index = build_index(fmt_ctx, stream_index);
+    core->index =
+        std::make_unique<IndexData>(build_index(fmt_ctx, stream_index));
     if (av_seek_frame(fmt_ctx, stream_index, 0, AVSEEK_FLAG_BACKWARD) < 0) {
         av_seek_frame(fmt_ctx, -1, 0, AVSEEK_FLAG_BACKWARD);
     }
@@ -710,9 +682,6 @@ std::unique_ptr<DecoderCore> open_decoder(rust::Str path,
 
 rust::String decoder_error(const DecoderCore& core) {
     return rust::String(core.error);
-}
-std::int32_t decoder_stream_index(const DecoderCore& core) {
-    return core.stream_index;
 }
 double decoder_fps(const DecoderCore& core) { return core.fps; }
 std::uint32_t decoder_width(const DecoderCore& core) { return core.width; }
@@ -969,77 +938,61 @@ AVPixelFormat pick_encoder_pix_fmt(const AVCodecContext* enc_ctx,
 
 } // namespace
 
-struct EncoderCore {
-    AVFormatContext* fmt_ctx = nullptr;
-    AVCodecContext* enc_ctx = nullptr;
-    SwsContext* sws_ctx = nullptr;
-    AVFrame* frame = nullptr;
-    AVPacket* packet = nullptr;
-    std::int32_t stream_index = 0;
-    AVRational time_base{1, 30};
-    std::int64_t next_pts = 0;
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-    bool output_opened = false;
-    std::string error;
-
-    EncoderCore() = default;
-    EncoderCore(const EncoderCore&) = delete;
-    EncoderCore& operator=(const EncoderCore&) = delete;
-    ~EncoderCore() {
-        if (packet != nullptr) {
-            av_packet_free(&packet);
-        }
-        if (sws_ctx != nullptr) {
-            sws_freeContext(sws_ctx);
-        }
-        if (frame != nullptr) {
-            av_frame_free(&frame);
-        }
-        if (enc_ctx != nullptr) {
-            avcodec_free_context(&enc_ctx);
-        }
-        if (fmt_ctx != nullptr) {
-            if (output_opened) {
-                avio_closep(&fmt_ctx->pb);
-            }
-            avformat_free_context(fmt_ctx);
-        }
+EncoderCore::~EncoderCore() {
+    if (packet != nullptr) {
+        av_packet_free(&packet);
     }
-
-    // 空文字列なら成功。
-    std::string drain_packets() {
-        for (;;) {
-            const int ret = avcodec_receive_packet(enc_ctx, packet);
-            if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
-                break;
-            }
-            if (ret < 0) {
-                return "avcodec_receive_packet失敗(code=" +
-                       std::to_string(ret) + ")";
-            }
-            packet->stream_index = stream_index;
-            av_packet_rescale_ts(
-                packet, time_base,
-                fmt_ctx->streams[stream_index]->time_base);
-            const int write_ret = av_interleaved_write_frame(fmt_ctx, packet);
-            av_packet_unref(packet);
-            if (write_ret < 0) {
-                return "av_interleaved_write_frame失敗(code=" +
-                       std::to_string(write_ret) + ")";
-            }
-        }
-        return {};
+    if (sws_ctx != nullptr) {
+        sws_freeContext(sws_ctx);
     }
+    if (frame != nullptr) {
+        av_frame_free(&frame);
+    }
+    if (enc_ctx != nullptr) {
+        avcodec_free_context(&enc_ctx);
+    }
+    if (fmt_ctx != nullptr) {
+        if (output_opened) {
+            avio_closep(&fmt_ctx->pb);
+        }
+        avformat_free_context(fmt_ctx);
+    }
+}
 
-    std::string send_frame_and_drain(AVFrame* send_frame) {
-        const int ret = avcodec_send_frame(enc_ctx, send_frame);
+// 空文字列なら成功。
+std::string EncoderCore::drain_packets() {
+    for (;;) {
+        const int ret = avcodec_receive_packet(enc_ctx, packet);
+        if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
+            break;
+        }
         if (ret < 0) {
-            return "avcodec_send_frame失敗(code=" + std::to_string(ret) + ")";
+            return "avcodec_receive_packet失敗(code=" +
+                   std::to_string(ret) + ")";
         }
-        return drain_packets();
+        packet->stream_index = stream_index;
+        // 未設定の場合、mp4 の編集リストが最終フレームを再生範囲から除外する。
+        packet->duration = 1;
+        av_packet_rescale_ts(
+            packet, AVRational{1, fps},
+            fmt_ctx->streams[stream_index]->time_base);
+        const int write_ret = av_interleaved_write_frame(fmt_ctx, packet);
+        av_packet_unref(packet);
+        if (write_ret < 0) {
+            return "av_interleaved_write_frame失敗(code=" +
+                   std::to_string(write_ret) + ")";
+        }
     }
-};
+    return {};
+}
+
+std::string EncoderCore::send_frame_and_drain(AVFrame* send_frame) {
+    const int ret = avcodec_send_frame(enc_ctx, send_frame);
+    if (ret < 0) {
+        return "avcodec_send_frame失敗(code=" + std::to_string(ret) + ")";
+    }
+    return drain_packets();
+}
 
 std::unique_ptr<EncoderCore> open_encoder(rust::Str path,
                                           rust::Str encoder_name,
@@ -1075,13 +1028,13 @@ std::unique_ptr<EncoderCore> open_encoder(rust::Str path,
         return core;
     }
     const auto fps = static_cast<std::int32_t>(std::max(config.fps, 1u));
-    core->time_base = AVRational{1, fps};
+    core->fps = fps;
     core->width = config.width;
     core->height = config.height;
     AVCodecContext* enc = core->enc_ctx;
     enc->width = static_cast<int>(config.width);
     enc->height = static_cast<int>(config.height);
-    enc->time_base = core->time_base;
+    enc->time_base = AVRational{1, core->fps};
     enc->framerate = AVRational{fps, 1};
     enc->bit_rate = static_cast<std::int64_t>(config.average_bitrate);
     enc->rc_max_rate = static_cast<std::int64_t>(config.max_bitrate);
@@ -1108,7 +1061,7 @@ std::unique_ptr<EncoderCore> open_encoder(rust::Str path,
         core->error = "avcodec_parameters_from_context失敗";
         return core;
     }
-    stream->time_base = core->time_base;
+    stream->time_base = AVRational{1, core->fps};
     if ((core->fmt_ctx->oformat->flags & AVFMT_NOFILE) == 0) {
         if (avio_open(&core->fmt_ctx->pb, path_str.c_str(), AVIO_FLAG_WRITE) <
             0) {
@@ -1298,35 +1251,17 @@ ProbeResult probe_media(rust::Str path) {
 // 呼び出し側が av_hwframe_transfer_data のCPU転送へフォールバックする。
 // 実機でのゼロコピー成功は未検証（ephekta import自体が実機未検証）。
 
-struct HwExport {
-    // 0=なし 1=dma-buf 2=Win32 shared 3=IOSurface。
-    std::int32_t kind = 0;
-    std::int32_t sw_format = static_cast<std::int32_t>(AV_PIX_FMT_NONE);
-    std::int32_t colorspace = 0;
-    std::int32_t color_range = 0;
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-    std::uint64_t modifier = 0;
-    std::vector<std::int32_t> fds;
-    std::vector<PlaneDesc> planes;
-    std::uintptr_t native_handle = 0;
-    // HW面をimport完了まで生かす AVFrame 参照（clone＋map 先）。
-    std::unique_ptr<FrameCore> keepalive;
-    std::unique_ptr<FrameCore> mapped;
+HwExport::HwExport() = default;
 
-    HwExport() = default;
-    HwExport(const HwExport&) = delete;
-    HwExport& operator=(const HwExport&) = delete;
-    ~HwExport() {
+HwExport::~HwExport() {
 #if defined(__linux__)
-        for (const std::int32_t fd : fds) {
-            if (fd >= 0) {
-                ::close(fd);
-            }
+    for (const std::int32_t fd : fds) {
+        if (fd >= 0) {
+            ::close(fd);
         }
-#endif
     }
-};
+#endif
+}
 
 namespace {
 

@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 zexium-media-api.workspace = true
 neo-media-ffmpeg.workspace = true
-wgpu_text.workspace = true
+ab_glyph.workspace = true
 arc-swap.workspace = true
 libloading.workspace = true
 tokio.workspace = true
