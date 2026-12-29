@@ -188,6 +188,91 @@ pub unsafe fn pack_uniform_std(params_ptr: *const f32, count: u32, out_ptr: *mut
     }
 }
 
+/// 全画面フラグメント 1 回で完結する画像エフェクトのエントリを定義する。
+///
+/// `$shader` は `build.rs` が生成する Slang のファイル名。各行は
+/// `key, label, kind, min, max, step, default` の順で、uniform へは宣言順に詰める。
+#[macro_export]
+macro_rules! fragment_effect {
+    (
+        id: $id:literal,
+        name: $name:literal,
+        category: $category:literal,
+        shader: $shader:literal,
+        params: [$(($key:literal, $label:literal, $kind:ident, $min:expr, $max:expr, $step:expr, $default:expr)),* $(,)?] $(,)?
+    ) => {
+        static SLANG: &[u8] = include_str!(concat!(env!("OUT_DIR"), "/", $shader, ".slang")).as_bytes();
+
+        static PARAM_SCHEMA: &[$crate::EffectParamSchema] = &[$($crate::EffectParamSchema {
+            key: $crate::StrRef::from_str($key),
+            label: $crate::StrRef::from_str($label),
+            kind: $crate::ParamKind::$kind,
+            min: $min,
+            max: $max,
+            step: $step,
+            default_float: $default,
+            enum_options: $crate::StrRef::from_str(""),
+        }),*];
+
+        static META: $crate::EffectMeta = $crate::EffectMeta {
+            id: $crate::StrRef::from_str($id),
+            name: $crate::StrRef::from_str($name),
+            category: $crate::StrRef::from_str($category),
+            param_schema: $crate::FfiSlice::from_static(PARAM_SCHEMA),
+            kind: $crate::EffectKind::Image,
+            author: $crate::StrRef::from_str("Zexium"),
+            description: $crate::StrRef::empty(),
+            uuid: $crate::StrRef::from_str($id),
+            is_dummy: 0,
+            use_composition_camera: 0,
+        };
+
+        unsafe extern "C" fn meta() -> *const $crate::EffectMeta {
+            &raw const META
+        }
+        unsafe extern "C" fn slang() -> $crate::SlangSource {
+            $crate::SlangSource {
+                ptr: SLANG.as_ptr(),
+                len: SLANG.len(),
+            }
+        }
+        unsafe extern "C" fn uniform_size() -> u32 {
+            $crate::uniform_size_std(PARAM_SCHEMA.len() as u32)
+        }
+        unsafe extern "C" fn pack_uniform(params_ptr: *const f32, count: u32, out_ptr: *mut u8) {
+            // Safety: ホストは `count` 個の値と `uniform_size()` バイトの出力先を渡す。
+            unsafe { $crate::pack_uniform_std(params_ptr, count, out_ptr) }
+        }
+
+        static VTABLE: $crate::EffectVTable = $crate::EffectVTable {
+            meta,
+            slang,
+            uniform_size,
+            pack_uniform,
+            requires_texture_param: None,
+            vertex_slang: None,
+            compute_slang: None,
+            compute_dispatch: None,
+            custom_render: None,
+            calc_roi: None,
+            is_need_render_frame: None,
+            process_audio: None,
+            on_property_edited: None,
+            on_property_restored: None,
+            poll_writeback: None,
+            setup_accelerator: None,
+        };
+
+        /// ホストが解決するエントリ。返す表は静的領域にあり、ライブラリの生存中有効。
+        #[unsafe(no_mangle)]
+        pub extern "C" fn zexium_effect_entry_abi2() -> *const $crate::EffectVTable {
+            &raw const VTABLE
+        }
+
+        const _: $crate::EntryFn = zexium_effect_entry_abi2;
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

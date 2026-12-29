@@ -7161,6 +7161,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-circle-mosaic"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-clipping"
 version = "0.0.0"
 dependencies = [
@@ -7260,7 +7269,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-exposure"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-gamma-correction"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-hexagon-mosaic"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-highlights-shadows"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-image-loop"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-invert"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7278,6 +7332,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-linear-transfer"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-lua"
 version = "0.0.0"
 dependencies = [
@@ -7287,6 +7350,15 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-mask-shape"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-monocolorization"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7313,6 +7385,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-opacity"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-pixel-sorter"
 version = "0.0.0"
 dependencies = [
@@ -7322,7 +7403,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-posterize"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-radial-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-sepia"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7344,7 +7443,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-tint"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-transform"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-triangle-mosaic"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",

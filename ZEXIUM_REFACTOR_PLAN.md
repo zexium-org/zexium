@@ -54,6 +54,7 @@ DoD: 旧GUI（AviQtl / NeoUtl）操作の全再現。
 - contixionの反映後、`Cargo.toml`の`[patch]`を削除し`Cargo.lock`を更新
 - 保存確認は`dialog`。`alert_dialog`は内部ボタンへ操作を配線できないため未使用
 - 未確認: メディア読込、ファイルダイアログ、書き出し、音声出力、IME、設定ダイアログ、Windows
-- `drop_shadow`は実行経路なし（`run_plugin_effect`が`false`）
+- エフェクト移植（エフェクト・オブジェクトのみ、Slang）: 13種実装（invert、sepia、monocolorization、posterize、exposure、gamma_correction、linear_transfer、highlights_shadows、opacity、tint、circle/hexagon/triangle_mosaic）
+- エフェクト移植の残り: 画像エフェクトの大半、音声エフェクト、図形。時間依存（登場退場・反復・ランダム）はフレーム時刻、外接矩形依存（アークベンド、極座標等）はオブジェクト範囲をホストから渡す仕組みが必要
 - オブジェクト名「Camera」が未翻訳
 - ngpu: swapchain画像の遷移で同期検証`SYNC-HAZARD-WRITE-AFTER-READ`

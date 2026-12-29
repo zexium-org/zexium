@@ -1,0 +1,15 @@
+[package]
+name    = "zexium-effect-linear-transfer"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+name       = "zexium_effect_linear_transfer"
+crate-type = ["cdylib"]
+
+[dependencies]
+rust-i18n.workspace = true
+zexium-effect-api.workspace = true
+
+[build-dependencies]
+zexium-effect-shader-build.workspace = true

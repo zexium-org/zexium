@@ -183,3 +183,27 @@ fn test_reconfigure_accelerator_rebinds_and_renders() {
     let pixels = read_texture_rgba16f(&engine);
     assert_eq!(pixels.len(), (64 * 64 * 4) as usize);
 }
+
+/// `cargo xtask build` で配置した同梱エフェクトの全シェーダーが実行できる。
+#[test]
+fn bundled_effects_run_on_gpu() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug");
+    let effects_dir = root.join("effects");
+    if !effects_dir.is_dir() {
+        return;
+    }
+    zexium_effects::loader::load_all(&effects_dir, &root.join("scripts"));
+    let mut engine = RenderEngine::new(device, queue, 32, 32);
+    let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
+    let failed: Vec<String> = zexium_effects::loader::registry()
+        .iter()
+        .filter(|effect| !matches!(effect.kind(), zexium_effect_api::EffectKind::Audio))
+        .filter(|effect| !engine.run_plugin_effect(effect.id(), &HashMap::new(), &src, &dst))
+        .map(|effect| effect.id().to_owned())
+        .collect();
+    assert!(failed.is_empty(), "{failed:?}");
+}

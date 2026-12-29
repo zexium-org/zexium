@@ -24,6 +24,21 @@ use zexium_shared_abi::{ComputeDispatch, ResourceKind, ResourceRef, StrRef};
 pub(super) const EFFECT_PRELUDE: &str =
     include_str!("../../../effect/api/slang/effect_prelude.slang");
 
+/// 行コメントを除く。引数の差し込み位置と束縛の有無は文字列で判定するため、
+/// 説明文中の識別子を数えない。
+fn strip_line_comments(source: &str) -> String {
+    source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `map_tex` を束縛するシェーダーか。
+fn declares_map(source: &str) -> bool {
+    strip_line_comments(source).contains("map_tex")
+}
+
 /// プラグインSlang（prelude込み／フラグメントのみ）をngpu形式へ変換する。
 pub(super) fn wrap_effect_slang(source: &str) -> String {
     let mut src = if source.contains("VertexOutput") {
@@ -31,6 +46,7 @@ pub(super) fn wrap_effect_slang(source: &str) -> String {
     } else {
         format!("{EFFECT_PRELUDE}\n{source}")
     };
+    src = strip_line_comments(&src);
     let has_map = src.contains("map_tex");
     let has_uniforms = src.contains("struct Uniforms");
     src = src
@@ -146,6 +162,7 @@ impl RenderEngine {
                 }),
                 sample_count: SampleCount::X1,
             })
+            .map_err(|err| eprintln!("[Zexium] プラグインパイプライン生成失敗 {key}: {err}"))
             .ok()?;
         self.plugin_pipelines
             .insert(key.to_owned(), pipeline.clone());
@@ -214,7 +231,7 @@ impl RenderEngine {
                 ResourceUse::buffer(&uniforms, Access::READ | Access::UNIFORM),
             ]);
             pass.set_pipeline(&pipeline);
-            let has_map = source.contains("map_tex");
+            let has_map = declares_map(source);
             let has_uniforms = source.contains("struct Uniforms");
             let mut ids = Vec::new();
             if let (Some(input), Some(sampler)) = (
