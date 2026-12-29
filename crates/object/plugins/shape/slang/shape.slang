@@ -16,7 +16,7 @@ struct VertexOutput
 };
 
 static const uint MAX_SIDES = 32u;
-static const float PI = 3.14159265358979;
+static const float SHAPE_PI = 3.14159265358979;
 
 [shader("vertex")]
 VertexOutput vs_main(uint in_vertex_index : SV_VertexID)
@@ -36,12 +36,12 @@ VertexOutput vs_main(uint in_vertex_index : SV_VertexID)
     {
         if (corner == 1u)
         {
-            float a = (float(local_tri) / float(sides_u)) * 2.0 * PI;
+            float a = (float(local_tri) / float(sides_u)) * 2.0 * SHAPE_PI;
             pos = float3(cos(a) * 0.5, sin(a) * 0.5, 0.0);
         }
         else if (corner == 2u)
         {
-            float a = (float(local_tri + 1u) / float(sides_u)) * 2.0 * PI;
+            float a = (float(local_tri + 1u) / float(sides_u)) * 2.0 * SHAPE_PI;
             pos = float3(cos(a) * 0.5, sin(a) * 0.5, 0.0);
         }
     }

@@ -74,6 +74,35 @@ impl Workspace {
     pub(crate) fn timeline(&mut self, action: TimelineAction) -> Result<(), String> {
         let project = self.active_mut();
         match action {
+            TimelineAction::Seek { frame } => project.seek(frame),
+            TimelineAction::SetZoom { percent } => {
+                project.world.set_zoom(percent as f32 / 100.0);
+            }
+            TimelineAction::PlaceObjects { placements } => project.edit(|world| {
+                let ids: Vec<usize> = placements.iter().map(|&(id, ..)| id).collect();
+                require_objects(world, &ids)?;
+                placements
+                    .iter()
+                    .try_for_each(|&(_, _, layer)| layer_state(world, layer).map(drop))?;
+                for (id, start, layer) in placements {
+                    world.place_object(id, start.max(0), layer);
+                }
+                world.update_total_frames();
+                Ok(())
+            })?,
+            TimelineAction::SetAllLayersVisible { visible } => {
+                for layer in 0..project.world.layer_states().len() {
+                    project.world.set_layer_visible(layer, visible);
+                }
+            }
+            TimelineAction::ShiftLayers { first, last, delta } => {
+                project.edit(|world| shift_layers(world, first, last, delta))?;
+            }
+            TimelineAction::SelectObjects { ids } => {
+                ids.iter()
+                    .try_for_each(|&id| require_object(&project.world, id))?;
+                project.world.set_selected_ids(ids.into_iter().collect());
+            }
             TimelineAction::AddObject { frame, layer, kind } => {
                 let id = project.edit(|world| add_object(world, frame, layer, kind))?;
                 project.world.select_id(id, true);
@@ -101,13 +130,16 @@ impl Workspace {
                 start_frame,
                 end_frame,
                 ripple,
+                snap,
             } => project.edit(|world| {
                 require_object(world, id)?;
                 require_range(start_frame, end_frame)?;
                 if ripple {
                     world.ripple_resize_object(id, end_frame);
-                } else {
+                } else if snap {
                     world.resize_object(id, start_frame, end_frame);
+                } else {
+                    world.set_object_span(id, start_frame, end_frame);
                 }
                 Ok(())
             })?,
@@ -206,6 +238,24 @@ fn layer_state(world: &EcsWorld, layer: i32) -> Result<(usize, (bool, bool)), St
         .ok()
         .and_then(|index| Some((index, *world.layer_states().get(index)?)))
         .ok_or_else(|| format!("存在しないレイヤーです: {layer}"))
+}
+
+/// 移動先が範囲外になる内容があれば、何も動かさず失敗する。
+fn shift_layers(world: &mut EcsWorld, first: i32, last: i32, delta: i32) -> Result<(), String> {
+    let moved: Vec<Clip> = clips(world)
+        .into_iter()
+        .filter(|clip| (first..=last).contains(&clip.layer))
+        .collect();
+    if moved.is_empty() {
+        return Err("移動するオブジェクトがありません".to_owned());
+    }
+    moved
+        .iter()
+        .try_for_each(|clip| layer_state(world, clip.layer + delta).map(drop))?;
+    for clip in moved {
+        world.place_object(clip.id, clip.start, clip.layer + delta);
+    }
+    Ok(())
 }
 
 fn add_object(world: &mut EcsWorld, frame: i32, layer: i32, kind: i32) -> Result<usize, String> {

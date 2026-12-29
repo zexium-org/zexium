@@ -1,83 +1,94 @@
-# 環境構築
+# Environment Setup
 
-## 依存関係のインストール
+## Linux (Arch Linux-based)
 
-<details><summary>Linuxの場合</summary>
-Clang、Rust、Git、LuaJIT、MakeFile、FFmpegをインストールしてください。
+This assumes you are building on a modern Arch Linux-based distribution. Use the following command to install the necessary toolchain and libraries:
 
-最新のArch Linux系ディストリビューションでのビルドを推奨しますが、Ubuntu等でも通るかもしれません。
-</details>
-
-<details><summary>Windowsの場合</summary>
-
-1. MSYS2をインストールしてください。
-2. MSYS2 CLANG64を開き、`pacman -Syu`し、CLANG64を再起動して再び`pacman -Syu`します。
-3. CLANG64で`pacman -S git fish mingw-w64-clang-x86_64-luajit mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-rust mingw-w64-clang-x86_64-ffmpeg mingw-w64-clang-x86_64-pkgconf mingw-w64-clang-x86_64-make mingw-w64-clang-x86_64-gcc-compat mingw-w64-clang-x86_64-vulkan-headers mingw-w64-clang-x86_64-cmake --needed`します。
-4. エディターのターミナルをMSYS2 CLANG64 fishに設定すると便利です。
-
-ZexiumはMSVCをサポートしておりません。
-
-</details>
-
-<details><summary>macOSの場合</summary>
-持ってないのでわかりません。
-
-ビルドを検証してくださる方を募集しております。
-</details>
-
-## リポジトリのクローン
-
-```fish
-git clone "https://codeberg.org/taisho-guy/Zexium.git"
-git submodule update --init --recursive
+```sh
+sudo pacman -S --needed base-devel git clang rustup luajit ffmpeg cmake pkgconf vulkan-headers
 ```
 
-## ビルド
+```sh
+rustup default stable
+```
 
-```fish
+> [!NOTE]
+> If you prefer to use the system-provided `rust` package instead of `rustup`, install `rust` in place of the `rustup` command mentioned above.
+
+## Windows
+
+- Install MSYS2.
+- Launch MSYS2 CLANG64 and run `pacman -Syu` to update the package database and core system (if the shell closes during this process, simply relaunch CLANG64).
+- Run the following command within the CLANG64 environment to install all required dependencies:
+
+```sh
+pacman -S --needed git fish mingw-w64-clang-x86_64-luajit mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-rust mingw-w64-clang-x86_64-ffmpeg mingw-w64-clang-x86_64-pkgconf mingw-w64-clang-x86_64-make mingw-w64-clang-x86_64-gcc-compat mingw-w64-clang-x86_64-vulkan-headers mingw-w64-clang-x86_64-cmake
+```
+
+> [!IMPORTANT]
+> Zexium does not support MSVC. You must use the MSYS2 CLANG64 environment. 
+
+> [!TIP]
+> Setting the editor's integrated terminal to use `fish` within the MSYS2 CLANG64 environment can improve development efficiency.
+
+## macOS
+
+This has not been verified, as the maintainers do not currently have access to a macOS environment.
+We welcome pull requests that verify build procedures for macOS or improve the documentation.
+
+Cloning the Repository
+
+```sh
+git clone --recursive "https://codeberg.org/taisho-guy/Zexium.git"
+```
+
+> [!NOTE]
+> If you cloned the repository without the `--recursive` flag, please run `git submodule update --init --recursive` inside the repository.
+
+# Building
+
+```sh
 cargo xtask build --release
 ```
 
-万が一ビルドが通らない場合は、イシューにてご相談ください。
+If the build fails, please open an issue and provide your environment details (OS, compiler version, and error logs).
 
-# 開発のルール
+# Development Rules
 
-## 中途半端な状態のプルリクエストは`[WIP]`にする
+## Mark incomplete pull requests as [WIP]
 
-マージできる品質になるまで、プルリクエスト名の先頭に`[WIP]`を追加してください。
+Please prefix the title of any pull request with `[WIP]` until it reaches a quality suitable for merging.
 
-未完成の状態でもプルリクエストを作成いただいて構いません。
+We encourage creating pull requests even for unfinished work, whether to confirm the direction or to receive early feedback.
 
-## コメントを使わない
+## Self-Documenting Code and Commenting Policy
 
-勿論、`[WIP]`状態のときは、ご自身の為に、コメントを用いることが可能です。
+- Express the intent of your code through naming and type structures; avoid comments that merely describe what the code is doing.
+- In general, comments in code intended for merging are restricted to the following:
+  -  Safety Justification (`// SAFETY:`): The rationale for memory safety and lifetimes when using `unsafe` blocks, raw pointer operations, or manual memory management.
+  - Technical Rationale ("Why"): Explanations for design choices that are not apparent from the code structure alone—for example, workarounds for hardware- or OS-specific issues.
+  - Documentation comments for public APIs (`///`, `//!`).
 
-但し、完成された、マージを待つコードにコメントは含まれてはいけません。
+## Formatting and Static Analysis
 
-コメントに依存せず、ソースコード自体がわかりやすくなるようにしてください。
+Before committing changes or opening a pull request, please run the following commands to ensure consistent formatting and resolve any warnings:
 
-ワークスペースのルートで
-
-```fish
-luajit clean.lua
-```
-
-を実行することで、コメントをすべて削除することができます。
-
-## フォーマット
-
-コミットの前に
-
-```fish
+```sh
 cargo fmt --all
 ```
 
-する習慣を付けてください。
+```sh
+cargo clippy --all-targets -- -D warnings
+```
 
-# イシュー・プルリクエスト
+```sh
+cargo test
+```
 
-テンプレートが用意されています。テンプレートに従ってください。
+> [!NOTE]
+> If you modify C++ code, please also ensure that it is formatted according to `clang-format` and is free of compiler warnings (using `-Wall -Wextra -Wpedantic`).
 
-# その他
+# Issues, Pull Requests, and Licensing
 
-[貢献の始め方](https://codeberg.org/taisho-guy/Zexium/issues/53)を参照してください。
+-  Templates are provided for issues and pull requests; please fill out the required information and follow the template structure.
+- By submitting a contribution to this repository, you agree that your contribution will be licensed under the repository's license (see the `LICENSE` file).

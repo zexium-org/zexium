@@ -1,6 +1,8 @@
 //! 編集セッション。GUIとMCPは`Workspace::apply`のみで状態を変更する。
 
 mod command;
+mod export;
+mod playback;
 mod preview;
 mod project;
 mod property;
@@ -12,6 +14,7 @@ mod timeline;
 mod track;
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -21,7 +24,9 @@ use zexium_foundation::document::ObjectDoc;
 use zexium_project::export::RenderQueue;
 use zexium_schema::KeymapResource;
 
-pub use project::Project;
+use export::ExportProgress;
+use playback::Playback;
+pub use project::{Project, load_world};
 
 /// 表示中の画面。ダイアログを伴うコマンドは対象画面の切替のみを行う。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -46,10 +51,12 @@ pub struct Workspace {
     active: usize,
     clipboard: Vec<ObjectDoc>,
     exports: RenderQueue,
+    export_progress: ExportProgress,
     settings: SystemSettingsResource,
     keymap: KeymapResource,
     ripple: bool,
     playing: bool,
+    playback: Playback,
     panel: Panel,
     quit_requested: bool,
 }
@@ -66,10 +73,12 @@ impl Workspace {
             active: 0,
             clipboard: Vec::new(),
             exports: RenderQueue::new(),
+            export_progress: ExportProgress::default(),
             settings,
             keymap,
             ripple: false,
             playing: false,
+            playback: Playback::new(),
             panel: Panel::Timeline,
             quit_requested: false,
         }
@@ -97,6 +106,56 @@ impl Workspace {
         }?;
         self.active_mut().autosave_if_due();
         Ok(self.summary())
+    }
+
+    /// 再生中なら`now`まで再生を進める。末尾で停止する。
+    pub fn tick(&mut self, now: Instant) {
+        if self.playing {
+            self.playing = self.playback.advance(&mut self.projects[self.active], now);
+            if !self.playing {
+                self.playback.stop();
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn projects(&self) -> &[Project] {
+        &self.projects
+    }
+
+    #[must_use]
+    pub const fn active_index(&self) -> usize {
+        self.active
+    }
+
+    #[must_use]
+    pub const fn settings(&self) -> &SystemSettingsResource {
+        &self.settings
+    }
+
+    #[must_use]
+    pub const fn keymap(&self) -> &KeymapResource {
+        &self.keymap
+    }
+
+    #[must_use]
+    pub const fn panel(&self) -> Panel {
+        self.panel
+    }
+
+    #[must_use]
+    pub const fn ripple(&self) -> bool {
+        self.ripple
+    }
+
+    #[must_use]
+    pub const fn speed_percent(&self) -> i32 {
+        self.playback.speed_percent()
+    }
+
+    #[must_use]
+    pub const fn can_paste(&self) -> bool {
+        !self.clipboard.is_empty()
     }
 
     #[must_use]

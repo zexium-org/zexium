@@ -80,11 +80,16 @@ impl Workspace {
                     max_bitrate,
                     start_frame,
                     end_frame,
-                    progress: None,
+                    progress: Some(self.export_progress.reporter()),
                     cancel: None,
                 };
                 self.exports.enqueue(job, dir);
             }
+            SessionAction::BeginEditGroup => self.active_mut().begin_group(),
+            SessionAction::EndEditGroup => {
+                self.projects.iter_mut().for_each(Project::end_group);
+            }
+            SessionAction::SetPlaybackSpeed { percent } => self.playback.set_speed(percent),
             SessionAction::CancelExport => {
                 if self.exports.state() != QueueState::Running {
                     return Err("実行中の書き出しがありません".to_owned());

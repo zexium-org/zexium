@@ -26,7 +26,10 @@ impl Workspace {
             Action::Quit => self.quit_requested = true,
             Action::Undo => self.active_mut().undo()?,
             Action::Redo => self.active_mut().redo()?,
-            Action::TogglePlay => self.playing = !self.playing,
+            Action::TogglePlay => {
+                self.playing = !self.playing;
+                self.playback.stop();
+            }
             Action::StepFrameFwd => self.step(1),
             Action::StepFrameBack => self.step(-1),
             Action::SeekHome => self.seek(0),
@@ -96,8 +99,7 @@ impl Workspace {
     }
 
     fn seek(&mut self, frame: i32) {
-        let world = &mut self.active_mut().world;
-        world.set_current_frame(frame.clamp(0, world.total_frames()));
+        self.active_mut().seek(frame);
     }
 
     fn zoom_by(&mut self, factor: f32) {

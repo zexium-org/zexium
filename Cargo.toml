@@ -94,6 +94,7 @@ zexium-ephekta = { path = "crates/zexium-ephekta" }
 zexium-extensions = { path = "crates/zexium-extensions" }
 zexium-actions = { path = "crates/zexium-actions" }
 zexium-session = { path = "crates/zexium-session" }
+zexium-renderer = { path = "crates/zexium-renderer" }
 shipyard = "0.11"
 notify = "9"
 tempfile = "3"
@@ -107,3 +108,6 @@ codegen-units = 16
 panic = "unwind"
 strip = false
 debug = 1
+
+[patch."https://github.com/zexium-org/contixion"]
+contixion = { path = "../contixion/crates/contixion" }

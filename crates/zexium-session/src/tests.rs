@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use tempfile::TempDir;
@@ -537,4 +538,108 @@ fn autosave_writes_a_recovery_that_reopens() {
         }))
         .unwrap();
     assert_eq!(summary["objects"], 1);
+}
+
+#[test]
+fn layer_contents_shift_together_or_not_at_all() {
+    let mut f = Fixture::new();
+    f.add(TEXT_STABLE_ID, 0, 1);
+    f.add(TEXT_STABLE_ID, 0, 2);
+    let layers = |f: &Fixture| {
+        let mut layers: Vec<i32> = f
+            .workspace
+            .active()
+            .world()
+            .get_timeline_objects()
+            .iter()
+            .map(|object| object.layer)
+            .collect();
+        layers.sort_unstable();
+        layers
+    };
+    f.timeline(TimelineAction::ShiftLayers {
+        first: 1,
+        last: i32::MAX,
+        delta: 3,
+    });
+    assert_eq!(layers(&f), [4, 5]);
+    let outside = TimelineAction::ShiftLayers {
+        first: 0,
+        last: i32::MAX,
+        delta: -5,
+    };
+    assert!(f.workspace.apply(AnyAction::Timeline(outside)).is_err());
+    assert_eq!(layers(&f), [4, 5]);
+}
+
+#[test]
+fn objects_are_placed_and_selected_together() {
+    let mut f = Fixture::new();
+    let (a, b) = (f.text(0), f.text(100));
+    f.timeline(TimelineAction::SelectObjects { ids: vec![a, b] });
+    f.timeline(TimelineAction::PlaceObjects {
+        placements: vec![(a, 13, 0), (b, 113, 1)],
+    });
+    assert_eq!(f.spans(), [(13, 103), (113, 203)]);
+    assert_eq!(f.workspace.active().selection(), [a, b]);
+    f.command(Action::Undo);
+    assert_eq!(f.spans(), [(0, 90), (100, 190)]);
+}
+
+#[test]
+fn playback_follows_elapsed_time_and_speed_and_stops_at_the_end() {
+    let mut f = Fixture::new();
+    let frame = |f: &Fixture| f.workspace.active().world().current_frame();
+    let start = Instant::now();
+    let after = |millis| start + Duration::from_millis(millis);
+    let world = f.workspace.active().world();
+    let fps = world.get_scene(world.active_scene()).unwrap().fps;
+    let second = i32::try_from(fps).unwrap();
+    f.command(Action::TogglePlay);
+    f.workspace.tick(start);
+    f.workspace.tick(after(1_000));
+    assert_eq!(frame(&f), second);
+    f.timeline(TimelineAction::Seek { frame: 10 });
+    f.workspace.tick(after(1_000));
+    f.workspace.tick(after(2_000));
+    assert_eq!(frame(&f), 10 + second, "シーク後は新しい位置から進む");
+    f.session(SessionAction::SetPlaybackSpeed { percent: 200 })
+        .unwrap();
+    f.workspace.tick(after(2_000));
+    f.workspace.tick(after(3_000));
+    assert_eq!(frame(&f), 10 + 3 * second);
+    f.workspace.tick(after(1_000_000));
+    assert!(!f.workspace.playing());
+    assert_eq!(frame(&f), f.workspace.active().world().total_frames());
+}
+
+#[test]
+fn grouped_edits_undo_together() {
+    let mut f = Fixture::new();
+    let id = f.text(0);
+    let rotate = |f: &mut Fixture, rot_z| {
+        f.workspace
+            .apply(AnyAction::Preview(PreviewAction::RotateObject {
+                id,
+                rot_z,
+            }))
+            .unwrap();
+    };
+    let rotation = |f: &Fixture| {
+        f.workspace
+            .active()
+            .world()
+            .get_transform(id)
+            .unwrap()
+            .rot_z
+    };
+    f.session(SessionAction::BeginEditGroup).unwrap();
+    rotate(&mut f, 10.0);
+    rotate(&mut f, 20.0);
+    f.session(SessionAction::EndEditGroup).unwrap();
+    rotate(&mut f, 30.0);
+    f.command(Action::Undo);
+    assert_eq!(rotation(&f), 20.0);
+    f.command(Action::Undo);
+    assert_eq!(rotation(&f), 0.0);
 }

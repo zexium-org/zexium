@@ -229,6 +229,11 @@ impl EcsWorld {
         let layer = self.object_layer(object_id).unwrap_or(0);
         let new_start = self.snap_magnetic(new_start, layer, object_id);
         let new_end = self.snap_magnetic(new_end, layer, object_id);
+        self.set_object_span(object_id, new_start, new_end);
+    }
+
+    /// スナップせず開始・終了フレームを設定する。
+    pub fn set_object_span(&mut self, object_id: usize, new_start: i32, new_end: i32) {
         self.world.run(
             |object_ids: View<ObjectId>,
              mut time_ranges: ViewMut<TimeRange>,

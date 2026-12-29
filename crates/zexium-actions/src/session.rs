@@ -44,11 +44,17 @@ pub enum SessionAction {
         start_frame: i32,
         end_frame: i32,
     },
+    /// 以後の編集を`EndEditGroup`まで1件の履歴にまとめる。
+    BeginEditGroup,
+    /// 編集のまとまりを終える。
+    EndEditGroup,
+    /// 再生速度の変更（100で等速）。
+    SetPlaybackSpeed { percent: i32 },
     /// 実行中書き出しをキャンセル。
     CancelExport,
 }
 
-/// 全SessionAction種別名（9件）。
+/// 全SessionAction種別名（12件）。
 pub const ALL_SESSION_ACTION_KINDS: &[&str] = &[
     "SwitchProjectTab",
     "SwitchProjectTabRelative",
@@ -58,6 +64,9 @@ pub const ALL_SESSION_ACTION_KINDS: &[&str] = &[
     "SetClipboard",
     "ClearClipboard",
     "EnqueueExport",
+    "BeginEditGroup",
+    "EndEditGroup",
+    "SetPlaybackSpeed",
     "CancelExport",
 ];
 
@@ -73,6 +82,9 @@ impl SessionAction {
             Self::SetClipboard { .. } => "SetClipboard",
             Self::ClearClipboard => "ClearClipboard",
             Self::EnqueueExport { .. } => "EnqueueExport",
+            Self::BeginEditGroup => "BeginEditGroup",
+            Self::EndEditGroup => "EndEditGroup",
+            Self::SetPlaybackSpeed { .. } => "SetPlaybackSpeed",
             Self::CancelExport => "CancelExport",
         }
     }
@@ -121,6 +133,9 @@ mod tests {
                 start_frame: 0,
                 end_frame: 300,
             },
+            SessionAction::BeginEditGroup,
+            SessionAction::EndEditGroup,
+            SessionAction::SetPlaybackSpeed { percent: 150 },
             SessionAction::CancelExport,
         ]
     }
