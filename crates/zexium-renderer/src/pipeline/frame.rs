@@ -4,6 +4,7 @@
 //! 従来どおり。mediaフレームは境界ブリッジ経由でngpuテクスチャ化し、
 //! テキストはtext.rsがngpuテクスチャ化する。
 
+use super::plugin_effect::{EffectContext, screen_bounds};
 use super::shaders::EffectObjectDrawKind;
 use super::*;
 
@@ -218,7 +219,7 @@ impl RenderEngine {
             }
         }
 
-        let mut text_draws: Vec<(u64, u32, usize)> = Vec::new();
+        let mut text_draws: Vec<(u64, u32, usize, [f32; 16])> = Vec::new();
         {
             let mut seen: HashSet<u64> = HashSet::with_capacity(active_objects.len());
             for (obj_index, obj) in active_objects.iter().enumerate() {
@@ -249,14 +250,16 @@ impl RenderEngine {
                 }
                 let index = self.write_media_uniform_raw(media_next_index, &mvp, obj.opacity);
                 media_next_index += 1;
-                text_draws.push((obj.clip_instance, index, obj_index));
+                text_draws.push((obj.clip_instance, index, obj_index, mvp));
             }
             self.text_targets.retain(|k, _| seen.contains(k));
         }
 
-        let text_draw_by_index: HashMap<usize, (u64, u32)> = text_draws
+        let text_draw_by_index: HashMap<usize, (u64, u32, [f32; 16])> = text_draws
             .iter()
-            .map(|(clip_instance, index, obj_index)| (*obj_index, (*clip_instance, *index)))
+            .map(|(clip_instance, index, obj_index, mvp)| {
+                (*obj_index, (*clip_instance, *index, *mvp))
+            })
             .collect();
 
         let clear_color = clear_override.unwrap_or(if depth == 0 {
@@ -291,7 +294,7 @@ impl RenderEngine {
                         index,
                         blend_mode: obj.blend_mode,
                     }
-                } else if let Some((clip_instance, index)) = text_draw_by_index.get(&idx) {
+                } else if let Some((clip_instance, index, _)) = text_draw_by_index.get(&idx) {
                     EffectObjectDrawKind::Text {
                         clip_instance: *clip_instance,
                         index: *index,
@@ -303,26 +306,21 @@ impl RenderEngine {
                 };
 
                 let pool_tex = self.ensure_effect_object_target(pool_idx);
-                let effect_roi = zexium_shared_abi::Roi {
-                    x: 0.0,
-                    y: 0.0,
-                    w: self.render_width as f32,
-                    h: self.render_height as f32,
+                let drawn_mvp = text_draw_by_index
+                    .get(&idx)
+                    .map_or(&obj.mvp, |(_, _, mvp)| mvp);
+                let context = EffectContext {
+                    span: obj.span,
+                    fps: project.fps,
+                    bounds: screen_bounds(
+                        drawn_mvp,
+                        self.render_width as f32,
+                        self.render_height as f32,
+                    ),
                 };
                 self.render_effect_object_offscreen(pool_idx, draw_kind);
                 if !obj.effects.is_empty() {
-                    self.apply_effect_chain(
-                        world,
-                        active_objects,
-                        captured,
-                        depth,
-                        &pool_tex,
-                        &pool_tex,
-                        &obj.effects,
-                        timeline_frame,
-                        project.fps,
-                        effect_roi,
-                    );
+                    self.apply_effect_chain(&pool_tex, &pool_tex, &obj.effects, context);
                 }
                 match obj.clip_target {
                     Some(info) => {
@@ -376,7 +374,7 @@ impl RenderEngine {
                             active_objects[i].blend_mode,
                         );
                     }
-                    if let Some((clip_instance, index)) = text_draw_by_index.get(&i) {
+                    if let Some((clip_instance, index, _)) = text_draw_by_index.get(&i) {
                         self.draw_text_pass(
                             &mut pass,
                             *clip_instance,

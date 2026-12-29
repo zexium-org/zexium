@@ -5,6 +5,7 @@
 //! compute_slang／custom_render／Lua compute）をngpuで実行する。
 //! ROI scissorはngpuにscissor APIが無いため適用しない。
 
+use super::plugin_effect::EffectContext;
 use super::shaders::EffectObjectDrawKind;
 use super::*;
 use zexium_ecs::components::BlendMode;
@@ -30,16 +31,10 @@ fn log_skipped_effect_once(effect_id: &str) {
 impl RenderEngine {
     pub(super) fn apply_effect_chain(
         &mut self,
-        _world: &zexium_ecs::EcsWorld,
-        _objects: &[ActiveObject],
-        _captured: &CapturedObjects,
-        _depth: u32,
         src: &Texture,
         dst: &Texture,
         chain: &[(String, HashMap<String, Value>)],
-        _timeline_frame: i32,
-        _fps: u32,
-        _initial_roi: zexium_shared_abi::Roi,
+        context: EffectContext,
     ) {
         if chain.is_empty() {
             self.copy_texture(src, dst, self.render_width, self.render_height);
@@ -97,7 +92,8 @@ impl RenderEngine {
                 &step_dst,
                 self.render_width,
                 self.render_height,
-            ) || self.run_plugin_effect(effect_id, params, &step_src, &step_dst);
+            ) || self
+                .run_plugin_effect(effect_id, params, &context, &step_src, &step_dst);
             if done {
                 current_is_ping = !current_is_ping;
             } else {

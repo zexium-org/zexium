@@ -29,10 +29,20 @@ pub struct ClipTargetInfo {
     pub blend_edge: bool,
 }
 
+/// クリップ内の時刻。登場退場・反復系エフェクトが参照する。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClipSpan {
+    /// クリップ先頭からのフレーム。
+    pub local_frame: i32,
+    /// クリップのフレーム数。
+    pub duration: i32,
+}
+
 #[derive(Clone)]
 pub struct ActiveObject {
     pub kind_id: u32,
     pub source_frame: i64,
+    pub span: ClipSpan,
     pub clip_instance: u64,
     pub text_content: Option<TextContent>,
     pub shape_params: Option<ShapeParams>,

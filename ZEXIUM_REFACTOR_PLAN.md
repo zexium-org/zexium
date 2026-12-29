@@ -55,6 +55,7 @@ DoD: 旧GUI（AviQtl / NeoUtl）操作の全再現。
 - 保存確認は`dialog`。`alert_dialog`は内部ボタンへ操作を配線できないため未使用
 - 未確認: メディア読込、ファイルダイアログ、書き出し、音声出力、IME、設定ダイアログ、Windows
 - エフェクト移植（エフェクト・オブジェクトのみ、Slang）: 13種実装（invert、sepia、monocolorization、posterize、exposure、gamma_correction、linear_transfer、highlights_shadows、opacity、tint、circle/hexagon/triangle_mosaic）
-- エフェクト移植の残り: 画像エフェクトの大半、音声エフェクト、図形。時間依存（登場退場・反復・ランダム）はフレーム時刻、外接矩形依存（アークベンド、極座標等）はオブジェクト範囲をホストから渡す仕組みが必要
+- エフェクトの実行文脈: uniform末尾の`EffectFrame`で時刻と外接矩形を渡す。in_out_fade、repeat_opacity、polar_transform、arc_bendを追加（計17種）。外接矩形は画面上の軸平行矩形のため、回転したオブジェクトでは回転前に適用する方式と一致しない
+- エフェクト移植の残り: 画像エフェクトの大半、音声エフェクト、図形
 - オブジェクト名「Camera」が未翻訳
 - ngpu: swapchain画像の遷移で同期検証`SYNC-HAZARD-WRITE-AFTER-READ`

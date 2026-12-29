@@ -1,7 +1,9 @@
 use super::EcsWorld;
 use super::camera::{ActiveCameraCandidate, projection_for, resolve_camera, zbuffer_sort_key};
 use super::curtain::{ControllerKind, CurtainInfo, group_only, resolve_group_chain};
-use super::types::{ActiveObject, CapturedObjects, ClipTargetInfo, ComposeSource, FrameBufferKind};
+use super::types::{
+    ActiveObject, CapturedObjects, ClipSpan, ClipTargetInfo, ComposeSource, FrameBufferKind,
+};
 use crate::components::{
     AudioParams, BlendMode, ClipTarget, GroupControl, KeyframeTracks, KindId, Layer, MediaSource,
     ObjectId, SceneId, SceneObject, ShapeParams, TextContent, TimeRange, TimeRemap,
@@ -222,6 +224,14 @@ pub fn resolve_object_camera(world: &EcsWorld, object_id: usize) -> Camera {
         })
 }
 
+/// コントローラのクリップ内時刻。範囲を持たない場合は零。
+fn clip_span(range: Option<&TimeRange>, frame: i32) -> ClipSpan {
+    range.map_or_else(ClipSpan::default, |r| ClipSpan {
+        local_frame: frame.saturating_sub(r.start_frame),
+        duration: r.end_frame.saturating_sub(r.start_frame),
+    })
+}
+
 pub fn is_active_at(range: &TimeRange, scene: &SceneId, active_scene: i32, frame: i32) -> bool {
     scene.0 == active_scene && frame >= range.start_frame && frame < range.end_frame
 }
@@ -411,6 +421,10 @@ pub fn get_active_objects_system_at(
                     kind_id: kind.0,
                     clip_instance: object_ids.get(id).map_or(0, |o| o.0 as u64),
                     source_frame,
+                    span: ClipSpan {
+                        local_frame: layer_frame,
+                        duration: range.end_frame.saturating_sub(range.start_frame),
+                    },
                     text_content,
                     shape_params: shape,
                     media_source,
@@ -615,6 +629,7 @@ pub fn get_active_objects_system_at(
                             kind_id: kind.0,
                             clip_instance: object_ids.get(c.entity).map_or(0, |o| o.0 as u64),
                             source_frame: 0,
+                            span: clip_span(time_ranges.get(c.entity).ok(), current),
                             text_content: None,
                             shape_params: None,
                             media_source: None,
@@ -661,6 +676,7 @@ pub fn get_active_objects_system_at(
                             kind_id: kind.0,
                             clip_instance: object_ids.get(c.entity).map_or(0, |o| o.0 as u64),
                             source_frame,
+                            span: clip_span(time_ranges.get(c.entity).ok(), current),
                             text_content,
                             shape_params: shape,
                             media_source,

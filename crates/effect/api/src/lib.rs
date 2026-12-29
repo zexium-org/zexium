@@ -199,7 +199,7 @@ macro_rules! fragment_effect {
         name: $name:literal,
         category: $category:literal,
         shader: $shader:literal,
-        params: [$(($key:literal, $label:literal, $kind:ident, $min:expr, $max:expr, $step:expr, $default:expr)),* $(,)?] $(,)?
+        params: [$(($key:literal, $label:literal, $kind:ident, $min:expr, $max:expr, $step:expr, $default:expr $(, $options:literal)?)),* $(,)?] $(,)?
     ) => {
         static SLANG: &[u8] = include_str!(concat!(env!("OUT_DIR"), "/", $shader, ".slang")).as_bytes();
 
@@ -211,7 +211,7 @@ macro_rules! fragment_effect {
             max: $max,
             step: $step,
             default_float: $default,
-            enum_options: $crate::StrRef::from_str(""),
+            enum_options: $crate::StrRef::from_str(concat!($($options)?)),
         }),*];
 
         static META: $crate::EffectMeta = $crate::EffectMeta {

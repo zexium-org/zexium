@@ -7143,6 +7143,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-arc-bend"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-border-blur"
 version = "0.0.0"
 dependencies = [
@@ -7314,6 +7323,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-in-out-fade"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-invert"
 version = "0.0.0"
 dependencies = [
@@ -7403,6 +7421,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-polar-transform"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-posterize"
 version = "0.0.0"
 dependencies = [
@@ -7413,6 +7440,15 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-radial-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-repeat-opacity"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",

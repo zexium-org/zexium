@@ -18,7 +18,9 @@ use ngpu::api::{
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
+use zexium_ecs::systems::ClipSpan;
 use zexium_effect_api::{CacheHandle, CacheImageRef, EffectRenderContext};
+use zexium_shared_abi::Roi;
 use zexium_shared_abi::{ComputeDispatch, ResourceKind, ResourceRef, StrRef};
 
 pub(super) const EFFECT_PRELUDE: &str =
@@ -350,6 +352,7 @@ impl RenderEngine {
         &mut self,
         effect_id: &str,
         params: &HashMap<String, Value>,
+        context: &EffectContext,
         src: &Texture,
         dst: &Texture,
     ) -> bool {
@@ -394,6 +397,7 @@ impl RenderEngine {
         let uniform_size = source.uniform_size().max(16) as usize;
         let mut uniform_bytes = vec![0u8; uniform_size];
         source.pack_uniform(&values, &mut uniform_bytes);
+        context.append_to(&mut uniform_bytes);
         if let Some(compute) = source.compute_slang() {
             let dispatch = source.compute_dispatch(&values, self.render_width, self.render_height);
             return self.run_slang_compute(
@@ -451,6 +455,65 @@ impl RenderEngine {
             eprintln!("[Zexium] custom_render失敗 {effect_id}: code={result}");
         }
         result == 0
+    }
+}
+
+/// エフェクトへ uniform の末尾で渡す実行文脈（prelude の `EffectFrame`）。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct EffectContext {
+    pub(super) span: ClipSpan,
+    pub(super) fps: u32,
+    pub(super) bounds: Roi,
+}
+
+impl EffectContext {
+    fn append_to(&self, uniform: &mut Vec<u8>) {
+        let values = [
+            self.span.local_frame as f32,
+            self.span.duration as f32,
+            self.fps as f32,
+            0.0,
+            self.bounds.x,
+            self.bounds.y,
+            self.bounds.w,
+            self.bounds.h,
+        ];
+        uniform.resize(uniform.len().next_multiple_of(16), 0);
+        uniform.extend_from_slice(bytemuck::cast_slice(&values));
+    }
+}
+
+/// `mvp` が単位矩形を写す先の、画素座標の外接矩形。
+/// 射影できない場合は画面全体とする。
+pub(super) fn screen_bounds(mvp: &[f32; 16], width: f32, height: f32) -> Roi {
+    let full = Roi {
+        x: 0.0,
+        y: 0.0,
+        w: width,
+        h: height,
+    };
+    let mut min = [f32::INFINITY; 2];
+    let mut max = [f32::NEG_INFINITY; 2];
+    for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
+        let clip = |row: usize| mvp[row] * x + mvp[4 + row] * y + mvp[12 + row];
+        let w = clip(3);
+        if w <= f32::EPSILON {
+            return full;
+        }
+        let pixel = [
+            (clip(0) / w + 1.0) * 0.5 * width,
+            (1.0 - clip(1) / w) * 0.5 * height,
+        ];
+        for axis in 0..2 {
+            min[axis] = min[axis].min(pixel[axis]);
+            max[axis] = max[axis].max(pixel[axis]);
+        }
+    }
+    Roi {
+        x: min[0],
+        y: min[1],
+        w: max[0] - min[0],
+        h: max[1] - min[1],
     }
 }
 

@@ -70,6 +70,7 @@ fn make_active_object(
     ActiveObject {
         kind_id,
         source_frame: 0,
+        span: zexium_ecs::systems::ClipSpan::default(),
         clip_instance: kind_id as u64,
         text_content: None,
         shape_params: None,
@@ -199,11 +200,67 @@ fn bundled_effects_run_on_gpu() {
     zexium_effects::loader::load_all(&effects_dir, &root.join("scripts"));
     let mut engine = RenderEngine::new(device, queue, 32, 32);
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
+    let context = super::plugin_effect::EffectContext {
+        span: zexium_ecs::systems::ClipSpan::default(),
+        fps: 30,
+        bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 32.0, 32.0),
+    };
     let failed: Vec<String> = zexium_effects::loader::registry()
         .iter()
         .filter(|effect| !matches!(effect.kind(), zexium_effect_api::EffectKind::Audio))
-        .filter(|effect| !engine.run_plugin_effect(effect.id(), &HashMap::new(), &src, &dst))
+        .filter(|effect| {
+            !engine.run_plugin_effect(effect.id(), &HashMap::new(), &context, &src, &dst)
+        })
         .map(|effect| effect.id().to_owned())
         .collect();
     assert!(failed.is_empty(), "{failed:?}");
+}
+
+#[test]
+fn screen_bounds_maps_the_unit_quad_to_pixels() {
+    // 単位矩形を x 1.0 倍・y 0.5 倍し、NDC 原点へ置く。
+    let mut mvp = [0.0; 16];
+    (mvp[0], mvp[5], mvp[10], mvp[15]) = (1.0, 0.5, 1.0, 1.0);
+    let roi = super::plugin_effect::screen_bounds(&mvp, 200.0, 100.0);
+    assert_eq!((roi.x, roi.y, roi.w, roi.h), (50.0, 37.5, 100.0, 25.0));
+}
+
+/// 実行文脈（時刻）がシェーダーへ届くことを、登場フェードの出力で確認する。
+#[test]
+fn effect_context_reaches_the_shader() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let effects_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug");
+    if !effects_dir.join("effects").is_dir() {
+        return;
+    }
+    zexium_effects::loader::load_all(&effects_dir.join("effects"), &effects_dir.join("scripts"));
+    let mut engine = RenderEngine::new(device, queue, 4, 4);
+    let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
+    let white: Vec<u8> = half::f16::from_f32(1.0).to_le_bytes().repeat(4 * 4 * 4);
+    let layout = ngpu::api::TextureDataLayout {
+        mip_level: 0,
+        x: 0,
+        y: 0,
+        width: 4,
+        height: 4,
+    };
+    assert!(engine.queue.write_texture(&src, &white, &layout).is_ok());
+
+    let mut alpha_at = |local_frame| {
+        let context = super::plugin_effect::EffectContext {
+            span: zexium_ecs::systems::ClipSpan {
+                local_frame,
+                duration: 60,
+            },
+            fps: 30,
+            bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
+        };
+        assert!(engine.run_plugin_effect("in_out_fade", &HashMap::new(), &context, &src, &dst));
+        engine.read_texture_f32(&dst, 4, 4)[3]
+    };
+    assert!(alpha_at(0) < 0.01);
+    assert!(alpha_at(30) > 0.99);
 }

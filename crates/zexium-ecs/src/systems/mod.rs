@@ -13,7 +13,7 @@ pub use active_query::{
 pub use audio::get_active_audio_system;
 #[allow(unused_imports)]
 pub use expression::evaluate_expressions_for_world;
-pub use types::{ActiveObject, CapturedObjects, ComposeSource, FrameBufferKind};
+pub use types::{ActiveObject, CapturedObjects, ClipSpan, ComposeSource, FrameBufferKind};
 
 #[cfg(test)]
 mod tests {
