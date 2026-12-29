@@ -1,88 +1,12 @@
-use std::sync::OnceLock;
-use zexium_effect_api::{
-    EffectKind, EffectMeta, EffectParamSchema, EffectVTable, ParamKind, SlangSource, StrRef,
-    pack_uniform_std, uniform_size_std,
-};
-
-static FRAGMENT_SPV: &[u8] =
-    include_str!(concat!(env!("OUT_DIR"), "/chromatic_aberration.slang")).as_bytes();
-
-static PARAM_SCHEMA: &[EffectParamSchema] = &[EffectParamSchema {
-    key: StrRef::from_str("shift"),
-    label: StrRef::from_str("ずれ量"),
-    kind: ParamKind::Float,
-    min: 0.0,
-    max: 50.0,
-    step: 0.5,
-    default_float: 4.0,
-    enum_options: StrRef::from_str(""),
-}];
-
-static META: EffectMeta = EffectMeta {
-    id: StrRef::from_str("chromatic_aberration"),
-    name: StrRef::from_str("ChromaticAberration"),
-    category: StrRef::from_str("Color"),
-    param_schema: zexium_effect_api::FfiSlice::from_static(PARAM_SCHEMA),
-    kind: EffectKind::Image,
-    author: StrRef::from_str("Zexium"),
-    description: StrRef::empty(),
-    uuid: StrRef::from_str("chromatic_aberration"),
-    is_dummy: 0,
-    use_composition_camera: 0,
-};
-static VTABLE: OnceLock<EffectVTable> = OnceLock::new();
-
-unsafe extern "C" fn meta() -> *const EffectMeta {
-    &raw const META
-}
-unsafe extern "C" fn slang() -> SlangSource {
-    SlangSource {
-        ptr: FRAGMENT_SPV.as_ptr(),
-        len: FRAGMENT_SPV.len(),
-    }
-}
-unsafe extern "C" fn uniform_size() -> u32 {
-    uniform_size_std(PARAM_SCHEMA.len() as u32)
-}
-unsafe extern "C" fn pack_uniform(params_ptr: *const f32, count: u32, out_ptr: *mut u8) {
-    unsafe { pack_uniform_std(params_ptr, count, out_ptr) }
+zexium_effect_api::fragment_effect! {
+    id: "chromatic_aberration",
+    name: "ChromaticAberration",
+    category: "Color",
+    shader: "chromatic_aberration",
+    params: [
+        ("strength", "強度", Float, 0.0, 100.0, 0.1, 1.0),
+    ],
 }
 
-unsafe extern "C" fn setup_accelerator(
-    accelerator: *const zexium_effect_api::AcceleratorHandleV2,
-) -> u32 {
-    if accelerator.is_null() {
-        return 1;
-    }
-    let handle = unsafe { &*accelerator };
-    if handle.version != zexium_effect_api::AcceleratorHandleV2::CURRENT_VERSION {
-        return 2;
-    }
-    0
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn zexium_effect_entry_abi2() -> *const EffectVTable {
-    VTABLE.get_or_init(|| EffectVTable {
-        meta,
-        slang,
-        uniform_size,
-        pack_uniform,
-        requires_texture_param: None,
-        calc_roi: None,
-        is_need_render_frame: None,
-        process_audio: None,
-        on_property_edited: None,
-        on_property_restored: None,
-        poll_writeback: None,
-        vertex_slang: None,
-        compute_slang: None,
-        compute_dispatch: None,
-        custom_render: None,
-        setup_accelerator: Some(setup_accelerator),
-    })
-}
-
-const _: zexium_effect_api::EntryFn = zexium_effect_entry_abi2;
 rust_i18n::i18n!("../../../../i18n");
 extern crate rust_i18n;

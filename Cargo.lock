@@ -7152,7 +7152,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-automatic-zoom"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-border-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-chroma-key"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-chroma-key2"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7179,7 +7206,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-clipping"
+name = "zexium-effect-circular-duplicator"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7206,6 +7233,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-crash"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-crop"
 version = "0.0.0"
 dependencies = [
@@ -7224,7 +7260,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-diagonal-clipping"
+name = "zexium-effect-diffuse-light"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7233,7 +7269,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-diffuse-light"
+name = "zexium-effect-diffusion-light"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7296,7 +7332,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-drop-shadow"
+name = "zexium-effect-draw-position"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7359,6 +7395,51 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-gradient"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-half-tone"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-half-tone-border-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-half-tone-outline"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-half-tone-shadow"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-hexagon-mosaic"
 version = "0.0.0"
 dependencies = [
@@ -7377,7 +7458,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-image-loop"
+name = "zexium-effect-in-out-border-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-crash"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7396,6 +7486,15 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-in-out-gaussian-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-in-out-get-up"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7477,6 +7576,15 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-in-out-zoom"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-inner-half-tone-shadow"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7583,6 +7691,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-noise"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-noise-color-shift"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-noise-displacement-map"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-noise-reduction"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-opacity"
 version = "0.0.0"
 dependencies = [
@@ -7610,6 +7754,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-polar-draw-position"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
 name = "zexium-effect-polar-transform"
 version = "0.0.0"
 dependencies = [
@@ -7629,6 +7782,24 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-radial-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-radial-light"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-random-duplicator"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7776,7 +7947,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-skew"
+name = "zexium-effect-sharpen"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7785,7 +7956,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-text-outline"
+name = "zexium-effect-skew"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7812,15 +7983,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-transform"
-version = "0.0.0"
-dependencies = [
- "rust-i18n",
- "zexium-effect-api",
- "zexium-effect-shader-build",
-]
-
-[[package]]
 name = "zexium-effect-triangle-mosaic"
 version = "0.0.0"
 dependencies = [
@@ -7830,7 +7992,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-vibration"
+name = "zexium-effect-xy-to-polar-transform"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",

@@ -124,10 +124,96 @@ pub const TEXT_SCHEMA: &[ParamSchema] = &[
     float_fixed("outline_a", "縁取りA", 0.0, 1.0),
 ];
 
+const FIGURE_OPTIONS: &[&str] = &[
+    "多角形",
+    "円",
+    "四角形",
+    "三角形",
+    "五角形",
+    "六角形",
+    "星",
+    "扇形",
+    "くさび形",
+    "超公式",
+    "矢印",
+    "集中線",
+    "背景",
+];
+
+const ROUND_TARGET_OPTIONS: &[&str] = &["外側", "内側", "両方"];
+const BAR_TYPE_OPTIONS: &[&str] = &["三角", "矩形", "両矢印"];
+
 pub const SHAPE_SCHEMA: &[ParamSchema] = &[
-    float_fixed("sides", "辺の数", 3.0, 32.0),
-    float_fixed("extrude_depth", "押し出し量", 0.0, 5.0),
-    float_fixed("stroke_width", "線幅", 0.0, 50.0),
+    enum_field("figure", "図形の種類", FIGURE_OPTIONS),
+    dep(float_fixed("sides", "辺の数", 3.0, 32.0), "figure", 0.0),
+    dep(
+        float_fixed("extrude_depth", "押し出し量", 0.0, 5.0),
+        "figure",
+        0.0,
+    ),
+    float_fixed("stroke_width", "線幅", 0.0, 500.0),
+    float_fixed("aspect", "縦横比", -100.0, 100.0),
+    float_fixed("corner_radius", "角の丸み", 0.0, 500.0),
+    dep(
+        float_fixed("inflation", "膨らみ", 0.0, 100.0),
+        "figure",
+        6.0,
+    ),
+    dep(
+        float_fixed("central_angle", "中心角", 0.0, 360.0),
+        "figure",
+        7.0,
+    ),
+    float_fixed("dent", "くぼみ", 0.0, 100.0),
+    dep(
+        float_fixed("superformula_m", "M", 0.0, 100.0),
+        "figure",
+        9.0,
+    ),
+    dep(
+        float_fixed("superformula_n", "N", 0.1, 100.0),
+        "figure",
+        9.0,
+    ),
+    dep(float_fixed("density", "密度", 0.0, 100.0), "figure", 11.0),
+    dep(
+        float_fixed("line_length", "線の長さ", 0.0, 100.0),
+        "figure",
+        11.0,
+    ),
+    dep(
+        float_fixed("line_thickness", "線の太さ", 0.0, 100.0),
+        "figure",
+        11.0,
+    ),
+    dep(
+        float_fixed("center_width", "中心の幅", 0.0, 100.0),
+        "figure",
+        11.0,
+    ),
+    dep(float_fixed("speed", "速さ", 0.0, 100.0), "figure", 11.0),
+    dep(
+        float_fixed("bar_length", "軸の長さ", 0.0, 100.0),
+        "figure",
+        10.0,
+    ),
+    dep(
+        float_fixed("bar_thickness", "軸の太さ", 0.0, 100.0),
+        "figure",
+        10.0,
+    ),
+    bool_field("show_cut_line", "切れ込み線"),
+    enum_field("round_target", "丸める角", ROUND_TARGET_OPTIONS),
+    dep(
+        float_fixed("central_base", "切れ込みの向き", -100.0, 100.0),
+        "figure",
+        7.0,
+    ),
+    dep(
+        enum_field("bar_type", "軸の形", BAR_TYPE_OPTIONS),
+        "figure",
+        10.0,
+    ),
 ];
 
 #[derive(Clone, Copy, Debug)]

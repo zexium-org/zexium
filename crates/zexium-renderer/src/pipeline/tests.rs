@@ -421,3 +421,112 @@ fn blur_based_effects_keep_their_sizes() {
     let round = run("round_corner", 48..80, &[("radius", 12.0)]);
     assert!(at(&round, 48, 48) < 0.1 && at(&round, 64, 64) > 0.99);
 }
+
+/// 全プラグインエフェクトが実機の GPU で実行でき、有限の画素を出力する。
+#[test]
+fn every_plugin_effect_runs() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let built = root.join("../../target/debug");
+    if !built.join("effects").is_dir() {
+        return;
+    }
+    zexium_effects::loader::load_all(&built.join("effects"), &built.join("scripts"));
+    const N: usize = 64;
+    let mut engine = RenderEngine::new(device, queue, N as u32, N as u32);
+    let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
+    let context = super::plugin_effect::EffectContext {
+        span: zexium_ecs::systems::ClipSpan::default(),
+        fps: 30,
+        seed: 0,
+        bounds: super::plugin_effect::screen_bounds(&[0.0; 16], N as f32, N as f32),
+    };
+    let one = half::f16::from_f32(1.0).to_le_bytes();
+    let pixels: Vec<u8> = (0..N * N)
+        .flat_map(|i| {
+            let lit = (16..48).contains(&(i % N)) && (16..48).contains(&(i / N));
+            [if lit { one } else { [0, 0] }; 4].concat()
+        })
+        .collect();
+    let layout = ngpu::api::TextureDataLayout {
+        mip_level: 0,
+        x: 0,
+        y: 0,
+        width: N as u32,
+        height: N as u32,
+    };
+    let plugins = std::fs::read_dir(root.join("../effect/plugins")).expect("plugins");
+    let failed: Vec<String> = plugins
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|id| {
+            assert!(engine.queue.write_texture(&src, &pixels, &layout).is_ok());
+            !engine.run_plugin_effect(id, &HashMap::new(), &context, &src, &dst)
+                || !engine
+                    .read_texture_f32(&dst, N as u32, N as u32)
+                    .iter()
+                    .all(|value| value.is_finite())
+        })
+        .collect();
+    assert!(failed.is_empty(), "{failed:?}");
+}
+
+/// 図形の各種類が描画され、線幅の指定で中心が空く。
+#[test]
+fn shape_figures_draw() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let objects =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/objects");
+    if !objects.is_dir() {
+        return;
+    }
+    zexium_objects::loader::load_all(&objects);
+    let Some(shape) = zexium_objects::loader::by_stable_id(zexium_object_api::SHAPE_STABLE_ID)
+    else {
+        return;
+    };
+    const N: u32 = 200;
+    let mut engine = RenderEngine::new(device, queue, N, N);
+    let mut draw = |figure: u8, stroke_width: f32| {
+        let mut object = make_active_object(shape.kind_id, Vec::new());
+        // 集中線は直径 2000 画素のため、縮小して画面に収める。
+        let s = if figure == 11 { 0.2 } else { 2.0 };
+        object.mvp = [
+            s, 0.0, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+        ];
+        object.shape_params = Some(zexium_ecs::components::ShapeParams {
+            figure,
+            stroke_width,
+            ..Default::default()
+        });
+        engine.render(
+            &zexium_ecs::EcsWorld::new(),
+            &[object],
+            &std::collections::HashMap::new(),
+            &ProjectResource::new(),
+        );
+        read_texture_rgba16f(&engine)
+    };
+    let clear = draw(0, 0.0);
+    // 背景色と異なる画素数。
+    let outside: Vec<f32> = clear.chunks_exact(4).next().unwrap_or_default().to_vec();
+    let lit = |pixels: &[f32]| {
+        pixels
+            .chunks_exact(4)
+            .filter(|rgba| rgba.first() > outside.first())
+            .count()
+    };
+    let center = (N * N / 2 + N / 2) as usize * 4;
+    for figure in 0..=12 {
+        let count = lit(&draw(figure, 0.0));
+        assert!(count > 500, "{figure}: {count}");
+    }
+    let ring = draw(1, 10.0);
+    assert_eq!(ring.get(center), outside.first());
+    assert!(lit(&ring) > 4000 && lit(&ring) < 8000, "{}", lit(&ring));
+}

@@ -45,13 +45,7 @@ pub use ephekta::VideoFormat;
 pub use ephekta::ngpu::api::{Device, ExternalHandle, Queue};
 
 /// 写像可能なエフェクトID一覧。
-pub const MAPPED_EFFECTS: &[&str] = &[
-    "chromatic_aberration",
-    "radial_blur",
-    "directional_blur",
-    "lens_blur",
-    "color_correction",
-];
+pub const MAPPED_EFFECTS: &[&str] = &["lens_blur", "color_correction"];
 
 fn param(params: &HashMap<String, f32>, key: &str, default: f32) -> f32 {
     params.get(key).copied().unwrap_or(default)
@@ -62,22 +56,6 @@ fn param(params: &HashMap<String, f32>, key: &str, default: f32) -> f32 {
 #[must_use]
 pub fn map_effect(id: &str, params: &HashMap<String, f32>) -> Option<Vec<Effect>> {
     match id {
-        "chromatic_aberration" => Some(vec![Effect::ChromaticAberration {
-            amount: param(params, "shift", 4.0),
-        }]),
-        "radial_blur" => Some(vec![Effect::RadialBlur {
-            center: [
-                param(params, "center_x", 0.5),
-                param(params, "center_y", 0.5),
-            ],
-            strength: (param(params, "strength", 10.0) / 100.0).clamp(0.0, 1.0),
-            samples: 32,
-        }]),
-        "directional_blur" => Some(vec![Effect::DirectionalBlur {
-            angle: param(params, "angle", 0.0).to_radians(),
-            length: param(params, "distance", 10.0),
-            samples: 32,
-        }]),
         "lens_blur" => Some(vec![Effect::GaussianBlur {
             sigma: param(params, "radius", 4.0).clamp(0.01, 64.0),
         }]),

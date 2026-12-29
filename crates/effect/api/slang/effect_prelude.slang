@@ -246,6 +246,130 @@ float4 jump_motion(float time, float total_time, float period, float interval, f
     return float4(moved.x, moved.y - lift, scale_x, scale_y);
 }
 
+// 網点。layout: Triangle, Rectangle, Rhombus。pixel は格子の原点からの画素位置。
+// map の明るさで網点の半径を決め、strength の割合で color に置き換える。
+float4 halftone(Interpolated<float4> map, Filter filtering, float2 pixel, float2 center, float spacing, float size,
+                float strength, float4 color, int layout)
+{
+    float2 dims = tex_dims(map);
+    float2 cell = layout == 0 ? float2(spacing, spacing * 0.8660254)
+                : layout == 1 ? float2(spacing, spacing)
+                              : float2(spacing * 1.4142135, spacing * 0.7071068);
+    float reach = spacing * (layout == 0 ? 0.5773503 : 0.7071068) + 1.0;
+    int row = int(floor(pixel.y / cell.y));
+    float coverage = 0.0;
+    float4 picked = float4(0.0);
+    for (int y = row - 1; y <= row + 2; y++)
+    {
+        float shift = layout != 1 && (y & 1) != 0 ? 0.5 : 0.0;
+        int column = int(floor(pixel.x / cell.x - shift));
+        for (int x = column - 1; x <= column + 2; x++)
+        {
+            float2 site = float2(float(x) + shift, float(y)) * cell;
+            float d = length(site - pixel);
+            if (d > reach * size) continue;
+            float2 at = (site + center) / dims;
+            float4 source = map.SampleLevel(filtering, at, 0.0) * inside(at);
+            float luminance = source.a > 0.0 ? dot(source.rgb, float3(0.299, 0.587, 0.114)) : 0.0;
+            float dot_coverage = saturate(luminance * reach * size - d);
+            if (dot_coverage > coverage)
+            {
+                coverage = dot_coverage;
+                picked = source;
+            }
+        }
+    }
+    return lerp(picked, color, strength) * coverage;
+}
+
+// 合成モード。src と dst は乗算済みアルファ。
+float blend_luminance(float3 c)
+{
+    return dot(c, float3(0.3, 0.59, 0.11));
+}
+
+float3 blend_with_luminance(float3 c, float luminance)
+{
+    c += luminance - blend_luminance(c);
+    float l = blend_luminance(c);
+    float low = min(c.r, min(c.g, c.b));
+    float high = max(c.r, max(c.g, c.b));
+    if (low < 0.0) c = l + (c - l) * (l / (l - low));
+    if (high > 1.0) c = l + (c - l) * ((1.0 - l) / (high - l));
+    return c;
+}
+
+float3 blend_with_saturation(float3 c, float saturation)
+{
+    float low = min(c.r, min(c.g, c.b));
+    float high = max(c.r, max(c.g, c.b));
+    return high > low ? (c - low) * saturation / (high - low) : float3(0.0);
+}
+
+float blend_saturation(float3 c)
+{
+    return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+}
+
+// b: 下地、s: 上。どちらも乗算前の色。
+float blend_channel(int mode, float b, float s)
+{
+    float burn = s <= 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - b) / s);
+    float dodge = s >= 1.0 ? 1.0 : min(1.0, b / (1.0 - s));
+    switch (mode)
+    {
+    case 2: return min(b, s);
+    case 3: return b * s;
+    case 4: return burn;
+    case 5: return saturate(b + s - 1.0);
+    case 6: return saturate(b - s);
+    case 7: return max(b, s);
+    case 8: return b + s - b * s;
+    case 9: return dodge;
+    case 10:
+    case 11: return saturate(b + s);
+    case 12: return b <= 0.5 ? 2.0 * b * s : 1.0 - 2.0 * (1.0 - b) * (1.0 - s);
+    case 13:
+    {
+        float d = b <= 0.25 ? ((16.0 * b - 12.0) * b + 4.0) * b : sqrt(b);
+        return s <= 0.5 ? b - (1.0 - 2.0 * s) * b * (1.0 - b) : b + (2.0 * s - 1.0) * (d - b);
+    }
+    case 14: return s <= 0.5 ? 2.0 * b * s : 1.0 - 2.0 * (1.0 - b) * (1.0 - s);
+    case 15: return abs(b - s);
+    case 16:
+        if (s <= 0.5) return s <= 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - b) / (2.0 * s));
+        return s >= 1.0 ? 1.0 : min(1.0, b / (2.0 * (1.0 - s)));
+    case 17: return saturate(b + 2.0 * s - 1.0);
+    case 18: return s <= 0.5 ? min(b, 2.0 * s) : max(b, 2.0 * s - 1.0);
+    case 19: return b + s >= 1.0 ? 1.0 : 0.0;
+    case 20: return b + s - 2.0 * b * s;
+    case 23: return s <= 0.0 ? 1.0 : min(1.0, b / s);
+    default: return s;
+    }
+}
+
+float4 blend_layer(int mode, float4 src, float4 dst, float noise)
+{
+    if (mode == 1) return noise < src.a ? float4(src.rgb / max(src.a, 1e-6), 1.0) : dst;
+    if (mode == 28) return dst + src * (1.0 - dst.a);
+    if (mode == 29) return dst * (1.0 - src.a);
+    if (mode == 30) return float4(src.rgb * dst.a + dst.rgb * (1.0 - src.a), dst.a);
+    if (mode == 31) return src * (1.0 - dst.a) + dst * (1.0 - src.a);
+    if (mode == 32) return float4(lerp(dst.rgb, dst.a - dst.rgb, src.a), dst.a);
+    float3 s = src.a > 0.0 ? src.rgb / src.a : float3(0.0);
+    float3 b = dst.a > 0.0 ? dst.rgb / dst.a : float3(0.0);
+    float3 mixed;
+    if (mode == 21) mixed = blend_luminance(s) < blend_luminance(b) ? s : b;
+    else if (mode == 22) mixed = blend_luminance(s) > blend_luminance(b) ? s : b;
+    else if (mode == 24) mixed = blend_with_luminance(blend_with_saturation(s, blend_saturation(b)), blend_luminance(b));
+    else if (mode == 25) mixed = blend_with_luminance(blend_with_saturation(b, blend_saturation(s)), blend_luminance(b));
+    else if (mode == 26) mixed = blend_with_luminance(s, blend_luminance(b));
+    else if (mode == 27) mixed = blend_with_luminance(b, blend_luminance(s));
+    else mixed = float3(blend_channel(mode, b.r, s.r), blend_channel(mode, b.g, s.g), blend_channel(mode, b.b, s.b));
+    float3 color = src.rgb * (1.0 - dst.a) + dst.rgb * (1.0 - src.a) + mixed * (src.a * dst.a);
+    return float4(color, src.a + dst.a * (1.0 - src.a));
+}
+
 struct VertexOutput
 {
     float4 position : SV_Position;

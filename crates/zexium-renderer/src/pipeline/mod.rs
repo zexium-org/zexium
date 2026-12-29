@@ -61,7 +61,7 @@ enum ComposeCacheKey {
     EffectMapScene(i32),
 }
 
-const STANDARD_UNIFORM_SIZE: u64 = 96;
+const STANDARD_UNIFORM_SIZE: u64 = 192;
 const MEDIA_UNIFORM_SIZE: u64 = 80;
 const MAX_OBJECTS: u64 = config::MAX_SCENE_OBJECTS;
 
@@ -514,14 +514,15 @@ impl RenderEngine {
         let mut data = [0u8; STANDARD_UNIFORM_SIZE as usize];
         data[0..64].copy_from_slice(bytemuck::cast_slice(&obj.mvp));
         data[64..68].copy_from_slice(&obj.opacity.to_le_bytes());
-        let (sides, extrude_depth, fill_color) = obj
-            .shape_params
-            .map_or((4.0, 0.0, [1.0, 1.0, 1.0, 1.0]), |s| {
-                (s.sides as f32, s.extrude_depth, s.fill_color)
-            });
-        data[68..72].copy_from_slice(&sides.to_le_bytes());
-        data[72..76].copy_from_slice(&extrude_depth.to_le_bytes());
-        data[80..96].copy_from_slice(bytemuck::cast_slice(&fill_color));
+        let shape = obj.shape_params.unwrap_or_default();
+        data[68..72].copy_from_slice(&(shape.sides as f32).to_le_bytes());
+        data[72..76].copy_from_slice(&shape.extrude_depth.to_le_bytes());
+        data[76..80].copy_from_slice(&f32::from(shape.figure).to_le_bytes());
+        data[80..96].copy_from_slice(bytemuck::cast_slice(&shape.fill_color));
+        data[96..100].copy_from_slice(&shape.stroke_width.to_le_bytes());
+        data[100..104].copy_from_slice(&(obj.span.local_frame as f32).to_le_bytes());
+        data[112..112 + size_of_val(&shape.figure_params)]
+            .copy_from_slice(bytemuck::cast_slice(&shape.figure_params));
         let _ = self
             .queue
             .write_buffer(&self.uniform_buffer, index * STANDARD_UNIFORM_SIZE, &data);

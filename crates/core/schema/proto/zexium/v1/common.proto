@@ -93,6 +93,8 @@ message ShapeParams {
   repeated float stroke_color = 3;
   float stroke_width = 4;
   float extrude_depth = 5;
+  uint32 figure = 6;
+  repeated float figure_params = 7;
 }
 
 enum MediaKind {

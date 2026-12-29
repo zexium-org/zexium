@@ -4,6 +4,28 @@ use serde::{Deserialize, Serialize};
 use shipyard::Component;
 use std::collections::HashMap;
 
+/// 図形固有の値のキーと既定値。`ShapeParams::figure_params` の並び。
+pub const FIGURE_PARAMS: [(&str, f32); 18] = [
+    ("aspect", 0.0),
+    ("corner_radius", 0.0),
+    ("inflation", 50.0),
+    ("central_angle", 270.0),
+    ("dent", 30.0),
+    ("superformula_m", 4.0),
+    ("superformula_n", 2.5),
+    ("density", 40.0),
+    ("line_length", 85.0),
+    ("line_thickness", 0.0),
+    ("center_width", 10.0),
+    ("speed", 25.0),
+    ("bar_length", 100.0),
+    ("bar_thickness", 50.0),
+    ("show_cut_line", 0.0),
+    ("round_target", 0.0),
+    ("central_base", 0.0),
+    ("bar_type", 0.0),
+];
+
 #[derive(Clone, Copy, Debug, Component, Serialize, Deserialize)]
 pub struct ShapeParams {
     pub sides: u32,
@@ -11,6 +33,9 @@ pub struct ShapeParams {
     pub stroke_color: [f32; 4],
     pub stroke_width: f32,
     pub extrude_depth: f32,
+    /// 図形の種類。0 は `sides` 角の多角形。
+    pub figure: u8,
+    pub figure_params: [f32; FIGURE_PARAMS.len()],
 }
 
 impl From<&ShapeParams> for zexium_schema::ShapeParams {
@@ -21,6 +46,8 @@ impl From<&ShapeParams> for zexium_schema::ShapeParams {
             stroke_color: value.stroke_color.to_vec(),
             stroke_width: value.stroke_width,
             extrude_depth: value.extrude_depth,
+            figure: u32::from(value.figure),
+            figure_params: value.figure_params.to_vec(),
         }
     }
 }
@@ -41,7 +68,14 @@ impl TryFrom<&zexium_schema::ShapeParams> for ShapeParams {
                 *slot = *v;
             }
         }
+        // 図形の値を持たない保存データは既定値で補う。
+        let mut figure_params = FIGURE_PARAMS.map(|(_, default)| default);
+        for (slot, value) in figure_params.iter_mut().zip(&value.figure_params) {
+            *slot = *value;
+        }
         Ok(Self {
+            figure: u8::try_from(value.figure).map_err(|_| "図形の種類が範囲外".to_string())?,
+            figure_params,
             sides: value.sides,
             fill_color,
             stroke_color,
@@ -59,6 +93,8 @@ impl Default for ShapeParams {
             stroke_color: [0.0, 0.0, 0.0, 0.0],
             stroke_width: 0.0,
             extrude_depth: 0.0,
+            figure: 0,
+            figure_params: FIGURE_PARAMS.map(|(_, default)| default),
         }
     }
 }
@@ -73,7 +109,13 @@ impl ParamAccess for ShapeParams {
             "fill_g" => self.fill_color[1],
             "fill_b" => self.fill_color[2],
             "fill_a" => self.fill_color[3],
-            _ => return None,
+            "figure" => f32::from(self.figure),
+            _ => {
+                return FIGURE_PARAMS
+                    .iter()
+                    .zip(self.figure_params)
+                    .find_map(|(&(name, _), value)| (name == key).then_some(value));
+            }
         })
     }
     fn set_param(&mut self, key: &str, value: f32) -> bool {
@@ -92,7 +134,24 @@ impl ParamAccess for ShapeParams {
             "fill_g" => self.fill_color[1] = value,
             "fill_b" => self.fill_color[2] = value,
             "fill_a" => self.fill_color[3] = value,
-            _ => return false,
+            "figure" => {
+                self.figure = value
+                    .max(0.0)
+                    .round()
+                    .to_string()
+                    .parse()
+                    .unwrap_or(u8::MAX);
+            }
+            _ => {
+                let slot = FIGURE_PARAMS
+                    .iter()
+                    .zip(&mut self.figure_params)
+                    .find(|((name, _), _)| *name == key);
+                let Some((_, slot)) = slot else {
+                    return false;
+                };
+                *slot = value;
+            }
         }
         true
     }

@@ -1,129 +1,31 @@
-use std::sync::OnceLock;
-use zexium_effect_api::{
-    EffectKind, EffectMeta, EffectParamSchema, EffectVTable, ParamKind, SlangSource, StrRef,
-    pack_uniform_std, uniform_size_std,
-};
+use zexium_effect_api::passes::{PassError, Passes, buffer, object, output};
 
-static FRAGMENT_SPV: &[u8] = include_str!(concat!(env!("OUT_DIR"), "/mask_shape.slang")).as_bytes();
-
-static PARAM_SCHEMA: &[EffectParamSchema] = &[
-    EffectParamSchema {
-        key: StrRef::from_str("shape"),
-        label: StrRef::from_str("形状"),
-        kind: ParamKind::Enum,
-        min: 0.0,
-        max: 1.0,
-        step: 1.0,
-        default_float: 0.0,
-        enum_options: StrRef::from_str("円;四角形"),
-    },
-    EffectParamSchema {
-        key: StrRef::from_str("radius"),
-        label: StrRef::from_str("半径/サイズ"),
-        kind: ParamKind::Float,
-        min: 0.0,
-        max: 1.0,
-        step: 0.01,
-        default_float: 0.4,
-        enum_options: StrRef::from_str(""),
-    },
-    EffectParamSchema {
-        key: StrRef::from_str("feather"),
-        label: StrRef::from_str("フェザー"),
-        kind: ParamKind::Float,
-        min: 0.0,
-        max: 0.5,
-        step: 0.01,
-        default_float: 0.0,
-        enum_options: StrRef::from_str(""),
-    },
-    EffectParamSchema {
-        key: StrRef::from_str("invert"),
-        label: StrRef::from_str("反転"),
-        kind: ParamKind::Bool,
-        min: 0.0,
-        max: 1.0,
-        step: 1.0,
-        default_float: 0.0,
-        enum_options: StrRef::from_str(""),
-    },
-    EffectParamSchema {
-        key: StrRef::from_str("fit_to_size"),
-        label: StrRef::from_str("サイズに合わせる"),
-        kind: ParamKind::Bool,
-        min: 0.0,
-        max: 1.0,
-        step: 1.0,
-        default_float: 0.0,
-        enum_options: StrRef::from_str(""),
-    },
-];
-
-static META: EffectMeta = EffectMeta {
-    id: StrRef::from_str("mask_shape"),
-    name: StrRef::from_str("MaskShape"),
-    category: StrRef::from_str("Mask"),
-    param_schema: zexium_effect_api::FfiSlice::from_static(PARAM_SCHEMA),
-    kind: EffectKind::Image,
-    author: StrRef::from_str("Zexium"),
-    description: StrRef::empty(),
-    uuid: StrRef::from_str("mask_shape"),
-    is_dummy: 0,
-    use_composition_camera: 0,
-};
-static VTABLE: OnceLock<EffectVTable> = OnceLock::new();
-
-unsafe extern "C" fn meta() -> *const EffectMeta {
-    &raw const META
-}
-unsafe extern "C" fn slang() -> SlangSource {
-    SlangSource {
-        ptr: FRAGMENT_SPV.as_ptr(),
-        len: FRAGMENT_SPV.len(),
-    }
-}
-unsafe extern "C" fn uniform_size() -> u32 {
-    uniform_size_std(PARAM_SCHEMA.len() as u32)
-}
-unsafe extern "C" fn pack_uniform(params_ptr: *const f32, count: u32, out_ptr: *mut u8) {
-    unsafe { pack_uniform_std(params_ptr, count, out_ptr) }
+fn render(passes: &Passes<'_>) -> Result<(), PassError> {
+    let shape = buffer("shape/0");
+    passes.draw([0.0; 4], object(), object(), shape)?;
+    let softened = buffer("softened/0");
+    passes.blur(shape, softened, passes.param(7), false)?;
+    passes.draw([1.0, 0.0, 0.0, 0.0], object(), softened, output())
 }
 
-unsafe extern "C" fn setup_accelerator(
-    accelerator: *const zexium_effect_api::AcceleratorHandleV2,
-) -> u32 {
-    if accelerator.is_null() {
-        return 1;
-    }
-    let handle = unsafe { &*accelerator };
-    if handle.version != zexium_effect_api::AcceleratorHandleV2::CURRENT_VERSION {
-        return 2;
-    }
-    0
+zexium_effect_api::fragment_effect! {
+    id: "mask_shape",
+    name: "MaskShape",
+    category: "Utility",
+    shader: "mask_shape",
+    render: render,
+    params: [
+        ("shape", "形状", Enum, 0.0, 5.0, 1.0, 0.0, "Rectangle\0Ellipse\0Triangle\0Pentagon\0Hexagon\0Star"),
+        ("width", "幅", Float, 0.0, 100000.0, 0.1, 100.0),
+        ("height", "高さ", Float, 0.0, 100000.0, 0.1, 100.0),
+        ("x", "X", Float, -100000.0, 100000.0, 0.1, 0.0),
+        ("y", "Y", Float, -100000.0, 100000.0, 0.1, 0.0),
+        ("angle", "角度", Float, -360.0, 360.0, 0.1, 0.0),
+        ("opacity", "不透明度", Float, 0.0, 100.0, 0.1, 100.0),
+        ("blur", "ぼかし", Float, 0.0, 250.0, 0.1, 0.0),
+        ("invert", "反転", Bool, 0.0, 1.0, 1.0, 0.0),
+    ],
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn zexium_effect_entry_abi2() -> *const EffectVTable {
-    VTABLE.get_or_init(|| EffectVTable {
-        meta,
-        slang,
-        uniform_size,
-        pack_uniform,
-        requires_texture_param: None,
-        calc_roi: None,
-        is_need_render_frame: None,
-        process_audio: None,
-        on_property_edited: None,
-        on_property_restored: None,
-        poll_writeback: None,
-        vertex_slang: None,
-        compute_slang: None,
-        compute_dispatch: None,
-        custom_render: None,
-        setup_accelerator: Some(setup_accelerator),
-    })
-}
-
-const _: zexium_effect_api::EntryFn = zexium_effect_entry_abi2;
 rust_i18n::i18n!("../../../../i18n");
 extern crate rust_i18n;

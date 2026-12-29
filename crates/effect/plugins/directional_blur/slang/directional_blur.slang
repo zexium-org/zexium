@@ -1,19 +1,29 @@
-struct Uniforms { float4 p[1]; };
+struct Uniforms { float4 p[1]; EffectFrame frame; };
 [[vk::binding(2, 0)]] ConstantBuffer<Uniforms> u;
-static const int TAPS = 9;
 
 [shader("fragment")]
 float4 fs_main(VertexOutput in) : SV_Target
 {
-    float angle = radians(u.p[0].x);
-    float distance_ = u.p[0].y;
+    float standard_deviation = u.p[0].x;
+    float angle = u.p[0].y;
+    float hard = u.p[0].z;
     float2 dims = tex_dims(input_tex);
-    float2 dir = float2(cos(angle), sin(angle)) * distance_ / dims;
-    float4 acc = float4(0.0, 0.0, 0.0, 0.0);
-    for (int i = 0; i < TAPS; i++)
+    float2 axis = float2(cos(radians(angle)), sin(radians(angle))) / dims;
+    float2 low = (u.frame.bounds.xy + 0.5) / dims;
+    float2 high = (u.frame.bounds.xy + u.frame.bounds.zw - 0.5) / dims;
+    // 1本の線上を最大129点で積分する。間隔が1画素を超える分は双線形補間で平均する。
+    float step_length = max(1.0, standard_deviation * 3.0 / 64.0);
+    int radius = int(ceil(standard_deviation * 3.0 / step_length));
+    float4 sum = float4(0.0);
+    float total = 0.0;
+    for (int i = -radius; i <= radius; i++)
     {
-        float t = (float(i) / float(TAPS - 1)) - 0.5;
-        acc += input_tex.Sample(input_sampler, in.uv + dir * t);
+        float d = float(i) * step_length;
+        float w = standard_deviation > 0.0 ? exp(-0.5 * d * d / (standard_deviation * standard_deviation)) : 1.0;
+        float2 at = in.uv + axis * d;
+        if (hard > 0.5) at = clamp(at, low, high);
+        sum += input_tex.SampleLevel(input_sampler, at, 0.0) * inside(at) * w;
+        total += w;
     }
-    return acc / float(TAPS);
+    return sum / total;
 }

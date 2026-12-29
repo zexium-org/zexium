@@ -1,18 +1,27 @@
-struct Uniforms { float4 p[1]; };
+struct Uniforms { float4 p[1]; EffectFrame frame; };
 [[vk::binding(2, 0)]] ConstantBuffer<Uniforms> u;
-static const int TAPS = 9;
 
 [shader("fragment")]
 float4 fs_main(VertexOutput in) : SV_Target
 {
-    float2 center = float2(u.p[0].x, u.p[0].y);
-    float strength = u.p[0].z / 1000.0;
-    float2 dir = in.uv - center;
-    float4 acc = float4(0.0, 0.0, 0.0, 0.0);
-    for (int i = 0; i < TAPS; i++)
+    float blur = u.p[0].x;
+    float x = u.p[0].y;
+    float y = u.p[0].z;
+    float hard = u.p[0].w;
+    float2 dims = tex_dims(input_tex);
+    float2 center = u.frame.bounds.xy + u.frame.bounds.zw * 0.5 + float2(x, y);
+    float2 d = (in.uv * dims - center) * blur * 0.01;
+    float len = length(d);
+    if (len > 4000.0) { d *= 4000.0 / len; len = 4000.0; }
+    float count = floor(max(len, 1.0));
+    float2 low = (u.frame.bounds.xy + 0.5) / dims;
+    float2 high = (u.frame.bounds.xy + u.frame.bounds.zw - 0.5) / dims;
+    float4 sum = float4(0.0);
+    for (int i = 0; i < int(count); i++)
     {
-        float t = 1.0 - strength * (float(i) / float(TAPS - 1));
-        acc += input_tex.Sample(input_sampler, center + dir * t);
+        float2 at = in.uv - d * (float(i) / count) / dims;
+        if (hard > 0.5) at = clamp(at, low, high);
+        sum += input_tex.SampleLevel(input_sampler, at, 0.0) * inside(at);
     }
-    return acc / float(TAPS);
+    return sum / count;
 }

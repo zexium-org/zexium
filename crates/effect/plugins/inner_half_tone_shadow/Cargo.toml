@@ -1,0 +1,15 @@
+[package]
+name    = "zexium-effect-inner-half-tone-shadow"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+name       = "zexium_effect_inner_half_tone_shadow"
+crate-type = ["cdylib"]
+
+[dependencies]
+rust-i18n.workspace = true
+zexium-effect-api.workspace = true
+
+[build-dependencies]
+zexium-effect-shader-build.workspace = true
