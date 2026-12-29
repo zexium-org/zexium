@@ -4,6 +4,7 @@
 //! 部品と入力の処理は contixion が持ち、この crate は画面の構成と、入力から操作への変換を持つ。
 
 mod app;
+mod color;
 mod command;
 mod control;
 mod dialog;

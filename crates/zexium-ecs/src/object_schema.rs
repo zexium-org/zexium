@@ -227,6 +227,17 @@ pub const SHAPE_COLOR_SCHEMA: &[ColorParamSchema] = &[ColorParamSchema {
     label: "塗り",
 }];
 
+pub const TEXT_COLOR_SCHEMA: &[ColorParamSchema] = &[
+    ColorParamSchema {
+        keys: ["color_r", "color_g", "color_b", "color_a"],
+        label: "文字色",
+    },
+    ColorParamSchema {
+        keys: ["outline_r", "outline_g", "outline_b", "outline_a"],
+        label: "縁の色",
+    },
+];
+
 pub const AUDIO_SCHEMA: &[ParamSchema] = &[
     float_fixed("volume", "音量", 0.0, 2.0),
     dep(float_fixed("pan", "パン", -1.0, 1.0), "mute", 0.0),

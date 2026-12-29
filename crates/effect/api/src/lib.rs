@@ -193,10 +193,60 @@ pub unsafe fn pack_uniform_std(params_ptr: *const f32, count: u32, out_ptr: *mut
     }
 }
 
+/// `fragment_effect!` の行を `EffectParamSchema` の並びへ展開する。色の1行は R, G, B, A の4行になる。
+#[doc(hidden)]
+#[macro_export]
+macro_rules! param_rows {
+    ([$($done:expr,)*]) => {
+        &[$($done),*]
+    };
+    (
+        [$($done:expr,)*]
+        ($key:literal, $label:literal, Color, [$r:expr, $g:expr, $b:expr, $a:expr])
+        $($rest:tt)*
+    ) => {
+        $crate::param_rows!([
+            $($done,)*
+            $crate::param_row!(concat!($key, "_r"), $label, Color, 0.0, 1.0, 0.0, $r, ""),
+            $crate::param_row!(concat!($key, "_g"), $label, Color, 0.0, 1.0, 0.0, $g, ""),
+            $crate::param_row!(concat!($key, "_b"), $label, Color, 0.0, 1.0, 0.0, $b, ""),
+            $crate::param_row!(concat!($key, "_a"), $label, Color, 0.0, 1.0, 0.0, $a, ""),
+        ] $($rest)*)
+    };
+    (
+        [$($done:expr,)*]
+        ($key:literal, $label:literal, $kind:ident, $min:expr, $max:expr, $step:expr, $default:expr $(, $options:literal)?)
+        $($rest:tt)*
+    ) => {
+        $crate::param_rows!([
+            $($done,)*
+            $crate::param_row!($key, $label, $kind, $min, $max, $step, $default, concat!($($options)?)),
+        ] $($rest)*)
+    };
+}
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! param_row {
+    ($key:expr, $label:literal, $kind:ident, $min:expr, $max:expr, $step:expr, $default:expr, $options:expr) => {
+        $crate::EffectParamSchema {
+            key: $crate::StrRef::from_str($key),
+            label: $crate::StrRef::from_str($label),
+            kind: $crate::ParamKind::$kind,
+            min: $min,
+            max: $max,
+            step: $step,
+            default_float: $default,
+            enum_options: $crate::StrRef::from_str($options),
+        }
+    };
+}
+
 /// 全画面フラグメントで完結する画像エフェクトのエントリを定義する。
 ///
 /// `$shader` は `build.rs` が生成する Slang のファイル名。各行は
-/// `key, label, kind, min, max, step, default` の順で、uniform へは宣言順に詰める。
+/// `key, label, kind, min, max, step, default` の順。色は `key, label, Color, [r, g, b, a]`。
+/// uniform へは宣言順に1値ずつ詰める（色は4値）。
 #[macro_export]
 macro_rules! fragment_effect {
     (
@@ -205,20 +255,11 @@ macro_rules! fragment_effect {
         category: $category:literal,
         shader: $shader:literal,
         $(render: $render:path,)?
-        params: [$(($key:literal, $label:literal, $kind:ident, $min:expr, $max:expr, $step:expr, $default:expr $(, $options:literal)?)),* $(,)?] $(,)?
+        params: [$($row:tt),* $(,)?] $(,)?
     ) => {
         static SLANG: &[u8] = include_str!(concat!(env!("OUT_DIR"), "/", $shader, ".slang")).as_bytes();
 
-        static PARAM_SCHEMA: &[$crate::EffectParamSchema] = &[$($crate::EffectParamSchema {
-            key: $crate::StrRef::from_str($key),
-            label: $crate::StrRef::from_str($label),
-            kind: $crate::ParamKind::$kind,
-            min: $min,
-            max: $max,
-            step: $step,
-            default_float: $default,
-            enum_options: $crate::StrRef::from_str(concat!($($options)?)),
-        }),*];
+        static PARAM_SCHEMA: &[$crate::EffectParamSchema] = $crate::param_rows!([] $($row)*);
 
         static META: $crate::EffectMeta = $crate::EffectMeta {
             id: $crate::StrRef::from_str($id),

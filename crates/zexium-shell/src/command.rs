@@ -39,6 +39,11 @@ pub(crate) enum Command {
     ZoomMenu,
     ToggleSection(String),
     EasingMenu(TrackRef),
+    /// 色の選択欄の開閉。`end` は区間の終了値。
+    PickColor {
+        target: TrackRef,
+        end: bool,
+    },
     /// 重ね順の `index` 番目への操作。`plugin` は音声プラグイン。
     StackMenu {
         id: usize,

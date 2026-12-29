@@ -2,8 +2,12 @@ use zexium_actions::{EffectValue, PropertyAction, TrackRef};
 use zexium_audio::{AudioMixer, plugin_registry};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::components::{BlendMode, ParamAccess};
+use zexium_ecs::effects::{ParamKind, find_effect, param_schema};
+use zexium_ecs::object_schema::{SHAPE_COLOR_SCHEMA, TEXT_COLOR_SCHEMA};
 use zexium_ecs::track::Track;
+use zexium_ecs::types::Value;
 use zexium_ecs::types::{Keyframe, next_edit_seq};
+use zexium_shared_abi::COLOR_SUFFIXES;
 
 use crate::Workspace;
 use crate::timeline::require_object;
@@ -69,6 +73,94 @@ fn require_audio_plugin(world: &EcsWorld, id: usize, index: usize) -> Result<(),
             "オブジェクト{id}に音声プラグインがありません: {index}"
         ))
     }
+}
+
+fn set_keyframe(
+    world: &mut EcsWorld,
+    target: TrackRef,
+    frame: i32,
+    value: f32,
+    engine_id: String,
+    engine_payload: Vec<u8>,
+) {
+    match target {
+        TrackRef::Object { id, key } => {
+            world.set_keyframe(id, &key, frame, value, engine_id, engine_payload);
+        }
+        TrackRef::Effect { id, index, key } => {
+            world.set_effect_keyframe(id, index, &key, frame, value, engine_id, engine_payload)
+        }
+    }
+}
+
+/// 色の 1 チャンネルを指す対象には、同じ色の残りのチャンネルを返す。
+fn color_siblings(world: &EcsWorld, target: &TrackRef) -> Vec<TrackRef> {
+    let (TrackRef::Object { key, .. } | TrackRef::Effect { key, .. }) = target;
+    let is_color = match target {
+        TrackRef::Object { .. } => SHAPE_COLOR_SCHEMA
+            .iter()
+            .chain(TEXT_COLOR_SCHEMA)
+            .any(|color| color.keys.contains(&key.as_str())),
+        TrackRef::Effect { id, index, .. } => world
+            .effect_stack_of(*id)
+            .get(*index)
+            .and_then(|effect| find_effect(&effect.effect_id))
+            .is_some_and(|source| {
+                param_schema(&source)
+                    .iter()
+                    .any(|row| row.key == *key && row.kind == ParamKind::Color)
+            }),
+    };
+    let Some(base) = COLOR_SUFFIXES
+        .iter()
+        .find_map(|suffix| key.strip_suffix(suffix))
+        .filter(|_| is_color)
+    else {
+        return Vec::new();
+    };
+    COLOR_SUFFIXES
+        .iter()
+        .map(|suffix| format!("{base}{suffix}"))
+        .filter(|sibling| sibling != key)
+        .map(|sibling| {
+            let mut track = target.clone();
+            let (TrackRef::Object { key, .. } | TrackRef::Effect { key, .. }) = &mut track;
+            *key = sibling;
+            track
+        })
+        .collect()
+}
+
+/// `frame` でのトラックの値。中間点が無ければ静的な値。
+fn value_at(world: &EcsWorld, target: &TrackRef, frame: i32) -> Result<f32, String> {
+    let base = match target {
+        TrackRef::Object { id, key } => world
+            .get_text(*id)
+            .and_then(|p| p.get_param(key))
+            .or_else(|| world.get_shape(*id).and_then(|p| p.get_param(key))),
+        TrackRef::Effect { id, index, key } => {
+            world.effect_stack_of(*id).get(*index).and_then(|effect| {
+                match effect.params.get(key)?.static_value {
+                    Value::Number(value) => Some(value),
+                    _ => None,
+                }
+            })
+        }
+    }
+    .ok_or_else(|| "色のチャンネルに値がありません".to_string())?;
+    Ok(track::read(world, target).evaluate(frame, base))
+}
+
+/// `target` と、色なら残りのチャンネルへ同じ編集をする。
+fn edit_tracks(
+    world: &mut EcsWorld,
+    target: &TrackRef,
+    f: impl Fn(&mut Vec<Keyframe>) -> Result<(), zexium_ecs::track::TrackError>,
+) -> Result<(), String> {
+    for sibling in color_siblings(world, target) {
+        track::edit(world, &sibling, &f)?;
+    }
+    track::edit(world, target, &f)
 }
 
 fn require_track(world: &EcsWorld, target: &TrackRef) -> Result<(), String> {
@@ -177,49 +269,51 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
             engine_payload,
         } => {
             require_track(world, &target)?;
-            match target {
-                TrackRef::Object { id, key } => {
-                    world.set_keyframe(id, &key, frame, value, engine_id, engine_payload);
-                }
-                TrackRef::Effect { id, index, key } => world.set_effect_keyframe(
-                    id,
-                    index,
-                    &key,
-                    frame,
-                    value,
-                    engine_id,
-                    engine_payload,
-                ),
+            // 色の残りのチャンネルは、値を保ったまま同じ中間点とイージングを持つ。
+            for sibling in color_siblings(world, &target) {
+                let value = value_at(world, &sibling, frame)?;
+                let (id, payload) = (engine_id.clone(), engine_payload.clone());
+                set_keyframe(world, sibling, frame, value, id, payload);
             }
+            set_keyframe(world, target, frame, value, engine_id, engine_payload);
         }
-        PropertyAction::RemoveKeyframe { target, frame } => track::edit(world, &target, |keys| {
-            let index = keys
-                .index_of(frame)
-                .ok_or(zexium_ecs::track::TrackError::OutOfRange)?;
-            keys.remove_point(index).map(drop)
-        })?,
+        PropertyAction::RemoveKeyframe { target, frame } => {
+            edit_tracks(world, &target, |keys| {
+                let index = keys
+                    .index_of(frame)
+                    .ok_or(zexium_ecs::track::TrackError::OutOfRange)?;
+                keys.remove_point(index).map(drop)
+            })?;
+        }
         PropertyAction::SeedKeyframeTrack {
             target,
             clip_start,
             base_value,
         } => {
             require_track(world, &target)?;
+            for sibling in color_siblings(world, &target) {
+                let value = value_at(world, &sibling, clip_start)?;
+                track::edit(world, &sibling, |keys| {
+                    keys.seed_start(clip_start, value);
+                    Ok(())
+                })?;
+            }
             track::edit(world, &target, |keys| {
                 keys.seed_start(clip_start, base_value);
                 Ok(())
             })?;
         }
         PropertyAction::InsertKeyframePoint { target, frame } => {
-            track::edit(world, &target, |keys| keys.insert_point(frame).map(drop))?;
+            edit_tracks(world, &target, |keys| keys.insert_point(frame).map(drop))?;
         }
         PropertyAction::DragKeyframeTrack {
             target,
             from,
             to,
             kind,
-        } => track::edit(world, &target, |keys| track::drag(keys, from, to, kind))?,
+        } => edit_tracks(world, &target, |keys| track::drag(keys, from, to, kind))?,
         PropertyAction::EqualizeKeyframeTrack { target } => {
-            track::edit(world, &target, Track::equalize)?;
+            edit_tracks(world, &target, Track::equalize)?;
         }
         PropertyAction::AddEffect { id, effect_id } => add_effect(world, id, &effect_id)?,
         PropertyAction::RemoveEffect { id, index } => {

@@ -19,10 +19,7 @@ zexium_effect_api::fragment_effect! {
         ("zoom", "拡大率", Float, 0.0, 800.0, 0.1, 100.0),
         ("angle", "角度", Float, -360.0, 360.0, 0.1, 0.0),
         ("blur", "ぼかし", Float, 0.0, 250.0, 0.1, 3.0),
-        ("color_r", "色 R", Float, 0.0, 1.0, 0.01, 0.0),
-        ("color_g", "色 G", Float, 0.0, 1.0, 0.01, 0.0),
-        ("color_b", "色 B", Float, 0.0, 1.0, 0.01, 0.0),
-        ("color_a", "色 A", Float, 0.0, 1.0, 0.01, 1.0),
+        ("color", "色", Color, [0.0, 0.0, 0.0, 1.0]),
     ],
 }
 

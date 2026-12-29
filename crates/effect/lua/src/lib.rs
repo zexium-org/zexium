@@ -1,6 +1,6 @@
 use mlua::{Lua, StdLib, Table, Value as LuaValue};
 use std::path::{Path, PathBuf};
-use zexium_shared_abi::{ParamKind, ParamRowOwned, PluginError};
+use zexium_shared_abi::{COLOR_SUFFIXES, ParamKind, ParamRowOwned, PluginError};
 
 #[derive(Clone, Debug)]
 pub struct LuaEffectSource {
@@ -80,7 +80,7 @@ pub fn build_effect_source(table: &Table, path: &Path) -> Result<LuaEffectSource
     let mut param_schema = Vec::new();
     for pair in params_table.sequence_values::<Table>() {
         let row = pair.map_err(|_| PluginError::InvalidField("params[i]"))?;
-        param_schema.push(build_param_row(&row)?);
+        param_schema.extend(expand_color(build_param_row(&row)?, &row));
     }
 
     Ok(LuaEffectSource {
@@ -148,6 +148,27 @@ fn build_param_row(row: &Table) -> Result<ParamRowOwned, PluginError> {
         default_float,
         enum_options,
     })
+}
+
+/// 色の宣言 1 件を R, G, B, A の 4 行にする。`default` は `{r, g, b, a}`。
+fn expand_color(row: ParamRowOwned, table: &Table) -> Vec<ParamRowOwned> {
+    if row.kind != ParamKind::Color {
+        return vec![row];
+    }
+    let default: Option<Table> = table.get("default").ok();
+    COLOR_SUFFIXES
+        .iter()
+        .zip(1..)
+        .map(|(suffix, channel)| ParamRowOwned {
+            key: format!("{}{suffix}", row.key),
+            max: 1.0,
+            default_float: default
+                .as_ref()
+                .and_then(|values| values.get(channel).ok())
+                .unwrap_or(1.0),
+            ..row.clone()
+        })
+        .collect()
 }
 
 fn parse_param_kind(s: &str) -> Result<ParamKind, PluginError> {

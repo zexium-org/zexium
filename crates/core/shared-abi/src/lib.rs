@@ -6,11 +6,15 @@ pub enum Dimensionality {
     Both = 2,
 }
 
+/// 色パラメーターのキーへ付くチャンネル名。R, G, B, A の順。
+pub const COLOR_SUFFIXES: [&str; 4] = ["_r", "_g", "_b", "_a"];
+
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParamKind {
     Float = 0,
     Bool = 1,
+    /// 色の1チャンネル。`{名前}_r` `_g` `_b` `_a` の4行が1つの色パラメーターになる。
     Color = 2,
     Enum = 3,
     Text = 4,

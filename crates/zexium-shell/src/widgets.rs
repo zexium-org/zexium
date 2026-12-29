@@ -3,11 +3,12 @@
 use contixion::widget::{Pool, WidgetId};
 use contixion::widgets::view::View;
 use contixion::widgets::{
-    ActionButtonState, ButtonState, CheckboxState, DisclosureState, MenuState, NumberFieldState,
-    PickerState,
+    ActionButtonState, ButtonState, CheckboxState, ColorAreaState, ColorSliderState,
+    DisclosureState, MenuState, NumberFieldState, PickerState, SwatchState,
 };
 
 use crate::app::Slot;
+use crate::color::Hsv;
 use crate::command::Command;
 use crate::control::{Choice, NumberSpec, Target};
 
@@ -58,6 +59,14 @@ impl<W: contixion::widget::Widget, P: Clone> Bank<W, P> {
     }
 }
 
+/// ドラッグで色を選ぶ部品が持つ値。
+#[derive(Debug, Clone)]
+pub(crate) struct ColorDrag {
+    pub(crate) target: Target,
+    pub(crate) hsv: Hsv,
+    pub(crate) alpha: f32,
+}
+
 #[derive(Default)]
 pub(crate) struct Widgets {
     pub(crate) buttons: Bank<ButtonState>,
@@ -66,6 +75,9 @@ pub(crate) struct Widgets {
     pub(crate) headers: Bank<DisclosureState>,
     pub(crate) numbers: Bank<NumberFieldState, (Target, NumberSpec)>,
     pub(crate) choices: Bank<PickerState, (Target, Choice)>,
+    pub(crate) swatches: Bank<SwatchState>,
+    pub(crate) areas: Bank<ColorAreaState, ColorDrag>,
+    pub(crate) hues: Bank<ColorSliderState, ColorDrag>,
     /// 開いている選択欄の候補。
     pub(crate) choice_menu: MenuState,
 }
@@ -78,6 +90,9 @@ impl Widgets {
         self.headers.begin();
         self.numbers.begin();
         self.choices.begin();
+        self.swatches.begin();
+        self.areas.begin();
+        self.hues.begin();
     }
 
     pub(crate) fn clicked(&mut self, slot: Slot) -> Option<Command> {
@@ -86,6 +101,7 @@ impl Widgets {
             Slot::Actions => self.actions.clicked(),
             Slot::Checks => self.checks.clicked(),
             Slot::Headers => self.headers.clicked(),
+            Slot::Swatches => self.swatches.clicked(),
             _ => None,
         }
     }

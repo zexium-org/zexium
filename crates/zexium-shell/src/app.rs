@@ -33,6 +33,7 @@ use zexium_actions::{
 use zexium_infra::localization::tr;
 use zexium_session::Workspace;
 
+use crate::color::Hsv;
 use crate::command::{Command, Entry, Pick, Picked, command_at, items};
 use crate::control::{EditingField, NumberSpec, Painter, Setting, Target};
 use crate::dialog::{After, Dialog, DialogKind};
@@ -202,6 +203,9 @@ contixion::widget_slots!(ShellApp, ui, pub enum Slot {
     Field => field [Text, Ime],
     Number => number [Text],
     Numbers => widgets.numbers.pool [Drag],
+    Swatches => widgets.swatches.pool,
+    ColorAreas => widgets.areas.pool [Drag],
+    Hues => widgets.hues.pool [Drag],
     Choices => widgets.choices.pool,
     Area => area [Text, Ime],
     PropertiesScroll => properties.scroll,
@@ -308,6 +312,38 @@ impl ShellApp {
 
     fn timeline_act(&mut self, action: TimelineAction) {
         self.act(AnyAction::Timeline(action));
+    }
+
+    /// 押している彩度と明度の面か色相の帯の値を色へ反映する。
+    fn drag_color(&mut self, slot: Slot) {
+        let picked = if slot == Slot::Hues {
+            let bank = &self.widgets.hues;
+            bank.pool.held().and_then(|index| {
+                let drag = bank.payload(index)?;
+                let h = bank.pool.get(index)?.value() * 360.0;
+                Some((Hsv { h, ..drag.hsv }, drag))
+            })
+        } else {
+            let bank = &self.widgets.areas;
+            bank.pool.held().and_then(|index| {
+                let drag = bank.payload(index)?;
+                let area = bank.pool.get(index)?;
+                let (s, v) = (area.x(), area.y());
+                Some((Hsv { s, v, ..drag.hsv }, drag))
+            })
+        };
+        let Some((hsv, drag)) = picked else {
+            return;
+        };
+        self.properties.pick(hsv);
+        if hsv.to_rgb() == drag.hsv.to_rgb() {
+            return;
+        }
+        if !std::mem::replace(&mut self.scrubbing, true) {
+            self.begin_group();
+        }
+        let [r, g, b] = hsv.to_rgb();
+        self.set(&drag.target, Setting::Color([r, g, b, drag.alpha]));
     }
 
     fn begin_group(&mut self) {
@@ -424,6 +460,7 @@ impl ShellApp {
                 self.open_popup(entries);
             }
             Command::ToggleSection(section) => self.properties.toggle(section),
+            Command::PickColor { target, end } => self.properties.toggle_color(target, end),
             Command::EasingMenu(target) => {
                 let entries = menus::easing(self.workspace().active().world(), &target);
                 self.open_popup(entries);
@@ -594,7 +631,12 @@ impl ShellApp {
             Target::Param { param, end } => {
                 let world = self.workspace().active().world();
                 let actions = set_actions(world, param, *end, setting);
-                self.act_all(actions);
+                // 色のように複数の値を持つ入力も 1 件の履歴にする。ドラッグ中は開始済み。
+                if actions.len() > 1 && !self.scrubbing {
+                    self.group(actions);
+                } else {
+                    self.act_all(actions);
+                }
             }
             Target::Field(index) => {
                 if let Some(dialog) = &mut self.dialog {
@@ -1752,6 +1794,10 @@ impl Shell for ShellApp {
             self.resize_panes(hit.slot);
             return;
         }
+        if matches!(hit.slot, Slot::ColorAreas | Slot::Hues) {
+            self.drag_color(hit.slot);
+            return;
+        }
         if hit.slot != Slot::Numbers {
             return;
         }
@@ -1773,7 +1819,7 @@ impl Shell for ShellApp {
     }
 
     fn drag_ended(&mut self, _window: &Window, hit: Hit<Slot>) {
-        if hit.slot != Slot::Numbers {
+        if !matches!(hit.slot, Slot::Numbers | Slot::ColorAreas | Slot::Hues) {
             return;
         }
         // 解放の通知で押下中の番号は消えるため、全ての欄のドラッグを終える。

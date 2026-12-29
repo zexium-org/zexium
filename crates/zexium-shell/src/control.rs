@@ -5,17 +5,21 @@ use contixion::icons::IconName;
 use contixion::widgets::view::View;
 use contixion::widgets::{
     ActionButtonState, ButtonSize, ButtonState, ButtonTreatment, ButtonVariant, CheckboxState,
-    Disclosure, DisclosureAction, DisclosureState, MenuItemData, NumberFieldState, PickerState,
-    TextFieldState,
+    ColorAreaState, ColorSliderState, Disclosure, DisclosureAction, DisclosureState, MenuItemData,
+    NumberFieldState, PickerState, SwatchSize, SwatchState, TextFieldState,
 };
 use contixion::widgets_core::Size;
 
 use crate::app::Slot;
+use crate::color::Hsv;
 use crate::command::Command;
 use crate::properties::Param;
 use crate::style::{Style, with_alpha};
 use crate::surface::{Part, Surface};
-use crate::widgets::Widgets;
+use crate::widgets::{ColorDrag, Widgets};
+
+/// contixion の色相の帯の長さ。
+const HUE_LENGTH: f32 = 192.0;
 
 /// 欄が編集する値。
 #[derive(Debug, Clone, PartialEq)]
@@ -39,6 +43,7 @@ pub(crate) enum Setting {
     Toggle(bool),
     Choice(usize),
     Text(String),
+    Color([f32; 4]),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -295,6 +300,52 @@ impl Painter<'_> {
                 header.view(style.theme, style.scale)
             },
         )
+    }
+
+    /// 色の見本。解放で `command`。
+    pub(crate) fn swatch(&mut self, color: [f32; 4], command: Command, [w, h]: [f32; 2]) -> View {
+        let style = self.style;
+        self.widgets.swatches.place(
+            Slot::Swatches,
+            command,
+            || SwatchState::new(color),
+            |swatch| {
+                swatch.color = color;
+                View::row().size(w, h).align_center().justify_center().with(
+                    swatch
+                        .clone()
+                        .with_size(SwatchSize::S)
+                        .view(style.theme, style.scale),
+                )
+            },
+        )
+    }
+
+    /// 彩度と明度の面。横が彩度、縦が明度。
+    pub(crate) fn color_area(&mut self, drag: ColorDrag) -> View {
+        let style = self.style;
+        let Hsv { h, s, v } = drag.hsv;
+        self.widgets
+            .areas
+            .place(Slot::ColorAreas, drag, ColorAreaState::new, |area| {
+                area.set_coordinates(s, v);
+                area.view_with_hue(style.theme, style.scale, h)
+            })
+    }
+
+    /// 色相の帯。
+    pub(crate) fn hue_slider(&mut self, drag: ColorDrag) -> View {
+        let style = self.style;
+        let hue = drag.hsv.h / 360.0;
+        self.widgets
+            .hues
+            .place(Slot::Hues, drag, ColorSliderState::new, |slider| {
+                slider.set_value(hue);
+                let height = slider.track_width(style.scale);
+                View::boxed()
+                    .size(HUE_LENGTH, height)
+                    .with(slider.view(style.theme, style.scale))
+            })
     }
 
     pub(crate) fn caption(&self, text: impl Into<String>, size: [f32; 2]) -> View {

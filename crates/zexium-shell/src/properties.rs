@@ -4,26 +4,29 @@ use std::collections::HashSet;
 
 use contixion::icons::IconName;
 use contixion::widget::ScrollHost;
+use contixion::widgets::ScrollViewState;
 use contixion::widgets::view::View;
-use contixion::widgets::{ScrollViewState, SwatchSize, SwatchState};
 use zexium_actions::{AnyAction, EffectValue, PropertyAction, TrackRef};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::components::ParamAccess;
 use zexium_ecs::object_schema::{
-    AUDIO_SCHEMA, CLIP_TARGET_SCHEMA, GROUP_CONTROL_SCHEMA, ParamSchema, SHAPE_COLOR_SCHEMA,
-    SHAPE_SCHEMA, TEXT_SCHEMA, TRANSFORM_SCHEMA, is_visible, resolve_range,
+    AUDIO_SCHEMA, CLIP_TARGET_SCHEMA, ColorParamSchema, GROUP_CONTROL_SCHEMA, ParamSchema,
+    SHAPE_COLOR_SCHEMA, SHAPE_SCHEMA, TEXT_COLOR_SCHEMA, TEXT_SCHEMA, TRANSFORM_SCHEMA, is_visible,
+    resolve_range,
 };
 use zexium_ecs::track::Track;
 use zexium_ecs::types::{EffectInstance, Keyframe, Value};
 use zexium_infra::localization::{effect_name, effect_param_label, tr};
-use zexium_shared_abi::{ParamKind, ParamRowOwned};
+use zexium_shared_abi::{COLOR_SUFFIXES, ParamKind, ParamRowOwned};
 
 use crate::app::Slot;
+use crate::color::{Hsv, from_hex, to_hex};
 use crate::command::{Command, Pick};
 use crate::control::{Choice, NumberSpec, Painter, Setting, Target};
 use crate::dialog::DialogKind;
 use crate::style::Rect;
 use crate::surface::Part;
+use crate::widgets::ColorDrag;
 
 const ROW: f32 = 24.0;
 const GAP: f32 = 3.0;
@@ -33,6 +36,8 @@ const HEADER: f32 = 26.0;
 const TRACK_H: f32 = 14.0;
 /// 本文の欄の高さ。
 const BODY_H: f32 = 84.0;
+/// contixion の彩度と明度の面の高さ。
+const PICKER_H: f32 = 192.0;
 const BLEND_MODES: [&str; 9] = [
     "Normal",
     "Add",
@@ -50,6 +55,8 @@ const BLEND_MODES: [&str; 9] = [
 pub(crate) enum Param {
     /// 中間点を持てる値。
     Track(TrackRef),
+    /// 色。指すのは R チャンネルのトラック。
+    Color(TrackRef),
     Group {
         id: usize,
         key: &'static str,
@@ -91,7 +98,7 @@ pub(crate) enum Param {
 impl Param {
     /// 文字入力を数として読む値か。
     pub(crate) const fn is_numeric(&self) -> bool {
-        !matches!(self, Self::Fonts(_) | Self::Effect { .. })
+        !matches!(self, Self::Fonts(_) | Self::Effect { .. } | Self::Color(_))
     }
 }
 
@@ -100,6 +107,33 @@ pub(crate) fn object_track(id: usize, key: &str) -> TrackRef {
         id,
         key: key.to_owned(),
     }
+}
+
+/// 色の R チャンネルのトラックから、R, G, B, A の 4 本を作る。
+fn channels(red: &TrackRef) -> [TrackRef; 4] {
+    COLOR_SUFFIXES.map(|suffix| {
+        let mut track = red.clone();
+        let (TrackRef::Object { key, .. } | TrackRef::Effect { key, .. }) = &mut track;
+        let base = key.strip_suffix(COLOR_SUFFIXES[0]).unwrap_or(key);
+        *key = format!("{base}{suffix}");
+        track
+    })
+}
+
+/// 区間の開始色と、補間があれば終了色。
+fn color_ends(world: &EcsWorld, red: &TrackRef) -> Option<([f32; 4], Option<[f32; 4]>)> {
+    let [r, g, b, a] = channels(red).map(|track| ends(world, &track));
+    let (r, g, b, a) = (r?, g?, b?, a?);
+    let start = [r.0, g.0, b.0, a.0];
+    let end = r.1.map(|to| {
+        [
+            to,
+            g.1.unwrap_or(g.0),
+            b.1.unwrap_or(b.0),
+            a.1.unwrap_or(a.0),
+        ]
+    });
+    Some((start, end))
 }
 
 const fn owner(target: &TrackRef) -> usize {
@@ -256,11 +290,26 @@ pub(crate) fn set_actions(
         Setting::Number(value) => *value,
         Setting::Toggle(on) => f64::from(u8::from(*on)),
         Setting::Choice(index) => *index as f64,
-        Setting::Text(_) => 0.0,
+        Setting::Text(_) | Setting::Color(_) => 0.0,
     };
     let value = number as f32;
     let action = match param.clone() {
         Param::Track(target) => return number_actions(world, &target, end, value),
+        Param::Color(red) => {
+            let color = match setting {
+                Setting::Color(color) => Some(color),
+                Setting::Text(text) => from_hex(&text),
+                _ => None,
+            };
+            let Some(color) = color else {
+                return Vec::new();
+            };
+            return channels(&red)
+                .iter()
+                .zip(color)
+                .flat_map(|(track, value)| number_actions(world, track, end, value))
+                .collect();
+        }
         Param::Group { id, key } => PropertyAction::SetGroupControlParam {
             id,
             key: key.to_owned(),
@@ -328,6 +377,7 @@ pub(crate) fn set_actions(
                 Setting::Choice(index) => EffectValue::Enum(index as u32),
                 Setting::Text(text) if path => EffectValue::FilePath(text),
                 Setting::Text(text) => EffectValue::Text(text),
+                Setting::Color(_) => return Vec::new(),
             },
         },
         Param::EffectEnabled { id, index } => PropertyAction::SetEffectEnabled {
@@ -364,12 +414,41 @@ fn remap_keys(world: &EcsWorld, id: usize) -> Vec<(i32, f32)> {
 pub(crate) struct Properties {
     pub(crate) scroll: ScrollViewState,
     closed: HashSet<String>,
+    picker: Option<OpenColor>,
+}
+
+/// 開いている色の選択欄。
+#[derive(Debug, Clone)]
+struct OpenColor {
+    red: TrackRef,
+    end: bool,
+    hsv: Hsv,
 }
 
 impl Properties {
     pub(crate) fn toggle(&mut self, section: String) {
         if !self.closed.remove(&section) {
             self.closed.insert(section);
+        }
+    }
+
+    /// 同じ欄なら閉じ、別の欄なら開き直す。
+    pub(crate) fn toggle_color(&mut self, red: TrackRef, end: bool) {
+        let open = self
+            .picker
+            .as_ref()
+            .is_some_and(|open| open.red == red && open.end == end);
+        self.picker = (!open).then(|| OpenColor {
+            red,
+            end,
+            hsv: Hsv::default(),
+        });
+    }
+
+    /// 選んだ HSV を覚える。灰色では色相を色から戻せないため。
+    pub(crate) fn pick(&mut self, hsv: Hsv) {
+        if let Some(open) = &mut self.picker {
+            open.hsv = hsv;
         }
     }
 
@@ -387,6 +466,7 @@ impl Properties {
             painter,
             world,
             closed: &self.closed,
+            picker: &mut self.picker,
             width: w - PAD * 2.0,
         };
         let mut ids: Vec<usize> = world.selected_ids().iter().copied().collect();
@@ -421,6 +501,7 @@ struct Rows<'a, 'p> {
     painter: &'a mut Painter<'p>,
     world: &'a EcsWorld,
     closed: &'a HashSet<String>,
+    picker: &'a mut Option<OpenColor>,
     rows: Vec<View>,
     width: f32,
 }
@@ -479,25 +560,11 @@ impl Rows<'_, '_> {
                 p.text(param(Param::Fonts(id)), fonts, size)
             });
             self.schema(id, TEXT_SCHEMA, stage);
+            self.colors(id, TEXT_COLOR_SCHEMA);
         }
-        if let Some(shape) = world.get_shape(id)
-            && self.header("shape", tr("図形"))
-        {
+        if world.get_shape(id).is_some() && self.header("shape", tr("図形")) {
             self.schema(id, SHAPE_SCHEMA, stage);
-            for color in SHAPE_COLOR_SCHEMA {
-                let fill = shape.fill_color;
-                self.labeled(tr(color.label), |p, [_, h]| {
-                    let style = p.style;
-                    View::row().height(h).align_center().with(
-                        SwatchState::new(fill)
-                            .with_size(SwatchSize::S)
-                            .view(style.theme, style.scale),
-                    )
-                });
-                for (key, channel) in color.keys.into_iter().zip(["R", "G", "B", "A"]) {
-                    self.animated(object_track(id, key), channel.to_owned(), 0.0, 1.0);
-                }
-            }
+            self.colors(id, SHAPE_COLOR_SCHEMA);
         }
         if world.is_audio_object(id) && self.header("audio", tr("オーディオ")) {
             self.schema(id, AUDIO_SCHEMA, stage);
@@ -537,6 +604,89 @@ impl Rows<'_, '_> {
         if world.is_audio_object(id) {
             self.plugins(id);
         }
+    }
+
+    fn colors(&mut self, id: usize, schema: &[ColorParamSchema]) {
+        for color in schema {
+            self.color(object_track(id, color.keys[0]), tr(color.label));
+        }
+    }
+
+    /// 開始色・名前 (イージング)・終了色の行。見本を押すと下へ選択欄が開く。
+    fn color(&mut self, red: TrackRef, label: String) {
+        let world = self.world;
+        let Some((start, end)) = color_ends(world, &red) else {
+            return;
+        };
+        self.row(ROW, |p, w| {
+            let side = [(w - NAME_W) / 2.0 - 4.0, ROW];
+            let pick = |end| Command::PickColor {
+                target: red.clone(),
+                end,
+            };
+            let from = p.swatch(start, pick(false), side);
+            let to = p.swatch(end.unwrap_or(start), pick(true), side);
+            let name = p.button(
+                label,
+                Command::EasingMenu(red.clone()),
+                [NAME_W, ROW],
+                end.is_some(),
+            );
+            View::row()
+                .size(w, ROW)
+                .gap(4.0)
+                .with(from)
+                .with(name)
+                .with(to.opacity(if end.is_some() { 1.0 } else { 0.45 }))
+        });
+        let keys = keys(world, &red);
+        if let (2.., Some(span)) = (keys.len(), span(world, owner(&red))) {
+            self.track(&red, &keys, span);
+        }
+        let Some(open) = self.picker.as_mut().filter(|open| open.red == red) else {
+            return;
+        };
+        let at_end = open.end;
+        let color = if at_end { end.unwrap_or(start) } else { start };
+        let [r, g, b, alpha] = color;
+        open.hsv = open.hsv.matching([r, g, b]);
+        let drag = ColorDrag {
+            target: Target::Param {
+                param: Param::Color(red.clone()),
+                end: at_end,
+            },
+            hsv: open.hsv,
+            alpha,
+        };
+        self.picker_rows(red, at_end, color, drag);
+    }
+
+    /// 彩度と明度の面、色相の帯、不透明度と 16 進表記。
+    fn picker_rows(&mut self, red: TrackRef, end: bool, color: [f32; 4], drag: ColorDrag) {
+        let area = drag.clone();
+        self.row(PICKER_H, |p, _| p.color_area(area));
+        self.row(ROW + GAP, |p, _| p.hue_slider(drag));
+        let [_, _, _, alpha_track] = channels(&red);
+        self.row(ROW, |p, w| {
+            let half = [w / 2.0 - 2.0, ROW];
+            let alpha = p.number(
+                Target::Param {
+                    param: Param::Track(alpha_track),
+                    end,
+                },
+                spec(color[3], 0.0, 1.0, false),
+                half,
+            );
+            let hex = p.text(
+                Target::Param {
+                    param: Param::Color(red),
+                    end,
+                },
+                to_hex(color),
+                half,
+            );
+            View::row().size(w, ROW).gap(4.0).with(alpha).with(hex)
+        });
     }
 
     fn schema(&mut self, id: usize, schema: &[ParamSchema], stage: [f32; 2]) {
@@ -799,18 +949,24 @@ impl Rows<'_, '_> {
                 _ => String::new(),
             };
             match row.kind {
-                ParamKind::Float | ParamKind::Color => {
+                // 色は R の行で 4 チャンネルをまとめて表示する。
+                ParamKind::Color => {
+                    if row.key.ends_with(COLOR_SUFFIXES[0]) {
+                        let red = TrackRef::Effect {
+                            id,
+                            index,
+                            key: row.key.clone(),
+                        };
+                        self.color(red, label);
+                    }
+                }
+                ParamKind::Float => {
                     let track = TrackRef::Effect {
                         id,
                         index,
                         key: row.key.clone(),
                     };
-                    let (min, max) = if row.kind == ParamKind::Color {
-                        (0.0, 1.0)
-                    } else {
-                        (row.min, row.max)
-                    };
-                    self.animated(track, label, min, max);
+                    self.animated(track, label, row.min, row.max);
                 }
                 ParamKind::Bool | ParamKind::CheckSection => {
                     let on = match value {
@@ -919,10 +1075,12 @@ fn spec(value: f32, min: f32, max: f32, whole: bool) -> NumberSpec {
 
 #[cfg(test)]
 mod tests {
-    use super::{Param, ends, number_actions, object_track, set_actions};
+    use super::{
+        Param, channels, color_ends, ends, keys, number_actions, object_track, set_actions,
+    };
     use crate::control::Setting;
     use crate::fixture::with_text as workspace;
-    use zexium_actions::AnyAction;
+    use zexium_actions::{AnyAction, PropertyAction};
     use zexium_session::Workspace;
 
     fn apply(workspace: &mut Workspace, actions: Vec<AnyAction>) {
@@ -958,5 +1116,66 @@ mod tests {
             let remap = workspace.active().world().time_remap_of(id);
             assert_eq!(remap.keyframes.len(), count);
         }
+    }
+
+    #[test]
+    fn color_channels_share_keyframes_and_easing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut workspace, id) = workspace(&dir);
+        let red = object_track(id, "color_r");
+        let set = |workspace: &mut Workspace, end, setting| {
+            let param = Param::Color(red.clone());
+            let actions = set_actions(workspace.active().world(), &param, end, setting);
+            apply(workspace, actions);
+            color_ends(workspace.active().world(), &red).unwrap()
+        };
+        let from = [0.2, 0.4, 0.6, 1.0];
+        let to = [1.0, 0.0, 0.0, 0.5];
+        assert_eq!(
+            set(&mut workspace, false, Setting::Color(from)),
+            (from, None)
+        );
+        assert_eq!(
+            set(&mut workspace, true, Setting::Color(to)),
+            (from, Some(to))
+        );
+
+        // R だけへの編集でも、残りのチャンネルが同じ中間点とイージングを持つ。
+        let points = |workspace: &Workspace| {
+            channels(&red).map(|track| {
+                keys(workspace.active().world(), &track)
+                    .iter()
+                    .map(|key| (key.frame, key.engine_payload.clone()))
+                    .collect::<Vec<_>>()
+            })
+        };
+        let first = keys(workspace.active().world(), &red)[0].clone();
+        apply(
+            &mut workspace,
+            vec![AnyAction::Property(PropertyAction::SetKeyframe {
+                target: red.clone(),
+                frame: first.frame,
+                value: first.value,
+                engine_id: first.engine_id,
+                engine_payload: vec![1, 2, 3],
+            })],
+        );
+        let [r, g, b, a] = points(&workspace);
+        assert!(r == g && g == b && b == a);
+        assert_eq!(r[0].1, vec![1, 2, 3]);
+        assert_eq!(
+            color_ends(workspace.active().world(), &red),
+            Some((from, Some(to)))
+        );
+
+        let end = r[1].0;
+        apply(
+            &mut workspace,
+            vec![AnyAction::Property(PropertyAction::RemoveKeyframe {
+                target: red.clone(),
+                frame: end,
+            })],
+        );
+        assert!(points(&workspace).iter().all(|track| track.len() == 1));
     }
 }

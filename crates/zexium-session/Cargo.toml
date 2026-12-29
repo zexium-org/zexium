@@ -4,6 +4,7 @@ version = "0.8.11"
 edition = "2024"
 
 [dependencies]
+zexium-shared-abi.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 prost.workspace = true
