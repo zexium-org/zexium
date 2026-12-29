@@ -40,6 +40,7 @@ members = [
     "crates/zexium-actions",
     "crates/zexium-mcp",
     "crates/zexium-shell",
+    "crates/zexium-ephekta",
 ]
 resolver = "2"
 
@@ -95,6 +96,7 @@ zexium-ecs = { path = "crates/zexium-ecs" }
 zexium-audio = { path = "crates/zexium-audio" }
 zexium-project = { path = "crates/zexium-project" }
 zexium-renderer = { path = "crates/zexium-renderer" }
+zexium-ephekta = { path = "crates/zexium-ephekta" }
 zexium-extensions = { path = "crates/zexium-extensions" }
 zexium-actions = { path = "crates/zexium-actions" }
 zexium-mcp = { path = "crates/zexium-mcp" }

@@ -32,7 +32,11 @@ impl RenderEngine {
                     label: Some("Effect Passthrough Copy Encoder"),
                 });
             encoder.copy_texture_to_texture(src.as_image_copy(), dst.as_image_copy(), extent);
-            zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+            super::locked_submit(&self.queue, [encoder.finish()]);
+            return;
+        }
+
+        if self.try_ephekta_chain(src, dst, chain) {
             return;
         }
 
@@ -46,7 +50,7 @@ impl RenderEngine {
             self.effect_ping.as_image_copy(),
             extent,
         );
-        zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+        super::locked_submit(&self.queue, [encoder.finish()]);
 
         let mut src_is_ping = true;
         let mut roi = initial_roi;
@@ -200,7 +204,7 @@ impl RenderEngine {
                     dst_tex.as_image_copy(),
                     extent,
                 );
-                zexium_infra::gpu_shared::locked_submit(&self.queue, [preserve.finish()]);
+                super::locked_submit(&self.queue, [preserve.finish()]);
                 let status = super::effect_gpu::run_custom(bridge(), |ctx| unsafe {
                     render(ctx as *const _, values.as_ptr(), values.len() as u32)
                 });
@@ -323,7 +327,7 @@ impl RenderEngine {
                 rpass.set_bind_group(0, &bind_group, &[]);
                 rpass.draw(0..3, 0..1);
             }
-            zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+            super::locked_submit(&self.queue, [encoder.finish()]);
             src_is_ping = !src_is_ping;
         }
 
@@ -338,7 +342,7 @@ impl RenderEngine {
                 label: Some("Effect Finalize Encoder"),
             });
         encoder.copy_texture_to_texture(final_src.as_image_copy(), dst.as_image_copy(), extent);
-        zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+        super::locked_submit(&self.queue, [encoder.finish()]);
     }
 
     pub(super) fn draw_standard_pass(
@@ -574,7 +578,7 @@ impl RenderEngine {
                 }
             }
         }
-        zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+        super::locked_submit(&self.queue, [encoder.finish()]);
     }
 
     pub(super) fn composite_effect_object(
@@ -650,7 +654,7 @@ impl RenderEngine {
             rpass.set_bind_group(0, &bind_group, &[]);
             rpass.draw(0..3, 0..1);
         }
-        zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+        super::locked_submit(&self.queue, [encoder.finish()]);
     }
 
     pub(super) fn composite_clipped_object(
@@ -752,6 +756,6 @@ impl RenderEngine {
             rpass.set_bind_group(0, &bind_group, &[]);
             rpass.draw(0..3, 0..1);
         }
-        zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+        super::locked_submit(&self.queue, [encoder.finish()]);
     }
 }

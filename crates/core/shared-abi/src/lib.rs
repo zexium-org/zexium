@@ -392,6 +392,33 @@ pub struct AcceleratorHandle {
 unsafe impl Send for AcceleratorHandle {}
 unsafe impl Sync for AcceleratorHandle {}
 
+/// 段5: ngpu import 前提の後継ハンドル（version=2）。
+/// 生ポインタを渡さず、ホスト所有の import/export コールバックを
+/// IDで参照する。テクスチャは外部ハンドル
+/// （dma-buf / Win32Shared / IOSurface）経由でのみ受け渡し、
+/// 同期は外部フェンスで行う。version=1 は段5完了時に拒否する。
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct AcceleratorHandleV2 {
+    pub version: u32,
+    pub backend_kind: u32,
+    /// ホスト側 import/export テーブルのID（0 = 無効）。
+    pub host_table_id: u64,
+}
+
+impl AcceleratorHandleV2 {
+    pub const CURRENT_VERSION: u32 = 2;
+
+    #[must_use]
+    pub const fn new(backend_kind: AcceleratorBackend, host_table_id: u64) -> Self {
+        Self {
+            version: Self::CURRENT_VERSION,
+            backend_kind: backend_kind as u32,
+            host_table_id,
+        }
+    }
+}
+
 impl AcceleratorHandle {
     pub const CURRENT_VERSION: u32 = 1;
 

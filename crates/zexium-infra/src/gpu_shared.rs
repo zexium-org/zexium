@@ -1,264 +1,133 @@
-#[cfg(target_os = "linux")]
-use std::ffi::CStr;
-use std::sync::Arc;
+//! 共有GPUデバイス（段5: wgpu → ngpu）。
+//!
+//! ホスト所有の ngpu `Device`/`Queue` を1組だけ生成し、
+//! プラグインへは生ポインタではなく `AcceleratorHandleV2`
+//! （backend種別＋ホスト側 import/export テーブルID）で通知する。
+//! テクスチャ受け渡しは外部ハンドル（dma-buf / Win32Shared /
+//! IOSurface）と外部フェンス経由のみで、生キューへの直接submitは
+//! させない（設計は `zexium-ephekta` のモジュールdoc参照）。
+//!
+//! 旧wgpu経路にあったLinux手動 `VkDevice` 生成
+//! （`VK_EXT_queue_family_foreign` 等の追加拡張有効化）は廃止した。
+//! 外部メモリ／外部セマフォの有効化は ngpu バックエンド側の責務で、
+//! ホストは通常のデバイス生成だけを行う。
 
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+use ngpu::api::{
+    Adapter, BackendType, Device, Instance, Queue, RequestAdapterOptions, RuntimeDescriptor,
+};
+
+/// ホスト所有の共有GPU。`Device`/`Queue` は Clone で同一ランタイムを
+/// 共有するため、`Arc` で包まずそのまま保持・複製する。
 pub struct SharedGpu {
-    pub instance: wgpu::Instance,
-    pub adapter: wgpu::Adapter,
-    pub device: Arc<wgpu::Device>,
-    pub queue: Arc<wgpu::Queue>,
+    pub instance: Instance,
+    pub adapter: Adapter,
+    pub device: Device,
+    pub queue: Queue,
+    /// `AcceleratorHandleV2::host_table_id` に載せるID（0は無効値のため
+    /// 1から採番）。import/export テーブル本体は後続スライスで
+    /// このIDに紐付ける。
+    host_table_id: u64,
 }
 
 impl SharedGpu {
+    #[must_use]
     pub fn backend_kind(&self) -> zexium_shared_abi::AcceleratorBackend {
         match self.adapter.get_info().backend {
-            wgpu::Backend::Vulkan => zexium_shared_abi::AcceleratorBackend::Vulkan,
-            wgpu::Backend::Metal => zexium_shared_abi::AcceleratorBackend::Metal,
-            wgpu::Backend::Dx12 => zexium_shared_abi::AcceleratorBackend::Dx12,
-            _ => zexium_shared_abi::AcceleratorBackend::Unknown,
+            BackendType::Vulkan => zexium_shared_abi::AcceleratorBackend::Vulkan,
+            BackendType::Metal => zexium_shared_abi::AcceleratorBackend::Metal,
+            BackendType::Dx12 => zexium_shared_abi::AcceleratorBackend::Dx12,
         }
     }
 
-    pub fn create_accelerator_handle(&self) -> zexium_shared_abi::AcceleratorHandle {
-        zexium_shared_abi::AcceleratorHandle::new(
-            self.backend_kind(),
-            Arc::as_ptr(&self.device) as *const (),
-            Arc::as_ptr(&self.queue) as *const (),
-        )
+    #[must_use]
+    pub fn host_table_id(&self) -> u64 {
+        self.host_table_id
+    }
+
+    #[must_use]
+    pub fn create_accelerator_handle(&self) -> zexium_shared_abi::AcceleratorHandleV2 {
+        zexium_shared_abi::AcceleratorHandleV2::new(self.backend_kind(), self.host_table_id)
     }
 
     pub fn broadcast_accelerator(&self) {
-        let handle = self.create_accelerator_handle();
-        zexium_foundation::accelerator::broadcast(&handle);
+        broadcast_accelerator_v2(&self.create_accelerator_handle());
     }
 }
 
-pub fn locked_submit(
-    queue: &wgpu::Queue,
-    buffers: impl IntoIterator<Item = wgpu::CommandBuffer>,
-) -> wgpu::SubmissionIndex {
-    let lock = neo_media_ffmpeg::shared_wgpu_submit_lock();
-    let wait_start = std::time::Instant::now();
-    let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let waited = wait_start.elapsed();
-    if waited > std::time::Duration::from_millis(5) {
-        eprintln!("[gpu_shared][診断][submit_lock] 描画側待機={waited:?}(競合)");
+/// プラグインへ `AcceleratorHandleV2` を通知するコールバック。
+///
+/// foundation の broadcast は version=1（生ポインタ）専用のため、
+/// V2 用レジストリを暫定的にここへ置く。foundation 側に V2 が
+/// 入った時点でそちらへ移し、本レジストリは削除する。
+/// 合成ルート（shell）が effects/objects の V2 受付を登録するまでは
+/// 登録者ゼロで、broadcast は何もしない。
+pub type AcceleratorBroadcastV2Fn = fn(&zexium_shared_abi::AcceleratorHandleV2);
+
+fn broadcasts_v2() -> &'static Mutex<Vec<AcceleratorBroadcastV2Fn>> {
+    static BROADCASTS: OnceLock<Mutex<Vec<AcceleratorBroadcastV2Fn>>> = OnceLock::new();
+    BROADCASTS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+pub fn register_broadcast_v2(f: AcceleratorBroadcastV2Fn) {
+    let mut guard = broadcasts_v2()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if !guard.iter().any(|g| std::ptr::fn_addr_eq(*g, f)) {
+        guard.push(f);
     }
-    queue.submit(buffers)
 }
 
-#[cfg(target_os = "linux")]
-const EXTRA_DEVICE_EXTENSIONS: &[&CStr] = &[
-    c"VK_EXT_queue_family_foreign",
-    c"VK_KHR_external_semaphore",
-    c"VK_KHR_external_semaphore_fd",
-];
-
-#[cfg(target_os = "linux")]
-fn find_graphics_compute_queue_family(
-    instance: &ash::Instance,
-    physical_device: ash::vk::PhysicalDevice,
-) -> Result<u32, String> {
-    let props = unsafe { instance.get_physical_device_queue_family_properties(physical_device) };
-    let wanted = ash::vk::QueueFlags::GRAPHICS | ash::vk::QueueFlags::COMPUTE;
-    props
-        .iter()
-        .enumerate()
-        .find(|(_, p)| p.queue_flags.contains(wanted))
-        .map(|(i, _)| i as u32)
-        .ok_or_else(|| "GRAPHICS+COMPUTE対応キューファミリーが見つからない".to_owned())
-}
-
-#[cfg(target_os = "linux")]
-fn filter_supported_extra_extensions(
-    instance: &ash::Instance,
-    physical_device: ash::vk::PhysicalDevice,
-) -> Result<Vec<&'static CStr>, String> {
-    let supported = unsafe {
-        instance
-            .enumerate_device_extension_properties(physical_device)
-            .map_err(|e| format!("enumerate_device_extension_properties失敗: {e}"))?
-    };
-    let supported_names: Vec<&CStr> = supported
-        .iter()
-        .map(|p| p.extension_name_as_c_str().unwrap_or(c""))
-        .collect();
-    let mut result = Vec::new();
-    for ext in EXTRA_DEVICE_EXTENSIONS {
-        let found = supported_names.iter().any(|s| *s == *ext);
-        eprintln!("[gpu_shared][vulkan] 拡張確認 name={ext:?} 対応={found}");
-        if found {
-            result.push(*ext);
-        }
+pub fn broadcast_accelerator_v2(handle: &zexium_shared_abi::AcceleratorHandleV2) {
+    let fns: Vec<AcceleratorBroadcastV2Fn> = broadcasts_v2()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
+    for f in fns {
+        f(handle);
     }
-    Ok(result)
 }
 
+fn next_host_table_id() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// ngpuデバイスを生成し、device-lost監視を付け、V2ハンドルを
+/// broadcast して返す。
+///
+/// 旧経路が担っていた media 側への共有デバイス登録
+/// （`neo_media_ffmpeg::set_shared_wgpu_device`）は、wgpu型前提の
+/// ためここでは行わない。media の ngpu import 化スライスで
+/// `device`/`queue` の Clone を渡す形に置き換える。
+///
+/// # Errors
+/// インスタンス／アダプタ／ランタイム／デバイス生成の失敗。
 pub fn init_shared_gpu() -> Result<SharedGpu, Box<dyn std::error::Error>> {
-    #[cfg(target_os = "linux")]
-    {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::VULKAN,
-            flags: wgpu::InstanceFlags::default(),
-            memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
-            backend_options: wgpu::BackendOptions::default(),
-            display: None,
-        });
+    let instance = Instance::new()?;
+    let adapter = instance.request_adapter(&RequestAdapterOptions::default())?;
+    let info = adapter.get_info();
+    eprintln!(
+        "[gpu_shared] ngpuアダプタ name={} vendor={} backend={:?}",
+        info.name, info.vendor, info.backend
+    );
+    let runtime = adapter.request_runtime(&RuntimeDescriptor {
+        label: Some("zexium-shared-device".to_owned()),
+        ..RuntimeDescriptor::default()
+    })?;
+    let (device, queue) = Device::new(runtime)?;
 
-        let wgpu_adapter =
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                compatible_surface: None,
-                force_fallback_adapter: false,
-                apply_limit_buckets: false,
-            }))
-            .map_err(|_| "Vulkanアダプタ取得失敗")?;
+    crate::device_lost::install_device_lost_watcher(&device);
 
-        let adapter_features = wgpu_adapter.features();
-        let dma_buf_supported =
-            adapter_features.contains(wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF);
-        let planar_video_format_supported =
-            adapter_features.contains(wgpu::Features::TEXTURE_FORMAT_NV12);
-        eprintln!("[gpu_shared] VULKAN_EXTERNAL_MEMORY_DMA_BUFサポート={dma_buf_supported}");
-        eprintln!("[gpu_shared] TEXTURE_FORMAT_NV12サポート={planar_video_format_supported}");
-        let mut wgpu_features = wgpu::Features::empty();
-        if dma_buf_supported {
-            wgpu_features |= wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF;
-        }
-        if planar_video_format_supported {
-            wgpu_features |= wgpu::Features::TEXTURE_FORMAT_NV12;
-        }
-
-        let (device, queue) = unsafe {
-            let hal_adapter = wgpu_adapter
-                .as_hal::<wgpu_hal::api::Vulkan>()
-                .ok_or("wgpu AdapterがVulkanバックエンドでない")?;
-
-            let raw_physical_device = hal_adapter.raw_physical_device();
-            let shared_instance = hal_adapter.shared_instance();
-            let raw_instance = shared_instance.raw_instance();
-
-            let mut required_extensions = hal_adapter.required_device_extensions(wgpu_features);
-            let extra = filter_supported_extra_extensions(raw_instance, raw_physical_device)?;
-            required_extensions.extend(extra);
-            let required_extensions_ptrs: Vec<*const std::os::raw::c_char> =
-                required_extensions.iter().map(|e| e.as_ptr()).collect();
-
-            let queue_family_index =
-                find_graphics_compute_queue_family(raw_instance, raw_physical_device)?;
-            let queue_priorities = [1.0f32];
-            let queue_create_info = ash::vk::DeviceQueueCreateInfo::default()
-                .queue_family_index(queue_family_index)
-                .queue_priorities(&queue_priorities);
-            let queue_create_infos = [queue_create_info];
-
-            let device_create_info = ash::vk::DeviceCreateInfo::default()
-                .queue_create_infos(&queue_create_infos)
-                .enabled_extension_names(&required_extensions_ptrs);
-
-            let mut physical_device_features =
-                hal_adapter.physical_device_features(&required_extensions, wgpu_features);
-            let device_create_info =
-                physical_device_features.add_to_device_create(device_create_info);
-
-            let raw_device = raw_instance
-                .create_device(raw_physical_device, &device_create_info, None)
-                .map_err(|e| format!("vkCreateDevice失敗: {e}"))?;
-
-            eprintln!(
-                "[gpu_shared][vulkan] VkDevice生成完了 有効化拡張数={} queue_family_index={queue_family_index}",
-                required_extensions.len()
-            );
-
-            let open_device = hal_adapter
-                .device_from_raw(
-                    raw_device,
-                    None,
-                    &required_extensions,
-                    wgpu_features,
-                    &wgpu::Limits::default(),
-                    &wgpu::MemoryHints::default(),
-                    queue_family_index,
-                    0,
-                )
-                .map_err(|e| format!("device_from_raw失敗: {e:?}"))?;
-
-            wgpu_adapter
-                .create_device_from_hal(
-                    open_device,
-                    &wgpu::DeviceDescriptor {
-                        label: Some("zexium-shared-device"),
-                        required_features: wgpu_features,
-                        required_limits: wgpu::Limits::default(),
-                        ..Default::default()
-                    },
-                )
-                .map_err(|e| format!("create_device_from_hal失敗: {e}"))?
-        };
-
-        crate::device_lost::install_device_lost_watcher(&device);
-
-        let device = Arc::new(device);
-        let queue = Arc::new(queue);
-        neo_media_ffmpeg::set_shared_wgpu_device(device.clone(), queue.clone());
-
-        let gpu = SharedGpu {
-            instance,
-            adapter: wgpu_adapter,
-            device,
-            queue,
-        };
-        gpu.broadcast_accelerator();
-
-        return Ok(gpu);
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    {
-        #[cfg(target_os = "macos")]
-        let backends = wgpu::Backends::METAL;
-        #[cfg(target_os = "windows")]
-        let backends = wgpu::Backends::DX12;
-
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends,
-            flags: wgpu::InstanceFlags::default(),
-            memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
-            backend_options: wgpu::BackendOptions::default(),
-            display: None,
-        });
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: None,
-            force_fallback_adapter: false,
-            apply_limit_buckets: false,
-        }))
-        .map_err(|_| "adapter取得失敗")?;
-
-        let mut limits = wgpu::Limits::default();
-        limits.max_storage_buffers_per_shader_stage = 1;
-        #[cfg(target_os = "macos")]
-        let required_features = wgpu::Features::TEXTURE_FORMAT_NV12;
-        #[cfg(target_os = "windows")]
-        let required_features = wgpu::Features::empty();
-
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-                label: Some("zexium-shared-device"),
-                required_features,
-                required_limits: limits,
-                ..Default::default()
-            }))?;
-
-        crate::device_lost::install_device_lost_watcher(&device);
-
-        let gpu = SharedGpu {
-            instance,
-            adapter,
-            device: Arc::new(device),
-            queue: Arc::new(queue),
-        };
-        gpu.broadcast_accelerator();
-        Ok(gpu)
-    }
+    let gpu = SharedGpu {
+        instance,
+        adapter,
+        device,
+        queue,
+        host_table_id: next_host_table_id(),
+    };
+    gpu.broadcast_accelerator();
+    Ok(gpu)
 }

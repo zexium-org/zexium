@@ -5,18 +5,12 @@ edition = "2024"
 
 [dependencies]
 zexium-foundation.workspace = true
-neo-media-ffmpeg.workspace = true
+# ngpu は ephekta 経由の再exportではなく直接 git 依存する。
+# ephekta 側と同一ソースのため型は一致し、infra に ephekta 本体の
+# コンパイルを持ち込まない。版は固定せず最新 main に追従する。
+ngpu = { git = "https://github.com/zexium-org/ngpu" }
 notify.workspace = true
-pollster.workspace = true
 rust-i18n.workspace = true
 sentry = { version = "0.49", default-features = false, features = ["backtrace", "contexts", "panic"] }
 serde_yaml.workspace = true
-wgpu.workspace = true
 zexium-shared-abi.workspace = true
-
-[target.'cfg(target_os = "linux")'.dependencies]
-ash.workspace = true
-wgpu-hal = { workspace = true, features = ["vulkan"] }
-
-[target.'cfg(target_os = "windows")'.dependencies]
-wgpu-hal = { workspace = true, features = ["dx12"] }

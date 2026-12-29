@@ -16,6 +16,7 @@ use zexium_objects::{by_kind_id, registry};
 mod bind_layouts;
 mod draw;
 mod effect_gpu;
+mod ephekta_path;
 mod frame;
 mod hot_reload;
 mod shaders;
@@ -41,6 +42,24 @@ use textures::{
 pub use zexium_infra::device_lost::{
     install_device_lost_watcher, is_device_lost, reset_device_lost,
 };
+
+/// media側submitと競合しないよう共有ロック下でsubmitする。
+/// 段5で `zexium_infra::gpu_shared` から移管した（infraのngpu化に伴い、
+/// wgpuキュー前提の本関数は描画側が所有する）。ロック自体は
+/// media側の `shared_wgpu_submit_lock` を引き続き使う。
+pub(super) fn locked_submit(
+    queue: &wgpu::Queue,
+    buffers: impl IntoIterator<Item = wgpu::CommandBuffer>,
+) -> wgpu::SubmissionIndex {
+    let lock = neo_media_ffmpeg::shared_wgpu_submit_lock();
+    let wait_start = std::time::Instant::now();
+    let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let waited = wait_start.elapsed();
+    if waited > std::time::Duration::from_millis(5) {
+        eprintln!("[gpu_shared][診断][submit_lock] 描画側待機={waited:?}(競合)");
+    }
+    queue.submit(buffers)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum ComposeCacheKey {
@@ -103,6 +122,7 @@ pub struct RenderEngine {
     effect_pipeline_layout: wgpu::PipelineLayout,
     hot_reload_rx: Option<std::sync::mpsc::Receiver<ReloadEvent>>,
     scripts_dir: std::path::PathBuf,
+    ephekta_chain: Option<Option<zexium_ephekta::EphektaChain>>,
 }
 impl RenderEngine {
     pub fn new(device: wgpu::Device, queue: wgpu::Queue, width: u32, height: u32) -> Self {
@@ -338,6 +358,7 @@ impl RenderEngine {
             effect_pipeline_layout,
             hot_reload_rx,
             scripts_dir,
+            ephekta_chain: None,
         }
     }
 
@@ -618,7 +639,7 @@ impl RenderEngine {
             0,
             20,
         );
-        zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+        locked_submit(&self.queue, [encoder.finish()]);
 
         let slice = self.reduce_mean_readback_buffer.slice(..);
         let (tx, rx) = std::sync::mpsc::channel();

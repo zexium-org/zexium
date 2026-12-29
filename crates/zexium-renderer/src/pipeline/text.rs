@@ -154,6 +154,6 @@ impl RenderEngine {
                 depth_or_array_layers: 1,
             },
         );
-        zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+        super::locked_submit(&self.queue, [encoder.finish()]);
     }
 }

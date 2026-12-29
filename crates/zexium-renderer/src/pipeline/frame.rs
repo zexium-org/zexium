@@ -74,7 +74,7 @@ impl RenderEngine {
                 depth_or_array_layers: 1,
             },
         );
-        zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+        super::locked_submit(&self.queue, [encoder.finish()]);
 
         let slice = output_buffer.slice(..);
         let (tx, rx) = std::sync::mpsc::channel();
@@ -372,7 +372,7 @@ impl RenderEngine {
                             });
                         target.brush.draw(&mut glyph_pass);
                     }
-                    zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+                    super::locked_submit(&self.queue, [encoder.finish()]);
                 }
 
                 if tc.outline_width > 0.0 {
@@ -567,7 +567,7 @@ impl RenderEngine {
                     }
                 }
             }
-            zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+            super::locked_submit(&self.queue, [encoder.finish()]);
             drawn_any = true;
         }
 
@@ -608,7 +608,7 @@ impl RenderEngine {
                     multiview_mask: None,
                 });
             }
-            zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+            super::locked_submit(&self.queue, [encoder.finish()]);
         }
     }
 }

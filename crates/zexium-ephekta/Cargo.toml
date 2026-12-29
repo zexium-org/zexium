@@ -1,0 +1,7 @@
+[package]
+name = "zexium-ephekta"
+version = "0.8.11"
+edition = "2024"
+
+[dependencies]
+ephekta = { git = "https://github.com/zexium-org/ephekta" }

@@ -1600,6 +1600,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ephekta"
+version = "0.1.0"
+source = "git+https://github.com/zexium-org/ephekta#63aa15a86c4d88e53d5cf610e29beaa253482cd2"
+dependencies = [
+ "ngpu",
+]
+
+[[package]]
 name = "equator"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7988,6 +7996,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-ephekta"
+version = "0.8.11"
+dependencies = [
+ "ephekta",
+]
+
+[[package]]
 name = "zexium-expression-api"
 version = "0.0.0"
 dependencies = [
@@ -8026,15 +8041,11 @@ dependencies = [
 name = "zexium-infra"
 version = "0.8.11"
 dependencies = [
- "ash",
- "neo-media-ffmpeg",
+ "ngpu",
  "notify",
- "pollster",
  "rust-i18n",
  "sentry",
  "serde_yaml",
- "wgpu",
- "wgpu-hal",
  "zexium-foundation",
  "zexium-shared-abi",
 ]
@@ -8217,6 +8228,7 @@ dependencies = [
  "bytemuck",
  "font-kit",
  "half",
+ "neo-media-ffmpeg",
  "pollster",
  "rust-i18n",
  "shipyard",
@@ -8225,6 +8237,7 @@ dependencies = [
  "zexium-ecs",
  "zexium-effect-api",
  "zexium-effects",
+ "zexium-ephekta",
  "zexium-foundation",
  "zexium-infra",
  "zexium-lua-runtime",

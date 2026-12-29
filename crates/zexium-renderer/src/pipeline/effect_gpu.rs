@@ -141,7 +141,7 @@ impl Bridge {
             multiview_mask: None,
         });
         drop(_pass);
-        zexium_infra::gpu_shared::locked_submit(&self.queue, [encoder.finish()]);
+        super::locked_submit(&self.queue, [encoder.finish()]);
         texture
     }
 
@@ -536,7 +536,7 @@ fn render_pixel(
         pass.set_bind_group(0, &bind, &[]);
         pass.draw(0..3, 0..1);
     }
-    zexium_infra::gpu_shared::locked_submit(&bridge.queue, [encoder.finish()]);
+    super::locked_submit(&bridge.queue, [encoder.finish()]);
     Ok(())
 }
 
@@ -918,7 +918,7 @@ fn dispatch_compute(
             dispatch.group_count_z,
         );
     }
-    zexium_infra::gpu_shared::locked_submit(&bridge.queue, [encoder.finish()]);
+    super::locked_submit(&bridge.queue, [encoder.finish()]);
     Ok(())
 }
 
@@ -992,7 +992,7 @@ fn read_texture(
             depth_or_array_layers: 1,
         },
     );
-    zexium_infra::gpu_shared::locked_submit(&bridge.queue, [enc.finish()]);
+    super::locked_submit(&bridge.queue, [enc.finish()]);
     let slice = buf.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| {
