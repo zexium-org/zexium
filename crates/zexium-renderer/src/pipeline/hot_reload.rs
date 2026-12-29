@@ -27,7 +27,8 @@ impl RenderEngine {
             );
             return;
         }
-        self.rebuild_all_object_pipelines();
+        // 標準オブジェクトは内蔵shapeシェーダのため、頂点数表だけ更新する。
+        self.pipelines = build_standard_pipelines(&self.device);
     }
 
     fn apply_effect_reload(&mut self, path: &std::path::Path) {
@@ -40,9 +41,8 @@ impl RenderEngine {
                     arg1 = format!("{err}")
                 )
             );
-            return;
         }
-        self.rebuild_all_effect_pipelines();
+        // エフェクトパイプラインは保持しない（ephekta経路のみ）。
     }
 
     fn apply_script_reload(&mut self, _path: &std::path::Path) {
@@ -60,10 +60,17 @@ impl RenderEngine {
             );
             return;
         }
-        self.lua_compute_pipelines =
-            build_lua_compute_pipelines(&self.device, &sys.drain_computes());
+        let computes = sys.drain_computes();
+        if !computes.is_empty() {
+            eprintln!(
+                "{}",
+                t!(
+                    "[Zexium] Lua compute %{arg0}件はWGSLのためngpuでは未実行（ABI v2でSlang化）",
+                    arg0 = format!("{}", computes.len())
+                )
+            );
+        }
         zexium_effects::loader::reload_lua(sys.drain_effects());
-        self.rebuild_all_effect_pipelines();
         eprintln!(
             "{}",
             t!(
@@ -71,14 +78,5 @@ impl RenderEngine {
                 arg0 = format!("{}", self.scripts_dir.display())
             )
         );
-    }
-
-    fn rebuild_all_object_pipelines(&mut self) {
-        self.pipelines = build_pipelines_from_registry(&self.device, &self.object_pipeline_layout);
-    }
-
-    fn rebuild_all_effect_pipelines(&mut self) {
-        self.effect_pipelines =
-            build_effect_pipelines_from_registry(&self.device, &self.effect_pipeline_layout);
     }
 }

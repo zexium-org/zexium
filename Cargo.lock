@@ -8228,7 +8228,7 @@ dependencies = [
  "bytemuck",
  "font-kit",
  "half",
- "neo-media-ffmpeg",
+ "ngpu",
  "pollster",
  "rust-i18n",
  "shipyard",
@@ -8245,7 +8245,6 @@ dependencies = [
  "zexium-media-runtime",
  "zexium-mlt-api",
  "zexium-object-api",
- "zexium-object-shader-build",
  "zexium-objects",
  "zexium-shared-abi",
 ]

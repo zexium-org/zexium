@@ -1,65 +1,66 @@
+//! ngpuパイプライン生成（段5 sliceB）。
+//!
+//! wgpu版（WGSLモジュール生成・BindGroupLayout前提のパイプライン）は
+//! 削除した。内蔵シェーダはngpu形式のSlangを直接埋め込み、
+//! bindlessスロットは宣言名でマージされる（bind_layouts参照）。
+//!
+//! オブジェクト／エフェクトプラグインが公開するWGSLはngpuでは
+//! 実行できないため、標準オブジェクトは内蔵shapeシェーダで描画し、
+//! エフェクトはephekta写像経路のみが有効（draw.rs参照）。
+//! プラグインABI v2でSlang公開に切り替えた時点で差し替える。
+
 use super::*;
+use ngpu::api::{
+    BlendComponent, BlendFactor, BlendOp, BlendState, ColorTargetState, ColorWrites,
+    CompareFunction, ComputePipeline, ComputePipelineDesc, DepthFormat, DepthStencilState,
+    PrimitiveTopology, RenderPipeline, RenderPipelineDesc, SampleCount, ShaderDesc, ShaderModule,
+    TextureFormat, VertexBufferLayout,
+};
 use zexium_ecs::components::BlendMode;
 
 pub(super) const BLEND_VARIANT_COUNT: usize = 9;
 
-pub(super) fn blend_state_for(mode: BlendMode) -> wgpu::BlendState {
-    let alpha = wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-        operation: wgpu::BlendOperation::Add,
+pub(super) fn blend_state_for(mode: BlendMode) -> BlendState {
+    let alpha = BlendComponent {
+        src_factor: BlendFactor::One,
+        dst_factor: BlendFactor::OneMinusSrcAlpha,
+        op: BlendOp::Add,
+    };
+    let c = |src_factor, dst_factor, op| BlendComponent {
+        src_factor,
+        dst_factor,
+        op,
     };
     let color = match mode {
-        BlendMode::Normal => wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::SrcAlpha,
-            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-            operation: wgpu::BlendOperation::Add,
-        },
-        BlendMode::Add => wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::SrcAlpha,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::Add,
-        },
-        BlendMode::Multiply => wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::Dst,
-            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-            operation: wgpu::BlendOperation::Add,
-        },
-        BlendMode::Screen => wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::OneMinusDst,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::Add,
-        },
-        BlendMode::Overlay => wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::SrcAlpha,
-            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-            operation: wgpu::BlendOperation::Add,
-        },
-        BlendMode::Darken => wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::One,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::Min,
-        },
-        BlendMode::Lighten => wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::One,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::Max,
-        },
-        BlendMode::Difference => wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::One,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::ReverseSubtract,
-        },
-        BlendMode::Exclusion => wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::OneMinusDst,
-            dst_factor: wgpu::BlendFactor::OneMinusSrc,
-            operation: wgpu::BlendOperation::Add,
-        },
+        BlendMode::Normal | BlendMode::Overlay => c(
+            BlendFactor::SrcAlpha,
+            BlendFactor::OneMinusSrcAlpha,
+            BlendOp::Add,
+        ),
+        BlendMode::Add => c(BlendFactor::SrcAlpha, BlendFactor::One, BlendOp::Add),
+        BlendMode::Multiply => c(
+            BlendFactor::DstColor,
+            BlendFactor::OneMinusSrcAlpha,
+            BlendOp::Add,
+        ),
+        BlendMode::Screen => c(
+            BlendFactor::OneMinusDstColor,
+            BlendFactor::One,
+            BlendOp::Add,
+        ),
+        BlendMode::Darken => c(BlendFactor::One, BlendFactor::One, BlendOp::Min),
+        BlendMode::Lighten => c(BlendFactor::One, BlendFactor::One, BlendOp::Max),
+        BlendMode::Difference => c(BlendFactor::One, BlendFactor::One, BlendOp::ReverseSubtract),
+        BlendMode::Exclusion => c(
+            BlendFactor::OneMinusDstColor,
+            BlendFactor::OneMinusSrcColor,
+            BlendOp::Add,
+        ),
     };
-    wgpu::BlendState { color, alpha }
+    BlendState { color, alpha }
 }
 
-pub(super) fn blend_variants<T, F: Fn(usize, wgpu::BlendState) -> T>(
+pub(super) fn blend_variants<T, F: Fn(usize, BlendState) -> T>(
     build: F,
 ) -> [T; BLEND_VARIANT_COUNT] {
     std::array::from_fn(|i| {
@@ -78,84 +79,373 @@ pub(super) fn blend_variants<T, F: Fn(usize, wgpu::BlendState) -> T>(
     })
 }
 
-pub(super) fn try_create_shader_module(
-    device: &wgpu::Device,
-    wgsl: &[u8],
-    label: &str,
-) -> Result<wgpu::ShaderModule, String> {
-    let text = std::str::from_utf8(wgsl)
-        .map_err(|err| t!("WGSLソースが非UTF-8: %{arg0}", arg0 = format!("{err}")).to_string())?;
-    let error_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some(label),
-        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(text)),
-    });
-    match pollster::block_on(error_scope.pop()) {
-        Some(err) => Err(format!("{err}")),
-        None => Ok(shader),
+const STANDARD_SLANG: &str = r"
+import ngpu_std;
+
+struct Uniforms {
+    float4x4 mvp;
+    float opacity;
+    float sides;
+    float extrude_depth;
+    float _pad0;
+    float4 fill_color;
+};
+
+struct VertexOutput {
+    float4 position : SV_Position;
+    float4 color : COLOR0;
+};
+
+static const uint MAX_SIDES = 32u;
+static const float PI = 3.14159265358979;
+
+[ngpu_vertex]
+VertexOutput vs_main(BufRO<Uniforms> uniforms, uint index, VertexId vertex_id) {
+    Uniforms u = uniforms[index];
+    uint tri = vertex_id.value / 3u;
+    uint corner = vertex_id.value % 3u;
+    bool front = tri < MAX_SIDES;
+    uint local_tri = front ? tri : tri - MAX_SIDES;
+    uint sides_u = max(uint(u.sides), 3u);
+    bool visible = local_tri < sides_u;
+    float3 pos = float3(0.0, 0.0, 0.0);
+    if (visible) {
+        if (corner == 1u) {
+            float a = (float(local_tri) / float(sides_u)) * 2.0 * PI;
+            pos = float3(cos(a) * 0.5, sin(a) * 0.5, 0.0);
+        } else if (corner == 2u) {
+            float a = (float(local_tri + 1u) / float(sides_u)) * 2.0 * PI;
+            pos = float3(cos(a) * 0.5, sin(a) * 0.5, 0.0);
+        }
     }
+    if (!front) {
+        pos.z = -u.extrude_depth;
+    }
+    VertexOutput out;
+    out.position = mul(u.mvp, float4(pos, 1.0));
+    out.color = float4(u.fill_color.rgb, u.fill_color.a * u.opacity);
+    return out;
 }
 
-pub(super) fn build_pipeline_with_blend(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    shader: &wgpu::ShaderModule,
+[ngpu_fragment]
+float4 fs_main(VertexOutput input) : SV_Target {
+    return input.color;
+}
+";
+
+const MEDIA_SLANG: &str = r"
+import ngpu_std;
+
+struct Uniforms {
+    float4x4 mvp;
+    float opacity;
+    uint color_matrix;
+    uint color_range;
+    float _pad0;
+};
+
+struct VertexOutput {
+    float4 position : SV_Position;
+    float2 uv : TEXCOORD0;
+    float opacity : TEXCOORD1;
+};
+
+[ngpu_vertex]
+VertexOutput vs_main(BufRO<Uniforms> uniforms, uint index, VertexId vertex_id) {
+    Uniforms u = uniforms[index];
+    float2 positions[6] = {
+        float2(-0.5, -0.5), float2(0.5, -0.5), float2(0.5, 0.5),
+        float2(-0.5, -0.5), float2(0.5, 0.5), float2(-0.5, 0.5),
+    };
+    float2 uvs[6] = {
+        float2(0.0, 1.0), float2(1.0, 1.0), float2(1.0, 0.0),
+        float2(0.0, 1.0), float2(1.0, 0.0), float2(0.0, 0.0),
+    };
+    VertexOutput out;
+    out.position = mul(u.mvp, float4(positions[vertex_id.value], 0.0, 1.0));
+    out.uv = uvs[vertex_id.value];
+    out.opacity = u.opacity;
+    return out;
+}
+
+[ngpu_fragment]
+float4 fs_main(Interpolated<float4> media_texture, Filter media_sampler,
+               VertexOutput input) : SV_Target {
+    float4 sampled = media_texture.Sample(media_sampler, input.uv);
+    float alpha = sampled.a * input.opacity;
+    if (alpha <= 0.0001) {
+        discard;
+    }
+    return float4(sampled.rgb, alpha);
+}
+";
+
+const VIDEO_SLANG: &str = r"
+import ngpu_std;
+
+struct Uniforms {
+    float4x4 mvp;
+    float opacity;
+    uint color_matrix;
+    uint color_range;
+    float _pad0;
+};
+
+struct VertexOutput {
+    float4 position : SV_Position;
+    float2 uv : TEXCOORD0;
+    float opacity : TEXCOORD1;
+    float color_matrix : TEXCOORD2;
+    float color_range : TEXCOORD3;
+};
+
+[ngpu_vertex]
+VertexOutput vs_main(BufRO<Uniforms> uniforms, uint index, VertexId vertex_id) {
+    Uniforms u = uniforms[index];
+    float2 positions[6] = {
+        float2(-0.5, -0.5), float2(0.5, -0.5), float2(0.5, 0.5),
+        float2(-0.5, -0.5), float2(0.5, 0.5), float2(-0.5, 0.5),
+    };
+    float2 uvs[6] = {
+        float2(0.0, 1.0), float2(1.0, 1.0), float2(1.0, 0.0),
+        float2(0.0, 1.0), float2(1.0, 0.0), float2(0.0, 0.0),
+    };
+    VertexOutput out;
+    out.position = mul(u.mvp, float4(positions[vertex_id.value], 0.0, 1.0));
+    out.uv = uvs[vertex_id.value];
+    out.opacity = u.opacity;
+    out.color_matrix = float(u.color_matrix);
+    out.color_range = float(u.color_range);
+    return out;
+}
+
+float3 yuv_to_rgb(float y, float u, float v, uint color_matrix) {
+    float kr, kb;
+    if (color_matrix == 0u) {
+        kr = 0.299; kb = 0.114;
+    } else if (color_matrix == 2u) {
+        kr = 0.2627; kb = 0.0593;
+    } else {
+        kr = 0.2126; kb = 0.0722;
+    }
+    float kg = 1.0 - kr - kb;
+    float r = y + 2.0 * (1.0 - kr) * v;
+    float b = y + 2.0 * (1.0 - kb) * u;
+    float g = (y - kr * r - kb * b) / kg;
+    return float3(r, g, b);
+}
+
+[ngpu_fragment]
+float4 fs_main(Interpolated<float4> plane_y, Interpolated<float4> plane_uv,
+               Filter media_sampler, VertexOutput input) : SV_Target {
+    float y_raw = plane_y.Sample(media_sampler, input.uv).r;
+    float2 uv_raw = plane_uv.Sample(media_sampler, input.uv).rg;
+    float y;
+    float u;
+    float v;
+    if (uint(input.color_range + 0.5) == 1u) {
+        y = y_raw;
+        u = uv_raw.x - 0.5;
+        v = uv_raw.y - 0.5;
+    } else {
+        y = (y_raw - 16.0 / 255.0) * (255.0 / 219.0);
+        u = (uv_raw.x - 16.0 / 255.0) * (255.0 / 224.0) - 0.5;
+        v = (uv_raw.y - 16.0 / 255.0) * (255.0 / 224.0) - 0.5;
+    }
+    float3 rgb = yuv_to_rgb(y, u, v, uint(input.color_matrix + 0.5));
+    return float4(clamp(rgb, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0)),
+                  input.opacity);
+}
+";
+
+const COMPOSITE_SLANG: &str = concat!(
+    "import ngpu_std;\n",
+    r"
+struct VertexOutput {
+    float4 position : SV_Position;
+    float2 uv : TEXCOORD0;
+};
+
+[ngpu_vertex]
+VertexOutput vs_main(VertexId vertex_id) {
+    float2 uv = float2(float((vertex_id.value << 1u) & 2u),
+                       float(vertex_id.value & 2u));
+    VertexOutput out;
+    out.position = float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    out.uv = uv;
+    return out;
+}
+
+[ngpu_fragment]
+float4 fs_main(Interpolated<float4> src_tex, Filter src_sampler,
+               VertexOutput input) : SV_Target {
+    return src_tex.Sample(src_sampler, input.uv);
+}
+"
+);
+
+const CLIP_COMPOSITE_SLANG: &str = r"
+import ngpu_std;
+
+struct VertexOutput {
+    float4 position : SV_Position;
+    float2 uv : TEXCOORD0;
+};
+
+[ngpu_vertex]
+VertexOutput vs_main(VertexId vertex_id) {
+    float2 uv = float2(float((vertex_id.value << 1u) & 2u),
+                       float(vertex_id.value & 2u));
+    VertexOutput out;
+    out.position = float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    out.uv = uv;
+    return out;
+}
+
+float rgb_to_hue(float3 c) {
+    float mx = max(c.r, max(c.g, c.b));
+    float mn = min(c.r, min(c.g, c.b));
+    float delta = mx - mn;
+    if (delta == 0.0) {
+        return 0.0;
+    }
+    if (mx == c.r) {
+        return 60.0 * fmod((c.g - c.b) / delta, 6.0);
+    }
+    if (mx == c.g) {
+        return 60.0 * ((c.b - c.r) / delta + 2.0);
+    }
+    return 60.0 * ((c.r - c.g) / delta + 4.0);
+}
+
+float hue_distance(float a, float b) {
+    float d = fmod(fmod(a - b, 360.0) + 360.0, 360.0);
+    return min(d, 360.0 - d);
+}
+
+[ngpu_fragment]
+float4 fs_main(Interpolated<float4> content_tex, Interpolated<float4> mold_tex,
+               Filter clip_sampler, uint mode, float chroma_hue,
+               float chroma_tolerance, uint blend_edge,
+               VertexOutput input) : SV_Target {
+    float4 content = content_tex.Sample(clip_sampler, input.uv);
+    float4 mold = mold_tex.Sample(clip_sampler, input.uv);
+    float mask;
+    if (mode == 0u) {
+        mask = mold.a;
+    } else if (mode == 1u) {
+        mask = 1.0 - mold.a;
+    } else if (mode == 2u) {
+        mask = dot(mold.rgb, float3(0.2126, 0.7152, 0.0722));
+    } else if (mode == 3u) {
+        mask = 1.0 - dot(mold.rgb, float3(0.2126, 0.7152, 0.0722));
+    } else {
+        float d = hue_distance(rgb_to_hue(mold.rgb), chroma_hue);
+        mask = d > chroma_tolerance ? 1.0 : 0.0;
+    }
+    if (blend_edge == 0u) {
+        mask = mask > 0.5 ? 1.0 : 0.0;
+    }
+    return float4(content.rgb, content.a * mask);
+}
+";
+
+const REDUCE_MEAN_SLANG: &str = r"
+import ngpu_std;
+
+static const float SCALE = 1000000.0;
+
+[ngpu_compute]
+[numthreads(8, 8, 1)]
+void cs_main(Interpolated<float4> src_tex, Scattered<Interlocked<uint>> acc,
+             uint width, uint height, ThreadId id) {
+    if (id.x >= width || id.y >= height) {
+        return;
+    }
+    float4 c = src_tex.Load(int3(int(id.x), int(id.y), 0));
+    InterlockedAdd(acc[0], uint(clamp(c.r, 0.0, 1.0) * SCALE));
+    InterlockedAdd(acc[1], uint(clamp(c.g, 0.0, 1.0) * SCALE));
+    InterlockedAdd(acc[2], uint(clamp(c.b, 0.0, 1.0) * SCALE));
+    InterlockedAdd(acc[3], uint(clamp(c.a, 0.0, 1.0) * SCALE));
+    InterlockedAdd(acc[4], 1u);
+}
+";
+
+const READBACK_SLANG: &str = r"
+import ngpu_std;
+
+[ngpu_compute]
+[numthreads(8, 8, 1)]
+void cs_main(Interpolated<float4> src, Scattered<float4> dst,
+             uint width, uint height, ThreadId id) {
+    if (id.x >= width || id.y >= height) {
+        return;
+    }
+    dst[id.y * width + id.x] = src.Load(int3(int(id.x), int(id.y), 0));
+}
+";
+
+fn create_shader(device: &ngpu::api::Device, label: &str, source: &str) -> ShaderModule {
+    device
+        .create_shader(&ShaderDesc {
+            label: Some(label),
+            source,
+            gpu_types: &[],
+        })
+        .unwrap_or_else(|err| {
+            panic!(
+                "{}",
+                t!(
+                    "[Zexium] シェーダ生成失敗: %{arg0}",
+                    arg0 = format!("{label}: {err}")
+                )
+            )
+        })
+}
+
+fn build_render_pipeline(
+    device: &ngpu::api::Device,
+    shader: &ShaderModule,
+    blend: Option<BlendState>,
+    depth_write: bool,
+) -> RenderPipeline {
+    device
+        .create_render_pipeline(&RenderPipelineDesc {
+            vertex: shader,
+            fragment: shader,
+            vertex_layout: VertexBufferLayout::empty(),
+            topology: PrimitiveTopology::TriangleList,
+            targets: &[ColorTargetState {
+                format: TextureFormat::Rgba16Float,
+                blend,
+                write_mask: ColorWrites::ALL,
+            }],
+            depth_stencil: Some(DepthStencilState {
+                format: DepthFormat::Depth32Float,
+                depth_write_enabled: depth_write,
+                depth_compare: CompareFunction::LessEqual,
+            }),
+            sample_count: SampleCount::X1,
+        })
+        .expect(&t!("レンダーパイプライン生成失敗"))
+}
+
+fn build_blend_pipelines(
+    device: &ngpu::api::Device,
     label: &str,
-    blend: wgpu::BlendState,
-) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs_main"),
-            buffers: &[],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: wgpu::TextureFormat::Rgba16Float,
-                blend: Some(blend),
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
+    source: &str,
+    depth_write: bool,
+) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
+    let shader = create_shader(device, label, source);
+    blend_variants(|_, blend| build_render_pipeline(device, &shader, Some(blend), depth_write))
 }
 
-pub(super) fn build_pipeline(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    wgsl: &[u8],
-    label: &str,
-) -> Result<[wgpu::RenderPipeline; BLEND_VARIANT_COUNT], String> {
-    let shader = try_create_shader_module(device, wgsl, label)?;
-    Ok(blend_variants(|i, blend| {
-        build_pipeline_with_blend(device, layout, &shader, &format!("{label}#{i}"), blend)
-    }))
-}
-
-pub(super) fn build_pipelines_from_registry(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-) -> HashMap<u32, ([wgpu::RenderPipeline; BLEND_VARIANT_COUNT], u32)> {
+/// 標準オブジェクト（shape）パイプライン。プラグインWGSLの代替として
+/// 内蔵shapeシェーダを使う。頂点数はプラグイン申告値を保持する。
+pub(super) fn build_standard_pipelines(
+    device: &ngpu::api::Device,
+) -> HashMap<u32, ([RenderPipeline; BLEND_VARIANT_COUNT], u32)> {
+    let pipelines = build_blend_pipelines(device, "Standard Object", STANDARD_SLANG, true);
     registry()
         .iter()
         .filter_map(|plugin| {
@@ -163,299 +453,67 @@ pub(super) fn build_pipelines_from_registry(
             if vertex_count == 0 {
                 return None;
             }
-            let src = unsafe { (plugin.vtable.wgsl)() };
-            if src.is_empty() {
-                return None;
-            }
-            let wgsl = unsafe { src.as_slice() };
-            match build_pipeline(device, layout, wgsl, &plugin.name) {
-                Ok(pipelines) => Some((plugin.kind_id, (pipelines, vertex_count))),
-                Err(err) => {
-                    eprintln!("{}", t!("[Zexium] オブジェクトプラグインのシェーダコンパイル失敗、除外して継続: kind_id=%{arg0} name=%{arg1} 理由=%{arg2}", arg0 = format!("{}", plugin.kind_id), arg1 = format!("{}", plugin.name), arg2 = format!("{err}")));
-                    None
-                }
-            }
+            Some((plugin.kind_id, (pipelines.clone(), vertex_count)))
         })
         .collect()
 }
 
-pub(super) fn build_effect_pipeline(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    wgsl: &[u8],
-    label: &str,
-) -> Result<wgpu::RenderPipeline, String> {
-    let shader = try_create_shader_module(device, wgsl, label)?;
-    Ok(
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        }),
-    )
+pub(super) fn build_media_pipelines(
+    device: &ngpu::api::Device,
+) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
+    build_blend_pipelines(device, "Media Object", MEDIA_SLANG, false)
 }
 
-pub(super) fn build_effect_pipelines_from_registry(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-) -> HashMap<String, (wgpu::RenderPipeline, Option<wgpu::RenderPipeline>)> {
-    effects::registry()
-        .iter()
-        .filter_map(|source| {
-            let wgsl = source.wgsl_bytes();
-            if wgsl.is_empty() {
-                return None;
-            }
-            match build_effect_pipeline(device, layout, wgsl, source.name()) {
-                Ok(pipeline) => {
-                    let vertex = match source.as_ref() {
-                        effects::loader::EffectSource::Native(plugin) => plugin.vtable.vertex_wgsl.map(|f| unsafe { f().as_slice() }),
-                        effects::loader::EffectSource::Lua(_) => None,
-                    };
-                    let custom_vertex = vertex.and_then(|bytes| {
-                        if bytes.is_empty() { return None; }
-                        let shader = try_create_shader_module(device, bytes, source.name()).ok()?;
-                        Some(device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                            label: Some(source.name()), layout: Some(layout),
-                            vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs_main"), buffers: &[], compilation_options: Default::default() },
-                            fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs_main"), targets: &[Some(wgpu::ColorTargetState { format: wgpu::TextureFormat::Rgba16Float, blend: None, write_mask: wgpu::ColorWrites::ALL })], compilation_options: Default::default() }),
-                            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, cull_mode: None, ..Default::default() },
-                            depth_stencil: None, multisample: Default::default(), multiview_mask: None, cache: None,
-                        }))
-                    });
-                    Some((source.id().to_owned(), (pipeline, custom_vertex)))
-                },
-                Err(err) => {
-                    eprintln!("{}", t!("[Zexium] エフェクトのシェーダコンパイル失敗、除外して継続: id=%{arg0} name=%{arg1} 理由=%{arg2}", arg0 = format!("{}", source.id()), arg1 = format!("{}", source.name()), arg2 = format!("{err}")));
-                    None
-                }
-            }
+pub(super) fn build_video_pipelines(
+    device: &ngpu::api::Device,
+) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
+    build_blend_pipelines(device, "Video Object", VIDEO_SLANG, false)
+}
+
+pub(super) fn build_composite_pipelines(
+    device: &ngpu::api::Device,
+) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
+    build_blend_pipelines(device, "Composite", COMPOSITE_SLANG, false)
+}
+
+pub(super) fn build_clip_composite_pipeline(device: &ngpu::api::Device) -> RenderPipeline {
+    let shader = create_shader(device, "Clip Composite", CLIP_COMPOSITE_SLANG);
+    build_render_pipeline(device, &shader, Some(BlendState::ALPHA), false)
+}
+
+pub(super) fn build_reduce_mean_pipeline(device: &ngpu::api::Device) -> ComputePipeline {
+    let shader = create_shader(device, "Reduce Mean", REDUCE_MEAN_SLANG);
+    device
+        .create_compute_pipeline(&ComputePipelineDesc {
+            label: Some("Reduce Mean"),
+            shader: &shader,
         })
-        .collect()
+        .expect(&t!("computeパイプライン生成失敗"))
 }
 
-pub(super) fn build_reduce_mean_pipeline(
-    device: &wgpu::Device,
-    wgsl: &'static str,
-) -> (wgpu::ComputePipeline, wgpu::BindGroupLayout) {
-    let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Reduce Mean BGL"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: false },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ],
-    });
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("Reduce Mean Pipeline Layout"),
-        bind_group_layouts: &[Some(&bgl)],
-        immediate_size: 0,
-    });
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("Reduce Mean Shader"),
-        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(wgsl)),
-    });
-    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-        label: Some("Reduce Mean Pipeline"),
-        layout: Some(&layout),
-        module: &shader,
-        entry_point: Some("cs_main"),
-        compilation_options: Default::default(),
-        cache: None,
-    });
-    (pipeline, bgl)
-}
-
-pub(super) fn build_lua_compute_pipelines(
-    device: &wgpu::Device,
-    defs: &[zexium_lua_runtime::ComputeDef],
-) -> HashMap<String, wgpu::ComputePipeline> {
-    defs.iter()
-        .filter_map(|def| {
-            let error_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(&def.id),
-                source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(def.wgsl.as_str())),
-            });
-            if let Some(err) = pollster::block_on(error_scope.pop()) {
-                eprintln!("{}", t!("[Zexium] system.register_compute シェーダコンパイル失敗、除外: id=%{arg0} 理由=%{arg1}", arg0 = format!("{}", def.id), arg1 = format!("{err}")));
-                return None;
-            }
-            let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(&def.id),
-                layout: None,
-                module: &shader,
-                entry_point: Some("cs_main"),
-                compilation_options: Default::default(),
-                cache: None,
-            });
-            Some((def.id.clone(), pipeline))
+pub(super) fn build_readback_pipeline(device: &ngpu::api::Device) -> ComputePipeline {
+    let shader = create_shader(device, "Texture Readback", READBACK_SLANG);
+    device
+        .create_compute_pipeline(&ComputePipelineDesc {
+            label: Some("Texture Readback"),
+            shader: &shader,
         })
-        .collect()
-}
-
-pub(super) fn build_composite_pipeline(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    wgsl: &'static str,
-) -> [wgpu::RenderPipeline; BLEND_VARIANT_COUNT] {
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("Composite"),
-        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(wgsl)),
-    });
-    blend_variants(|i, blend| {
-        build_pipeline_with_blend(device, layout, &shader, &format!("Composite#{i}"), blend)
-    })
-}
-
-pub(super) fn build_clip_composite_pipeline(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    wgsl: &'static str,
-) -> wgpu::RenderPipeline {
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("Clip Composite"),
-        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(wgsl)),
-    });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Clip Composite"),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: &shader,
-            entry_point: Some("vs_main"),
-            buffers: &[],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some("fs_main"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: wgpu::TextureFormat::Rgba16Float,
-                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::LessEqual),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
+        .expect(&t!("computeパイプライン生成失敗"))
 }
 
 pub(super) enum EffectObjectDrawKind<'a> {
     Standard {
         obj: &'a ActiveObject,
-        offset: u32,
+        index: u32,
     },
     Media {
-        texture: &'a wgpu::Texture,
-        offset: u32,
+        texture: &'a MediaTexture,
+        index: u32,
         blend_mode: BlendMode,
     },
     Text {
         clip_instance: u64,
-        offset: u32,
+        index: u32,
         blend_mode: BlendMode,
     },
-}
-
-pub(super) fn build_media_pipeline(
-    device: &wgpu::Device,
-    layout: &wgpu::PipelineLayout,
-    wgsl: &'static str,
-) -> [wgpu::RenderPipeline; BLEND_VARIANT_COUNT] {
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("Media Object"),
-        source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(wgsl)),
-    });
-    blend_variants(|i, blend| {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(&format!("Media Object#{i}")),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    blend: Some(blend),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        })
-    })
 }

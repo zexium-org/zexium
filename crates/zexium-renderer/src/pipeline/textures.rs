@@ -1,136 +1,84 @@
+//! ngpuテクスチャ生成（段5 sliceB）。
+//!
+//! wgpu版は削除した。描画先は `RenderTarget`（色＋深度）、
+//! サンプル／コピー対象は `Texture` として保持する。
+
 use super::*;
+use ngpu::api::{
+    DepthFormat, RenderTarget, RenderTargetDesc, SampleCount, Texture, TextureDesc, TextureFlags,
+    TextureFormat, TextureKind,
+};
 
-pub(super) struct TextRenderTarget {
-    pub(super) texture: wgpu::Texture,
-    pub(super) outline_scratch: wgpu::Texture,
-    pub(super) brush: TextBrush,
-    pub(super) width: u32,
-    pub(super) height: u32,
-}
-
-pub(super) fn build_text_target(
-    device: &wgpu::Device,
-    font: &FontArc,
+pub(super) fn create_render_target(
+    device: &ngpu::api::Device,
     width: u32,
     height: u32,
-) -> TextRenderTarget {
-    let width = width.max(1);
-    let height = height.max(1);
-    let texture = create_effect_texture(device, width, height);
-    let outline_scratch = create_effect_texture(device, width, height);
-    let brush = BrushBuilder::using_font(font.clone()).build(
-        device,
-        width,
-        height,
-        wgpu::TextureFormat::Rgba16Float,
-    );
-    TextRenderTarget {
-        texture,
-        outline_scratch,
-        brush,
-        width,
-        height,
-    }
+) -> RenderTarget {
+    device
+        .create_render_target(&RenderTargetDesc {
+            width: width.max(1),
+            height: height.max(1),
+            color_formats: vec![TextureFormat::Rgba16Float],
+            depth: Some(DepthFormat::Depth32Float),
+            sample_count: SampleCount::X1,
+        })
+        .expect(&t!("レンダーターゲット生成失敗"))
 }
 
-pub(super) fn create_texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Render Target"),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba16Float,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_SRC
-            | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    })
-}
-
-pub(super) fn create_depth_texture(
-    device: &wgpu::Device,
+pub(super) fn create_texture(
+    device: &ngpu::api::Device,
+    label: &'static str,
     width: u32,
     height: u32,
-) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Depth Target"),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: DEPTH_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    })
+) -> Texture {
+    device
+        .create_texture(&TextureDesc {
+            label: Some(label),
+            width: width.max(1),
+            height: height.max(1),
+            format: TextureFormat::Rgba16Float,
+            kind: TextureKind::DirectInterpolated,
+            flags: TextureFlags::RENDER_TARGET | TextureFlags::COPY_SRC | TextureFlags::COPY_DST,
+            mip_levels: 1,
+        })
+        .expect(&t!("テクスチャ生成失敗"))
 }
 
 pub(super) fn create_effect_texture(
-    device: &wgpu::Device,
+    device: &ngpu::api::Device,
     width: u32,
     height: u32,
-) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Effect Ping-Pong Target"),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba16Float,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_DST
-            | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    })
+) -> Texture {
+    create_texture(device, "Effect Ping-Pong Target", width, height)
 }
 
-pub(super) fn create_dummy_map_texture_view(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-) -> wgpu::TextureView {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Displacement Map Dummy Texture"),
-        size: wgpu::Extent3d {
+pub(super) fn create_dummy_map_texture(
+    device: &ngpu::api::Device,
+    queue: &ngpu::api::Queue,
+) -> Texture {
+    let texture = device
+        .create_texture(&TextureDesc {
+            label: Some("Displacement Map Dummy Texture"),
             width: 1,
             height: 1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba16Float,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.write_texture(
-        texture.as_image_copy(),
+            format: TextureFormat::Rgba16Float,
+            kind: TextureKind::Interpolated,
+            flags: TextureFlags::COPY_DST,
+            mip_levels: 1,
+        })
+        .expect(&t!("ダミーマップテクスチャ生成失敗"));
+    let _ = queue.write_texture(
+        &texture,
         &[0u8; 8],
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(8),
-            rows_per_image: Some(1),
-        },
-        wgpu::Extent3d {
+        &ngpu::api::TextureDataLayout {
+            mip_level: 0,
+            x: 0,
+            y: 0,
             width: 1,
             height: 1,
-            depth_or_array_layers: 1,
         },
     );
-    texture.create_view(&wgpu::TextureViewDescriptor::default())
+    texture
 }
 
 pub(super) fn stable_id_of(kind_id: u32) -> Option<&'static str> {

@@ -9,7 +9,6 @@ zexium-ecs.workspace = true
 zexium-effects.workspace = true
 zexium-objects.workspace = true
 zexium-infra.workspace = true
-neo-media-ffmpeg.workspace = true
 bytemuck = { workspace = true, features = ["derive"] }
 font-kit.workspace = true
 half.workspace = true
@@ -17,6 +16,7 @@ pollster.workspace = true
 rust-i18n.workspace = true
 shipyard.workspace = true
 wgpu.workspace = true
+ngpu = { git = "https://github.com/zexium-org/ngpu" }
 wgpu_text.workspace = true
 zexium-effect-api.workspace = true
 zexium-lua-runtime.workspace = true
@@ -26,6 +26,4 @@ zexium-mlt-api.workspace = true
 zexium-object-api.workspace = true
 zexium-shared-abi.workspace = true
 
-[build-dependencies]
-zexium-object-shader-build.workspace = true
 zexium-ephekta.workspace = true

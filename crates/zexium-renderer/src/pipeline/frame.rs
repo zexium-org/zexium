@@ -1,3 +1,9 @@
+//! フレーム描画（段5 sliceB: ngpu）。
+//!
+//! セグメント構成・エフェクト／クリップのオフスクリーン経路は
+//! 従来どおり。mediaフレームは境界ブリッジ経由でngpuテクスチャ化し、
+//! テキストはtext.rsがngpuテクスチャ化する。
+
 use super::shaders::EffectObjectDrawKind;
 use super::*;
 
@@ -36,74 +42,14 @@ impl RenderEngine {
     }
 
     pub fn read_frame_rgba8(&self) -> Vec<u8> {
-        let width = self.render_width;
-        let height = self.render_height;
-        let unpadded_bytes_per_row = width * 8;
-        let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
-        let buffer_size = (padded_bytes_per_row * height) as wgpu::BufferAddress;
-
-        let output_buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Export Readback Buffer"),
-            size: buffer_size,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &output_buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded_bytes_per_row),
-                    rows_per_image: Some(height),
-                },
-            },
-            wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-        );
-        super::locked_submit(&self.queue, [encoder.finish()]);
-
-        let slice = output_buffer.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |result| {
-            tx.send(result).expect(&t!("map_async結果送信失敗"));
-        });
-        self.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect(&t!("device poll失敗"));
-        rx.recv()
-            .expect(&t!("map_async結果受信失敗"))
-            .expect(&t!("バッファmap失敗"));
-
-        let padded = slice.get_mapped_range().expect(&t!("get_mapped_range失敗"));
-        let mut rgba8 = Vec::with_capacity((width * height * 4) as usize);
-        for row in 0..height as usize {
-            let start = row * padded_bytes_per_row as usize;
-            for pixel in padded[start..start + unpadded_bytes_per_row as usize].chunks_exact(8) {
-                for channel in pixel.chunks_exact(2) {
-                    let v = half::f16::from_le_bytes([channel[0], channel[1]]).to_f32();
-                    rgba8.push((v.clamp(0.0, 1.0) * 255.0).round() as u8);
-                }
-            }
-        }
-        drop(padded);
-        output_buffer.unmap();
-        rgba8
+        let pixels = self.read_texture_f32(&self.texture, self.render_width, self.render_height);
+        pixels
+            .iter()
+            .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+            .collect()
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn render_at(
         &mut self,
         world: &zexium_ecs::EcsWorld,
@@ -111,102 +57,98 @@ impl RenderEngine {
         captured: &CapturedObjects,
         project: &ProjectResource,
         depth: u32,
-        clear_override: Option<wgpu::Color>,
+        clear_override: Option<Color>,
         timeline_frame: i32,
     ) {
         if is_device_lost() {
             return;
         }
-        let mut media_frames: Vec<Option<wgpu::Texture>> = Vec::with_capacity(active_objects.len());
+        let mut media_frames: Vec<Option<MediaTexture>> = Vec::with_capacity(active_objects.len());
         let mut media_color_metas: Vec<zexium_media_api::ColorMeta> =
             Vec::with_capacity(active_objects.len());
-        {
-            let cache = zexium_media_runtime::cache::global();
-            for obj in active_objects {
-                let stable_id = stable_id_of(obj.kind_id);
-                let is_visual = matches!(stable_id, Some(VIDEO_STABLE_ID | IMAGE_STABLE_ID));
-                let tex = if is_visual {
-                    if let Some(src) = &obj.media_source {
-                        let color_meta =
-                            cache.color_meta_at(&src.path, obj.clip_instance, obj.source_frame);
-                        media_color_metas.push(color_meta);
-                        match cache.frame_at(
-                            &src.path,
-                            obj.clip_instance,
-                            obj.source_frame,
-                            &self.device,
-                            &self.queue,
-                        ) {
-                            Ok(texture) => Some(texture),
-                            Err(err) => {
-                                eprintln!(
-                                    "{}",
-                                    t!(
-                                        "[Zexium] フレーム取得失敗 kind_id=%{arg0} clip_instance=%{arg4} path=%{arg1} frame=%{arg2}: %{arg3}",
-                                        arg0 = format!("{}", obj.kind_id),
-                                        arg1 = format!("{}", src.path.display()),
-                                        arg2 = format!("{}", obj.source_frame),
-                                        arg3 = format!("{err}"),
-                                        arg4 = format!("{}", obj.clip_instance)
-                                    )
-                                );
-                                None
-                            }
+        for obj in active_objects {
+            let stable_id = stable_id_of(obj.kind_id);
+            let is_visual = matches!(stable_id, Some(VIDEO_STABLE_ID | IMAGE_STABLE_ID));
+            let tex = if is_visual {
+                if let Some(src) = &obj.media_source {
+                    let cache = zexium_media_runtime::cache::global();
+                    media_color_metas.push(cache.color_meta_at(
+                        &src.path,
+                        obj.clip_instance,
+                        obj.source_frame,
+                    ));
+                    match fetch_media_texture(self, &src.path, obj.clip_instance, obj.source_frame)
+                    {
+                        Ok(texture) => Some(texture),
+                        Err(err) => {
+                            eprintln!(
+                                "{}",
+                                t!(
+                                    "[Zexium] フレーム取得失敗 kind_id=%{arg0} clip_instance=%{arg4} path=%{arg1} frame=%{arg2}: %{arg3}",
+                                    arg0 = format!("{}", obj.kind_id),
+                                    arg1 = format!("{}", src.path.display()),
+                                    arg2 = format!("{}", obj.source_frame),
+                                    arg3 = format!("{err}"),
+                                    arg4 = format!("{}", obj.clip_instance)
+                                )
+                            );
+                            None
                         }
-                    } else {
-                        media_color_metas.push(zexium_media_api::ColorMeta::default());
-                        None
                     }
                 } else {
                     media_color_metas.push(zexium_media_api::ColorMeta::default());
-                    match obj.compose_source {
-                        Some(zexium_ecs::systems::ComposeSource::NestedScene {
-                            target_scene,
-                            local_frame,
-                        }) => world.get_scene(target_scene).and_then(|scene| {
-                            let (nested, nested_captured) =
-                                zexium_ecs::systems::get_active_objects_system_at(
-                                    world,
-                                    target_scene,
-                                    local_frame,
-                                );
-                            self.render_composed_texture(
+                    None
+                }
+            } else {
+                media_color_metas.push(zexium_media_api::ColorMeta::default());
+                let composed = match obj.compose_source {
+                    Some(zexium_ecs::systems::ComposeSource::NestedScene {
+                        target_scene,
+                        local_frame,
+                    }) => world.get_scene(target_scene).and_then(|scene| {
+                        let (nested, nested_captured) =
+                            zexium_ecs::systems::get_active_objects_system_at(
                                 world,
-                                &nested,
-                                &nested_captured,
-                                scene.width,
-                                scene.height,
-                                ComposeCacheKey::Scene(target_scene),
-                                depth + 1,
-                                None,
-                                timeline_frame,
-                            )
-                        }),
-                        Some(zexium_ecs::systems::ComposeSource::FrameBuffer {
-                            controller,
-                            kind: zexium_ecs::systems::FrameBufferKind::Group,
-                        }) => {
-                            let empty = Vec::new();
-                            let objects = captured.get(&controller).unwrap_or(&empty);
-                            self.render_composed_texture(
-                                world,
-                                objects,
-                                captured,
-                                self.render_width,
-                                self.render_height,
-                                ComposeCacheKey::FrameBuffer(controller),
-                                depth + 1,
-                                None,
-                                timeline_frame,
-                            )
-                        }
-                        None => None,
+                                target_scene,
+                                local_frame,
+                            );
+                        self.render_composed_texture(
+                            world,
+                            &nested,
+                            &nested_captured,
+                            scene.width,
+                            scene.height,
+                            ComposeCacheKey::Scene(target_scene),
+                            depth + 1,
+                            None,
+                            timeline_frame,
+                        )
+                    }),
+                    Some(zexium_ecs::systems::ComposeSource::FrameBuffer {
+                        controller,
+                        kind: zexium_ecs::systems::FrameBufferKind::Group,
+                    }) => {
+                        let empty = Vec::new();
+                        let objects = captured.get(&controller).unwrap_or(&empty);
+                        self.render_composed_texture(
+                            world,
+                            objects,
+                            captured,
+                            self.render_width,
+                            self.render_height,
+                            ComposeCacheKey::FrameBuffer(controller),
+                            depth + 1,
+                            None,
+                            timeline_frame,
+                        )
                     }
+                    None => None,
                 };
-                media_frames.push(tex);
-            }
+                composed.map(MediaTexture::Rgba)
+            };
+            media_frames.push(tex);
         }
-        let mut mold_frames: Vec<Option<wgpu::Texture>> = Vec::with_capacity(active_objects.len());
+        let mut mold_frames: Vec<Option<Texture>> = Vec::with_capacity(active_objects.len());
         for obj in active_objects {
             let tex = match obj.clip_target {
                 Some(info) => {
@@ -228,7 +170,7 @@ impl RenderEngine {
             };
             mold_frames.push(tex);
         }
-        let mut media_offsets: Vec<Option<u32>> = Vec::with_capacity(active_objects.len());
+        let mut media_indices: Vec<Option<u32>> = Vec::with_capacity(active_objects.len());
         let mut media_next_index = 0u64;
         for ((obj, tex), color_meta) in active_objects
             .iter()
@@ -236,23 +178,23 @@ impl RenderEngine {
             .zip(media_color_metas.iter())
         {
             if tex.is_some() && media_next_index < MAX_OBJECTS {
-                let offset = self.write_media_uniform(media_next_index, obj, *color_meta);
-                media_offsets.push(Some(offset));
+                let index = self.write_media_uniform(media_next_index, obj, *color_meta);
+                media_indices.push(Some(index));
                 media_next_index += 1;
             } else {
-                media_offsets.push(None);
+                media_indices.push(None);
             }
         }
 
-        let mut offsets: Vec<Option<u32>> = Vec::with_capacity(active_objects.len());
+        let mut indices: Vec<Option<u32>> = Vec::with_capacity(active_objects.len());
         let mut next_index = 0u64;
         for obj in active_objects {
             if self.pipelines.contains_key(&obj.kind_id) && next_index < MAX_OBJECTS {
-                let offset = self.write_standard_uniform(next_index, obj);
-                offsets.push(Some(offset));
+                let index = self.write_standard_uniform(next_index, obj);
+                indices.push(Some(index));
                 next_index += 1;
             } else {
-                offsets.push(None);
+                indices.push(None);
             }
         }
 
@@ -294,93 +236,18 @@ impl RenderEngine {
                 else {
                     continue;
                 };
-
                 let text_layout = zexium_media_runtime::text::layout(
                     &font,
                     &tc.text,
                     tc.font_size,
                     tc.line_height,
                 );
-                let (tex_w, tex_h) = (text_layout.width, text_layout.height);
                 seen.insert(obj.clip_instance);
-
-                let needs_rebuild = match self.text_targets.get(&obj.clip_instance) {
-                    Some(t) => t.width != tex_w || t.height != tex_h,
-                    None => true,
+                let Some((tex_w, tex_h)) =
+                    self.render_text_target(obj.clip_instance, &font, tc, &text_layout)
+                else {
+                    continue;
                 };
-                if needs_rebuild {
-                    self.text_targets.insert(
-                        obj.clip_instance,
-                        build_text_target(&self.device, &font, tex_w, tex_h),
-                    );
-                }
-                let target = self
-                    .text_targets
-                    .get_mut(&obj.clip_instance)
-                    .expect(&t!("直前にinsert済み"));
-
-                let h_align = match tc.align {
-                    zexium_ecs::components::TextAlign::Left => {
-                        zexium_media_runtime::text::HAlign::Left
-                    }
-                    zexium_ecs::components::TextAlign::Center => {
-                        zexium_media_runtime::text::HAlign::Center
-                    }
-                    zexium_ecs::components::TextAlign::Right => {
-                        zexium_media_runtime::text::HAlign::Right
-                    }
-                };
-                let sections = zexium_media_runtime::text::build_sections(
-                    tc.color,
-                    tc.font_size,
-                    h_align,
-                    &text_layout,
-                    target.width,
-                    target.height,
-                );
-                let section_refs: Vec<&_> = sections.iter().collect();
-                {
-                    let view = target
-                        .texture
-                        .create_view(&wgpu::TextureViewDescriptor::default());
-                    let _ =
-                        target
-                            .brush
-                            .queue(self.device.as_ref(), self.queue.as_ref(), section_refs);
-                    let mut encoder =
-                        self.device
-                            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                                label: Some("Text Glyph Encoder"),
-                            });
-                    {
-                        let mut glyph_pass =
-                            encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                                label: Some("Text Glyph Pass"),
-                                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                                    view: &view,
-                                    resolve_target: None,
-                                    ops: wgpu::Operations {
-                                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                                        store: wgpu::StoreOp::Store,
-                                    },
-                                    depth_slice: None,
-                                })],
-                                depth_stencil_attachment: None,
-                                timestamp_writes: None,
-                                occlusion_query_set: None,
-                                multiview_mask: None,
-                            });
-                        target.brush.draw(&mut glyph_pass);
-                    }
-                    super::locked_submit(&self.queue, [encoder.finish()]);
-                }
-
-                if tc.outline_width > 0.0 {
-                    if let Some(t) = self.text_targets.get(&obj.clip_instance) {
-                        self.apply_text_outline(t, tc);
-                    }
-                }
-
                 let ratio_w = tex_w as f32 / UNIT_SIZE_PX;
                 let ratio_h = tex_h as f32 / UNIT_SIZE_PX;
                 let mut mvp = obj.mvp;
@@ -388,28 +255,32 @@ impl RenderEngine {
                     mvp[i] *= ratio_w;
                     mvp[4 + i] *= ratio_h;
                 }
-
-                let offset = self.write_media_uniform_raw(media_next_index, &mvp, obj.opacity);
+                let index = self.write_media_uniform_raw(media_next_index, &mvp, obj.opacity);
                 media_next_index += 1;
-                text_draws.push((obj.clip_instance, offset, obj_index));
+                text_draws.push((obj.clip_instance, index, obj_index));
             }
             self.text_targets.retain(|k, _| seen.contains(k));
         }
 
         let text_draw_by_index: HashMap<usize, (u64, u32)> = text_draws
             .iter()
-            .map(|(clip_instance, offset, obj_index)| (*obj_index, (*clip_instance, *offset)))
+            .map(|(clip_instance, index, obj_index)| (*obj_index, (*clip_instance, *index)))
             .collect();
 
         let clear_color = clear_override.unwrap_or(if depth == 0 {
-            wgpu::Color {
+            Color {
                 r: 0.05,
                 g: 0.05,
                 b: 0.07,
                 a: 1.0,
             }
         } else {
-            wgpu::Color::TRANSPARENT
+            Color {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: 0.0,
+            }
         });
 
         let object_count = active_objects.len();
@@ -418,20 +289,20 @@ impl RenderEngine {
         while idx < object_count {
             if let Some(pool_idx) = effect_pool_index[idx] {
                 let obj = &active_objects[idx];
-                let draw_kind = if let Some(offset) = offsets[idx] {
-                    EffectObjectDrawKind::Standard { obj, offset }
-                } else if let (Some(texture), Some(offset)) =
-                    (&media_frames[idx], media_offsets[idx])
+                let draw_kind = if let Some(index) = indices[idx] {
+                    EffectObjectDrawKind::Standard { obj, index }
+                } else if let (Some(texture), Some(index)) =
+                    (&media_frames[idx], media_indices[idx])
                 {
                     EffectObjectDrawKind::Media {
                         texture,
-                        offset,
+                        index,
                         blend_mode: obj.blend_mode,
                     }
-                } else if let Some((clip_instance, offset)) = text_draw_by_index.get(&idx) {
+                } else if let Some((clip_instance, index)) = text_draw_by_index.get(&idx) {
                     EffectObjectDrawKind::Text {
                         clip_instance: *clip_instance,
-                        offset: *offset,
+                        index: *index,
                         blend_mode: obj.blend_mode,
                     }
                 } else {
@@ -439,14 +310,14 @@ impl RenderEngine {
                     continue;
                 };
 
-                let pool_tex = self.ensure_effect_object_target(pool_idx).clone();
+                let pool_tex = self.ensure_effect_object_target(pool_idx);
                 let effect_roi = zexium_shared_abi::Roi {
                     x: 0.0,
                     y: 0.0,
                     w: self.render_width as f32,
                     h: self.render_height as f32,
                 };
-                self.render_effect_object_offscreen(&pool_tex, draw_kind, obj);
+                self.render_effect_object_offscreen(pool_idx, draw_kind);
                 if !obj.effects.is_empty() {
                     self.apply_effect_chain(
                         world,
@@ -492,123 +363,48 @@ impl RenderEngine {
                 idx += 1;
             }
 
-            let color_load = if drawn_any {
-                wgpu::LoadOp::Load
-            } else {
-                wgpu::LoadOp::Clear(clear_color)
-            };
-            let depth_load = if drawn_any {
-                wgpu::LoadOp::Load
-            } else {
-                wgpu::LoadOp::Clear(1.0)
-            };
-
             let mut encoder = self
                 .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("Render Segment Encoder"),
-                });
+                .create_command_encoder(Some("Render Segment Encoder"));
             {
-                let view = self
-                    .texture
-                    .create_view(&wgpu::TextureViewDescriptor::default());
-                let depth_view = self
-                    .depth_texture
-                    .create_view(&wgpu::TextureViewDescriptor::default());
-                let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("Render Pass Segment"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: color_load,
-                            store: wgpu::StoreOp::Store,
-                        },
-                        depth_slice: None,
-                    })],
-                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                        view: &depth_view,
-                        depth_ops: Some(wgpu::Operations {
-                            load: depth_load,
-                            store: wgpu::StoreOp::Store,
-                        }),
-                        stencil_ops: None,
-                    }),
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-
+                let mut pass = self.begin_main_pass(
+                    &mut encoder,
+                    "Render Pass Segment",
+                    if drawn_any { None } else { Some(clear_color) },
+                );
                 for i in start..idx {
-                    if let Some(offset) = offsets[i] {
-                        let object = &active_objects[i];
-                        self.draw_standard_pass(&mut rpass, object, offset);
-                        self.draw_object_hook(&mut rpass, object, &self.bind_group, true, None);
+                    if let Some(index) = indices[i] {
+                        self.draw_standard_pass(&mut pass, &active_objects[i], index);
                     }
-                    if let (Some(texture), Some(offset)) = (&media_frames[i], media_offsets[i]) {
-                        self.draw_media_pass_with_hook(
-                            &mut rpass,
+                    if let (Some(texture), Some(index)) = (&media_frames[i], media_indices[i]) {
+                        self.draw_media_pass(
+                            &mut pass,
                             texture,
-                            offset,
+                            index,
                             active_objects[i].blend_mode,
-                            &active_objects[i],
-                            true,
                         );
                     }
-                    if let Some((clip_instance, offset)) = text_draw_by_index.get(&i) {
-                        self.draw_text_pass_with_hook(
-                            &mut rpass,
+                    if let Some((clip_instance, index)) = text_draw_by_index.get(&i) {
+                        self.draw_text_pass(
+                            &mut pass,
                             *clip_instance,
-                            *offset,
+                            *index,
                             active_objects[i].blend_mode,
-                            &active_objects[i],
-                            true,
                         );
                     }
                 }
             }
-            super::locked_submit(&self.queue, [encoder.finish()]);
+            self.submit(encoder);
             drawn_any = true;
         }
 
         if !drawn_any {
-            let mut encoder = self
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("Clear Encoder"),
-                });
+            let mut encoder = self.device.create_command_encoder(Some("Clear Encoder"));
             {
-                let view = self
-                    .texture
-                    .create_view(&wgpu::TextureViewDescriptor::default());
-                let depth_view = self
-                    .depth_texture
-                    .create_view(&wgpu::TextureViewDescriptor::default());
-                encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("Clear Pass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(clear_color),
-                            store: wgpu::StoreOp::Store,
-                        },
-                        depth_slice: None,
-                    })],
-                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                        view: &depth_view,
-                        depth_ops: Some(wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(1.0),
-                            store: wgpu::StoreOp::Store,
-                        }),
-                        stencil_ops: None,
-                    }),
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
+                let _pass = self.begin_main_pass(&mut encoder, "Clear Pass", Some(clear_color));
             }
-            super::locked_submit(&self.queue, [encoder.finish()]);
+            self.submit(encoder);
         }
+        self.sync_texture();
     }
 }

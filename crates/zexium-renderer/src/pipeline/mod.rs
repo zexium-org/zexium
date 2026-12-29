@@ -1,7 +1,15 @@
+//! 描画エンジン（段5 sliceB: wgpu→ngpu差し替え）。
+//!
+//! 消費側（mod/draw/frame）はngpu型だけを見る。mediaキャッシュと
+//! テキストグリフ描画は現時点でwgpu前提のため、境界ブリッジ
+//! （media_bridge / text）がCPU読み戻し→ngpuアップロードを行う。
+//! プラグイン公開WGSL（エフェクト／Lua compute／custom_render／
+//! オブジェクトrenderフック）はngpuで実行できないため、
+//! エフェクトはephekta写像経路のみ有効で、未写像はログして素通しする。
+//! ABI v2（Slang公開）で復旧する。
+
 use shipyard::EntityId;
-use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 use wgpu_text::glyph_brush::ab_glyph::{Font, FontArc};
 use wgpu_text::{BrushBuilder, TextBrush};
 use zexium_ecs::resources::ProjectResource;
@@ -15,10 +23,10 @@ use zexium_objects::{by_kind_id, registry};
 
 mod bind_layouts;
 mod draw;
-mod effect_gpu;
 mod ephekta_path;
 mod frame;
 mod hot_reload;
+mod media_bridge;
 mod shaders;
 #[cfg(test)]
 mod tests;
@@ -26,40 +34,28 @@ mod text;
 mod textures;
 
 use bind_layouts::{
-    create_clip_composite_bind_group_layout, create_composite_bind_group_layout,
-    create_effect_bind_group_layout, create_media_bind_group_layout,
-    create_video_bind_group_layout,
+    NGPU_CLIP_COMPOSITE_BINDINGS, NGPU_COMPOSITE_BINDINGS, NGPU_MEDIA_BINDINGS,
+    NGPU_READBACK_BINDINGS, NGPU_REDUCE_MEAN_BINDINGS, NGPU_STANDARD_BINDINGS, NGPU_VIDEO_BINDINGS,
+};
+use media_bridge::{MediaTexture, fetch_media_texture};
+use ngpu::api::{
+    Access, AddressMode, Buffer, BufferDesc, BufferFlags, BufferKind, Color, ColorAttachment,
+    ComputePipeline, FilterMode, LoadOp, RenderPass, RenderPassDesc, RenderPipeline, RenderTarget,
+    ResourceAccess, ResourceUse, Sampler, SamplerDesc, StoreOp, Texture, TextureCopyRegion,
 };
 use shaders::{
-    build_clip_composite_pipeline, build_composite_pipeline, build_effect_pipelines_from_registry,
-    build_lua_compute_pipelines, build_media_pipeline, build_pipelines_from_registry,
-    build_reduce_mean_pipeline,
+    BLEND_VARIANT_COUNT, EffectObjectDrawKind, build_clip_composite_pipeline,
+    build_composite_pipelines, build_media_pipelines, build_readback_pipeline,
+    build_reduce_mean_pipeline, build_standard_pipelines, build_video_pipelines,
 };
+use text::TextRenderTarget;
 use textures::{
-    TextRenderTarget, build_text_target, create_depth_texture, create_dummy_map_texture_view,
-    create_effect_texture, create_texture, stable_id_of,
+    create_dummy_map_texture, create_effect_texture, create_render_target, create_texture,
+    stable_id_of,
 };
 pub use zexium_infra::device_lost::{
     install_device_lost_watcher, is_device_lost, reset_device_lost,
 };
-
-/// media側submitと競合しないよう共有ロック下でsubmitする。
-/// 段5で `zexium_infra::gpu_shared` から移管した（infraのngpu化に伴い、
-/// wgpuキュー前提の本関数は描画側が所有する）。ロック自体は
-/// media側の `shared_wgpu_submit_lock` を引き続き使う。
-pub(super) fn locked_submit(
-    queue: &wgpu::Queue,
-    buffers: impl IntoIterator<Item = wgpu::CommandBuffer>,
-) -> wgpu::SubmissionIndex {
-    let lock = neo_media_ffmpeg::shared_wgpu_submit_lock();
-    let wait_start = std::time::Instant::now();
-    let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let waited = wait_start.elapsed();
-    if waited > std::time::Duration::from_millis(5) {
-        eprintln!("[gpu_shared][診断][submit_lock] 描画側待機={waited:?}(競合)");
-    }
-    queue.submit(buffers)
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum ComposeCacheKey {
@@ -67,123 +63,79 @@ enum ComposeCacheKey {
     FrameBuffer(EntityId),
     EffectMapScene(i32),
 }
+
 const STANDARD_UNIFORM_SIZE: u64 = 96;
-const UNIFORM_STRIDE: u64 = config::UNIFORM_STRIDE_BYTES;
-const MAX_OBJECTS: u64 = config::MAX_SCENE_OBJECTS;
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-const MAX_EFFECT_UNIFORM_SIZE: u64 = config::MAX_EFFECT_UNIFORM_BYTES;
 const MEDIA_UNIFORM_SIZE: u64 = 80;
-static MEDIA_WGSL: &str = include_str!(concat!(env!("OUT_DIR"), "/media.wgsl"));
-static VIDEO_WGSL: &str = include_str!(concat!(env!("OUT_DIR"), "/media_video.wgsl"));
-static COMPOSITE_WGSL: &str = include_str!("wgsl/composite.wgsl");
-static CLIP_COMPOSITE_WGSL: &str = include_str!("wgsl/clip_composite.wgsl");
-static REDUCE_MEAN_WGSL: &str = include_str!("wgsl/reduce_mean.wgsl");
+const MAX_OBJECTS: u64 = config::MAX_SCENE_OBJECTS;
+
+fn create_uniform_buffer(device: &ngpu::api::Device, label: &'static str, stride: u64) -> Buffer {
+    device
+        .create_buffer(&BufferDesc {
+            label: Some(label),
+            size: stride * MAX_OBJECTS,
+            kind: BufferKind::Scattered,
+            element_stride: Some(stride as u32),
+            flags: BufferFlags::COPY_DST,
+        })
+        .expect(&t!("uniformバッファ生成失敗"))
+}
+
+fn create_sampler(device: &ngpu::api::Device) -> Sampler {
+    device
+        .create_sampler(&SamplerDesc {
+            address_mode_u: AddressMode::ClampToEdge,
+            address_mode_v: AddressMode::ClampToEdge,
+            address_mode_w: AddressMode::ClampToEdge,
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            ..Default::default()
+        })
+        .expect(&t!("サンプラ生成失敗"))
+}
+
 pub struct RenderEngine {
-    pub device: Arc<wgpu::Device>,
-    pub queue: Arc<wgpu::Queue>,
-    pub texture: wgpu::Texture,
-    pub depth_texture: wgpu::Texture,
-    pub uniform_buffer: wgpu::Buffer,
-    pub bind_group: wgpu::BindGroup,
+    pub device: ngpu::api::Device,
+    pub queue: ngpu::api::Queue,
+    /// メイン描画先（色＋深度）。
+    pub target: RenderTarget,
+    /// `target` 色のサンプル／読み戻し用コピー。
+    pub texture: Texture,
+    uniform_buffer: Buffer,
+    media_uniform_buffer: Buffer,
     fonts: HashMap<(String, bool, bool), FontArc>,
     text_targets: HashMap<u64, TextRenderTarget>,
     pub render_width: u32,
     pub render_height: u32,
-    pipelines: HashMap<u32, ([wgpu::RenderPipeline; shaders::BLEND_VARIANT_COUNT], u32)>,
-    effect_pipelines: HashMap<String, (wgpu::RenderPipeline, Option<wgpu::RenderPipeline>)>,
-    effect_bind_group_layout: wgpu::BindGroupLayout,
-    effect_sampler: wgpu::Sampler,
-    effect_uniform_buffer: wgpu::Buffer,
-    effect_ping: wgpu::Texture,
-    effect_pong: wgpu::Texture,
-    effect_object_pool: Vec<wgpu::Texture>,
-    effect_object_depth: wgpu::Texture,
-    composite_pipeline: [wgpu::RenderPipeline; shaders::BLEND_VARIANT_COUNT],
-    composite_bind_group_layout: wgpu::BindGroupLayout,
-    clip_composite_pipeline: wgpu::RenderPipeline,
-    clip_composite_bind_group_layout: wgpu::BindGroupLayout,
-    clip_uniform_buffer: wgpu::Buffer,
-    media_pipeline: [wgpu::RenderPipeline; shaders::BLEND_VARIANT_COUNT],
-    media_bind_group_layout: wgpu::BindGroupLayout,
-    media_uniform_buffer: wgpu::Buffer,
-    media_sampler: wgpu::Sampler,
-    video_pipeline: [wgpu::RenderPipeline; shaders::BLEND_VARIANT_COUNT],
-    video_bind_group_layout: wgpu::BindGroupLayout,
+    pipelines: HashMap<u32, ([RenderPipeline; BLEND_VARIANT_COUNT], u32)>,
+    sampler: Sampler,
+    effect_ping: Texture,
+    effect_pong: Texture,
+    effect_object_pool: Vec<(RenderTarget, Texture)>,
+    composite_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
+    clip_composite_pipeline: RenderPipeline,
+    media_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
+    video_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
     lua_system: Option<zexium_lua_runtime::LuaSystem>,
-    lua_compute_pipelines: HashMap<String, wgpu::ComputePipeline>,
-    reduce_mean_pipeline: wgpu::ComputePipeline,
-    reduce_mean_bind_group_layout: wgpu::BindGroupLayout,
-    reduce_mean_buffer: wgpu::Buffer,
-    reduce_mean_readback_buffer: wgpu::Buffer,
-    scene_texture_cache: HashMap<ComposeCacheKey, wgpu::Texture>,
-    map_texture_cache: HashMap<std::path::PathBuf, wgpu::Texture>,
-    dummy_map_texture_view: wgpu::TextureView,
-    object_pipeline_layout: wgpu::PipelineLayout,
-    effect_pipeline_layout: wgpu::PipelineLayout,
+    reduce_mean_pipeline: ComputePipeline,
+    reduce_mean_buffer: Buffer,
+    readback_pipeline: ComputePipeline,
+    scene_texture_cache: HashMap<ComposeCacheKey, Texture>,
+    dummy_map_texture: Texture,
     hot_reload_rx: Option<std::sync::mpsc::Receiver<ReloadEvent>>,
     scripts_dir: std::path::PathBuf,
-    ephekta_chain: Option<Option<zexium_ephekta::EphektaChain>>,
+    ephekta_chain: Option<zexium_ephekta::EphektaChain>,
 }
+
 impl RenderEngine {
-    pub fn new(device: wgpu::Device, queue: wgpu::Queue, width: u32, height: u32) -> Self {
-        let device = Arc::new(device);
-        let queue = Arc::new(queue);
-
-        let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Standard Object Uniform Buffer"),
-            size: UNIFORM_STRIDE * MAX_OBJECTS,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Standard Object BGL"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: wgpu::BufferSize::new(STANDARD_UNIFORM_SIZE),
-                },
-                count: None,
-            }],
-        });
-
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Standard Object BG"),
-            layout: &bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &uniform_buffer,
-                    offset: 0,
-                    size: wgpu::BufferSize::new(STANDARD_UNIFORM_SIZE),
-                }),
-            }],
-        });
-
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Pipeline Layout"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
-        });
-
-        let pipelines = build_pipelines_from_registry(&device, &pipeline_layout);
-        let texture = create_texture(&device, width, height);
-        let depth_texture = create_depth_texture(&device, width, height);
-
-        let effect_bind_group_layout = create_effect_bind_group_layout(&device);
-        let effect_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Effect Pipeline Layout"),
-                bind_group_layouts: &[Some(&effect_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let effect_pipelines =
-            build_effect_pipelines_from_registry(&device, &effect_pipeline_layout);
+    pub fn new(
+        device: ngpu::api::Device,
+        queue: ngpu::api::Queue,
+        width: u32,
+        height: u32,
+    ) -> Self {
+        install_device_lost_watcher(&device);
         let scripts_dir = zexium_effects::default_effects_lua_dir();
-        let hot_reload_rx = if zexium_foundation::config::SYSTEM_DEFAULT_HOT_RELOAD_ENABLED {
+        let hot_reload_rx = if config::SYSTEM_DEFAULT_HOT_RELOAD_ENABLED {
             Some(hot_reload_crate::spawn_watcher(
                 zexium_objects::default_objects_dir(),
                 zexium_effects::default_effects_dir(),
@@ -192,108 +144,22 @@ impl RenderEngine {
         } else {
             None
         };
-        let effect_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("Effect Sampler"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
-        let effect_uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Effect Uniform Buffer"),
-            size: MAX_EFFECT_UNIFORM_SIZE,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let effect_ping = create_effect_texture(&device, width, height);
-        let effect_pong = create_effect_texture(&device, width, height);
-        let effect_object_pool: Vec<wgpu::Texture> = Vec::new();
-        let effect_object_depth = create_depth_texture(&device, width, height);
-        let composite_bind_group_layout = create_composite_bind_group_layout(&device);
-        let composite_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Composite Pipeline Layout"),
-                bind_group_layouts: &[Some(&composite_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let composite_pipeline =
-            build_composite_pipeline(&device, &composite_pipeline_layout, COMPOSITE_WGSL);
-
-        let clip_composite_bind_group_layout = create_clip_composite_bind_group_layout(&device);
-        let clip_composite_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Clip Composite Pipeline Layout"),
-                bind_group_layouts: &[Some(&clip_composite_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let clip_composite_pipeline = build_clip_composite_pipeline(
-            &device,
-            &clip_composite_pipeline_layout,
-            CLIP_COMPOSITE_WGSL,
-        );
-        let clip_uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Clip Uniform Buffer"),
-            size: 16,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let media_bind_group_layout = create_media_bind_group_layout(&device);
-        let media_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Media Pipeline Layout"),
-                bind_group_layouts: &[Some(&media_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let media_pipeline = build_media_pipeline(&device, &media_pipeline_layout, MEDIA_WGSL);
-        let media_uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Media Uniform Buffer"),
-            size: UNIFORM_STRIDE * MAX_OBJECTS,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let media_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("Media Sampler"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
-
-        let video_bind_group_layout = create_video_bind_group_layout(&device);
-        let video_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Video Pipeline Layout"),
-                bind_group_layouts: &[Some(&video_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let video_pipeline = build_media_pipeline(&device, &video_pipeline_layout, VIDEO_WGSL);
-
-        let (reduce_mean_pipeline, reduce_mean_bind_group_layout) =
-            build_reduce_mean_pipeline(&device, REDUCE_MEAN_WGSL);
-        let reduce_mean_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Reduce Mean Accumulator"),
-            size: 20,
-            usage: wgpu::BufferUsages::STORAGE
-                | wgpu::BufferUsages::COPY_DST
-                | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        let reduce_mean_readback_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Reduce Mean Readback"),
-            size: 20,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
         let lua_system = match zexium_lua_runtime::LuaSystem::new() {
             Ok(sys) => {
                 if let Some(bridge) = zexium_foundation::script_bridge::script_bridge() {
                     sys.set_script_bridge(bridge);
                 }
                 sys.load_dir(&scripts_dir);
+                let computes = sys.drain_computes();
+                if !computes.is_empty() {
+                    eprintln!(
+                        "{}",
+                        t!(
+                            "[Zexium] Lua compute %{arg0}件はWGSLのためngpuでは未実行（ABI v2でSlang化）",
+                            arg0 = format!("{}", computes.len())
+                        )
+                    );
+                }
                 Some(sys)
             }
             Err(err) => {
@@ -307,279 +173,96 @@ impl RenderEngine {
                 None
             }
         };
-        let lua_compute_pipelines = lua_system
-            .as_ref()
-            .map(|sys| build_lua_compute_pipelines(&device, &sys.drain_computes()))
-            .unwrap_or_default();
-
-        let dummy_map_texture_view = create_dummy_map_texture_view(&device, &queue);
-
+        let reduce_mean_buffer = device
+            .create_buffer(&BufferDesc {
+                label: Some("Reduce Mean Accumulator"),
+                size: 20,
+                kind: BufferKind::Scattered,
+                element_stride: Some(4),
+                flags: BufferFlags::COPY_DST,
+            })
+            .expect(&t!("reduceバッファ生成失敗"));
         Self {
-            device,
-            queue,
-            texture,
-            depth_texture,
-            uniform_buffer,
-            bind_group,
+            target: create_render_target(&device, width, height),
+            texture: create_texture(&device, "Main Texture", width, height),
+            uniform_buffer: create_uniform_buffer(
+                &device,
+                "Standard Object Uniform Buffer",
+                STANDARD_UNIFORM_SIZE,
+            ),
+            media_uniform_buffer: create_uniform_buffer(
+                &device,
+                "Media Uniform Buffer",
+                MEDIA_UNIFORM_SIZE,
+            ),
             fonts: HashMap::new(),
             text_targets: HashMap::new(),
             render_width: width,
             render_height: height,
-            pipelines,
-            effect_pipelines,
-            effect_bind_group_layout,
-            effect_sampler,
-            effect_uniform_buffer,
-            effect_ping,
-            effect_pong,
-            effect_object_pool,
-            effect_object_depth,
-            composite_pipeline,
-            composite_bind_group_layout,
-            clip_composite_pipeline,
-            clip_composite_bind_group_layout,
-            clip_uniform_buffer,
-            media_pipeline,
-            media_bind_group_layout,
-            media_uniform_buffer,
-            media_sampler,
-            video_pipeline,
-            video_bind_group_layout,
-            scene_texture_cache: HashMap::new(),
-            map_texture_cache: HashMap::new(),
-            dummy_map_texture_view,
+            pipelines: build_standard_pipelines(&device),
+            sampler: create_sampler(&device),
+            effect_ping: create_effect_texture(&device, width, height),
+            effect_pong: create_effect_texture(&device, width, height),
+            effect_object_pool: Vec::new(),
+            composite_pipeline: build_composite_pipelines(&device),
+            clip_composite_pipeline: build_clip_composite_pipeline(&device),
+            media_pipeline: build_media_pipelines(&device),
+            video_pipeline: build_video_pipelines(&device),
             lua_system,
-            lua_compute_pipelines,
-            reduce_mean_pipeline,
-            reduce_mean_bind_group_layout,
+            reduce_mean_pipeline: build_reduce_mean_pipeline(&device),
             reduce_mean_buffer,
-            reduce_mean_readback_buffer,
-            object_pipeline_layout: pipeline_layout,
-            effect_pipeline_layout,
+            readback_pipeline: build_readback_pipeline(&device),
+            scene_texture_cache: HashMap::new(),
+            dummy_map_texture: create_dummy_map_texture(&device, &queue),
             hot_reload_rx,
             scripts_dir,
             ephekta_chain: None,
+            device,
+            queue,
         }
     }
 
-    #[allow(dead_code)]
+    /// 新しいngpuデバイス／キューで全リソースを作り直す。
     pub fn reconfigure_accelerator(
         &mut self,
-        new_device: Arc<wgpu::Device>,
-        new_queue: Arc<wgpu::Queue>,
+        new_device: ngpu::api::Device,
+        new_queue: ngpu::api::Queue,
         backend_kind: zexium_shared_abi::AcceleratorBackend,
+        host_table_id: u64,
     ) {
         install_device_lost_watcher(&new_device);
         reset_device_lost();
-
-        let uniform_buffer = new_device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Standard Object Uniform Buffer"),
-            size: UNIFORM_STRIDE * MAX_OBJECTS,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let bind_group_layout =
-            new_device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("Standard Object BGL"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: true,
-                        min_binding_size: wgpu::BufferSize::new(STANDARD_UNIFORM_SIZE),
-                    },
-                    count: None,
-                }],
-            });
-
-        let bind_group = new_device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Standard Object BG"),
-            layout: &bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &uniform_buffer,
-                    offset: 0,
-                    size: wgpu::BufferSize::new(STANDARD_UNIFORM_SIZE),
-                }),
-            }],
-        });
-
-        let texture = create_texture(&new_device, self.render_width, self.render_height);
-        let depth_texture =
-            create_depth_texture(&new_device, self.render_width, self.render_height);
-
-        let pipeline_layout = new_device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Standard Object Pipeline Layout"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
-        });
-        let pipelines = build_pipelines_from_registry(&new_device, &pipeline_layout);
-
-        let effect_bind_group_layout = create_effect_bind_group_layout(&new_device);
-        let effect_pipeline_layout =
-            new_device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Effect Pipeline Layout"),
-                bind_group_layouts: &[Some(&effect_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let effect_pipelines =
-            build_effect_pipelines_from_registry(&new_device, &effect_pipeline_layout);
-
-        let effect_sampler = new_device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("Effect Sampler"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
-
-        let effect_uniform_buffer = new_device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Effect Uniform Buffer"),
-            size: MAX_EFFECT_UNIFORM_SIZE,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let effect_ping = create_effect_texture(&new_device, self.render_width, self.render_height);
-        let effect_pong = create_effect_texture(&new_device, self.render_width, self.render_height);
-
-        let effect_object_pool: Vec<wgpu::Texture> = Vec::new();
-        let effect_object_depth =
-            create_depth_texture(&new_device, self.render_width, self.render_height);
-
-        let composite_bind_group_layout = create_composite_bind_group_layout(&new_device);
-        let composite_pipeline_layout =
-            new_device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Composite Pipeline Layout"),
-                bind_group_layouts: &[Some(&composite_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let composite_pipeline =
-            build_composite_pipeline(&new_device, &composite_pipeline_layout, COMPOSITE_WGSL);
-
-        let clip_composite_bind_group_layout = create_clip_composite_bind_group_layout(&new_device);
-        let clip_composite_pipeline_layout =
-            new_device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Clip Composite Pipeline Layout"),
-                bind_group_layouts: &[Some(&clip_composite_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let clip_composite_pipeline = build_clip_composite_pipeline(
+        let (width, height) = (self.render_width, self.render_height);
+        self.target = create_render_target(&new_device, width, height);
+        self.texture = create_texture(&new_device, "Main Texture", width, height);
+        self.uniform_buffer = create_uniform_buffer(
             &new_device,
-            &clip_composite_pipeline_layout,
-            CLIP_COMPOSITE_WGSL,
+            "Standard Object Uniform Buffer",
+            STANDARD_UNIFORM_SIZE,
         );
-        let clip_uniform_buffer = new_device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Clip Uniform Buffer"),
-            size: 16,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let media_bind_group_layout = create_media_bind_group_layout(&new_device);
-        let media_pipeline_layout =
-            new_device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Media Pipeline Layout"),
-                bind_group_layouts: &[Some(&media_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let media_pipeline = build_media_pipeline(&new_device, &media_pipeline_layout, MEDIA_WGSL);
-        let media_uniform_buffer = new_device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Media Uniform Buffer"),
-            size: UNIFORM_STRIDE * MAX_OBJECTS,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let media_sampler = new_device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("Media Sampler"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
-
-        let video_bind_group_layout = create_video_bind_group_layout(&new_device);
-        let video_pipeline_layout =
-            new_device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Video Pipeline Layout"),
-                bind_group_layouts: &[Some(&video_bind_group_layout)],
-                immediate_size: 0,
-            });
-        let video_pipeline = build_media_pipeline(&new_device, &video_pipeline_layout, VIDEO_WGSL);
-
-        let (reduce_mean_pipeline, reduce_mean_bind_group_layout) =
-            build_reduce_mean_pipeline(&new_device, REDUCE_MEAN_WGSL);
-        let reduce_mean_buffer = new_device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Reduce Mean Accumulator"),
-            size: 20,
-            usage: wgpu::BufferUsages::STORAGE
-                | wgpu::BufferUsages::COPY_DST
-                | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        let reduce_mean_readback_buffer = new_device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Reduce Mean Readback"),
-            size: 20,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let dummy_map_texture_view = create_dummy_map_texture_view(&new_device, &new_queue);
-
-        self.device = new_device.clone();
-        self.queue = new_queue.clone();
-        self.uniform_buffer = uniform_buffer;
-        self.bind_group = bind_group;
-        self.texture = texture;
-        self.depth_texture = depth_texture;
-        self.pipelines = pipelines;
-        self.effect_pipelines = effect_pipelines;
-        self.effect_bind_group_layout = effect_bind_group_layout;
-        self.effect_pipeline_layout = effect_pipeline_layout;
-        self.effect_sampler = effect_sampler;
-        self.effect_uniform_buffer = effect_uniform_buffer;
-        self.effect_ping = effect_ping;
-        self.effect_pong = effect_pong;
-        self.effect_object_pool = effect_object_pool;
-        self.effect_object_depth = effect_object_depth;
-        self.composite_pipeline = composite_pipeline;
-        self.composite_bind_group_layout = composite_bind_group_layout;
-        self.clip_composite_pipeline = clip_composite_pipeline;
-        self.clip_composite_bind_group_layout = clip_composite_bind_group_layout;
-        self.clip_uniform_buffer = clip_uniform_buffer;
-        self.media_pipeline = media_pipeline;
-        self.media_bind_group_layout = media_bind_group_layout;
-        self.media_uniform_buffer = media_uniform_buffer;
-        self.media_sampler = media_sampler;
-        self.video_pipeline = video_pipeline;
-        self.video_bind_group_layout = video_bind_group_layout;
-        self.reduce_mean_pipeline = reduce_mean_pipeline;
-        self.reduce_mean_bind_group_layout = reduce_mean_bind_group_layout;
-        self.reduce_mean_buffer = reduce_mean_buffer;
-        self.reduce_mean_readback_buffer = reduce_mean_readback_buffer;
-        self.dummy_map_texture_view = dummy_map_texture_view;
+        self.media_uniform_buffer =
+            create_uniform_buffer(&new_device, "Media Uniform Buffer", MEDIA_UNIFORM_SIZE);
+        self.pipelines = build_standard_pipelines(&new_device);
+        self.sampler = create_sampler(&new_device);
+        self.effect_ping = create_effect_texture(&new_device, width, height);
+        self.effect_pong = create_effect_texture(&new_device, width, height);
+        self.effect_object_pool.clear();
+        self.composite_pipeline = build_composite_pipelines(&new_device);
+        self.clip_composite_pipeline = build_clip_composite_pipeline(&new_device);
+        self.media_pipeline = build_media_pipelines(&new_device);
+        self.video_pipeline = build_video_pipelines(&new_device);
+        self.reduce_mean_pipeline = build_reduce_mean_pipeline(&new_device);
+        self.readback_pipeline = build_readback_pipeline(&new_device);
+        self.dummy_map_texture = create_dummy_map_texture(&new_device, &new_queue);
         self.scene_texture_cache.clear();
-        self.map_texture_cache.clear();
         self.text_targets.clear();
-        self.object_pipeline_layout = pipeline_layout;
-
-        let handle = zexium_shared_abi::AcceleratorHandle::new(
-            backend_kind,
-            Arc::as_ptr(&new_device) as *const (),
-            Arc::as_ptr(&new_queue) as *const (),
-        );
-        zexium_effects::broadcast_setup_accelerator(&handle);
-        zexium_objects::broadcast_setup_accelerator(&handle);
+        self.ephekta_chain = None;
+        self.device = new_device;
+        self.queue = new_queue;
+        let handle = zexium_shared_abi::AcceleratorHandleV2::new(backend_kind, host_table_id);
+        zexium_infra::gpu_shared::broadcast_accelerator_v2(&handle);
     }
 
-    #[allow(dead_code)]
     pub fn reconfigure_from_shared_gpu(
         &mut self,
         shared_gpu: &zexium_infra::gpu_shared::SharedGpu,
@@ -588,84 +271,150 @@ impl RenderEngine {
             shared_gpu.device.clone(),
             shared_gpu.queue.clone(),
             shared_gpu.backend_kind(),
+            shared_gpu.host_table_id(),
         );
     }
 
+    pub(super) fn submit(&self, encoder: ngpu::api::CommandEncoder) {
+        match encoder.finish() {
+            Ok(buffer) => {
+                if let Err(err) = self.queue.submit([buffer]) {
+                    zexium_infra::device_lost::observe_ngpu_error(&err);
+                    eprintln!(
+                        "{}",
+                        t!("[Zexium] submit失敗: %{arg0}", arg0 = err.to_string())
+                    );
+                }
+            }
+            Err(err) => {
+                zexium_infra::device_lost::observe_ngpu_error(&err);
+                eprintln!(
+                    "{}",
+                    t!("[Zexium] コマンド記録失敗: %{arg0}", arg0 = err.to_string())
+                );
+            }
+        }
+    }
+
+    pub(super) fn copy_texture(&self, src: &Texture, dst: &Texture, width: u32, height: u32) {
+        if std::ptr::eq(src, dst) {
+            return;
+        }
+        let mut encoder = self.device.create_command_encoder(Some("Texture Copy"));
+        encoder.copy_texture_to_texture(
+            src,
+            dst,
+            &TextureCopyRegion {
+                src_x: 0,
+                src_y: 0,
+                dst_x: 0,
+                dst_y: 0,
+                width,
+                height,
+            },
+        );
+        self.submit(encoder);
+    }
+
+    /// `target` の色を `texture` へ同期する。
+    pub(super) fn sync_texture(&self) {
+        let mut encoder = self.device.create_command_encoder(Some("Target Sync"));
+        encoder.copy_render_target_to_texture(&self.target, &self.texture);
+        self.submit(encoder);
+    }
+
+    /// テクスチャをf32 RGBA（フラット）で読み戻す。
+    pub(super) fn read_texture_f32(&self, texture: &Texture, width: u32, height: u32) -> Vec<f32> {
+        let count = (width * height) as usize;
+        let buffer = match self.device.create_buffer(&BufferDesc {
+            label: Some("Texture Readback"),
+            size: (count * 16) as u64,
+            kind: BufferKind::Scattered,
+            element_stride: Some(16),
+            flags: BufferFlags::COPY_DST,
+        }) {
+            Ok(buffer) => buffer,
+            Err(_) => return vec![0.0; count * 4],
+        };
+        let mut encoder = self.device.create_command_encoder(Some("Readback Encoder"));
+        {
+            let mut pass = encoder.begin_compute_pass(Some("Texture Readback"));
+            pass.declare_uses(&[
+                ResourceUse::texture(texture, Access::READ | Access::SAMPLED),
+                ResourceUse::buffer(&buffer, Access::WRITE),
+            ]);
+            pass.set_pipeline(&self.readback_pipeline);
+            let bindings = [
+                texture.bindless_id(ResourceAccess::Read, 0),
+                buffer.bindless_id(ResourceAccess::ReadWrite),
+            ];
+            if let [Some(src), Some(dst)] = bindings {
+                debug_assert_eq!(NGPU_READBACK_BINDINGS.len(), 2);
+                pass.set_bindings(&[src, dst], &[width, height]);
+                pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
+            }
+        }
+        self.submit(encoder);
+        let mut bytes = vec![0u8; count * 16];
+        if self.queue.read_buffer(&buffer, 0, &mut bytes).is_err() {
+            return vec![0.0; count * 4];
+        }
+        bytes
+            .chunks_exact(4)
+            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .collect()
+    }
+
     pub fn reduce_source_mean(&self) -> [f32; 4] {
-        let zeros = [0u32; 5];
-        self.queue
-            .write_buffer(&self.reduce_mean_buffer, 0, bytemuck::cast_slice(&zeros));
-
-        let view = self
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Reduce Mean BG"),
-            layout: &self.reduce_mean_bind_group_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: self.reduce_mean_buffer.as_entire_binding(),
-                },
-            ],
-        });
-
+        let _ = self
+            .queue
+            .write_buffer(&self.reduce_mean_buffer, 0, &[0u8; 20]);
         let mut encoder = self
             .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("Reduce Mean Encoder"),
-            });
+            .create_command_encoder(Some("Reduce Mean Encoder"));
         {
-            let mut cpass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("Reduce Mean Pass"),
-                timestamp_writes: None,
-            });
-            cpass.set_pipeline(&self.reduce_mean_pipeline);
-            cpass.set_bind_group(0, &bind_group, &[]);
-            cpass.dispatch_workgroups(
-                self.render_width.div_ceil(8),
-                self.render_height.div_ceil(8),
-                1,
-            );
+            let mut pass = encoder.begin_compute_pass(Some("Reduce Mean Pass"));
+            pass.declare_uses(&[
+                ResourceUse::texture(&self.texture, Access::READ | Access::SAMPLED),
+                ResourceUse::buffer(&self.reduce_mean_buffer, Access::READ | Access::WRITE),
+            ]);
+            pass.set_pipeline(&self.reduce_mean_pipeline);
+            let bindings = [
+                self.texture.bindless_id(ResourceAccess::Read, 0),
+                self.reduce_mean_buffer
+                    .bindless_id(ResourceAccess::ReadWrite),
+            ];
+            if let [Some(src), Some(acc)] = bindings {
+                debug_assert_eq!(NGPU_REDUCE_MEAN_BINDINGS.len(), 2);
+                pass.set_bindings(&[src, acc], &[self.render_width, self.render_height]);
+                pass.dispatch_workgroups(
+                    self.render_width.div_ceil(8),
+                    self.render_height.div_ceil(8),
+                    1,
+                );
+            }
         }
-        encoder.copy_buffer_to_buffer(
-            &self.reduce_mean_buffer,
-            0,
-            &self.reduce_mean_readback_buffer,
-            0,
-            20,
-        );
-        locked_submit(&self.queue, [encoder.finish()]);
-
-        let slice = self.reduce_mean_readback_buffer.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |result| {
-            tx.send(result).expect(&t!("map_async結果送信失敗"));
-        });
-        self.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect(&t!("device poll失敗"));
-        rx.recv()
-            .expect(&t!("map_async結果受信失敗"))
-            .expect(&t!("バッファmap失敗"));
-
-        let mapped = slice.get_mapped_range().expect(&t!("get_mapped_range失敗"));
-        let raw: &[u32] = bytemuck::cast_slice(&mapped);
-        let count = (raw[4].max(1)) as f32;
+        self.submit(encoder);
+        let mut bytes = [0u8; 20];
+        if self
+            .queue
+            .read_buffer(&self.reduce_mean_buffer, 0, &mut bytes)
+            .is_err()
+        {
+            return [0.0; 4];
+        }
+        let raw: Vec<u32> = bytes
+            .chunks_exact(4)
+            .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .collect();
+        let count = raw[4].max(1) as f32;
         const SCALE: f32 = 1_000_000.0;
-        let result = [
+        [
             raw[0] as f32 / SCALE / count,
             raw[1] as f32 / SCALE / count,
             raw[2] as f32 / SCALE / count,
             raw[3] as f32 / SCALE / count,
-        ];
-        drop(mapped);
-        self.reduce_mean_readback_buffer.unmap();
-        result
+        ]
     }
 
     pub fn run_lua_reduce_hooks(&self) {
@@ -684,9 +433,9 @@ impl RenderEngine {
         height: u32,
         cache_key: ComposeCacheKey,
         depth: u32,
-        clear_override: Option<wgpu::Color>,
+        clear_override: Option<Color>,
         timeline_frame: i32,
-    ) -> Option<wgpu::Texture> {
+    ) -> Option<Texture> {
         if depth >= config::MAX_SCENE_NESTING_DEPTH {
             eprintln!(
                 "{}",
@@ -702,21 +451,19 @@ impl RenderEngine {
         }
         let saved_width = self.render_width;
         let saved_height = self.render_height;
+        let saved_target = self.target.clone();
         let saved_texture = self.texture.clone();
-        let saved_depth_texture = self.depth_texture.clone();
         let saved_effect_ping = self.effect_ping.clone();
         let saved_effect_pong = self.effect_pong.clone();
-        let saved_effect_object_pool = std::mem::take(&mut self.effect_object_pool);
-        let saved_effect_object_depth = self.effect_object_depth.clone();
+        let saved_pool = std::mem::take(&mut self.effect_object_pool);
 
         self.render_width = width;
         self.render_height = height;
-        self.texture = create_texture(&self.device, width, height);
-        self.depth_texture = create_depth_texture(&self.device, width, height);
+        self.target = create_render_target(&self.device, width, height);
+        self.texture = create_texture(&self.device, "Composed Texture", width, height);
         self.effect_ping = create_effect_texture(&self.device, width, height);
         self.effect_pong = create_effect_texture(&self.device, width, height);
         self.effect_object_pool.clear();
-        self.effect_object_depth = create_depth_texture(&self.device, width, height);
 
         let project = world.get_project();
         self.render_at(
@@ -732,12 +479,11 @@ impl RenderEngine {
 
         self.render_width = saved_width;
         self.render_height = saved_height;
+        self.target = saved_target;
         self.texture = saved_texture;
-        self.depth_texture = saved_depth_texture;
         self.effect_ping = saved_effect_ping;
         self.effect_pong = saved_effect_pong;
-        self.effect_object_pool = saved_effect_object_pool;
-        self.effect_object_depth = saved_effect_object_depth;
+        self.effect_object_pool = saved_pool;
 
         self.scene_texture_cache.insert(cache_key, texture.clone());
         Some(texture)
@@ -746,12 +492,11 @@ impl RenderEngine {
     pub fn resize_render_target(&mut self, width: u32, height: u32) {
         self.render_width = width;
         self.render_height = height;
-        self.texture = create_texture(&self.device, width, height);
-        self.depth_texture = create_depth_texture(&self.device, width, height);
+        self.target = create_render_target(&self.device, width, height);
+        self.texture = create_texture(&self.device, "Main Texture", width, height);
         self.effect_ping = create_effect_texture(&self.device, width, height);
         self.effect_pong = create_effect_texture(&self.device, width, height);
         self.effect_object_pool.clear();
-        self.effect_object_depth = create_depth_texture(&self.device, width, height);
         eprintln!(
             "{}",
             t!(
@@ -766,7 +511,6 @@ impl RenderEngine {
         let mut data = [0u8; STANDARD_UNIFORM_SIZE as usize];
         data[0..64].copy_from_slice(bytemuck::cast_slice(&obj.mvp));
         data[64..68].copy_from_slice(&obj.opacity.to_le_bytes());
-
         let (sides, extrude_depth, fill_color) = obj
             .shape_params
             .map_or((4.0, 0.0, [1.0, 1.0, 1.0, 1.0]), |s| {
@@ -775,10 +519,10 @@ impl RenderEngine {
         data[68..72].copy_from_slice(&sides.to_le_bytes());
         data[72..76].copy_from_slice(&extrude_depth.to_le_bytes());
         data[80..96].copy_from_slice(bytemuck::cast_slice(&fill_color));
-
-        let offset = index * UNIFORM_STRIDE;
-        self.queue.write_buffer(&self.uniform_buffer, offset, &data);
-        offset as u32
+        let _ = self
+            .queue
+            .write_buffer(&self.uniform_buffer, index * STANDARD_UNIFORM_SIZE, &data);
+        index as u32
     }
 
     const COLOR_MATRIX_BT709: u32 = 1;
@@ -807,10 +551,12 @@ impl RenderEngine {
         data[64..68].copy_from_slice(&opacity.to_le_bytes());
         data[68..72].copy_from_slice(&color_matrix.to_le_bytes());
         data[72..76].copy_from_slice(&color_range.to_le_bytes());
-        let offset = index * UNIFORM_STRIDE;
-        self.queue
-            .write_buffer(&self.media_uniform_buffer, offset, &data);
-        offset as u32
+        let _ = self.queue.write_buffer(
+            &self.media_uniform_buffer,
+            index * MEDIA_UNIFORM_SIZE,
+            &data,
+        );
+        index as u32
     }
 
     fn write_media_uniform(
@@ -828,14 +574,39 @@ impl RenderEngine {
         )
     }
 
-    fn ensure_effect_object_target(&mut self, index: usize) -> &wgpu::Texture {
+    fn ensure_effect_object_target(&mut self, index: usize) -> Texture {
         while self.effect_object_pool.len() <= index {
-            self.effect_object_pool.push(create_effect_texture(
+            let target = create_render_target(&self.device, self.render_width, self.render_height);
+            let texture = create_texture(
                 &self.device,
+                "Effect Object Texture",
                 self.render_width,
                 self.render_height,
-            ));
+            );
+            self.effect_object_pool.push((target, texture));
         }
-        &self.effect_object_pool[index]
+        self.effect_object_pool[index].1.clone()
+    }
+
+    /// メインターゲットへのレンダーパスを開始する。
+    pub(super) fn begin_main_pass<'a>(
+        &'a self,
+        encoder: &'a mut ngpu::api::CommandEncoder,
+        label: &'static str,
+        clear: Option<Color>,
+    ) -> RenderPass<'a> {
+        encoder.begin_render_pass(&RenderPassDesc {
+            label: Some(label),
+            colors: &[ColorAttachment {
+                target: &self.target,
+                index: 0,
+                load: match clear {
+                    Some(color) => LoadOp::Clear(color),
+                    None => LoadOp::Load,
+                },
+                store: StoreOp::Store,
+            }],
+            depth_clear: clear.map(|_| 1.0),
+        })
     }
 }

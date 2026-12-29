@@ -1,211 +1,73 @@
-use super::*;
+//! ngpu bindlessバインディング記述（段5 sliceB）。
+//!
+//! ngpuはbindlessのためBindGroupLayoutは無い。従来レイアウトは
+//! スロット番号とカテゴリの記述として保持し、`set_bindings` の
+//! 引数順（シェーダ宣言名のマージ順）と対応付ける。
+//! wgpu版レイアウト生成は削除した。
 
-pub(super) fn create_effect_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Effect Postprocess BGL"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 4,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-        ],
-    })
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum NgpuBindingKind {
+    SampledTexture,
+    Sampler,
+    UniformBuffer,
+    StorageBuffer,
 }
 
-pub(super) fn create_media_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Media Object BGL"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: wgpu::BufferSize::new(MEDIA_UNIFORM_SIZE),
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-        ],
-    })
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct NgpuBinding {
+    pub(super) slot: u32,
+    pub(super) name: &'static str,
+    pub(super) kind: NgpuBindingKind,
 }
 
-pub(super) fn create_video_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    let plane_entry = |binding: u32| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    };
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Video Object BGL"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: wgpu::BufferSize::new(MEDIA_UNIFORM_SIZE),
-                },
-                count: None,
-            },
-            plane_entry(1),
-            plane_entry(2),
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-        ],
-    })
+const fn binding(slot: u32, name: &'static str, kind: NgpuBindingKind) -> NgpuBinding {
+    NgpuBinding { slot, name, kind }
 }
 
-pub(super) fn create_composite_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Composite BGL"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-        ],
-    })
-}
+/// 標準オブジェクト（shape）: uniforms のみ。indexはpush word。
+pub(super) const NGPU_STANDARD_BINDINGS: &[NgpuBinding] =
+    &[binding(0, "uniforms", NgpuBindingKind::UniformBuffer)];
 
-pub(super) fn create_clip_composite_bind_group_layout(
-    device: &wgpu::Device,
-) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Clip Composite BGL"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Depth,
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 4,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ],
-    })
-}
+/// メディア／テキスト: uniforms, media_texture, media_sampler。
+pub(super) const NGPU_MEDIA_BINDINGS: &[NgpuBinding] = &[
+    binding(0, "uniforms", NgpuBindingKind::UniformBuffer),
+    binding(1, "media_texture", NgpuBindingKind::SampledTexture),
+    binding(2, "media_sampler", NgpuBindingKind::Sampler),
+];
+
+/// 動画（NV12平面）: uniforms, plane_y, plane_uv, media_sampler。
+pub(super) const NGPU_VIDEO_BINDINGS: &[NgpuBinding] = &[
+    binding(0, "uniforms", NgpuBindingKind::UniformBuffer),
+    binding(1, "plane_y", NgpuBindingKind::SampledTexture),
+    binding(2, "plane_uv", NgpuBindingKind::SampledTexture),
+    binding(3, "media_sampler", NgpuBindingKind::Sampler),
+];
+
+/// 合成: src_tex, src_sampler。
+/// 旧wgpu版にあった深度テクスチャ入力は、ngpuのRenderTargetが
+/// 深度をテクスチャとして公開しないため削除した（合成時の
+/// frag_depth書き込みは行わない）。
+pub(super) const NGPU_COMPOSITE_BINDINGS: &[NgpuBinding] = &[
+    binding(0, "src_tex", NgpuBindingKind::SampledTexture),
+    binding(1, "src_sampler", NgpuBindingKind::Sampler),
+];
+
+/// クリップ合成: content_tex, mold_tex, clip_sampler。
+/// uniformはpush word（mode/hue/tolerance/blend_edge）。
+pub(super) const NGPU_CLIP_COMPOSITE_BINDINGS: &[NgpuBinding] = &[
+    binding(0, "content_tex", NgpuBindingKind::SampledTexture),
+    binding(1, "mold_tex", NgpuBindingKind::SampledTexture),
+    binding(2, "clip_sampler", NgpuBindingKind::Sampler),
+];
+
+/// 平均値リダクション（compute）: src_tex, acc。
+pub(super) const NGPU_REDUCE_MEAN_BINDINGS: &[NgpuBinding] = &[
+    binding(0, "src_tex", NgpuBindingKind::SampledTexture),
+    binding(1, "acc", NgpuBindingKind::StorageBuffer),
+];
+
+/// テクスチャ読み戻し（compute）: src, dst。
+pub(super) const NGPU_READBACK_BINDINGS: &[NgpuBinding] = &[
+    binding(0, "src", NgpuBindingKind::SampledTexture),
+    binding(1, "dst", NgpuBindingKind::StorageBuffer),
+];
