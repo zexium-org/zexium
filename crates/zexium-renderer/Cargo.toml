@@ -10,7 +10,6 @@ zexium-effects.workspace = true
 zexium-objects.workspace = true
 zexium-infra.workspace = true
 bytemuck = { workspace = true, features = ["derive"] }
-egui-wgpu.workspace = true
 font-kit.workspace = true
 half.workspace = true
 pollster.workspace = true

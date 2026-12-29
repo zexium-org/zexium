@@ -1,11 +1,5 @@
-[package]
-name = "Zexium"
-version = "0.8.11"
-edition = "2024"
-
 [workspace]
 members = [
-    ".",
     "crates/core/schema",
     "crates/core/shared-abi",
     "crates/core/color",
@@ -45,6 +39,7 @@ members = [
     "crates/zexium-extensions",
     "crates/zexium-actions",
     "crates/zexium-mcp",
+    "crates/zexium-shell",
 ]
 resolver = "2"
 
@@ -102,90 +97,13 @@ zexium-project = { path = "crates/zexium-project" }
 zexium-renderer = { path = "crates/zexium-renderer" }
 zexium-extensions = { path = "crates/zexium-extensions" }
 zexium-actions = { path = "crates/zexium-actions" }
+zexium-mcp = { path = "crates/zexium-mcp" }
 shipyard = "0.11"
 notify = "8"
 tempfile = "3"
 font-kit = "0.14"
 pollster = "1"
-egui = "0.36"
-egui-wgpu = "0.36"
 ash = "0.38"
-
-[dependencies]
-zexium-foundation.workspace = true
-zexium-easings.workspace = true
-zexium-infra.workspace = true
-zexium-effects.workspace = true
-zexium-objects.workspace = true
-zexium-ecs.workspace = true
-zexium-audio.workspace = true
-zexium-project.workspace = true
-zexium-renderer.workspace = true
-zexium-extensions.workspace = true
-zexium-actions.workspace = true
-zexium-shared-abi.workspace = true
-zexium-color.workspace = true
-bytemuck.workspace = true
-half.workspace = true
-zexium-object-api.workspace = true
-zexium-effect-api.workspace = true
-zexium-effect-lua.workspace = true
-zexium-lua-runtime.workspace = true
-zexium-easing-api.workspace = true
-zexium-expression-api.workspace = true
-zexium-media-api.workspace = true
-zexium-media-runtime.workspace = true
-zexium-mlt-api.workspace = true
-zexium-easing-standard.workspace = true
-zexium-sdk.workspace = true
-zexium-schema.workspace = true
-prost.workspace = true
-prost-types.workspace = true
-toml.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-serde_yaml.workspace = true
-libloading.workspace = true
-arc-swap.workspace = true
-notify = "8"
-rodio = { version = "0.22", default-features = false, features = ["playback", "symphonia-wav", "symphonia-mp3", "symphonia-vorbis", "symphonia-flac", "symphonia-aac", "symphonia-isomp4"] }
-neo-media-ffmpeg.workspace = true
-self-replace = "1"
-sentry = { version = "0.49", default-features = false, features = ["backtrace", "contexts", "panic"] }
-semver = "1"
-tempfile = "3"
-wgpu.workspace = true
-wgpu_text.workspace = true
-font-kit = "0.14"
-tokio.workspace = true
-shipyard = "0.11"
-rfd = "0.17"
-pollster = "1"
-egui = "0.36"
-egui-wgpu = "0.36"
-eframe = { version = "0.36", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
-egui_extras = { version = "0.36", features = ["svg"] }
-egui_taffy = "0.14"
-egui_material_icons = "0.8"
-egui_code_editor = "0.4"
-kurbo = "0.13"
-egui-elegance = "0.16"
-rust-i18n.workspace = true
-ureq.workspace = true
-zip.workspace = true
-egui-system-fonts = "0.36"
-cxx = "1"
-maolan-host-adapter.workspace = true
-
-[dev-dependencies]
-
-
-[target.'cfg(target_os = "linux")'.dependencies]
-ash = "0.38"
-wgpu-hal = { workspace = true, features = ["vulkan"] }
-
-[target.'cfg(target_os = "windows")'.dependencies]
-wgpu-hal = { workspace = true, features = ["dx12"] }
 
 [profile.release]
 opt-level = 3

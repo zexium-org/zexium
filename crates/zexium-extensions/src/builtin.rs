@@ -2,8 +2,6 @@ use zexium_sdk::extension::*;
 
 pub struct QuickPaletteExtension {
     meta: ExtensionMetadata,
-    custom_script_input: String,
-    last_exec_status: String,
 }
 
 impl QuickPaletteExtension {
@@ -17,11 +15,7 @@ impl QuickPaletteExtension {
             "タイムラインのバッチ処理やマクロ自動化、HUD表示を提供する標準拡張プラグイン"
                 .to_owned();
         meta.version = "1.0.0".to_owned();
-        Self {
-            meta,
-            custom_script_input: "edit:create_text_object('Hello Zexium', 1, 0, 150)".to_owned(),
-            last_exec_status: "待機中".to_owned(),
-        }
+        Self { meta }
     }
 }
 
@@ -67,6 +61,20 @@ impl ExtensionPlugin for QuickPaletteExtension {
         });
 
         ctx.register_command(CommandDescriptor {
+            id: "quick_palette.add_text".to_owned(),
+            name: "カーソル位置に字幕テキスト追加".to_owned(),
+            description: "カーソル位置へ新規テキストオブジェクトを追加します".to_owned(),
+            default_shortcut: None,
+        });
+
+        ctx.register_command(CommandDescriptor {
+            id: "quick_palette.reset_opacity".to_owned(),
+            name: "選択クリップの不透明度を100%にリセット".to_owned(),
+            description: "選択中オブジェクトの不透明度を1.0へ戻します".to_owned(),
+            default_shortcut: None,
+        });
+
+        ctx.register_command(CommandDescriptor {
             id: "quick_palette.align_selected".to_owned(),
             name: "選択オブジェクトの整列".to_owned(),
             description: "選択中のオブジェクトを前のオブジェクトの直後に整列します".to_owned(),
@@ -76,97 +84,31 @@ impl ExtensionPlugin for QuickPaletteExtension {
         Ok(())
     }
 
-    fn ui(&mut self, panel_id: &str, ui: &mut egui::Ui, ctx: &mut ExtensionContext) {
-        if panel_id != "quick_palette" {
-            return;
-        }
-
-        ui.heading("⚡ タイムライン自動化パレット");
-        ui.separator();
-
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new("クイック自動編集アクション").strong());
-
-        let has_project = ctx.edit_session.is_some();
-        ui.add_enabled_ui(has_project, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                if ui.button("➕ カーソル位置に字幕テキスト追加").clicked() {
-                    if let Some(session) = &mut ctx.edit_session {
-                        let cur = session.cursor_frame();
-                        match session.create_text_object("新規テキスト", 1, cur, 90) {
-                            Ok(id) => {
-                                ctx.show_toast(format!(
-                                    "テキストオブジェクト (ID: {id}) を追加しました"
-                                ));
-                            }
-                            Err(e) => ctx.show_toast(format!("追加失敗: {e}")),
-                        }
-                    }
-                }
-
-                if ui
-                    .button("⏹️ 選択クリップの不透明度を100%にリセット")
-                    .clicked()
-                {
-                    if let Some(session) = &mut ctx.edit_session {
-                        let selected = session.selected_object_ids();
-                        for id in selected {
-                            let _ = session.set_param_float(id, None, "opacity", 1.0);
-                        }
-                        ctx.show_toast("不透明度をリセットしました");
-                    }
-                }
-            });
-        });
-
-        if !has_project {
-            ui.colored_label(
-                egui::Color32::YELLOW,
-                "※プロジェクトを開くと編集機能が有効になります",
-            );
-        }
-
-        ui.add_space(10.0);
-        ui.separator();
-        ui.label(egui::RichText::new("拡張ストレージ (KVストア)").strong());
-        let current_memo = ctx.storage.get_string("user_memo").unwrap_or("").to_owned();
-        let mut memo_buf = current_memo.clone();
-        ui.horizontal(|ui| {
-            ui.label("プロジェクト内メモ:");
-            if ui.text_edit_singleline(&mut memo_buf).changed() {
-                ctx.storage.set_string("user_memo", memo_buf);
-            }
-        });
-
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            ui.label("クイックテキスト:");
-            ui.text_edit_singleline(&mut self.custom_script_input);
-            if ui.button("挿入").clicked() {
-                if let Some(session) = &mut ctx.edit_session {
-                    let cur = session.cursor_frame();
-                    match session.create_text_object(&self.custom_script_input, 1, cur, 90) {
-                        Ok(id) => {
-                            self.last_exec_status = format!("テキスト追加成功 (ID: {id})");
-                            ctx.show_toast(format!("テキスト (ID: {id}) を追加しました"));
-                        }
-                        Err(e) => {
-                            self.last_exec_status = format!("エラー: {e}");
-                            ctx.show_toast(format!("追加失敗: {e}"));
-                        }
-                    }
-                }
-            }
-        });
-
-        ui.add_space(8.0);
-        ui.label(format!("ステータス: {}", self.last_exec_status));
-    }
-
     fn on_command(&mut self, command_id: &str, ctx: &mut ExtensionContext) -> Result<(), String> {
         match command_id {
             "quick_palette.toggle" => {
                 ctx.show_toast("クイックパレットを切り替えました");
+                Ok(())
+            }
+            "quick_palette.add_text" => {
+                let session = ctx
+                    .edit_session
+                    .as_deref_mut()
+                    .ok_or("プロジェクトが開かれていません")?;
+                let cur = session.cursor_frame();
+                let id = session.create_text_object("新規テキスト", 1, cur, 90)?;
+                ctx.show_toast(format!("テキストオブジェクト (ID: {id}) を追加しました"));
+                Ok(())
+            }
+            "quick_palette.reset_opacity" => {
+                let session = ctx
+                    .edit_session
+                    .as_deref_mut()
+                    .ok_or("プロジェクトが開かれていません")?;
+                for id in session.selected_object_ids() {
+                    let _ = session.set_param_float(id, None, "opacity", 1.0);
+                }
+                ctx.show_toast("不透明度をリセットしました");
                 Ok(())
             }
             "quick_palette.align_selected" => {

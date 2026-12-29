@@ -1,4 +1,3 @@
-use egui_wgpu::wgpu;
 #[cfg(target_os = "linux")]
 use std::ffi::CStr;
 use std::sync::Arc;
@@ -43,7 +42,7 @@ pub fn locked_submit(
     let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let waited = wait_start.elapsed();
     if waited > std::time::Duration::from_millis(5) {
-        eprintln!("[gpu_shared][診断][submit_lock] egui描画側待機={waited:?}(競合)");
+        eprintln!("[gpu_shared][診断][submit_lock] 描画側待機={waited:?}(競合)");
     }
     queue.submit(buffers)
 }

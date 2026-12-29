@@ -1,4 +1,3 @@
-use egui_wgpu::wgpu;
 use shipyard::EntityId;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};

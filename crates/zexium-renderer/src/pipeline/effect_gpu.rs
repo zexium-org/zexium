@@ -1,4 +1,3 @@
-use egui_wgpu::wgpu;
 use std::{
     cell::RefCell,
     collections::HashMap,

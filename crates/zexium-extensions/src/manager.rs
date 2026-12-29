@@ -452,71 +452,14 @@ impl ExtensionManager {
         }
     }
 
-    pub fn draw_panels(
-        &mut self,
-        ctx: &egui::Context,
-        mut edit_session: Option<&mut dyn EditSession>,
-    ) {
-        for (plugin_id, panel_desc) in self.registered_panels.clone() {
-            let is_open = self
-                .open_panels
-                .get(&panel_desc.id)
-                .copied()
-                .unwrap_or(false);
-            if !is_open {
-                continue;
-            }
-
-            let mut open_var = true;
-            let mut close_requested = false;
-
-            if let Some(plugin) = self.plugins.iter_mut().find(|p| p.metadata.id == plugin_id) {
-                let storage = self.plugin_storages.entry(plugin_id.clone()).or_default();
-                let mut panels = Vec::new();
-                let mut menus = Vec::new();
-                let mut commands = Vec::new();
-                let mut file_drops = Vec::new();
-                let mut script_functions = Vec::new();
-                let mut toasts = Vec::new();
-                let mut outgoing = Vec::new();
-
-                let mut ext_ctx = ExtensionContext {
-                    plugin_id: &plugin_id,
-                    storage,
-                    edit_session: match &mut edit_session {
-                        Some(s) => Some(&mut **s),
-                        None => None,
-                    },
-                    registered_panels: &mut panels,
-                    registered_menus: &mut menus,
-                    registered_commands: &mut commands,
-                    registered_file_drops: &mut file_drops,
-                    registered_script_functions: &mut script_functions,
-                    toast_messages: &mut toasts,
-                    outgoing_events: &mut outgoing,
-                };
-
-                egui::Window::new(&panel_desc.title)
-                    .id(egui::Id::new(&panel_desc.id))
-                    .open(&mut open_var)
-                    .default_size(panel_desc.default_size)
-                    .show(ctx, |ui| {
-                        plugin.instance.ui(&panel_desc.id, ui, &mut ext_ctx);
-                    });
-
-                if !open_var {
-                    close_requested = true;
-                }
-                self.toasts.extend(toasts);
-            }
-
-            if close_requested {
-                self.open_panels.insert(panel_desc.id, false);
-            }
-        }
+    /// 登録済みパネル一覧。表示構築はホスト（contixion）側の責務で、
+    /// 拡張への操作はコマンド（`execute_command`）経由で渡す。
+    #[must_use]
+    pub fn panels(&self) -> &[(String, PanelDescriptor)] {
+        &self.registered_panels
     }
 
-    pub fn draw_preview_overlay(
+    pub fn preview_overlay(
         &mut self,
         overlay: &mut PreviewOverlayContext,
         mut edit_session: Option<&mut dyn EditSession>,
@@ -553,7 +496,7 @@ impl ExtensionManager {
         }
     }
 
-    pub fn draw_timeline_overlay(
+    pub fn timeline_overlay(
         &mut self,
         overlay: &mut TimelineOverlayContext,
         mut edit_session: Option<&mut dyn EditSession>,
