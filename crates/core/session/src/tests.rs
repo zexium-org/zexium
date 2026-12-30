@@ -7,38 +7,12 @@ use zexium_actions::{
     AnyAction, CameraParams, CommandId, PreviewAction, PropertyAction, SessionAction,
     SettingsAction, TimelineAction, TrackDragKind, TrackRef,
 };
-use zexium_object_api::{
-    AUDIO_STABLE_ID, CAMERA_STABLE_ID, ObjectMeta, ObjectVTable, RenderContext, SlangSource,
-    TEXT_STABLE_ID,
-};
+use zexium_object_api::{AUDIO_STABLE_ID, CAMERA_STABLE_ID, TEXT_STABLE_ID};
 
 use crate::{Workspace, object_kind, timeline::clips};
 
 mod links;
 mod persistence;
-
-unsafe extern "C" fn meta() -> *const ObjectMeta {
-    std::ptr::null()
-}
-unsafe extern "C" fn vertex_count() -> u32 {
-    0
-}
-unsafe extern "C" fn slang() -> SlangSource {
-    SlangSource {
-        ptr: std::ptr::null(),
-        len: 0,
-    }
-}
-unsafe extern "C" fn render(_: *const RenderContext) {}
-
-static VTABLE: ObjectVTable = ObjectVTable {
-    meta,
-    vertex_count,
-    slang,
-    render,
-    read_ref_layer: None,
-    setup_accelerator: None,
-};
 
 struct Fixture {
     workspace: Workspace,
@@ -49,9 +23,7 @@ impl Fixture {
     fn new() -> Self {
         static REGISTERED: OnceLock<()> = OnceLock::new();
         REGISTERED.get_or_init(|| {
-            for id in [AUDIO_STABLE_ID, CAMERA_STABLE_ID, TEXT_STABLE_ID] {
-                let _ = zexium_objects::loader::register_static(id, id, &VTABLE);
-            }
+            zexium_objects::stub::register(&[AUDIO_STABLE_ID, CAMERA_STABLE_ID, TEXT_STABLE_ID]);
         });
         let dir = tempfile::tempdir().unwrap();
         Self {

@@ -3,6 +3,10 @@ name = "zexium-objects"
 version = "0.8.11"
 edition = "2024"
 
+[features]
+# 試験用の仮オブジェクトを公開する。dev-dependencies だけで有効にする。
+test-support = []
+
 [dependencies]
 zexium-infra.workspace = true
 arc-swap.workspace = true

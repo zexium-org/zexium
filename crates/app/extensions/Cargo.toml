@@ -15,4 +15,5 @@ zexium-sdk.workspace = true
 zexium-session.workspace = true
 
 [dev-dependencies]
+zexium-objects = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true

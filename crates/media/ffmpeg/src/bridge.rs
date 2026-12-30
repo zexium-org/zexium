@@ -40,6 +40,7 @@ pub(crate) mod ffi {
         extra_hw_frames: i32,
     }
 
+    #[cfg(target_os = "linux")]
     struct PlaneDesc {
         fd_index: usize,
         offset: u64,

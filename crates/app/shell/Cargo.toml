@@ -33,5 +33,6 @@ zexium-shared-abi.workspace = true
 zexium-foundation = { workspace = true, optional = true }
 
 [dev-dependencies]
+zexium-objects = { workspace = true, features = ["test-support"] }
 zexium-easings.workspace = true
 tempfile.workspace = true

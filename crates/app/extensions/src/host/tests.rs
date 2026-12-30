@@ -8,11 +8,7 @@ use super::Extensions;
 fn workspace() -> (tempfile::TempDir, Workspace) {
     static LOAD: std::sync::Once = std::sync::Once::new();
     LOAD.call_once(|| {
-        let built = PathBuf::from(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../target/debug"
-        ));
-        zexium_objects::load_all(&built.join("objects"));
+        zexium_objects::stub::register(&[zexium_object_api::TEXT_STABLE_ID]);
     });
     let dir = tempfile::tempdir().expect("temp dir");
     let workspace = Workspace::new(dir.path().to_owned());

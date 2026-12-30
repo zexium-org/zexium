@@ -1501,6 +1501,7 @@ std::int32_t hw_export_colorspace(const HwExport& exp) { return exp.colorspace; 
 std::int32_t hw_export_color_range(const HwExport& exp) { return exp.color_range; }
 std::uint32_t hw_export_width(const HwExport& exp) { return exp.width; }
 std::uint32_t hw_export_height(const HwExport& exp) { return exp.height; }
+#if defined(__linux__)
 std::uint64_t hw_export_modifier(const HwExport& exp) { return exp.modifier; }
 
 rust::Vec<std::int32_t> hw_export_take_fds(HwExport& exp) {
@@ -1521,6 +1522,7 @@ rust::Vec<PlaneDesc> hw_export_planes(const HwExport& exp) {
     }
     return planes;
 }
+#endif
 
 std::uintptr_t hw_export_native_handle(const HwExport& exp) {
     return exp.native_handle;

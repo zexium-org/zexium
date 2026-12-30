@@ -105,7 +105,9 @@ struct HwExport {
     std::uint32_t height = 0;
     std::uint64_t modifier = 0;
     std::vector<std::int32_t> fds;
+#if defined(__linux__)
     std::vector<PlaneDesc> planes;
+#endif
     std::uintptr_t native_handle = 0;
     // HW面をimport完了まで生かす AVFrame 参照（clone＋map 先）。
     std::unique_ptr<FrameCore> keepalive;
@@ -179,10 +181,12 @@ std::int32_t hw_export_colorspace(const HwExport& exp);
 std::int32_t hw_export_color_range(const HwExport& exp);
 std::uint32_t hw_export_width(const HwExport& exp);
 std::uint32_t hw_export_height(const HwExport& exp);
+#if defined(__linux__)
 std::uint64_t hw_export_modifier(const HwExport& exp);
 // dup 済み fd 群。所有権は呼び出し側へ移る（1 回のみ呼ぶこと）。
 rust::Vec<std::int32_t> hw_export_take_fds(HwExport& exp);
 rust::Vec<PlaneDesc> hw_export_planes(const HwExport& exp);
+#endif
 std::uintptr_t hw_export_native_handle(const HwExport& exp);
 
 } // namespace zexium::ffmpeg
