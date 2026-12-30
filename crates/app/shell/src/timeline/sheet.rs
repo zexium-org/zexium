@@ -443,7 +443,7 @@ fn kind_color(kind: i32) -> Color {
     [r, g, b, 1.0]
 }
 
-fn clip_name(world: &EcsWorld, id: usize, object: &TimelineData) -> String {
+pub(crate) fn clip_name(world: &EcsWorld, id: usize, object: &TimelineData) -> String {
     if let Some(name) = object.media_path.as_ref().and_then(|path| path.file_name()) {
         return name.to_string_lossy().into_owned();
     }

@@ -9,10 +9,10 @@ mod placement;
 mod types;
 
 pub use active_query::{
-    get_active_objects_system, get_active_objects_system_at, resolve_object_camera,
+    get_active_objects_system, get_active_objects_system_at, parent_matrix, resolve_object_camera,
 };
+pub(crate) use active_query::{is_camera_kind, is_light_kind};
 pub use audio::get_active_audio_system;
-#[allow(unused_imports)]
 pub use expression::evaluate_expressions_for_world;
 pub use placement::numeric_params;
 pub use types::{

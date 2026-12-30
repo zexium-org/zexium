@@ -27,16 +27,6 @@ fn cache() -> &'static Mutex<ScanCache> {
     })
 }
 
-pub fn invalidate(format: PluginFormat) {
-    let mut c = cache().lock().unwrap();
-    match format {
-        PluginFormat::Clap => c.clap = None,
-        PluginFormat::Vst3 => c.vst3 = None,
-        PluginFormat::Lv2 => c.lv2 = None,
-        _ => {}
-    }
-}
-
 pub fn catalog(format: PluginFormat) -> Vec<PluginCatalogEntry> {
     let mut c = cache().lock().unwrap();
     match format {

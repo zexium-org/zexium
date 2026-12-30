@@ -8,7 +8,7 @@ use super::plugin_effect::{EffectContext, screen_bounds};
 use super::shaders::EffectObjectDrawKind;
 use super::spectrum::spectrum_shape;
 use super::*;
-use zexium_ecs::components::TextContent;
+use zexium_foundation::components::TextContent;
 use zexium_foundation::num::real;
 
 impl RenderEngine {
@@ -22,17 +22,6 @@ impl RenderEngine {
         let timeline_frame = world.current_frame();
         self.scene_texture_cache.clear();
         self.drain_hot_reload_events();
-        if let Some(sys) = &self.lua_system
-            && let Err(err) = sys.run_pre_render_hooks()
-        {
-            eprintln!(
-                "{}",
-                t!(
-                    "[Zexium] system.on_pre_render フック実行失敗: %{arg0}",
-                    arg0 = format!("{err}")
-                )
-            );
-        }
         self.render_at(
             world,
             active_objects,
@@ -42,7 +31,6 @@ impl RenderEngine {
             None,
             timeline_frame,
         );
-        self.run_lua_reduce_hooks();
     }
 
     pub fn read_frame_rgba8(&self) -> Vec<u8> {
@@ -375,6 +363,7 @@ impl RenderEngine {
                             info.chroma_tolerance,
                             info.blend_edge,
                             if drawn_any { None } else { Some(clear_color) },
+                            obj.blend_mode,
                         );
                     }
                     None => {

@@ -1,9 +1,9 @@
 use crate::EcsWorld;
-#[cfg(test)]
-use crate::components::Layer;
-use crate::components::{ClipTarget, GroupControl, MediaSource, ObjectId};
-use crate::transform::Camera;
 use shipyard::{Get, IntoIter, View, ViewMut};
+#[cfg(test)]
+use zexium_foundation::components::Layer;
+use zexium_foundation::components::{ClipTarget, GroupControl, MediaSource, ObjectId};
+use zexium_foundation::transform::Camera;
 
 mod add;
 mod clipboard;
@@ -13,7 +13,6 @@ const TRANSFORM_KEYS: [&str; 9] = [
 ];
 
 impl EcsWorld {
-    #[allow(dead_code)]
     pub fn set_camera_params(&mut self, object_id: usize, camera: Camera) {
         let Some(entity) = self.find_entity(object_id) else {
             return;
@@ -26,7 +25,6 @@ impl EcsWorld {
         self.touch();
     }
 
-    #[allow(dead_code)]
     pub fn get_camera_params(&self, object_id: usize) -> Option<Camera> {
         let entity = self.find_entity(object_id)?;
         self.world
@@ -110,6 +108,7 @@ impl EcsWorld {
         if let Some(entity) = target_entity {
             self.release_media_instance(entity);
             self.world.delete_entity(entity);
+            self.drop_dangling_links();
             self.update_total_frames();
         }
         self.touch();
@@ -131,6 +130,7 @@ impl EcsWorld {
                 self.world.delete_entity(entity);
             }
         }
+        self.drop_dangling_links();
         self.update_total_frames();
         self.touch();
     }

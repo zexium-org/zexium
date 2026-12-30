@@ -7,7 +7,7 @@ use crate::dialog::DialogKind;
 use contixion::icons::IconName;
 use contixion::widgets::view::View;
 use zexium_actions::TrackRef;
-use zexium_ecs::types::{EffectInstance, Value};
+use zexium_foundation::types::{EffectInstance, Value};
 use zexium_infra::localization::{effect_name, effect_param_label, tr};
 use zexium_shared_abi::{COLOR_SUFFIXES, ParamKind, ParamRowOwned};
 
@@ -42,9 +42,10 @@ impl Rows<'_, '_> {
         let effects = self.world.effect_stack_of(id);
         for (index, effect) in effects.iter().enumerate() {
             let plugin = zexium_effects::loader::by_id(&effect.effect_id);
-            let name = plugin
-                .as_ref()
-                .map_or_else(|| effect.effect_id.clone(), |p| effect_name(p.name()));
+            let name = plugin.as_ref().map_or_else(
+                || effect.effect_id.clone(),
+                |p| effect_name(p.name.as_str()),
+            );
             let menu = Command::StackMenu {
                 id,
                 index,

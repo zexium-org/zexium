@@ -1,12 +1,11 @@
 use crate::EcsWorld;
-use crate::history::{self, HistoryCommand, HistoryStack};
+use crate::history::HistoryStack;
 use crate::resources;
 use crate::resources::{
-    LayerStates, PresetStore, ProjectResource, SceneResource, SystemSettingsResource,
-    TimelineResource,
+    LayerStates, ProjectResource, SceneResource, SystemSettingsResource, TimelineResource,
 };
-use crate::transform::Camera;
 use shipyard::{AddComponent, Get, UniqueView, UniqueViewMut, World};
+use zexium_foundation::transform::Camera;
 
 impl EcsWorld {
     pub fn new() -> Self {
@@ -17,7 +16,6 @@ impl EcsWorld {
         world.add_unique(SceneResource::new());
         world.add_unique(SystemSettingsResource::new());
         world.add_unique(Camera::default());
-        world.add_unique(PresetStore::new());
         world.add_unique(HistoryStack::new());
         Self {
             world,
@@ -57,17 +55,14 @@ impl EcsWorld {
         self.selected_ids.contains(&id)
     }
 
-    #[allow(dead_code)]
     pub fn undo(&mut self) -> bool {
         self.undo_internal()
     }
 
-    #[allow(dead_code)]
     pub fn redo(&mut self) -> bool {
         self.redo_internal()
     }
 
-    #[allow(dead_code)]
     pub fn can_undo(&self) -> bool {
         self.world
             .borrow::<UniqueView<HistoryStack>>()
@@ -75,7 +70,6 @@ impl EcsWorld {
             .unwrap_or(false)
     }
 
-    #[allow(dead_code)]
     pub fn can_redo(&self) -> bool {
         self.world
             .borrow::<UniqueView<HistoryStack>>()
@@ -83,15 +77,6 @@ impl EcsWorld {
             .unwrap_or(false)
     }
 
-    #[allow(dead_code)]
-    pub fn push_history_command(&mut self, command: Box<dyn HistoryCommand>) {
-        if let Ok(mut stack) = self.world.borrow::<UniqueViewMut<HistoryStack>>() {
-            stack.push(command);
-        }
-        self.touch();
-    }
-
-    #[allow(dead_code)]
     pub fn history_done_len(&self) -> usize {
         self.world
             .borrow::<UniqueView<HistoryStack>>()
@@ -99,21 +84,11 @@ impl EcsWorld {
             .unwrap_or(0)
     }
 
-    #[allow(dead_code)]
     pub fn history_undone_len(&self) -> usize {
         self.world
             .borrow::<UniqueView<HistoryStack>>()
             .map(|s| s.undone_len())
             .unwrap_or(0)
-    }
-
-    #[allow(dead_code)]
-    pub fn poll_effect_writebacks(&mut self) -> usize {
-        let count = history::poll_all_effect_writebacks(&mut self.world);
-        if count > 0 {
-            self.touch();
-        }
-        count
     }
 
     fn undo_internal(&mut self) -> bool {
@@ -152,7 +127,6 @@ impl EcsWorld {
         }
     }
 
-    #[allow(dead_code)]
     pub fn set_property_expression(
         &mut self,
         object_id: usize,
@@ -165,11 +139,11 @@ impl EcsWorld {
         };
 
         let success = self.world.run(
-            |mut exprs: shipyard::ViewMut<crate::components::PropertyExpressions>| {
+            |mut exprs: shipyard::ViewMut<zexium_foundation::components::PropertyExpressions>| {
                 if let Ok(mut comp) = (&mut exprs).get(entity) {
                     comp.set_expression(prop_key, script, enabled)
                 } else {
-                    let mut comp = crate::components::PropertyExpressions::new();
+                    let mut comp = zexium_foundation::components::PropertyExpressions::new();
                     let ok = comp.set_expression(prop_key, script, enabled);
                     if ok {
                         let _ = exprs.add_component_unchecked(entity, comp);
@@ -185,7 +159,6 @@ impl EcsWorld {
         success
     }
 
-    #[allow(dead_code)]
     pub fn get_property_expression(
         &self,
         object_id: usize,
@@ -193,7 +166,7 @@ impl EcsWorld {
     ) -> Option<(String, bool)> {
         let entity = self.find_entity(object_id)?;
         self.world.run(
-            |exprs: shipyard::View<crate::components::PropertyExpressions>| {
+            |exprs: shipyard::View<zexium_foundation::components::PropertyExpressions>| {
                 let comp = exprs.get(entity).ok()?;
                 let (script, enabled) = comp.get_expression(prop_key)?;
                 Some((script.to_string(), enabled))
@@ -201,14 +174,13 @@ impl EcsWorld {
         )
     }
 
-    #[allow(dead_code)]
     pub fn remove_property_expression(&mut self, object_id: usize, prop_key: &str) -> bool {
         let Some(entity) = self.find_entity(object_id) else {
             return false;
         };
 
         let removed = self.world.run(
-            |mut exprs: shipyard::ViewMut<crate::components::PropertyExpressions>| {
+            |mut exprs: shipyard::ViewMut<zexium_foundation::components::PropertyExpressions>| {
                 if let Ok(mut comp) = (&mut exprs).get(entity) {
                     comp.remove_expression(prop_key)
                 } else {
@@ -223,7 +195,6 @@ impl EcsWorld {
         removed
     }
 
-    #[allow(dead_code)]
     pub fn evaluate_expressions(&mut self, frame: i32, fps: f32) -> usize {
         let count =
             crate::systems::expression::evaluate_expressions_for_world(&mut self.world, frame, fps);

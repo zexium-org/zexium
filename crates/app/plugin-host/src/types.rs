@@ -12,21 +12,6 @@ pub enum PluginFormat {
 }
 
 impl PluginFormat {
-    pub fn from_path(path: &std::path::Path) -> Option<Self> {
-        let ext = path.extension().and_then(|e| e.to_str())?;
-        match ext.to_lowercase().as_str() {
-            "vst3" => Some(Self::Vst3),
-            "clap" => Some(Self::Clap),
-            "lv2" => Some(Self::Lv2),
-            "vst" | "dll" | "so" | "dylib" => Some(Self::Vst2),
-            "component" => Some(Self::Au),
-            "sf2" => Some(Self::Sf2),
-            "sfz" => Some(Self::Sfz),
-            "jsfx" => Some(Self::Jsfx),
-            _ => None,
-        }
-    }
-
     pub fn host_format_tag(&self) -> Result<&'static str, HostError> {
         match self {
             Self::Clap => Ok("clap"),

@@ -16,11 +16,11 @@ impl SchemaContract for crate::export::ExportPreset {
 mod tests {
     use crate::export::{EncoderBackend, ExportCodec, ExportPreset};
     use std::collections::HashMap;
-    use zexium_ecs::components::{AudioParams, TextContent};
     use zexium_ecs::resources::{AudioPluginSettingsResource, SceneMeta, SystemSettingsResource};
-    use zexium_ecs::transform::Transform;
+    use zexium_foundation::components::{AudioParams, TextContent};
     use zexium_foundation::document::{DocumentModel, ObjectDoc, ObjectPayload};
     use zexium_foundation::schema::SchemaContract;
+    use zexium_foundation::transform::Transform;
 
     #[test]
     fn protobuf_schema_contract_roundtrips_persisted_models() {

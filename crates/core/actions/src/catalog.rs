@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
-    ALL_ACTIONS, ALL_PREVIEW_ACTION_KINDS, ALL_PROPERTY_ACTION_KINDS, ALL_SESSION_ACTION_KINDS,
-    ALL_SETTINGS_ACTION_KINDS, ALL_TIMELINE_ACTION_KINDS, Action, PreviewAction, PropertyAction,
+    ALL_COMMANDS, ALL_PREVIEW_ACTION_KINDS, ALL_PROPERTY_ACTION_KINDS, ALL_SESSION_ACTION_KINDS,
+    ALL_SETTINGS_ACTION_KINDS, ALL_TIMELINE_ACTION_KINDS, CommandId, PreviewAction, PropertyAction,
     SessionAction, SettingsAction, TimelineAction,
 };
 
@@ -42,7 +42,7 @@ impl ActionCategory {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "category", content = "action", rename_all = "snake_case")]
 pub enum AnyAction {
-    Command(Action),
+    Command(CommandId),
     Timeline(TimelineAction),
     Property(PropertyAction),
     Preview(PreviewAction),
@@ -123,7 +123,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             });
         }
     };
-    let command_kinds: Vec<&'static str> = ALL_ACTIONS.iter().map(|a| a.kind()).collect();
+    let command_kinds: Vec<&'static str> = ALL_COMMANDS.iter().map(|a| a.kind()).collect();
     push(ActionCategory::Command, &command_kinds);
     push(ActionCategory::Timeline, ALL_TIMELINE_ACTION_KINDS);
     push(ActionCategory::Property, ALL_PROPERTY_ACTION_KINDS);
@@ -195,7 +195,7 @@ pub fn parse_action(
 #[cfg(test)]
 mod tests {
     use super::{ActionCategory, AnyAction, catalog, parse_tool_call};
-    use crate::{Action, SessionAction, TimelineAction};
+    use crate::{CommandId, SessionAction, TimelineAction};
     use serde_json::json;
     use std::collections::HashSet;
 
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn parse_tool_call_roundtrip() {
         let action = parse_tool_call("zexium_command_new_project", &json!({})).unwrap();
-        assert_eq!(action, AnyAction::Command(Action::NewProject));
+        assert_eq!(action, AnyAction::Command(CommandId::NewProject));
         let action = parse_tool_call(
             "zexium_timeline_add_object",
             &json!({"frame": 0, "layer": 0, "kind": 1}),

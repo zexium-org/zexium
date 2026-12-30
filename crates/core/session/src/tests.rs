@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 use zexium_actions::{
-    Action, AnyAction, CameraParams, PreviewAction, PropertyAction, SessionAction, SettingsAction,
-    TimelineAction, TrackDragKind, TrackRef,
+    AnyAction, CameraParams, CommandId, PreviewAction, PropertyAction, SessionAction,
+    SettingsAction, TimelineAction, TrackDragKind, TrackRef,
 };
 use zexium_object_api::{
     AUDIO_STABLE_ID, CAMERA_STABLE_ID, ObjectMeta, ObjectVTable, RenderContext, SlangSource,
@@ -14,6 +14,7 @@ use zexium_object_api::{
 
 use crate::{Workspace, object_kind, timeline::clips};
 
+mod links;
 mod persistence;
 
 unsafe extern "C" fn meta() -> *const ObjectMeta {
@@ -59,7 +60,7 @@ impl Fixture {
         }
     }
 
-    fn command(&mut self, action: Action) -> Value {
+    fn command(&mut self, action: CommandId) -> Value {
         self.workspace.apply(AnyAction::Command(action)).unwrap()
     }
 
@@ -117,15 +118,19 @@ fn edits_reach_the_world_and_are_undoable() {
     .unwrap();
     let text = |f: &Fixture| f.workspace.active().world().get_text(id).map(|t| t.text);
     assert_eq!(text(&f).as_deref(), Some("Hello"));
-    f.command(Action::Undo);
+    f.command(CommandId::Undo);
     assert_ne!(text(&f).as_deref(), Some("Hello"));
-    f.command(Action::Redo);
+    f.command(CommandId::Redo);
     assert_eq!(text(&f).as_deref(), Some("Hello"));
-    f.command(Action::Undo);
-    f.command(Action::Undo);
+    f.command(CommandId::Undo);
+    f.command(CommandId::Undo);
     assert_eq!(text(&f), None);
     assert!(f.workspace.active().selection().is_empty());
-    assert!(f.workspace.apply(AnyAction::Command(Action::Undo)).is_err());
+    assert!(
+        f.workspace
+            .apply(AnyAction::Command(CommandId::Undo))
+            .is_err()
+    );
 }
 
 #[test]
@@ -285,9 +290,9 @@ fn ripple_move_keeps_follower_gaps_and_other_scenes() {
     let mut f = Fixture::new();
     let first = f.text(0);
     f.text(103);
-    f.command(Action::NewScene);
+    f.command(CommandId::NewScene);
     f.text(200);
-    f.command(Action::PrevScene);
+    f.command(CommandId::PrevScene);
     f.timeline(TimelineAction::MoveObject {
         id: first,
         start_frame: 60,
@@ -295,7 +300,7 @@ fn ripple_move_keeps_follower_gaps_and_other_scenes() {
         ripple: true,
     });
     assert_eq!(f.spans(), [(60, 150), (163, 253)]);
-    f.command(Action::NextScene);
+    f.command(CommandId::NextScene);
     assert_eq!(f.spans(), [(200, 290)]);
 }
 
@@ -304,20 +309,24 @@ fn split_copy_paste_and_duplicate() {
     let mut f = Fixture::new();
     f.text(0);
     for _ in 0..40 {
-        f.command(Action::StepFrameFwd);
+        f.command(CommandId::StepFrameFwd);
     }
-    f.command(Action::SplitAtPlayhead);
+    f.command(CommandId::SplitAtPlayhead);
     assert_eq!(f.spans(), [(0, 40), (40, 90)]);
-    f.command(Action::Copy);
-    let summary = f.command(Action::Paste);
+    f.command(CommandId::Copy);
+    let summary = f.command(CommandId::Paste);
     assert_eq!(
         (&summary["objects"], &summary["clipboard"]),
         (&3.into(), &1.into())
     );
-    f.command(Action::Duplicate);
-    f.command(Action::DeleteSelected);
+    f.command(CommandId::Duplicate);
+    f.command(CommandId::DeleteSelected);
     assert_eq!(f.spans(), [(40, 90), (40, 80), (40, 80)]);
-    assert!(f.workspace.apply(AnyAction::Command(Action::Cut)).is_err());
+    assert!(
+        f.workspace
+            .apply(AnyAction::Command(CommandId::Cut))
+            .is_err()
+    );
 }
 
 #[test]
@@ -378,7 +387,11 @@ fn invalid_targets_are_errors_and_leave_no_history() {
         assert!(f.workspace.apply(AnyAction::Timeline(action)).is_err());
     }
     assert!(!f.workspace.active().dirty());
-    assert!(f.workspace.apply(AnyAction::Command(Action::Undo)).is_err());
+    assert!(
+        f.workspace
+            .apply(AnyAction::Command(CommandId::Undo))
+            .is_err()
+    );
 }
 
 #[test]
@@ -423,7 +436,7 @@ fn objects_are_placed_and_selected_together() {
     });
     assert_eq!(f.spans(), [(13, 103), (113, 203)]);
     assert_eq!(f.workspace.active().selection(), [a, b]);
-    f.command(Action::Undo);
+    f.command(CommandId::Undo);
     assert_eq!(f.spans(), [(0, 90), (100, 190)]);
 }
 
@@ -436,7 +449,7 @@ fn playback_follows_elapsed_time_and_speed_and_stops_at_the_end() {
     let world = f.workspace.active().world();
     let fps = world.get_scene(world.active_scene()).unwrap().fps;
     let second = i32::try_from(fps).unwrap();
-    f.command(Action::TogglePlay);
+    f.command(CommandId::TogglePlay);
     f.workspace.tick(start);
     f.workspace.tick(after(1_000));
     assert_eq!(frame(&f), second);
@@ -479,8 +492,8 @@ fn grouped_edits_undo_together() {
     rotate(&mut f, 20.0);
     f.session(SessionAction::EndEditGroup).unwrap();
     rotate(&mut f, 30.0);
-    f.command(Action::Undo);
+    f.command(CommandId::Undo);
     assert_eq!(rotation(&f), 20.0);
-    f.command(Action::Undo);
+    f.command(CommandId::Undo);
     assert_eq!(rotation(&f), 0.0);
 }

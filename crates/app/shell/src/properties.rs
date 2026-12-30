@@ -7,17 +7,19 @@ use contixion::widgets::ScrollViewState;
 use contixion::widgets::view::View;
 use zexium_actions::TrackRef;
 use zexium_ecs::EcsWorld;
-use zexium_ecs::track::Track;
-use zexium_ecs::types::{Keyframe, Value};
+use zexium_foundation::track::Track;
+use zexium_foundation::types::{Keyframe, Value};
 use zexium_infra::localization::tr;
 use zexium_shared_abi::COLOR_SUFFIXES;
 
 use crate::app::Slot;
 use crate::color::Hsv;
 use crate::control::{Painter, Target};
+use crate::curve::CurveEditor;
 use crate::style::Rect;
 use crate::surface::Part;
 
+mod curve;
 mod effects;
 mod rows;
 #[cfg(test)]
@@ -68,6 +70,10 @@ pub(crate) enum Param {
         key: &'static str,
     },
     Blend(usize),
+    Parent(usize),
+    /// トラックマットの型にするオブジェクト。
+    Matte(usize),
+    MatteMode(usize),
     /// 優先順の書体名。`,` 区切り。
     Fonts(usize),
     Freeze(usize),
@@ -216,6 +222,8 @@ pub(crate) const fn zexium_easing_id() -> &'static str {
     "zexium-easing-standard"
 }
 
+pub(crate) use curve::{APPLY_MODES, JOINTS, function_names};
+
 /// パネルの表示状態。
 #[derive(Default)]
 pub(crate) struct Properties {
@@ -263,6 +271,7 @@ impl Properties {
         &mut self,
         painter: &mut Painter,
         world: &EcsWorld,
+        curve: Option<(&CurveEditor, Vec<(String, String)>)>,
         [x, y, w, h]: Rect,
     ) -> View {
         let style = painter.style;
@@ -278,6 +287,11 @@ impl Properties {
         let mut ids: Vec<usize> = world.selected_ids().iter().copied().collect();
         ids.sort_unstable();
         match ids.as_slice() {
+            _ if curve.is_some() => {
+                if let Some((editor, presets)) = &curve {
+                    rows.curve(editor, presets);
+                }
+            }
             [] => rows.caption(tr("オブジェクトを選択してください")),
             [id] => rows.object(*id),
             many => rows.caption(format!("{} {}", many.len(), tr("個のオブジェクトを選択中"))),

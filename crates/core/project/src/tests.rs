@@ -1,8 +1,8 @@
 use super::*;
 use std::collections::HashMap;
-use zexium_ecs::components::{AudioParams, ShapeParams, TextContent};
-use zexium_ecs::transform::Transform;
+use zexium_foundation::components::{AudioParams, ShapeParams, TextContent};
 use zexium_foundation::document::{MediaSourceDoc, ObjectDoc, ObjectPayload};
+use zexium_foundation::transform::Transform;
 use zexium_media_runtime::MediaKind;
 
 fn sample_object(id: usize, scene_id: i32) -> ObjectDoc {
@@ -129,16 +129,6 @@ fn roundtrip_save_load_as_protobuf() {
     assert_eq!(loaded.active_scene, doc.active_scene);
     assert_eq!(loaded.objects.len(), 1);
     assert_eq!(loaded.objects[0].id, 1);
-}
-
-#[test]
-fn legacy_format_without_objects_field() {
-    let dir = tempfile::tempdir().unwrap();
-    let legacy_yaml = "name: legacy\nfps: 24\nwidth: 640\nheight: 480\naudio_sample_rate: 48000\naudio_channels: 2\nactive_scene: 0\nnext_object_id: 1\nscenes:\n  - id: 0\n    name: Scene 1\n    width: 640\n    height: 480\n    fps: 24\n    grid_mode: 0\n    grid_bpm: 120.0\n    grid_offset: 0.0\n    grid_interval: 30\n    grid_subdivision: 1\n    enable_snap: true\n    magnetic_snap_range: 5\n";
-    std::fs::write(meta_path(dir.path()), legacy_yaml).unwrap();
-    let loaded = load_document(dir.path()).unwrap();
-    assert!(loaded.objects.is_empty());
-    assert_eq!(loaded.project_name, "legacy");
 }
 
 #[test]

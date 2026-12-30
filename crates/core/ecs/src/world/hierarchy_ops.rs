@@ -1,24 +1,20 @@
 use crate::EcsWorld;
-use crate::components::{BlendMode, ClipMode, ClipTarget, Layer, ParentRef, TimeRemap};
+use crate::systems::{is_camera_kind, is_light_kind};
 use shipyard::{Get, View};
+use zexium_foundation::components::{BlendMode, KindId, ParentRef, TimeRemap, TrackMatte};
 
 impl EcsWorld {
+    /// 参照先の妥当性は呼び出し元が [`Self::parent_candidates`] で確かめる。
     pub fn set_parent(&mut self, object_id: usize, parent_id: Option<usize>) {
         let Some(entity) = self.find_entity(object_id) else {
             return;
         };
         match parent_id {
-            Some(pid) => {
-                if pid == object_id || self.creates_parent_cycle(object_id, pid) {
-                    return;
-                }
-                self.world.add_component(entity, ParentRef(pid));
-            }
+            Some(parent) => self.world.add_component(entity, ParentRef(parent)),
             None => {
                 self.world.remove::<(ParentRef,)>(entity);
             }
         }
-        self.recompute_global_matrices();
         self.touch();
     }
 
@@ -28,66 +24,96 @@ impl EcsWorld {
             .run(|parents: View<ParentRef>| parents.get(entity).ok().map(|p| p.0))
     }
 
-    fn creates_parent_cycle(&self, object_id: usize, candidate_parent: usize) -> bool {
-        const MAX_CHAIN: u32 = 4096;
-        let mut current = Some(candidate_parent);
-        let mut depth = 0u32;
-        while let Some(id) = current {
-            if id == object_id {
-                return true;
+    /// 参照先の妥当性は呼び出し元が [`Self::matte_candidates`] で確かめる。
+    pub fn set_track_matte(&mut self, object_id: usize, matte: Option<TrackMatte>) {
+        let Some(entity) = self.find_entity(object_id) else {
+            return;
+        };
+        match matte {
+            Some(matte) => self.world.add_component(entity, matte),
+            None => {
+                self.world.remove::<(TrackMatte,)>(entity);
             }
-            depth += 1;
-            if depth > MAX_CHAIN {
-                return true;
-            }
-            current = self.parent_of(id);
         }
-        false
+        self.touch();
     }
 
-    pub fn set_track_matte_by_id(
-        &mut self,
-        target_id: usize,
-        source_id: Option<usize>,
-        mode: ClipMode,
-    ) {
-        let Some(source_id) = source_id else {
-            self.set_clip_target(
-                target_id,
-                ClipTarget {
-                    enabled: false,
-                    ..ClipTarget::default()
-                },
-            );
-            return;
-        };
-        let Some((target_entity, source_entity)) =
-            self.find_entity(target_id).zip(self.find_entity(source_id))
-        else {
-            return;
-        };
-        let Some((target_layer, source_layer)) = self.world.run(|layers: View<Layer>| {
-            layers
-                .get(target_entity)
-                .ok()
-                .map(|l| l.0)
-                .zip(layers.get(source_entity).ok().map(|l| l.0))
-        }) else {
-            return;
-        };
-        let mut ct = ClipTarget {
-            enabled: true,
-            mode,
-            ..ClipTarget::default()
-        };
-        if source_layer > target_layer {
-            ct.layer_count_down = (source_layer - target_layer) as u32;
-            ct.layer_count_up = 0;
-        } else {
-            ct.layer_count_up = (target_layer - source_layer) as u32;
-            ct.layer_count_down = 0;
+    pub fn track_matte_of(&self, object_id: usize) -> Option<TrackMatte> {
+        let entity = self.find_entity(object_id)?;
+        self.world
+            .run(|mattes: View<TrackMatte>| mattes.get(entity).ok().copied())
+    }
+
+    /// `object_id` の親にできるオブジェクト。
+    pub fn parent_candidates(&self, object_id: usize) -> Vec<usize> {
+        self.link_candidates(object_id, |id| self.parent_of(id))
+    }
+
+    /// `object_id` の型にできるオブジェクト。制御用のオブジェクトは絵を持たない。
+    pub fn matte_candidates(&self, object_id: usize) -> Vec<usize> {
+        let mut ids =
+            self.link_candidates(object_id, |id| self.track_matte_of(id).map(|m| m.source));
+        ids.retain(|&id| self.get_group_control(id).is_none() && !self.get_clip_target(id).enabled);
+        ids
+    }
+
+    /// 場面上の位置を持ち、`next` を辿っても `object_id` へ戻らないもの。
+    fn link_candidates(
+        &self,
+        object_id: usize,
+        next: impl Fn(usize) -> Option<usize>,
+    ) -> Vec<usize> {
+        if !self.is_placed(object_id) {
+            return Vec::new();
         }
-        self.set_clip_target(target_id, ct);
+        let objects = self.object_ids();
+        objects
+            .iter()
+            .copied()
+            .filter(|&id| id != object_id && self.is_placed(id))
+            .filter(|&id| {
+                std::iter::successors(Some(id), |&at| next(at))
+                    .take(objects.len() + 1)
+                    .all(|at| at != object_id)
+            })
+            .collect()
+    }
+
+    /// 画面上の位置を持つか。音声・カメラ・照明は持たない。
+    fn is_placed(&self, object_id: usize) -> bool {
+        let Some(entity) = self.find_entity(object_id) else {
+            return false;
+        };
+        !self.is_audio_object(object_id)
+            && self.world.run(|kinds: View<KindId>| {
+                kinds
+                    .get(entity)
+                    .is_ok_and(|kind| !is_camera_kind(kind.0) && !is_light_kind(kind.0))
+            })
+    }
+
+    /// 場面内のオブジェクト id。
+    fn object_ids(&self) -> Vec<usize> {
+        self.get_timeline_objects()
+            .iter()
+            .filter_map(|object| usize::try_from(object.id).ok())
+            .collect()
+    }
+
+    /// 存在しない相手への参照を外す。
+    pub(crate) fn drop_dangling_links(&mut self) {
+        let ids = self.object_ids();
+        for &id in &ids {
+            if self.parent_of(id).is_some_and(|p| !ids.contains(&p)) {
+                self.set_parent(id, None);
+            }
+            if self
+                .track_matte_of(id)
+                .is_some_and(|m| !ids.contains(&m.source))
+            {
+                self.set_track_matte(id, None);
+            }
+        }
     }
 
     pub fn set_blend_mode(&mut self, object_id: usize, mode: BlendMode) {

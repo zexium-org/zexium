@@ -1,7 +1,7 @@
 use crate::audio_plugins::PluginInstanceRef;
 use crate::components::{
     AudioParams, BlendMode, ClipTarget, GroupControl, MediaSource, ShapeParams, TextContent,
-    TimeRemap,
+    TimeRemap, TrackMatte,
 };
 use crate::scene::SceneMeta;
 use crate::transform::{Camera, Transform};
@@ -139,6 +139,7 @@ pub struct ObjectPayload {
     pub group_control: Option<GroupControl>,
     pub clip_target: Option<ClipTarget>,
     pub parent_id: Option<usize>,
+    pub track_matte: Option<TrackMatte>,
     pub blend_mode: Option<BlendMode>,
     pub time_remap: Option<TimeRemapDoc>,
     pub camera: Option<Camera>,
@@ -171,6 +172,7 @@ impl From<&ObjectPayload> for zexium_schema::ObjectPayload {
                 .map(zexium_schema::GroupControl::from),
             clip_target: p.clip_target.as_ref().map(zexium_schema::ClipTarget::from),
             parent_id: p.parent_id.map(|v| v as u64),
+            track_matte: p.track_matte.map(zexium_schema::TrackMatte::from),
             blend_mode: p.blend_mode.map(blend_mode_to_i32),
             time_remap: p.time_remap.as_ref().map(zexium_schema::TimeRemapDoc::from),
         }
@@ -210,6 +212,11 @@ impl TryFrom<&zexium_schema::ObjectPayload> for ObjectPayload {
                 .map(ClipTarget::try_from)
                 .transpose()?,
             parent_id: p.parent_id.map(|v| v as usize),
+            track_matte: p
+                .track_matte
+                .as_ref()
+                .map(TrackMatte::try_from)
+                .transpose()?,
             blend_mode: p.blend_mode.map(blend_mode_from_i32),
             time_remap: p
                 .time_remap

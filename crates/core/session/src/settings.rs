@@ -120,8 +120,8 @@ impl Workspace {
                 scope,
                 binding,
             } => {
-                if command == CommandId::Unspecified || scope == ShortcutScope::Unspecified {
-                    return Err("コマンドまたはスコープが未指定です".to_owned());
+                if scope == ShortcutScope::Unspecified {
+                    return Err("スコープが未指定です".to_owned());
                 }
                 let mut keymap = without_override(&self.keymap, command);
                 keymap.overrides.push(Override {
@@ -140,6 +140,29 @@ impl Workspace {
                 self.replace_keymap(without_override(&self.keymap, command))
             }
             SettingsAction::ResetAllKeybindings => self.replace_keymap(KeymapResource::default()),
+            SettingsAction::SaveEffectPreset { id, index, name } => {
+                let stack = self.projects[self.active].world().effect_stack_of(id);
+                let effect = stack
+                    .get(index)
+                    .ok_or_else(|| format!("オブジェクト{id}にエフェクトがありません: {index}"))?;
+                let values = effect
+                    .params
+                    .iter()
+                    .map(|(key, param)| (key.clone(), param.static_value.clone()))
+                    .collect();
+                self.presets.save_effect(&effect.effect_id, &name, values)
+            }
+            SettingsAction::DeleteEffectPreset { effect_id, name } => {
+                self.presets.delete_effect(&effect_id, &name)
+            }
+            SettingsAction::SaveCurvePreset { name, curve } => {
+                self.presets.save_curve(&name, curve)
+            }
+            SettingsAction::DeleteCurvePreset { name } => self.presets.delete_curve(&name),
+            SettingsAction::SaveExportPreset { name, settings } => {
+                self.presets.save_export(&name, settings)
+            }
+            SettingsAction::DeleteExportPreset { name } => self.presets.delete_export(&name),
         }
     }
 

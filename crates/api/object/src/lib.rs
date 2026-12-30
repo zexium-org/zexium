@@ -59,12 +59,6 @@ pub struct ObjectVTable {
 pub const UNIT_SIZE_PX: f32 = 200.0;
 
 pub const ENTRY_SYMBOL: &[u8] = b"zexium_object_entry_abi2\0";
-/// ABI v2 以前のエントリシンボル。見つけた場合は旧ABIとして拒否する。
-pub const LEGACY_ENTRY_SYMBOLS: &[&[u8]] = &[
-    b"zexium_object_entry_v2\0",
-    b"zexium_object_entry_v1\0",
-    b"zexium_object_entry\0",
-];
 pub type EntryFn = unsafe extern "C" fn() -> *const ObjectVTable;
 
 pub const TEXT_STABLE_ID: &str = "zexium.object.text";

@@ -6,4 +6,13 @@ edition = "2024"
 [dependencies]
 libloading.workspace = true
 serde_json.workspace = true
+zexium-actions.workspace = true
+zexium-effects.workspace = true
+zexium-foundation.workspace = true
+zexium-object-api.workspace = true
+zexium-objects.workspace = true
 zexium-sdk.workspace = true
+zexium-session.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use zexium_actions::TimelineAction;
 use zexium_ecs::EcsWorld;
-use zexium_ecs::components::{GroupControl, MediaSource, ShapeParams, TextContent};
-use zexium_ecs::transform::Camera;
+use zexium_foundation::components::{GroupControl, MediaSource, ShapeParams, TextContent};
+use zexium_foundation::transform::Camera;
 use zexium_media_runtime::MediaKind;
 use zexium_object_api::{
     AUDIO_STABLE_ID, CAMERA_STABLE_ID, GROUP_CONTROL_STABLE_ID, IMAGE_STABLE_ID, SCENE_STABLE_ID,

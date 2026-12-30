@@ -57,22 +57,6 @@ pub fn insert(asset: Arc<WaveformAsset>) {
     }
 }
 
-pub fn level_for_columns(asset: &WaveformAsset, columns: usize) -> Arc<[Peak]> {
-    let target = columns.max(1);
-    asset
-        .levels
-        .iter()
-        .find(|level| level.len() <= target * 2)
-        .cloned()
-        .unwrap_or_else(|| {
-            asset
-                .levels
-                .last()
-                .cloned()
-                .unwrap_or_else(|| Arc::from([]))
-        })
-}
-
 fn make_peaks(audio: &AudioBuffer, bucket: usize) -> Vec<Peak> {
     let channels = audio.channels.max(1) as usize;
     audio

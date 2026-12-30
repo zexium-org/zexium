@@ -2,11 +2,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use ngpu::api::{SubmissionIndex, Texture};
-use zexium_media_core::PixelFormat;
 
 pub const KIND_PLAYBACK: u8 = 0;
 pub const KIND_THUMBNAIL: u8 = 1;
-pub const KIND_LUA_SAMPLE: u8 = 2;
 
 pub const MIN_CAPACITY: usize = 3;
 pub(super) const FALLBACK_CAPACITY_NO_BUDGET: usize = 6;
@@ -90,4 +88,40 @@ pub(super) fn bytes_per_frame(format: PixelFormat, width: u32, height: u32) -> u
         PixelFormat::Yuv444 => pixels * 3,
         PixelFormat::Yuv420p => pixels + pixels / 2,
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PixelFormat {
+    Nv12,
+    P010,
+    P012,
+    P016,
+    Yuv420p,
+    Yuv444,
+    Rgba8,
+    Rgba16Float,
+}
+
+impl PixelFormat {
+    pub fn plane_count(self) -> usize {
+        match self {
+            PixelFormat::Nv12 | PixelFormat::P010 | PixelFormat::P012 | PixelFormat::P016 => 2,
+            PixelFormat::Yuv420p | PixelFormat::Yuv444 => 3,
+            PixelFormat::Rgba8 | PixelFormat::Rgba16Float => 1,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PoolError {
+    UnsupportedFormat(PixelFormat),
+    Exhausted,
+}
+
+/// プールから貸し出されたテクスチャ。ngpu `Texture` は同一性比較を
+/// 持たないため、スロット特定は `id` で行う。
+#[derive(Clone)]
+pub struct PooledTexture {
+    pub id: u64,
+    pub texture: Texture,
 }

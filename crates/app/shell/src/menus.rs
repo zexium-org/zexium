@@ -1,23 +1,22 @@
 //! メニューの内容。
 
 use contixion::icons::IconName;
-use zexium_actions::{Action, AnyAction, CommandId, PropertyAction, TimelineAction, TrackRef};
-use zexium_easing_standard::CurveKind;
+use zexium_actions::{AnyAction, CommandId, PropertyAction, SettingsAction, TimelineAction};
 use zexium_ecs::EcsWorld;
 use zexium_infra::localization::{object_name, tr};
 use zexium_object_api::{AUDIO_STABLE_ID, IMAGE_STABLE_ID, VIDEO_STABLE_ID};
 use zexium_session::Workspace;
 
+mod easing;
+
+pub(crate) use easing::{easing, key};
+
 use crate::command::{Command, Entry, Pick};
 use crate::control::{Setting, Target};
-use crate::dialog::{DialogKind, easing_action};
-use crate::properties::{keys, number_actions, object_track, span};
+use crate::dialog::DialogKind;
+use crate::properties::{number_actions, object_track};
 use crate::shortcuts;
 use crate::timeline::{zoom_percent, zoom_scale};
-
-const FAMILIES: [&str; 8] = [
-    "Sine", "Quad", "Cubic", "Quart", "Quint", "Expo", "Circ", "Back",
-];
 
 fn timeline(action: TimelineAction) -> Command {
     Command::Act(AnyAction::Timeline(action))
@@ -28,7 +27,7 @@ fn property(action: PropertyAction) -> Command {
 }
 
 fn item(workspace: &Workspace, label: &str, icon: IconName, id: CommandId) -> Entry {
-    Entry::new(tr(label), Command::action(Action::from(id)))
+    Entry::new(tr(label), Command::action(id))
         .icon(icon)
         .shortcut(shortcuts::hint(workspace, id))
 }
@@ -389,93 +388,56 @@ pub(crate) fn set_zoom(percent: f64) -> TimelineAction {
     }
 }
 
-pub(crate) fn easing(world: &EcsWorld, target: &TrackRef) -> Vec<Entry> {
-    let track = keys(world, target);
-    let id = match target {
-        TrackRef::Object { id, .. } | TrackRef::Effect { id, .. } => *id,
-    };
-    if track.len() < 2 {
-        let value = crate::properties::ends(world, target).map_or(0.0, |(start, _)| start);
-        let start = number_actions(world, target, true, value);
-        return vec![
-            Entry::new(tr("終点を追加して動かす"), Command::Group(start)).icon(IconName::Add),
-        ];
-    }
-    let preset = |label: String, kind| {
-        easing_action(world, target, kind).map(|action| Entry::new(label, Command::Act(action)))
-    };
-    let named = |name: String| preset(name.clone(), CurveKind::standard(name));
-    let group = |way: &str, extra: &[&str]| {
-        let entries = FAMILIES
-            .iter()
-            .chain(extra)
-            .filter_map(|family| named(format!("ease{way}{family}")))
-            .collect();
-        Entry::sub(format!("ease{way}"), entries)
-    };
-    let rest = ["Elastic", "Bounce"];
-    let frame = world.current_frame();
-    let clear = track[1..]
+/// エフェクトの値の保存と呼び出し。
+fn presets(ws: &Workspace, id: usize, index: usize) -> Option<Entry> {
+    let effect = ws
+        .active()
+        .world()
+        .effect_stack_of(id)
+        .into_iter()
+        .nth(index)?;
+    let names: Vec<&str> = ws.effect_presets(&effect.effect_id).collect();
+    let save = Entry::new(
+        tr("現在の値を保存…"),
+        Command::Dialog(DialogKind::SavePreset { id, index }),
+    );
+    let mut entries: Vec<Entry> = names
         .iter()
-        .map(|key| {
-            AnyAction::Property(PropertyAction::RemoveKeyframe {
-                target: target.clone(),
-                frame: key.frame,
-            })
+        .map(|&name| {
+            let name = name.to_owned();
+            Entry::new(
+                name.clone(),
+                property(PropertyAction::ApplyEffectPreset { id, index, name }),
+            )
         })
         .collect();
-    let inside = span(world, id).is_some_and(|(start, end)| start < frame && frame < end);
-    preset(tr("直線"), CurveKind::Linear)
-        .into_iter()
-        .chain([
-            group("In", &rest),
-            group("Out", &rest),
-            group("InOut", &[]),
-            group("OutIn", &[]),
-            Entry::new(
-                tr("ベジェ曲線を編集…"),
-                Command::Dialog(DialogKind::Curve(target.clone())),
-            ),
-            Entry::Line,
-            Entry::new(
-                tr("現在位置に中間点を追加"),
-                property(PropertyAction::InsertKeyframePoint {
-                    target: target.clone(),
-                    frame,
-                }),
-            )
-            .icon(IconName::Add)
-            .enabled(inside),
-            equalize(target),
-            Entry::new(tr("動きを解除"), Command::Group(clear)).icon(IconName::Delete),
-        ])
-        .collect()
+    if entries.is_empty() {
+        entries.push(save);
+    } else {
+        let delete = names
+            .iter()
+            .map(|&name| {
+                Entry::new(
+                    name,
+                    Command::Act(AnyAction::Settings(SettingsAction::DeleteEffectPreset {
+                        effect_id: effect.effect_id.clone(),
+                        name: name.to_owned(),
+                    })),
+                )
+            })
+            .collect();
+        entries.extend([Entry::Line, save, Entry::sub(tr("削除"), delete)]);
+    }
+    Some(Entry::sub(tr("プリセット"), entries))
 }
 
-fn equalize(target: &TrackRef) -> Entry {
-    Entry::new(
-        tr("中間点を均等に配置"),
-        property(PropertyAction::EqualizeKeyframeTrack {
-            target: target.clone(),
-        }),
-    )
-}
-
-pub(crate) fn key(target: &TrackRef, frame: i32) -> Vec<Entry> {
-    vec![
-        Entry::new(
-            tr("この点を削除"),
-            property(PropertyAction::RemoveKeyframe {
-                target: target.clone(),
-                frame,
-            }),
-        )
-        .icon(IconName::Delete),
-        equalize(target),
-    ]
-}
-
-pub(crate) fn stack(id: usize, index: usize, count: usize, plugin: bool) -> Vec<Entry> {
+pub(crate) fn stack(
+    ws: &Workspace,
+    id: usize,
+    index: usize,
+    count: usize,
+    plugin: bool,
+) -> Vec<Entry> {
     let reorder = |to| {
         let from = index;
         property(if plugin {
@@ -489,7 +451,7 @@ pub(crate) fn stack(id: usize, index: usize, count: usize, plugin: bool) -> Vec<
     } else {
         PropertyAction::RemoveEffect { id, index }
     });
-    vec![
+    let mut entries = vec![
         Entry::new(tr("上へ"), reorder(index.saturating_sub(1)))
             .icon(IconName::OrderOneUp)
             .enabled(index > 0),
@@ -498,7 +460,11 @@ pub(crate) fn stack(id: usize, index: usize, count: usize, plugin: bool) -> Vec<
             .enabled(index + 1 < count),
         Entry::Line,
         Entry::new(tr("削除"), remove).icon(IconName::Delete),
-    ]
+    ];
+    if let Some(presets) = (!plugin).then(|| presets(ws, id, index)).flatten() {
+        entries.extend([Entry::Line, presets]);
+    }
+    entries
 }
 
 pub(crate) fn preview(world: &EcsWorld, id: usize) -> Vec<Entry> {

@@ -1,12 +1,15 @@
-use zexium_actions::{EffectValue, PropertyAction, TrackRef};
+use std::collections::HashMap;
+
+use zexium_actions::{EffectValue, MatteMode, PropertyAction, TrackRef};
 use zexium_audio::{AudioMixer, plugin_registry};
 use zexium_ecs::EcsWorld;
-use zexium_ecs::components::{BlendMode, ParamAccess};
 use zexium_ecs::effects::{ParamKind, find_effect, param_schema};
 use zexium_ecs::object_schema::{SHAPE_COLOR_SCHEMA, TEXT_COLOR_SCHEMA};
-use zexium_ecs::track::Track;
-use zexium_ecs::types::Value;
-use zexium_ecs::types::{Keyframe, next_edit_seq};
+use zexium_foundation::components::{BlendMode, ParamAccess};
+use zexium_foundation::components::{ClipMode, TrackMatte};
+use zexium_foundation::track::Track;
+use zexium_foundation::types::Value;
+use zexium_foundation::types::{Keyframe, next_edit_seq};
 use zexium_shared_abi::COLOR_SUFFIXES;
 
 use crate::Workspace;
@@ -17,9 +20,18 @@ const STANDARD_EASING: &str = "zexium-easing-standard";
 
 impl Workspace {
     pub(crate) fn property(&mut self, action: PropertyAction) -> Result<(), String> {
-        self.active_mut().edit(|world| {
+        let presets = &self.presets;
+        self.projects[self.active].edit(|world| {
             require_object(world, action.object_id())?;
-            edit_property(world, action)
+            match action {
+                PropertyAction::ApplyEffectPreset { id, index, name } => {
+                    require_effect(world, id, index)?;
+                    let effect_id = world.effect_stack_of(id)[index].effect_id.clone();
+                    let values = presets.effect(&effect_id, &name)?.clone();
+                    apply_values(world, id, index, values)
+                }
+                action => edit_property(world, action),
+            }
         })
     }
 }
@@ -155,7 +167,7 @@ fn value_at(world: &EcsWorld, target: &TrackRef, frame: i32) -> Result<f32, Stri
 fn edit_tracks(
     world: &mut EcsWorld,
     target: &TrackRef,
-    f: impl Fn(&mut Vec<Keyframe>) -> Result<(), zexium_ecs::track::TrackError>,
+    f: impl Fn(&mut Vec<Keyframe>) -> Result<(), zexium_foundation::track::TrackError>,
 ) -> Result<(), String> {
     for sibling in color_siblings(world, target) {
         track::edit(world, &sibling, &f)?;
@@ -202,6 +214,38 @@ fn blend_mode(name: &str) -> Result<BlendMode, String> {
         "Exclusion" => BlendMode::Exclusion,
         _ => return Err(format!("未知の合成モードです: {name}")),
     })
+}
+
+/// エフェクトが持つパラメーターへ`values`を書く。
+fn apply_values(
+    world: &mut EcsWorld,
+    id: usize,
+    index: usize,
+    values: HashMap<String, Value>,
+) -> Result<(), String> {
+    for (key, value) in values {
+        if require_effect_param(world, id, index, &key).is_err() {
+            continue;
+        }
+        let value = match value {
+            Value::Number(v) => EffectValue::Number(v),
+            Value::Bool(v) => EffectValue::Bool(v),
+            Value::Text(v) => EffectValue::Text(v),
+            Value::FilePath(v) => EffectValue::FilePath(v),
+            Value::Enum(v) => EffectValue::Enum(v),
+            Value::TrackRef(v) => EffectValue::TrackRef(v),
+        };
+        edit_property(
+            world,
+            PropertyAction::SetEffectParam {
+                id,
+                index,
+                key,
+                value,
+            },
+        )?;
+    }
+    Ok(())
 }
 
 fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), String> {
@@ -281,7 +325,7 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
             edit_tracks(world, &target, |keys| {
                 let index = keys
                     .index_of(frame)
-                    .ok_or(zexium_ecs::track::TrackError::OutOfRange)?;
+                    .ok_or(zexium_foundation::track::TrackError::OutOfRange)?;
                 keys.remove_point(index).map(drop)
             })?;
         }
@@ -324,6 +368,31 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
             require_effect(world, id, from)?;
             require_effect(world, id, to)?;
             world.reorder_effect(id, from, to);
+        }
+        PropertyAction::SetParent { id, parent } => {
+            if let Some(parent) = parent
+                && !world.parent_candidates(id).contains(&parent)
+            {
+                return Err(format!("オブジェクト{parent}は親にできません"));
+            }
+            world.set_parent(id, parent);
+        }
+        PropertyAction::SetTrackMatte { id, source, mode } => {
+            if let Some(source) = source
+                && !world.matte_candidates(id).contains(&source)
+            {
+                return Err(format!("オブジェクト{source}は型にできません"));
+            }
+            let mode = match mode {
+                MatteMode::Alpha => ClipMode::Alpha,
+                MatteMode::AlphaInvert => ClipMode::AlphaInvert,
+                MatteMode::Luminance => ClipMode::Luminance,
+                MatteMode::LuminanceInvert => ClipMode::LuminanceInvert,
+            };
+            world.set_track_matte(id, source.map(|source| TrackMatte { source, mode }));
+        }
+        PropertyAction::ApplyEffectPreset { .. } => {
+            return Err("プリセットの適用は保存先を持つ呼び出し元が行います".to_owned());
         }
         PropertyAction::SetEffectEnabled { id, index, enabled } => {
             require_effect(world, id, index)?;

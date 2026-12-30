@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
 use crate::frame::RamFrame;
 
@@ -130,9 +130,5 @@ impl GopCache {
             self.blocks.pop_front();
         }
         self.blocks.push_back(block);
-    }
-
-    pub fn known_keyframes(&self) -> HashSet<i64> {
-        self.blocks.iter().map(|b| b.keyframe_index).collect()
     }
 }

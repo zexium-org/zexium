@@ -3,10 +3,10 @@
 use super::{BLEND_MODES, Param, channels, keys, owner, section, span, zexium_easing_id};
 use crate::color::from_hex;
 use crate::control::Setting;
-use zexium_actions::{AnyAction, EffectValue, PropertyAction, TrackRef};
+use zexium_actions::{AnyAction, EffectValue, MatteMode, PropertyAction, TrackRef};
 use zexium_ecs::EcsWorld;
-use zexium_ecs::components::ParamAccess;
-use zexium_ecs::types::Value;
+use zexium_foundation::components::ParamAccess;
+use zexium_foundation::types::Value;
 
 /// 中間点を使わないときの値。
 pub(super) fn static_value(world: &EcsWorld, target: &TrackRef) -> Option<f32> {
@@ -150,6 +150,24 @@ pub(crate) fn set_actions(
             key: key.to_owned(),
             value,
         },
+        Param::Parent(id) => PropertyAction::SetParent {
+            id,
+            parent: picked(&world.parent_candidates(id), number as usize),
+        },
+        Param::Matte(id) => PropertyAction::SetTrackMatte {
+            id,
+            source: picked(&world.matte_candidates(id), number as usize),
+            mode: world
+                .track_matte_of(id)
+                .map_or_else(MatteMode::default, |matte| {
+                    MatteMode::ALL[(matte.mode as usize).min(MatteMode::ALL.len() - 1)]
+                }),
+        },
+        Param::MatteMode(id) => PropertyAction::SetTrackMatte {
+            id,
+            source: world.track_matte_of(id).map(|matte| matte.source),
+            mode: MatteMode::ALL[(number as usize).min(MatteMode::ALL.len() - 1)],
+        },
         Param::Blend(id) => PropertyAction::SetBlendMode {
             id,
             mode: BLEND_MODES[(number as usize).min(BLEND_MODES.len() - 1)].to_owned(),
@@ -247,4 +265,9 @@ fn remap_keys(world: &EcsWorld, id: usize) -> Vec<(i32, f32)> {
         .iter()
         .map(|key| (key.frame, key.value))
         .collect()
+}
+
+/// 先頭の「なし」を除いた、選ばれた相手。
+fn picked(candidates: &[usize], selected: usize) -> Option<usize> {
+    candidates.get(selected.checked_sub(1)?).copied()
 }

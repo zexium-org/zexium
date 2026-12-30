@@ -75,23 +75,9 @@ impl PreviewAction {
     }
 }
 
-pub trait PreviewReducer {
-    fn reduce_preview(&mut self, action: PreviewAction);
-}
-
-pub struct FnPreviewReducer<F>(pub F);
-
-impl<F: FnMut(PreviewAction)> PreviewReducer for FnPreviewReducer<F> {
-    fn reduce_preview(&mut self, action: PreviewAction) {
-        (self.0)(action);
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        ALL_PREVIEW_ACTION_KINDS, CameraParams, FnPreviewReducer, PreviewAction, PreviewReducer,
-    };
+    use super::{ALL_PREVIEW_ACTION_KINDS, CameraParams, PreviewAction};
 
     fn samples() -> Vec<PreviewAction> {
         vec![
@@ -146,13 +132,5 @@ mod tests {
     fn structural_classification() {
         assert!(samples()[0].is_structural());
         assert!(!PreviewAction::ClearSelection.is_structural());
-    }
-
-    #[test]
-    fn fn_reducer_delegates() {
-        let mut seen = Vec::new();
-        let mut reducer = FnPreviewReducer(|action| seen.push(action));
-        reducer.reduce_preview(PreviewAction::ClearSelection);
-        assert_eq!(seen, vec![PreviewAction::ClearSelection]);
     }
 }

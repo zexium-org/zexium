@@ -15,6 +15,8 @@ pub struct Project {
     undo: Vec<DocumentModel>,
     redo: Vec<DocumentModel>,
     dirty: bool,
+    revision: u64,
+    saves: u64,
     /// 編集のまとまりの途中なら、その履歴を積み終えたか。
     group: Option<bool>,
     last_autosave: Instant,
@@ -32,6 +34,8 @@ impl Project {
             undo: Vec::new(),
             redo: Vec::new(),
             dirty: false,
+            revision: 0,
+            saves: 0,
             group: None,
             last_autosave: Instant::now(),
             selected_layer: 0,
@@ -71,6 +75,24 @@ impl Project {
     #[must_use]
     pub const fn dirty(&self) -> bool {
         self.dirty
+    }
+
+    /// 文書を変更するたびに増える。
+    #[must_use]
+    pub const fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// 保存するたびに増える。
+    #[must_use]
+    pub const fn saves(&self) -> u64 {
+        self.saves
+    }
+
+    /// 編集を 1 件の履歴にまとめている途中か。
+    #[must_use]
+    pub const fn grouping(&self) -> bool {
+        self.group.is_some()
     }
 
     #[must_use]
@@ -170,6 +192,7 @@ impl Project {
 
     fn after_document_change(&mut self) {
         self.dirty = true;
+        self.revision += 1;
         let alive = self
             .world
             .selected_ids()
@@ -188,6 +211,7 @@ impl Project {
         }
         zexium_project::save_from_world(&self.world).map_err(|e| format!("保存失敗: {e}"))?;
         self.dirty = false;
+        self.saves += 1;
         self.last_autosave = Instant::now();
         Ok(())
     }

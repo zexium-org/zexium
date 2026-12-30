@@ -1,15 +1,14 @@
 //! 複製・切り取り・貼り付け・分割。
 
 use crate::EcsWorld;
-use crate::components::ParamAccess;
-use crate::components::{ObjectId, TimeRange, TimeRemap};
 use crate::effects::EffectStack;
 use crate::object_query_views::ObjectQueryViews;
 use crate::resolve_stable_id;
 use crate::resources::TimelineResource;
-use crate::transform::GlobalMatrix;
 use shipyard::{Get, IntoIter, UniqueViewMut, ViewMut};
 use std::collections::HashMap;
+use zexium_foundation::components::ParamAccess;
+use zexium_foundation::components::{ObjectId, ParentRef, TimeRange, TimeRemap, TrackMatte};
 use zexium_foundation::document::{MediaSourceDoc, ObjectDoc, ObjectPayload, TimeRemapDoc};
 
 impl EcsWorld {
@@ -58,6 +57,7 @@ impl EcsWorld {
                         group_control: views.group_controls.get(entity).ok().copied(),
                         clip_target: views.clip_targets.get(entity).ok().copied(),
                         parent_id: views.parent_refs.get(entity).ok().map(|p| p.0),
+                        track_matte: views.track_mattes.get(entity).ok().copied(),
                         blend_mode: views.blend_modes.get(entity).ok().copied(),
                         time_remap: views.time_remaps.get(entity).ok().map(TimeRemapDoc::from),
                         camera: views.cameras.get(entity).ok().copied(),
@@ -80,22 +80,32 @@ impl EcsWorld {
         let anchor_start = docs.iter().map(|d| d.start_frame).min().unwrap_or(0);
         let anchor_layer = docs.iter().map(|d| d.layer).min().unwrap_or(0);
         let active_scene = self.active_scene();
-        let mut new_ids = Vec::with_capacity(docs.len());
-        for d in docs {
+        let new_ids: Vec<usize> = docs.iter().map(|_| self.alloc_object_id()).collect();
+        // 一緒に貼り付ける相手への参照は、新しい id へ付け替える。
+        let renamed: HashMap<usize, usize> = docs
+            .iter()
+            .map(|d| d.id)
+            .zip(new_ids.iter().copied())
+            .collect();
+        let rename = |id: usize| renamed.get(&id).copied().unwrap_or(id);
+        for (d, &new_id) in docs.iter().zip(&new_ids) {
             let dur = d.end_frame - d.start_frame;
             let new_start = (target_frame + (d.start_frame - anchor_start)).max(0);
             let new_layer = (target_layer + (d.layer - anchor_layer)).max(0);
-            let new_id = self.alloc_object_id();
             let mut doc = d.clone();
             doc.id = new_id;
             doc.scene_id = active_scene;
             doc.start_frame = new_start;
             doc.end_frame = new_start + dur;
             doc.layer = new_layer;
+            doc.payload.parent_id = d.payload.parent_id.map(rename);
+            doc.payload.track_matte = d.payload.track_matte.map(|matte| TrackMatte {
+                source: rename(matte.source),
+                ..matte
+            });
             self.spawn_object_from_doc(&doc);
-            new_ids.push(new_id);
         }
-        self.recompute_global_matrices();
+        self.drop_dangling_links();
         self.update_total_frames();
         new_ids
     }
@@ -227,7 +237,6 @@ impl EcsWorld {
             layer,
             scene,
             transform2,
-            GlobalMatrix::default(),
             audio2,
             stack_second,
         ));
@@ -249,6 +258,20 @@ impl EcsWorld {
         }
         if let Some(kf) = keyframes_second.filter(|kt| !kt.0.is_empty()) {
             self.world.add_component(new_entity, kf);
+        }
+
+        if let Some(parent) = self.parent_of(object_id) {
+            self.world.add_component(new_entity, ParentRef(parent));
+        }
+        if let Some(matte) = self.track_matte_of(object_id) {
+            self.world.add_component(new_entity, matte);
+        }
+        if let Some(control) = self.get_group_control(object_id) {
+            self.world.add_component(new_entity, control);
+        }
+        let clip = self.get_clip_target(object_id);
+        if clip.enabled {
+            self.world.add_component(new_entity, clip);
         }
 
         self.update_total_frames();

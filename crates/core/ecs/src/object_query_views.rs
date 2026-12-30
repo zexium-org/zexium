@@ -1,12 +1,12 @@
-use crate::audio_plugins::PluginChain;
-use crate::components::{
+use crate::effects::EffectStack;
+use shipyard::{Borrow, BorrowInfo, View};
+use zexium_foundation::audio_plugins::PluginChain;
+use zexium_foundation::components::{
     AudioParams, BlendMode, ClipTarget, GroupControl, KeyframeTracks, KindId, Layer, MediaSource,
     ObjectId, ParentRef, PluginParams, SceneId, SceneObject, ShapeParams, TextContent, TimeRange,
-    TimeRemap,
+    TimeRemap, TrackMatte,
 };
-use crate::effects::EffectStack;
-use crate::transform::{Camera, Transform};
-use shipyard::{Borrow, BorrowInfo, View};
+use zexium_foundation::transform::{Camera, Transform};
 
 #[derive(Borrow, BorrowInfo)]
 pub struct ObjectQueryViews<'v> {
@@ -28,6 +28,7 @@ pub struct ObjectQueryViews<'v> {
     pub group_controls: View<'v, GroupControl>,
     pub clip_targets: View<'v, ClipTarget>,
     pub parent_refs: View<'v, ParentRef>,
+    pub track_mattes: View<'v, TrackMatte>,
     pub blend_modes: View<'v, BlendMode>,
     pub time_remaps: View<'v, TimeRemap>,
     pub cameras: View<'v, Camera>,

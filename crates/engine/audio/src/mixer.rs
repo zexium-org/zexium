@@ -128,10 +128,6 @@ impl AudioMixer {
         self.ring.lock().unwrap().clear();
     }
 
-    pub fn pause(&self) {
-        self.ring.lock().unwrap().clear();
-    }
-
     pub fn play(&self) {}
 
     pub fn process_frame(&mut self, world: &EcsWorld, current_frame: i32, speed: f64) {

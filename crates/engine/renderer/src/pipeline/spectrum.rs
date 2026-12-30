@@ -4,9 +4,9 @@ use super::RenderEngine;
 use super::text::RasterTarget;
 use std::time::Duration;
 use zexium_ecs::EcsWorld;
-use zexium_ecs::components::{FIGURE_SPECTRUM, ParamAccess, ShapeParams};
 use zexium_ecs::systems::get_active_audio_system;
 use zexium_effect_api::audio::fft;
+use zexium_foundation::components::{FIGURE_SPECTRUM, ParamAccess, ShapeParams};
 use zexium_foundation::num::{floor, real};
 
 /// 解析に使うサンプルレート。
@@ -408,7 +408,7 @@ pub(super) fn spectrum_shape(shape: Option<&ShapeParams>) -> Option<&ShapeParams
 #[cfg(test)]
 mod tests {
     use super::{FFT_SIZE, RATE, rasterize, real, values};
-    use zexium_ecs::components::{ParamAccess, ShapeParams};
+    use zexium_foundation::components::{ParamAccess, ShapeParams};
 
     #[test]
     fn a_tone_raises_its_own_band() {

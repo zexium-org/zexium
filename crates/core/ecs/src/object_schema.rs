@@ -501,8 +501,6 @@ pub const CLIP_TARGET_SCHEMA: &[ParamSchema] = &[
     bool_field("render_self", "オブジェクト自身を描画する"),
 ];
 
-pub const CLIP_TARGET_ENABLED_KEY: &str = "enabled";
-
 pub fn resolve_range(range: Range, stage_width: f32, stage_height: f32) -> (f32, f32) {
     match range {
         Range::Fixed(min, max) => (min, max),

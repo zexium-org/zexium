@@ -10,7 +10,6 @@ impl RenderEngine {
             match event {
                 ReloadEvent::Object(path) => self.apply_object_reload(&path),
                 ReloadEvent::Effect(path) => self.apply_effect_reload(&path),
-                ReloadEvent::Script(path) => self.apply_script_reload(&path),
             }
         }
     }
@@ -44,33 +43,5 @@ impl RenderEngine {
         }
         self.plugin_pipelines.clear();
         self.plugin_compute_pipelines.clear();
-    }
-
-    fn apply_script_reload(&mut self, _path: &std::path::Path) {
-        let Some(sys) = &self.lua_system else {
-            return;
-        };
-        if let Err(err) = sys.reload_dir(&self.scripts_dir) {
-            eprintln!(
-                "{}",
-                t!(
-                    "[Zexium] ホットリロード失敗（scripts） %{arg0}: %{arg1}",
-                    arg0 = format!("{}", self.scripts_dir.display()),
-                    arg1 = format!("{err}")
-                )
-            );
-            return;
-        }
-        self.lua_computes = sys.drain_computes();
-        self.plugin_pipelines.clear();
-        self.plugin_compute_pipelines.clear();
-        zexium_effects::loader::reload_lua(sys.drain_effects());
-        eprintln!(
-            "{}",
-            t!(
-                "[Zexium] scriptsホットリロード完了: %{arg0}",
-                arg0 = format!("{}", self.scripts_dir.display())
-            )
-        );
     }
 }

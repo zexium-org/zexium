@@ -181,8 +181,7 @@ impl RenderEngine {
         Some(pipeline)
     }
 
-    /// compute Slangを src→dst へ実行する。uniform_bytes が空なら
-    /// uniforms/index 引数なし規約（Lua compute）として扱う。
+    /// compute Slangを src→dst へ実行する。
     pub(in crate::pipeline) fn run_slang_compute(
         &mut self,
         key: &str,
@@ -195,24 +194,19 @@ impl RenderEngine {
         let Some(pipeline) = self.compute_pipeline(key, source) else {
             return false;
         };
-        let uniforms = if uniform_bytes.is_empty() {
-            None
-        } else {
-            self.uniform_buffer_for(uniform_bytes)
+        let Some(uniforms) = self.uniform_buffer_for(uniform_bytes) else {
+            return false;
         };
         let mut encoder = self
             .device
             .create_command_encoder(Some("Plugin Compute Encoder"));
         {
             let mut pass = encoder.begin_compute_pass(Some("Plugin Compute Pass"));
-            let mut uses = vec![
+            pass.declare_uses(&[
                 ResourceUse::texture(dst, Access::WRITE | Access::STORAGE),
                 ResourceUse::texture(src, Access::READ | Access::SAMPLED),
-            ];
-            if let Some(u) = &uniforms {
-                uses.push(ResourceUse::buffer(u, Access::READ | Access::UNIFORM));
-            }
-            pass.declare_uses(&uses);
+                ResourceUse::buffer(&uniforms, Access::READ | Access::UNIFORM),
+            ]);
             pass.set_pipeline(&pipeline);
             if let (Some(target), Some(input), Some(sampler)) = (
                 dst.bindless_id(ResourceAccess::ReadWrite, 0),
@@ -220,11 +214,7 @@ impl RenderEngine {
                 self.sampler.bindless_id(),
             ) {
                 let mut ids = vec![target, input, sampler];
-                if let Some(u) = &uniforms {
-                    if let Some(id) = u.bindless_id(ResourceAccess::Read) {
-                        ids.push(id);
-                    }
-                }
+                ids.extend(uniforms.bindless_id(ResourceAccess::Read));
                 pass.set_bindings(&ids, &[0]);
                 let (gx, gy, gz) = dispatch.map_or(
                     (
@@ -241,7 +231,7 @@ impl RenderEngine {
         true
     }
 
-    /// プラグイン／Luaエフェクト1件を実行する。
+    /// プラグインエフェクト1件を実行する。
     pub(in crate::pipeline) fn run_plugin_effect(
         &mut self,
         effect_id: &str,
@@ -250,22 +240,6 @@ impl RenderEngine {
         src: &Texture,
         dst: &Texture,
     ) -> bool {
-        // Lua compute（register_compute）として登録されたID。
-        if let Some(def) = self
-            .lua_computes
-            .iter()
-            .find(|d| d.id == effect_id)
-            .cloned()
-        {
-            return self.run_slang_compute(
-                &format!("lua-compute:{effect_id}"),
-                &def.slang,
-                src,
-                dst,
-                &[],
-                None,
-            );
-        }
         let Some(source) = effects::loader::by_id(effect_id) else {
             return false;
         };

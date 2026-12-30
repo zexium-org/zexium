@@ -1,16 +1,16 @@
 //! 配置エフェクトを評価し、オブジェクトの行列を作る。
 
 use super::types::{Anchor, LazyDraw};
-use crate::transform::{
-    Camera, GlobalMatrix, Transform, compute_perspective_matrix, compute_view_matrix, mat4_mul,
-};
-use crate::types::Value;
 use std::collections::HashMap;
 use std::hash::BuildHasher;
 use zexium_effect_api::placement::{
     BILLBOARD_CYLINDRICAL, BILLBOARD_NONE, IDENTITY, LAZY_CAMERA, LAZY_POSITION, LAZY_ROTATION,
     LAZY_ZOOM, Placement,
 };
+use zexium_foundation::transform::{
+    Camera, GlobalMatrix, Transform, compute_perspective_matrix, compute_view_matrix, mat4_mul,
+};
+use zexium_foundation::types::Value;
 
 pub(super) struct Placed {
     pub(super) mvp: [f32; 16],
@@ -175,10 +175,10 @@ pub(super) fn place(
 #[cfg(test)]
 mod tests {
     use super::{Placed, Stage, place};
-    use crate::transform::{Camera, GlobalMatrix, Transform, compute_global_matrix};
-    use crate::types::Value;
     use std::collections::HashMap;
     use std::path::Path;
+    use zexium_foundation::transform::{Camera, GlobalMatrix, Transform, compute_global_matrix};
+    use zexium_foundation::types::Value;
 
     const PROJECT: [f32; 2] = [1920.0, 1080.0];
 
@@ -221,7 +221,7 @@ mod tests {
         if !built.join("effects").is_dir() {
             return;
         }
-        zexium_effects::loader::load_all(&built.join("effects"), &built.join("scripts"));
+        zexium_effects::loader::load_all(&built.join("effects"));
         let transform = Transform {
             x: 100.0,
             y: 50.0,

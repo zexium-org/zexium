@@ -1,6 +1,6 @@
 use super::curtain::{ControllerKind, CurtainInfo};
-use crate::transform::{Camera, GlobalMatrix, TargetLayerMode, view_space_depth};
 use std::collections::HashMap;
+use zexium_foundation::transform::{Camera, GlobalMatrix, TargetLayerMode, view_space_depth};
 
 #[derive(Clone, Copy, Debug)]
 pub struct ActiveCameraCandidate {

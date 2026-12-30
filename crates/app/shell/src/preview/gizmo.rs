@@ -5,8 +5,8 @@ use crate::properties;
 use crate::style::Rect;
 use zexium_actions::{AnyAction, CameraParams, PreviewAction};
 use zexium_ecs::EcsWorld;
-use zexium_ecs::systems::get_active_objects_system;
-use zexium_ecs::transform::Camera;
+use zexium_ecs::systems::{get_active_objects_system, parent_matrix};
+use zexium_foundation::transform::Camera;
 use zexium_object_api::UNIT_SIZE_PX;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,7 +112,9 @@ impl Gizmo {
                 world
                     .selected_ids()
                     .iter()
-                    .filter(|id| world.get_transform(**id).is_some())
+                    .filter(|&&id| {
+                        world.get_transform(id).is_some() && !follows_selected(world, id)
+                    })
                     .map(|&id| (id, point(id, "x", "y")))
                     .collect(),
             ),
@@ -165,10 +167,11 @@ impl Gizmo {
         };
         match &self.kind {
             Kind::Move(starts) => {
-                let [dx, dy] = self.stage.delta(self.from, at);
+                let delta = self.stage.delta(self.from, at);
                 starts
                     .iter()
                     .flat_map(|&(id, [x, y])| {
+                        let [dx, dy] = in_parent_space(world, id, delta);
                         [set(id, "x", x + dx), set(id, "y", y + dy)]
                             .into_iter()
                             .flatten()
@@ -176,10 +179,11 @@ impl Gizmo {
                     .collect()
             }
             Kind::Center(starts) => {
-                let [dx, dy] = self.stage.delta(self.from, at);
+                let delta = self.stage.delta(self.from, at);
                 starts
                     .iter()
                     .map(|&(id, [x, y])| {
+                        let [dx, dy] = in_parent_space(world, id, delta);
                         AnyAction::Preview(PreviewAction::SetCenterOffset {
                             id,
                             center_x: x + dx / UNIT_SIZE_PX,
@@ -221,6 +225,28 @@ impl Gizmo {
             }
         }
     }
+}
+
+/// 選択中の祖先と一緒に動くか。
+fn follows_selected(world: &EcsWorld, id: usize) -> bool {
+    std::iter::successors(world.parent_of(id), |&parent| world.parent_of(parent))
+        .any(|ancestor| world.selected_ids().contains(&ancestor))
+}
+
+/// 画面上の移動量を、親の回転と拡大を除いた量にする。
+fn in_parent_space(world: &EcsWorld, id: usize, [dx, dy]: Point) -> Point {
+    let Some(parent) = parent_matrix(world, id) else {
+        return [dx, dy];
+    };
+    let [a, b, _, _, c, d, ..] = parent.0;
+    let determinant = a * d - c * b;
+    if determinant.abs() < 1e-6 {
+        return [dx, dy];
+    }
+    [
+        (d * dx - c * dy) / determinant,
+        (a * dy - b * dx) / determinant,
+    ]
 }
 
 fn normalize(v: [f32; 3]) -> [f32; 3] {

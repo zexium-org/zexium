@@ -1,6 +1,7 @@
 //! 画面の構成。
 
 use super::Slot;
+use super::extensions;
 use super::{MENU_H, Model, SPLIT, STATUS_H, ShellApp, TAB_H, TRANSPORT_FIXED, TRANSPORT_H};
 use crate::command::{Command, Entry, items};
 use crate::control::{EditingArea, EditingField, NumberSpec, Painter, Target};
@@ -14,13 +15,17 @@ use contixion::item::TAB_CLOSE;
 use contixion::widget::Widgets;
 use contixion::widgets::view::View;
 use contixion::widgets::{MenuBarState, MenuState, ProgressBarState, TabItem, TabsState};
-use zexium_actions::{Action, AnyAction, SessionAction};
+use zexium_actions::{AnyAction, CommandId, SessionAction};
 use zexium_infra::localization::tr;
 use zexium_session::Workspace;
 
 impl ShellApp {
     pub(super) fn sync_menu(&mut self) {
-        self.menu_entries = menus::bar(self.workspace(), self.shown);
+        let model = self.store.state();
+        let project = model.workspace.active();
+        let at = (project.world().current_frame(), project.selected_layer());
+        self.menu_entries = menus::bar(&model.workspace, self.shown);
+        extensions::extend_bar(model, &mut self.menu_entries, at);
         if self.menu_bar.menus.len() == self.menu_entries.len() {
             for ((_, menu), (_, entries)) in self.menu_bar.menus.iter_mut().zip(&self.menu_entries)
             {
@@ -36,19 +41,25 @@ impl ShellApp {
         }
     }
 
+    /// 表示する区画。曲線の編集中は、グラフと値の欄の場所を確保する。
+    fn panes(&self) -> menus::Shown {
+        let editing = self.curve.is_some();
+        menus::Shown {
+            timeline: self.shown.timeline || editing,
+            properties: self.shown.properties || editing,
+        }
+    }
+
     fn layout(&mut self, [w, h]: [f32; 2]) -> Areas {
         self.viewport = [w, h];
+        let panes = self.panes();
         let top = MENU_H + TAB_H;
         let bottom = h - STATUS_H;
         let middle = (bottom - top).max(0.0);
         self.timeline_h = self.timeline_h.clamp(120.0, (middle - 160.0).max(120.0));
         self.properties_w = self.properties_w.clamp(260.0, (w - 320.0).max(260.0));
-        let timeline_h = if self.shown.timeline {
-            self.timeline_h
-        } else {
-            0.0
-        };
-        let properties_w = if self.shown.properties {
+        let timeline_h = if panes.timeline { self.timeline_h } else { 0.0 };
+        let properties_w = if panes.properties {
             self.properties_w
         } else {
             0.0
@@ -58,7 +69,7 @@ impl ShellApp {
             top,
             split,
             bottom,
-            preview_w: if self.shown.properties {
+            preview_w: if panes.properties {
                 w - properties_w - SPLIT
             } else {
                 w
@@ -68,10 +79,11 @@ impl ShellApp {
 
     /// プレビューと値の欄、上段とタイムラインを分ける区切り。
     fn splits(&mut self, pane: View, areas: &Areas, width: f32) -> View {
+        let panes = self.panes();
         let style = self.style();
         let height = areas.bottom - areas.top;
         let upper_h = areas.split - areas.top;
-        let upper = if self.shown.properties {
+        let upper = if panes.properties {
             self.columns.position = areas.preview_w / (width - SPLIT);
             let view = self.columns.view_sized(
                 style.theme,
@@ -84,7 +96,7 @@ impl ShellApp {
         } else {
             pane.clone()
         };
-        if !self.shown.timeline {
+        if !panes.timeline {
             return upper;
         }
         self.rows.position = upper_h / (height - SPLIT);
@@ -128,6 +140,8 @@ impl ShellApp {
     }
 
     pub(super) fn screen(&mut self, size @ [w, h]: [f32; 2]) -> View {
+        self.sync_curve();
+        let panes = self.panes();
         let areas = self.layout(size);
         let style = self.style();
         let seek = self.seek_view(areas.preview_w - TRANSPORT_FIXED);
@@ -172,7 +186,13 @@ impl ShellApp {
                 view: &area,
             },
         };
-        let Model { workspace, error } = self.store.state();
+        let model = self.store.state();
+        let Model {
+            workspace,
+            error,
+            notice,
+            ..
+        } = model;
         let project = workspace.active();
         let world = project.world();
         let mut screen = View::boxed()
@@ -182,11 +202,16 @@ impl ShellApp {
         // 区切りは内容の下に敷き、内容のない位置の押下は面の項目が受ける。
         screen = screen.with(splits.at(0.0, areas.top));
         // 重複する押下を同じ項目と数えられるよう、行数の変わりにくい面から登録する。
-        if self.shown.timeline {
+        if let Some(editor) = &mut self.curve {
+            let y = areas.split + SPLIT;
+            let rect = [0.0, y, w, (areas.bottom - y).max(0.0)];
+            screen = screen.with(editor.view(&mut painter, world, rect));
+        } else if panes.timeline {
             let y = areas.split + SPLIT + TAB_H;
             let rect = [0.0, y, w, (areas.bottom - y).max(0.0)];
             screen = screen
                 .with(self.timeline.view(&mut painter, project, &self.draft, rect))
+                .with(extensions::timeline_overlay(style, model, &self.timeline))
                 .with(
                     tab_bar(
                         &mut painter,
@@ -200,16 +225,28 @@ impl ShellApp {
         let preview_h = (areas.split - areas.top - TRANSPORT_H).max(0.0);
         let rect = [0.0, areas.top, areas.preview_w, preview_h];
         screen = screen.with(self.preview.view(&mut painter, world, rect));
+        screen = screen.with(extensions::preview_overlay(
+            style,
+            model,
+            self.preview.image,
+        ));
         let transport = transport(&mut painter, seek, workspace, areas.preview_w);
         screen = screen.with(transport.at(0.0, areas.split - TRANSPORT_H));
-        if self.shown.properties {
+        if panes.properties {
             let rect = [
                 areas.preview_w + SPLIT,
                 areas.top,
                 w - areas.preview_w - SPLIT,
                 (areas.split - areas.top).max(0.0),
             ];
-            screen = screen.with(self.properties.view(&mut painter, world, rect));
+            let curve = self.curve.as_ref().map(|editor| {
+                let presets = workspace
+                    .curve_presets()
+                    .map(|(name, curve)| (name.to_owned(), curve.to_owned()))
+                    .collect();
+                (editor, presets)
+            });
+            screen = screen.with(self.properties.view(&mut painter, world, curve, rect));
         }
         screen = screen
             .with(View::clip().size(w, MENU_H).fill(style.panel()).with(menu))
@@ -217,12 +254,22 @@ impl ShellApp {
                 tab_bar(
                     &mut painter,
                     project_row,
-                    Command::action(Action::NewProject),
+                    Command::action(CommandId::NewProject),
                     w,
                 )
                 .at(0.0, MENU_H),
             )
-            .with(status(&mut painter, workspace, error.as_deref(), w).at(0.0, areas.bottom));
+            .with(
+                status(
+                    &mut painter,
+                    workspace,
+                    error.as_deref(),
+                    notice.as_deref(),
+                    w,
+                )
+                .at(0.0, areas.bottom),
+            )
+            .with(Self::panels(&mut painter, model).at(8.0, areas.top + 8.0));
         if let Some(dialog) = &mut self.dialog {
             let query = (self.field_target == Some(Target::Field(0)))
                 .then_some(self.field.input.text.as_str());
@@ -336,11 +383,11 @@ fn transport(painter: &mut Painter, bar: View, workspace: &Workspace, width: f32
         IconName::Play
     };
     let row = [
-        (IconName::ChevronDoubleLeft, Action::SeekHome),
-        (IconName::StepBackward, Action::StepFrameBack),
-        (play, Action::TogglePlay),
-        (IconName::StepForward, Action::StepFrameFwd),
-        (IconName::ChevronDoubleRight, Action::SeekEnd),
+        (IconName::ChevronDoubleLeft, CommandId::SeekHome),
+        (IconName::StepBackward, CommandId::StepFrameBack),
+        (play, CommandId::TogglePlay),
+        (IconName::StepForward, CommandId::StepFrameFwd),
+        (IconName::ChevronDoubleRight, CommandId::SeekEnd),
     ]
     .into_iter()
     .fold(
@@ -358,7 +405,7 @@ fn transport(painter: &mut Painter, bar: View, workspace: &Workspace, width: f32
                     .width(56.0),
             ),
         |row, (icon, action)| {
-            let on = action == Action::TogglePlay && workspace.playing();
+            let on = action == CommandId::TogglePlay && workspace.playing();
             row.with(painter.icon(icon, Command::action(action), BUTTON, on))
         },
     );
@@ -366,12 +413,19 @@ fn transport(painter: &mut Painter, bar: View, workspace: &Workspace, width: f32
     View::clip().size(width, TRANSPORT_H).with(row)
 }
 
-fn status(painter: &mut Painter, workspace: &Workspace, error: Option<&str>, width: f32) -> View {
+fn status(
+    painter: &mut Painter,
+    workspace: &Workspace,
+    error: Option<&str>,
+    notice: Option<&str>,
+    width: f32,
+) -> View {
     let style = painter.style;
     let world = workspace.active().world();
     let scene = world.get_scene(world.active_scene()).unwrap_or_default();
     let (left, color) = match error {
         Some(error) => (error.to_owned(), ERROR),
+        None if notice.is_some() => (notice.unwrap_or_default().to_owned(), style.sub()),
         None => (
             format!(
                 "{}x{} {}fps    {} {}",

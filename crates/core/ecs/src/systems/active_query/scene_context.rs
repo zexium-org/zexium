@@ -3,14 +3,17 @@
 use super::super::EcsWorld;
 use super::super::camera::{ActiveCameraCandidate, resolve_camera};
 use super::super::curtain::{ControllerKind, CurtainInfo, resolve_group_chain};
+use super::links::{ParentChains, parent_chains};
 use super::{
     PayloadGroupViews, SelectorGroupViews, TimingGroupViews, UniqueGroupViews, is_active_at,
 };
-use crate::components::{Layer, ObjectId};
 use crate::effects::compute_effect_params_at;
-use crate::transform::{Camera, compute_relative_matrix};
 use shipyard::{Get, IntoIter, View};
 use std::collections::HashMap;
+use zexium_foundation::components::{Layer, ObjectId};
+use zexium_foundation::transform::{
+    Camera, Transform, compute_chained_matrix, compute_relative_matrix,
+};
 
 pub fn is_camera_kind(kind_id: u32) -> bool {
     zexium_objects::loader::by_kind_id(kind_id)
@@ -28,9 +31,15 @@ pub struct SceneContext {
     pub active_cameras: Vec<ActiveCameraCandidate>,
     pub max_depth: i32,
     pub global_camera: Camera,
+    pub parents: ParentChains,
 }
 
 pub fn build_scene_context(world: &EcsWorld, active_scene: i32, current: i32) -> SceneContext {
+    let parents = parent_chains(world, current);
+    let placed = |id, transform: &Transform| {
+        let own = compute_relative_matrix(transform);
+        compute_chained_matrix(parents.get(&id).map_or(&[][..], Vec::as_slice), &own)
+    };
     world.world.run(
         |(_timeline, _scenes, project, camera, system_settings): UniqueGroupViews,
          (
@@ -70,7 +79,7 @@ pub fn build_scene_context(world: &EcsWorld, active_scene: i32, current: i32) ->
                     entity: id,
                     layer: layer.0,
                     span: (gc.layer_count_down, gc.layer_count_up),
-                    matrix: compute_relative_matrix(&transform),
+                    matrix: placed(id, &transform),
                     effects,
                     opacity: transform.opacity,
                     kind: ControllerKind::Group {
@@ -100,7 +109,7 @@ pub fn build_scene_context(world: &EcsWorld, active_scene: i32, current: i32) ->
                     entity: id,
                     layer: layer.0,
                     span: (ct.layer_count_down, ct.layer_count_up),
-                    matrix: compute_relative_matrix(&transform),
+                    matrix: placed(id, &transform),
                     effects,
                     opacity: transform.opacity,
                     kind: ControllerKind::Clip {
@@ -158,6 +167,7 @@ pub fn build_scene_context(world: &EcsWorld, active_scene: i32, current: i32) ->
                 active_cameras,
                 max_depth,
                 global_camera: *camera,
+                parents: parents.clone(),
             }
         },
     )

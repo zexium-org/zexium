@@ -1,12 +1,12 @@
 use crate::EcsWorld;
 use crate::TimelineData;
-use crate::components::{
-    ClipTarget, GroupControl, KeyframeTracks, KindId, Layer, MediaSource, ObjectId, SceneId,
-    TimeRange,
-};
 use crate::effects::EffectStack;
 use crate::resources::{LayerStates, SceneResource, TimelineResource};
 use shipyard::{Get, IntoIter, UniqueView, UniqueViewMut, View, ViewMut};
+use zexium_foundation::components::{
+    ClipTarget, GroupControl, KeyframeTracks, KindId, Layer, MediaSource, ObjectId, SceneId,
+    TimeRange,
+};
 
 impl EcsWorld {
     pub fn update_total_frames(&mut self) {

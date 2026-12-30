@@ -216,7 +216,6 @@ const DEFAULTS: &[(CommandId, ShortcutScope, Binding)] = &[
 
 pub(crate) const fn label(id: CommandId) -> &'static str {
     match id {
-        CommandId::Unspecified => "未定義",
         CommandId::NewProject => "新規プロジェクト",
         CommandId::OpenProject => "プロジェクトを開く",
         CommandId::SaveProject => "プロジェクトを保存",

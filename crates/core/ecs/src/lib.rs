@@ -15,9 +15,6 @@ pub mod object_query_views;
 pub mod object_schema;
 pub mod resources;
 pub mod systems;
-
-// ドメイン型は基盤モジュールへ移動。既存パス互換のため再exportする。
-pub use zexium_foundation::{audio_plugins, components, track, transform, types};
 mod world;
 
 use resources::SceneMeta;

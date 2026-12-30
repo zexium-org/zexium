@@ -121,12 +121,6 @@ pub(super) fn build_all<'a>(
     if let Some(triple) = target {
         cmd.arg("--target").arg(triple);
     }
-    // mluaのLua版はworkspace依存でLuaJITに固定済み（feature選択は無い）。
-    const MLUA_CONSUMER_CRATES: &[&str] = &["zexium-lua-runtime", "zexium-effect-lua"];
-    for pkg in MLUA_CONSUMER_CRATES {
-        cmd.arg("-p").arg(pkg);
-    }
-
     let mut package_count = 0usize;
     for (label, crates) in groups {
         if crates.is_empty() {
@@ -290,31 +284,6 @@ fn copy_i18n(src: &Path, dst: &Path) -> std::io::Result<()> {
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) == Some("yml") {
             fs::copy(&path, dst.join(entry.file_name()))?;
-        }
-    }
-    Ok(())
-}
-
-pub(super) fn stage_scripts(workspace_root: &Path, profile: &str, target: Option<&str>) {
-    let src_dir = workspace_root.join("scripts");
-    if !src_dir.is_dir() {
-        return;
-    }
-    let dst_dir = target_dir(workspace_root, profile, target).join("scripts");
-    copy_dir_recursive(&src_dir, &dst_dir).expect("Luaスクリプト配置失敗");
-    eprintln!("[xtask] 配置: scripts/（Lua）");
-}
-
-fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
-    fs::create_dir_all(dst)?;
-    for entry in fs::read_dir(src)? {
-        let entry = entry?;
-        let path = entry.path();
-        let target = dst.join(entry.file_name());
-        if path.is_dir() {
-            copy_dir_recursive(&path, &target)?;
-        } else if path.extension().and_then(|e| e.to_str()) == Some("lua") {
-            fs::copy(path, target)?;
         }
     }
     Ok(())

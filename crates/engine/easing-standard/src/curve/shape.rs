@@ -59,28 +59,6 @@ pub(super) fn bounce_ease(t: f32, cor: f32, period: f32, reversed: bool) -> f32 
     1.0 + ret
 }
 
-pub fn bounce_handle(cor: f32, period: f32, reversed: bool) -> (f32, f32) {
-    let mut x_rel = (period * (cor + 1.0) * 0.5).clamp(0.0, 1.0);
-    let mut y_rel = (1.0 - cor * cor).clamp(0.0, 1.0);
-    if reversed {
-        x_rel = 1.0 - x_rel;
-        y_rel = 1.0 - y_rel;
-    }
-    (x_rel, y_rel)
-}
-
-pub fn bounce_set_handle(x: f32, y: f32, reversed: bool) -> (f32, f32) {
-    let mut x_rel = x.clamp(0.0, 1.0);
-    let mut y_rel = y.clamp(0.0, 1.0);
-    if reversed {
-        x_rel = 1.0 - x_rel;
-        y_rel = 1.0 - y_rel;
-    }
-    let cor = (1.0 - y_rel.clamp(0.001, 1.0)).sqrt();
-    let period = 2.0 * x_rel.clamp(0.001, 1.0) / (cor + 1.0);
-    (cor, period)
-}
-
 pub(super) fn elastic_ease(
     t: f32,
     amplitude: f32,
@@ -141,33 +119,4 @@ pub(super) fn elastic_ease(
         amplitude * (tmp - 1.0) + 1.0
     };
     if reversed { 1.0 - raw_ret } else { raw_ret }
-}
-
-pub fn elastic_amp_handle_y(amplitude: f32) -> f32 {
-    1.0 + amplitude
-}
-
-pub fn elastic_set_amp(y: f32) -> f32 {
-    (y - 1.0).clamp(0.0, 1.0)
-}
-
-pub fn elastic_freq_decay_handle(frequency: f32, decay: f32, reversed: bool) -> (f32, f32) {
-    let frequency = frequency.max(0.001);
-    let x = if reversed {
-        1.0 - 0.5 / frequency
-    } else {
-        0.5 / frequency
-    };
-    let anchor_y = if reversed { 0.0 } else { 1.0 };
-    let y = anchor_y - (-(decay - 1.0) * 0.1).exp();
-    (x, y)
-}
-
-pub fn elastic_set_freq_decay(x: f32, y: f32, reversed: bool) -> (f32, f32) {
-    let value_freq = if reversed { 1.0 - x } else { x };
-    let anchor_y = if reversed { 0.0 } else { 1.0 };
-    let value_decay = y - anchor_y + 1.0;
-    let frequency = (0.5 / value_freq.max(0.0001)).max(0.5);
-    let decay = -10.0 * (1.0 - value_decay.clamp(0.0, 0.9999)).ln() + 1.0;
-    (frequency, decay)
 }

@@ -9,15 +9,17 @@ path = "src/main.rs"
 
 [features]
 default = ["runtime-init"]
-runtime-init = ["dep:zexium-foundation", "dep:zexium-extensions"]
+runtime-init = ["dep:zexium-foundation"]
 
 [dependencies]
+serde_json.workspace = true
 contixion = { git = "https://github.com/zexium-org/contixion", features = ["gpu", "platform"] }
 rfd = "0.18"
 zexium-actions.workspace = true
 zexium-audio.workspace = true
 zexium-easing-standard.workspace = true
 zexium-ecs.workspace = true
+zexium-extensions.workspace = true
 zexium-effects.workspace = true
 zexium-infra.workspace = true
 zexium-media-runtime.workspace = true
@@ -25,10 +27,10 @@ zexium-object-api.workspace = true
 zexium-objects.workspace = true
 zexium-project.workspace = true
 zexium-renderer.workspace = true
+zexium-sdk.workspace = true
 zexium-session.workspace = true
 zexium-shared-abi.workspace = true
 zexium-foundation = { workspace = true, optional = true }
-zexium-extensions = { workspace = true, optional = true }
 
 [dev-dependencies]
 zexium-easings.workspace = true

@@ -1,12 +1,12 @@
 use super::*;
 use crate::EcsWorld;
-use crate::components::{
-    ClipMode, ClipTarget, GroupControl, MediaSource, ShapeParams, TextContent,
-};
 use crate::effects::EffectStack;
-use crate::types::{EffectInstance, EffectParam, Value};
 use shipyard::{Get, ViewMut};
 use std::path::PathBuf;
+use zexium_foundation::components::{
+    ClipMode, ClipTarget, GroupControl, MediaSource, ShapeParams, TextContent,
+};
+use zexium_foundation::types::{EffectInstance, EffectParam, Value};
 use zexium_media_runtime::MediaKind;
 
 mod camera_light;

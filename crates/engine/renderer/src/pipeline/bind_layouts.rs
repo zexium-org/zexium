@@ -61,12 +61,6 @@ pub(super) const NGPU_CLIP_COMPOSITE_BINDINGS: &[NgpuBinding] = &[
     binding(2, "clip_sampler", NgpuBindingKind::Sampler),
 ];
 
-/// 平均値リダクション（compute）: src_tex, acc。
-pub(super) const NGPU_REDUCE_MEAN_BINDINGS: &[NgpuBinding] = &[
-    binding(0, "src_tex", NgpuBindingKind::SampledTexture),
-    binding(1, "acc", NgpuBindingKind::StorageBuffer),
-];
-
 /// テクスチャ読み戻し（compute）: src, dst。
 pub(super) const NGPU_READBACK_BINDINGS: &[NgpuBinding] = &[
     binding(0, "src", NgpuBindingKind::SampledTexture),

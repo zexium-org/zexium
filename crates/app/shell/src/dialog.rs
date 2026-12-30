@@ -1,10 +1,9 @@
 //! 画面中央の対話。欄の並びか、選択肢の一覧を持つ。
 
 use zexium_actions::{
-    ALL_COMMANDS, AnyAction, CommandId, EncoderBackendKind, ExportCodecKind, PropertyAction,
-    SessionAction, SettingsAction, SystemSettingValue, TimelineAction, TrackRef,
+    ALL_COMMANDS, AnyAction, CommandId, ExportSettings, PropertyAction, SessionAction,
+    SettingsAction, SystemSettingValue, TimelineAction,
 };
-use zexium_easing_standard::CurveKind;
 use zexium_infra::localization::{effect_category, effect_name, tr};
 use zexium_project::ProjectMeta;
 use zexium_session::Workspace;
@@ -13,17 +12,16 @@ use crate::command::Command;
 use crate::control::{Choice, NumberSpec, Setting};
 use crate::shortcuts;
 
+pub(crate) mod export;
 mod open;
 #[cfg(test)]
 mod tests;
 mod view;
 
-pub(crate) use open::easing_action;
 use open::system_fields;
 
 const ROW: f32 = 28.0;
 const LABEL_W: f32 = 210.0;
-const CURVE: f32 = 140.0;
 
 /// 保存確認の後に続ける操作。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +47,11 @@ pub(crate) enum DialogKind {
     /// `i32` 行目から挿入する。
     InsertLayers(i32),
     MoveLayers(i32),
-    Curve(TrackRef),
+    /// エフェクト`index`の値をプリセットにする。
+    SavePreset {
+        id: usize,
+        index: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -85,6 +87,8 @@ pub(crate) struct Dialog {
     pub(crate) capture: Option<CommandId>,
     /// 開ける保存済みプロジェクト。
     projects: Vec<ProjectMeta>,
+    /// 書き出しのプリセット。
+    presets: Vec<(String, ExportSettings)>,
 }
 
 fn number(label: &str, value: impl Into<f64>, [min, max]: [f64; 2], decimals: usize) -> Field {
@@ -125,6 +129,11 @@ fn choice(label: &str, options: &[&str], selected: i32) -> Field {
 
 impl Dialog {
     pub(crate) fn set(&mut self, index: usize, setting: Setting) {
+        if let (DialogKind::Export, export::PRESET, Setting::Choice(selected)) =
+            (&self.kind, index, &setting)
+        {
+            self.apply_preset(*selected);
+        }
         let Some(field) = self.fields.get_mut(index) else {
             return;
         };
@@ -177,14 +186,6 @@ impl Dialog {
         }
     }
 
-    fn curve(&self) -> CurveKind {
-        let [a, b, c, d] = [0, 1, 2, 3].map(|index| self.number(index) as f32);
-        CurveKind::Bezier {
-            handle_left: [a, b],
-            handle_right: [c, d],
-        }
-    }
-
     /// 欄が欄の並びではなく一覧の検索に使われるか。
     const fn searches(&self) -> bool {
         matches!(
@@ -198,7 +199,6 @@ impl Dialog {
 
     /// 決定で行う編集。
     pub(crate) fn submit(&self, workspace: &Workspace) -> Result<Vec<AnyAction>, String> {
-        let world = workspace.active().world();
         Ok(match &self.kind {
             DialogKind::Project => vec![AnyAction::Settings(SettingsAction::SetProjectSettings {
                 name: self.string(0),
@@ -251,27 +251,22 @@ impl Dialog {
                 vec![AnyAction::Session(SessionAction::SaveProjectAs { name })]
             }
             DialogKind::Export => {
-                let output_path = self.string(0);
+                let output_path = self.string(export::OUTPUT);
                 if output_path.is_empty() {
                     return Err(tr("出力先を選択してください"));
                 }
                 vec![
                     // 書き出しは保存済みの内容を読む。
-                    AnyAction::Command(zexium_actions::Action::SaveProject),
-                    AnyAction::Session(SessionAction::EnqueueExport {
-                        output_path,
-                        codec: [ExportCodecKind::H264, ExportCodecKind::H265][self.selected(1)],
-                        backend: [
-                            EncoderBackendKind::Auto,
-                            EncoderBackendKind::GpuVideo,
-                            EncoderBackendKind::Gstreamer,
-                        ][self.selected(2)],
-                        average_bitrate: self.unsigned(3) * 1000,
-                        max_bitrate: self.unsigned(4) * 1000,
-                        start_frame: self.integer(5),
-                        end_frame: self.integer(6),
-                    }),
+                    AnyAction::Command(zexium_actions::CommandId::SaveProject),
+                    AnyAction::Session(self.enqueue(output_path)),
                 ]
+            }
+            DialogKind::SavePreset { id, index } => {
+                vec![AnyAction::Settings(SettingsAction::SaveEffectPreset {
+                    id: *id,
+                    index: *index,
+                    name: self.string(0),
+                })]
             }
             DialogKind::InsertLayers(first) => vec![shift_layers(*first, 128, self.integer(0))],
             DialogKind::MoveLayers(_) => {
@@ -281,9 +276,6 @@ impl Dialog {
                 }
                 vec![shift_layers(first, last, self.integer(2))]
             }
-            DialogKind::Curve(target) => easing_action(world, target, self.curve())
-                .into_iter()
-                .collect(),
             _ => Vec::new(),
         })
     }
@@ -304,11 +296,11 @@ impl Dialog {
                     plugin.audio().is_some() == workspace.active().world().is_audio_object(*id)
                 })
                 .map(|plugin| Item {
-                    label: effect_name(plugin.name()),
-                    detail: effect_category(plugin.category()),
+                    label: effect_name(plugin.name.as_str()),
+                    detail: effect_category(plugin.category.as_str()),
                     command: property(PropertyAction::AddEffect {
                         id: *id,
-                        effect_id: plugin.id().to_owned(),
+                        effect_id: plugin.id.as_str().to_owned(),
                     }),
                 })
                 .collect(),

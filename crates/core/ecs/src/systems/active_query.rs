@@ -5,24 +5,26 @@ use super::placement::{Stage, place};
 use super::types::{
     ActiveObject, CapturedObjects, ClipSpan, ClipTargetInfo, ComposeSource, FrameBufferKind,
 };
-use crate::components::{
-    AudioParams, BlendMode, ClipTarget, GroupControl, KeyframeTracks, KindId, Layer, MediaSource,
-    ObjectId, SceneId, SceneObject, ShapeParams, TextContent, TimeRange, TimeRemap,
-};
 use crate::effects::{EffectStack, compute_effect_params_at};
 use crate::resources::source_size_cache;
 use crate::resources::{ProjectResource, SceneResource, SystemSettingsResource, TimelineResource};
-use crate::transform::{
+use shipyard::{Get, IntoIter, UniqueView, View};
+use std::collections::HashMap;
+use zexium_foundation::components::{
+    AudioParams, BlendMode, ClipTarget, GroupControl, KeyframeTracks, KindId, Layer, MediaSource,
+    ObjectId, SceneId, SceneObject, ShapeParams, TextContent, TimeRange, TimeRemap,
+};
+use zexium_foundation::transform::{
     Camera, GlobalMatrix, Transform, compute_chained_matrix, compute_global_matrix,
     rescale_for_source, scale_to_pixels,
 };
-use shipyard::{Get, IntoIter, UniqueView, View};
-use std::collections::HashMap;
 use zexium_media_runtime::MediaKind;
 use zexium_object_api::UNIT_SIZE_PX;
 
+mod links;
 mod scene_context;
 
+pub use links::parent_matrix;
 pub use scene_context::{
     SceneContext, build_scene_context, is_camera_kind, is_light_kind, resolve_object_camera,
 };
@@ -104,6 +106,7 @@ pub fn get_active_objects_system_at(
             let SceneContext {
                 controllers,
                 layer_positions,
+                parents,
                 active_cameras,
                 max_depth,
                 global_camera,
@@ -198,9 +201,17 @@ pub fn get_active_objects_system_at(
                 let obj_layer = layers.get(id).map_or(0, |l| l.0);
                 let chain_idx = resolve_group_chain(obj_layer, &controllers, max_depth);
                 let group_idx = group_only(&chain_idx, &controllers);
-                let chain_matrices: Vec<GlobalMatrix> =
-                    group_idx.iter().map(|&i| controllers[i].matrix).collect();
-                let matrix = compute_chained_matrix(&chain_matrices, &local_matrix);
+                let own_parents = parents.get(&id).map_or(&[][..], Vec::as_slice);
+                // グループ制御の内側に、親の行列を並べる。
+                let chain_of = |indices: &[usize]| -> Vec<GlobalMatrix> {
+                    indices
+                        .iter()
+                        .filter_map(|&i| controllers.get(i))
+                        .map(|controller| controller.matrix)
+                        .chain(own_parents.iter().copied())
+                        .collect()
+                };
+                let matrix = compute_chained_matrix(&chain_of(&group_idx), &local_matrix);
 
                 let active_camera = resolve_camera(&active_cameras, &chain_idx, &controllers, &layer_positions);
                 let effective_camera = active_camera.map_or(global_camera, |(_, c)| c);
@@ -227,16 +238,14 @@ pub fn get_active_objects_system_at(
 
                                                 // グループ制御を含む世界行列。遅延描画は一部の成分だけで作り直す。
                 let model_with = |indices: &[usize]| {
-                    let matrices: Vec<GlobalMatrix> = indices
-                        .iter()
-                        .filter_map(|&i| controllers.get(i))
-                        .map(|controller| controller.matrix)
-                        .collect();
+                    let matrices = chain_of(indices);
+                    let parented = own_parents.to_vec();
                     move |t: &Transform, grouped: bool| {
                         let matrix = compute_global_matrix(t);
                         let matrix = source_size
                             .map_or(matrix, |(w, h)| rescale_for_source(&matrix, w, h));
-                        let chain: &[GlobalMatrix] = if grouped { &matrices } else { &[] };
+                        // グループ制御を外す場合も、親は残す。
+                        let chain: &[GlobalMatrix] = if grouped { &matrices } else { &parented };
                         compute_chained_matrix(chain, &matrix)
                     }
                 };
@@ -306,11 +315,8 @@ pub fn get_active_objects_system_at(
                     let hide_captured = controllers[chain_idx[pos]].hide_captured();
                     let inner_chain = &chain_idx[..pos];
                     let inner_group_idx = group_only(inner_chain, &controllers);
-                    let inner_matrices: Vec<GlobalMatrix> = inner_group_idx
-                        .iter()
-                        .map(|&i| controllers[i].matrix)
-                        .collect();
-                    let inner_matrix = compute_chained_matrix(&inner_matrices, &local_matrix);
+                    let inner_matrix =
+                        compute_chained_matrix(&chain_of(&inner_group_idx), &local_matrix);
                     let inner_camera = resolve_camera(&active_cameras, inner_chain, &controllers, &layer_positions);
                     let inner_effective_camera = inner_camera.map_or(global_camera, |(_, c)| c);
                     let inner_zbuffer_depth = match inner_camera {
@@ -380,12 +386,10 @@ pub fn get_active_objects_system_at(
                             .map(|(_, v)| v)
                             .collect();
                         let stationary_group_idx = group_only(&stationary_chain, &controllers);
-                        let stationary_matrices: Vec<GlobalMatrix> = stationary_group_idx
-                            .iter()
-                            .map(|&i| controllers[i].matrix)
-                            .collect();
-                        let stationary_matrix =
-                            compute_chained_matrix(&stationary_matrices, &local_matrix);
+                        let stationary_matrix = compute_chained_matrix(
+                            &chain_of(&stationary_group_idx),
+                            &local_matrix,
+                        );
                         let stationary_camera =
                             resolve_camera(&active_cameras, &stationary_chain, &controllers, &layer_positions);
                         let stationary_effective_camera =
@@ -572,6 +576,7 @@ pub fn get_active_objects_system_at(
                 }
             }
 
+            links::apply_track_mattes(world, active_scene, current, &mut active, &mut captured);
             active.sort_by(|a, b| {
                 let ka = a.zbuffer_depth.unwrap_or(a.layer as f32);
                 let kb = b.zbuffer_depth.unwrap_or(b.layer as f32);

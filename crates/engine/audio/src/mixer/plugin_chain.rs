@@ -3,7 +3,7 @@
 use super::{AudioMixer, CachedPlugin};
 use std::collections::HashSet;
 use std::path::Path;
-use zexium_ecs::audio_plugins::PluginInstanceRef;
+use zexium_foundation::audio_plugins::PluginInstanceRef;
 use zexium_plugin_host::{HostError, PluginFormat, PluginParamInfo};
 
 impl AudioMixer {

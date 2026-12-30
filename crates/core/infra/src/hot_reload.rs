@@ -9,16 +9,11 @@ use std::{
 pub enum ReloadEvent {
     Object(PathBuf),
     Effect(PathBuf),
-    Script(PathBuf),
 }
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
 
-pub fn spawn_watcher(
-    objects_dir: PathBuf,
-    effects_dir: PathBuf,
-    scripts_dir: PathBuf,
-) -> mpsc::Receiver<ReloadEvent> {
+pub fn spawn_watcher(objects_dir: PathBuf, effects_dir: PathBuf) -> mpsc::Receiver<ReloadEvent> {
     let (out_tx, out_rx) = mpsc::channel::<ReloadEvent>();
 
     std::thread::spawn(move || {
@@ -36,7 +31,7 @@ pub fn spawn_watcher(
             }
         };
 
-        for dir in [&objects_dir, &effects_dir, &scripts_dir] {
+        for dir in [&objects_dir, &effects_dir] {
             if let Err(err) = watcher.watch(dir, RecursiveMode::NonRecursive) {
                 eprintln!(
                     "[Zexium] ホットリロード監視対象追加失敗 {}: {err}",
@@ -54,9 +49,7 @@ pub fn spawn_watcher(
                 continue;
             }
             for path in event.paths {
-                let is_script = path.starts_with(&scripts_dir) && is_target_lua(&path);
-                let is_dylib = is_target_dylib(&path);
-                if !is_script && !is_dylib {
+                if !is_target_dylib(&path) {
                     continue;
                 }
                 let now = Instant::now();
@@ -67,9 +60,7 @@ pub fn spawn_watcher(
                 }
                 last_fired.insert(path.clone(), now);
 
-                let reload_event = if is_script {
-                    ReloadEvent::Script(path)
-                } else if path.starts_with(&objects_dir) {
+                let reload_event = if path.starts_with(&objects_dir) {
                     ReloadEvent::Object(path)
                 } else {
                     ReloadEvent::Effect(path)
@@ -89,8 +80,4 @@ fn is_target_dylib(path: &Path) -> bool {
         path.extension().and_then(OsStr::to_str),
         Some("so" | "dylib" | "dll")
     )
-}
-
-fn is_target_lua(path: &Path) -> bool {
-    path.extension().and_then(OsStr::to_str) == Some("lua")
 }

@@ -4,6 +4,25 @@
 
 use serde::{Deserialize, Serialize};
 
+/// トラックマットが型から読む値。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MatteMode {
+    #[default]
+    Alpha,
+    AlphaInvert,
+    Luminance,
+    LuminanceInvert,
+}
+
+impl MatteMode {
+    pub const ALL: [Self; 4] = [
+        Self::Alpha,
+        Self::AlphaInvert,
+        Self::Luminance,
+        Self::LuminanceInvert,
+    ];
+}
+
 /// キーフレームトラックの対象。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TrackRef {
@@ -86,6 +105,17 @@ pub enum PropertyAction {
         value: f32,
     },
     // compositing（modeはBlendMode名）
+    /// `parent`の移動・回転・拡大を引き継ぐ。`None`で解除。
+    SetParent {
+        id: usize,
+        parent: Option<usize>,
+    },
+    /// `source`の絵を型にして切り抜く。`None`で解除。
+    SetTrackMatte {
+        id: usize,
+        source: Option<usize>,
+        mode: MatteMode,
+    },
     SetBlendMode {
         id: usize,
         mode: String,
@@ -151,6 +181,12 @@ pub enum PropertyAction {
         key: String,
         value: EffectValue,
     },
+    /// 保存した値をエフェクトへ戻す。
+    ApplyEffectPreset {
+        id: usize,
+        index: usize,
+        name: String,
+    },
     // audio plugins
     AddAudioPlugin {
         id: usize,
@@ -178,7 +214,7 @@ pub enum PropertyAction {
     },
 }
 
-/// 全PropertyAction種別名（26件）。
+/// 全PropertyAction種別名（29件）。
 pub const ALL_PROPERTY_ACTION_KINDS: &[&str] = &[
     "SetTransformParam",
     "SetText",
@@ -188,6 +224,8 @@ pub const ALL_PROPERTY_ACTION_KINDS: &[&str] = &[
     "SetAudioParams",
     "SetGroupControlParam",
     "SetClipTargetParam",
+    "SetParent",
+    "SetTrackMatte",
     "SetBlendMode",
     "SetTimeRemap",
     "SetKeyframe",
@@ -201,6 +239,7 @@ pub const ALL_PROPERTY_ACTION_KINDS: &[&str] = &[
     "ReorderEffect",
     "SetEffectEnabled",
     "SetEffectParam",
+    "ApplyEffectPreset",
     "AddAudioPlugin",
     "RemoveAudioPlugin",
     "ReorderAudioPlugin",
@@ -220,6 +259,8 @@ impl PropertyAction {
             Self::SetAudioParams { .. } => "SetAudioParams",
             Self::SetGroupControlParam { .. } => "SetGroupControlParam",
             Self::SetClipTargetParam { .. } => "SetClipTargetParam",
+            Self::SetParent { .. } => "SetParent",
+            Self::SetTrackMatte { .. } => "SetTrackMatte",
             Self::SetBlendMode { .. } => "SetBlendMode",
             Self::SetTimeRemap { .. } => "SetTimeRemap",
             Self::SetKeyframe { .. } => "SetKeyframe",
@@ -233,6 +274,7 @@ impl PropertyAction {
             Self::ReorderEffect { .. } => "ReorderEffect",
             Self::SetEffectEnabled { .. } => "SetEffectEnabled",
             Self::SetEffectParam { .. } => "SetEffectParam",
+            Self::ApplyEffectPreset { .. } => "ApplyEffectPreset",
             Self::AddAudioPlugin { .. } => "AddAudioPlugin",
             Self::RemoveAudioPlugin { .. } => "RemoveAudioPlugin",
             Self::ReorderAudioPlugin { .. } => "ReorderAudioPlugin",
@@ -253,6 +295,8 @@ impl PropertyAction {
             | Self::SetAudioParams { id, .. }
             | Self::SetGroupControlParam { id, .. }
             | Self::SetClipTargetParam { id, .. }
+            | Self::SetParent { id, .. }
+            | Self::SetTrackMatte { id, .. }
             | Self::SetBlendMode { id, .. }
             | Self::SetTimeRemap { id, .. }
             | Self::AddEffect { id, .. }
@@ -260,6 +304,7 @@ impl PropertyAction {
             | Self::ReorderEffect { id, .. }
             | Self::SetEffectEnabled { id, .. }
             | Self::SetEffectParam { id, .. }
+            | Self::ApplyEffectPreset { id, .. }
             | Self::AddAudioPlugin { id, .. }
             | Self::RemoveAudioPlugin { id, .. }
             | Self::ReorderAudioPlugin { id, .. }
@@ -277,25 +322,10 @@ impl PropertyAction {
     }
 }
 
-/// PropertyActionを受けて状態を更新する側。
-pub trait PropertyReducer {
-    fn reduce_property(&mut self, action: PropertyAction);
-}
-
-/// クロージャをPropertyReducerとして使うためのアダプタ。
-pub struct FnPropertyReducer<F>(pub F);
-
-impl<F: FnMut(PropertyAction)> PropertyReducer for FnPropertyReducer<F> {
-    fn reduce_property(&mut self, action: PropertyAction) {
-        (self.0)(action);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
-        ALL_PROPERTY_ACTION_KINDS, EffectValue, FnPropertyReducer, PropertyAction, PropertyReducer,
-        TrackDragKind, TrackRef,
+        ALL_PROPERTY_ACTION_KINDS, EffectValue, MatteMode, PropertyAction, TrackDragKind, TrackRef,
     };
 
     fn samples() -> Vec<PropertyAction> {
@@ -343,6 +373,15 @@ mod tests {
                 id: 1,
                 key: "c".into(),
                 value: 1.0,
+            },
+            PropertyAction::SetParent {
+                id: 1,
+                parent: Some(2),
+            },
+            PropertyAction::SetTrackMatte {
+                id: 1,
+                source: None,
+                mode: MatteMode::Alpha,
             },
             PropertyAction::SetBlendMode {
                 id: 1,
@@ -407,6 +446,11 @@ mod tests {
                 key: "radius".into(),
                 value: EffectValue::Number(0.4),
             },
+            PropertyAction::ApplyEffectPreset {
+                id: 1,
+                index: 0,
+                name: "a".into(),
+            },
             PropertyAction::AddAudioPlugin {
                 id: 1,
                 selected_id: "comp".into(),
@@ -444,13 +488,5 @@ mod tests {
             let back: PropertyAction = serde_json::from_str(&json).unwrap();
             assert_eq!(back, action);
         }
-    }
-
-    #[test]
-    fn fn_reducer_delegates() {
-        let mut seen = Vec::new();
-        let mut reducer = FnPropertyReducer(|action| seen.push(action));
-        reducer.reduce_property(PropertyAction::RemoveEffect { id: 1, index: 0 });
-        assert_eq!(seen.len(), 1);
     }
 }

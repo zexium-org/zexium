@@ -11,6 +11,5 @@ zexium-easing-api.workspace = true
 zexium-shared-abi.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-mlua.workspace = true
 
 [build-dependencies]

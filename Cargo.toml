@@ -13,8 +13,6 @@ zexium-shared-abi = { path = "crates/api/abi" }
 zexium-color = { path = "crates/api/color" }
 zexium-object-api = { path = "crates/api/object" }
 zexium-effect-api = { path = "crates/api/effect" }
-zexium-effect-lua = { path = "crates/engine/effect-lua" }
-zexium-lua-runtime = { path = "crates/engine/lua-runtime" }
 zexium-easing-api = { path = "crates/api/easing" }
 zexium-expression-api = { path = "crates/api/expression" }
 zexium-media-api = { path = "crates/api/media" }
@@ -22,7 +20,6 @@ zexium-media-runtime = { path = "crates/media/runtime" }
 zexium-easing-standard = { path = "crates/engine/easing-standard" }
 zexium-effect-shader-build = { path = "tools/effect-shader-build" }
 zexium-object-shader-build = { path = "tools/object-shader-build" }
-zexium-media-core = { path = "crates/media/core" }
 zexium-media-cache = { path = "crates/media/cache" }
 zexium-media-ffmpeg = { path = "crates/media/ffmpeg" }
 zexium-schema = { path = "crates/api/schema" }
@@ -38,9 +35,6 @@ ureq = { version = "3", features = ["json", "_tls"] }
 zip = "9"
 prost = "0.14"
 prost-build = "0.14"
-# mluaのLua版はここでLuaJITに固定する。luajit/lua54を各クレートのfeatureにすると
-# --all-featuresで同時有効化されmlua-sysがcompile_errorになる（Cargo featureは加算式）。
-mlua = { version = "0.12", default-features = false, features = ["vendored", "send", "luajit"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 arc-swap = "1"
 libloading = "0.9"

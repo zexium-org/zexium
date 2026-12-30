@@ -5,9 +5,6 @@
 pub mod export;
 pub mod schema;
 
-// config/documentは基盤モジュールへ移動。既存パス互換のため再exportする。
-pub use zexium_foundation::{config, document};
-
 use prost::Message;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -28,63 +25,6 @@ pub struct ProjectMeta {
     pub audio_sample_rate: u32,
     pub audio_channels: u32,
     pub modified: SystemTime,
-}
-
-pub fn format_date(t: SystemTime) -> String {
-    let secs = t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let days = secs / 86_400;
-    let (y, m, d) = civil_from_days(days as i64);
-    format!("{y:04}/{m:02}/{d:02}")
-}
-
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (if m <= 2 { y + 1 } else { y }, m, d)
-}
-
-fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(dst)?;
-    for entry in std::fs::read_dir(src)? {
-        let entry = entry?;
-        let target = dst.join(entry.file_name());
-        if entry.path().is_dir() {
-            copy_dir_recursive(&entry.path(), &target)?;
-        } else {
-            std::fs::copy(entry.path(), &target)?;
-        }
-    }
-    Ok(())
-}
-
-pub fn delete_project(dir: &Path) -> std::io::Result<()> {
-    std::fs::remove_dir_all(dir)
-}
-
-pub fn copy_project(dir: &Path) -> std::io::Result<ProjectMeta> {
-    let source_name = load_project(dir).map(|m| m.name).unwrap_or_default();
-    let base_dir = projects_dir();
-    let mut copy_name = format!("{source_name}_copy");
-    let mut target = base_dir.join(sanitize_dir_name(&copy_name));
-    let mut suffix = 2;
-    while target.exists() {
-        copy_name = format!("{source_name}_copy{suffix}");
-        target = base_dir.join(sanitize_dir_name(&copy_name));
-        suffix += 1;
-    }
-    copy_dir_recursive(dir, &target)?;
-    if let Some(mut doc) = load_document(&target) {
-        doc.project_name = copy_name;
-        save_document(&target, &doc)?;
-    }
-    load_project(&target).ok_or_else(|| std::io::Error::other("プロジェクトの複製に失敗しました"))
 }
 
 pub fn projects_dir() -> PathBuf {
@@ -138,76 +78,7 @@ fn read_file(dir: &Path) -> Option<zexium_schema::DocumentModel> {
         meta_path(dir)
     };
     let bytes = std::fs::read(path).ok()?;
-    if let Ok(model) = zexium_schema::DocumentModel::decode(bytes.as_slice()) {
-        return Some(model);
-    }
-    let val: serde_yaml::Value = serde_yaml::from_slice(&bytes).ok()?;
-    let project_name = val
-        .get("name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("project")
-        .to_string();
-    let audio_sample_rate = val
-        .get("audio_sample_rate")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(48000) as u32;
-    let audio_channels = val
-        .get("audio_channels")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(2) as u32;
-    let active_scene = val
-        .get("active_scene")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(0) as i32;
-    let next_object_id = val
-        .get("next_object_id")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(1);
-    let mut scenes = Vec::new();
-    if let Some(scenes_val) = val.get("scenes").and_then(|v| v.as_sequence()) {
-        for s in scenes_val {
-            scenes.push(zexium_schema::SceneMeta {
-                id: s.get("id").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
-                name: s
-                    .get("name")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("Scene")
-                    .to_string(),
-                width: s.get("width").and_then(|v| v.as_u64()).unwrap_or(1920) as u32,
-                height: s.get("height").and_then(|v| v.as_u64()).unwrap_or(1080) as u32,
-                fps: s.get("fps").and_then(|v| v.as_u64()).unwrap_or(30) as u32,
-                grid_mode: s.get("grid_mode").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
-                grid_bpm: s.get("grid_bpm").and_then(|v| v.as_f64()).unwrap_or(120.0) as f32,
-                grid_offset: s.get("grid_offset").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32,
-                grid_interval: s
-                    .get("grid_interval")
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(30) as i32,
-                grid_subdivision: s
-                    .get("grid_subdivision")
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(1) as i32,
-                enable_snap: s
-                    .get("enable_snap")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false),
-                magnetic_snap_range: s
-                    .get("magnetic_snap_range")
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(5) as i32,
-            });
-        }
-    }
-    Some(zexium_schema::DocumentModel {
-        schema_version: 1,
-        project_name,
-        audio_sample_rate,
-        audio_channels,
-        active_scene,
-        next_object_id,
-        scenes,
-        objects: Vec::new(),
-    })
+    zexium_schema::DocumentModel::decode(bytes.as_slice()).ok()
 }
 
 pub fn load_project(dir: &Path) -> Option<ProjectMeta> {

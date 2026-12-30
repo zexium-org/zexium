@@ -1,7 +1,0 @@
-[package]
-name = "zexium-mlt-api"
-version = "0.0.0"
-edition = "2024"
-
-[dependencies]
-zexium-media-api.workspace = true

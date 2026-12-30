@@ -2,17 +2,17 @@
 
 use super::TRANSFORM_KEYS;
 use crate::EcsWorld;
-use crate::audio_plugins::PluginChain;
-use crate::components::ParamAccess;
-use crate::components::{
+use crate::effects::EffectStack;
+use crate::resources::{SceneResource, TimelineResource};
+use shipyard::{UniqueView, UniqueViewMut};
+use zexium_foundation::audio_plugins::PluginChain;
+use zexium_foundation::components::ParamAccess;
+use zexium_foundation::components::{
     AudioParams, BlendMode, GroupControl, KeyframeTracks, KindId, Layer, MediaSource, ObjectId,
     ParentRef, PluginParams, SceneId, SceneObject, ShapeParams, TextContent, TimeRange, TimeRemap,
 };
-use crate::effects::EffectStack;
-use crate::resources::{SceneResource, TimelineResource};
-use crate::transform::{Camera, GlobalMatrix, Transform};
-use shipyard::{UniqueView, UniqueViewMut};
 use zexium_foundation::document::ObjectDoc;
+use zexium_foundation::transform::{Camera, Transform};
 
 impl EcsWorld {
     pub fn add_object(
@@ -41,7 +41,6 @@ impl EcsWorld {
             Layer(layer),
             SceneId(scene_id),
             Transform::default(),
-            GlobalMatrix::default(),
             EffectStack::default(),
         ));
         self.world
@@ -135,7 +134,6 @@ impl EcsWorld {
         id
     }
 
-    #[allow(dead_code)]
     pub fn add_camera_object(
         &mut self,
         start: i32,
@@ -152,7 +150,6 @@ impl EcsWorld {
         id
     }
 
-    #[allow(dead_code)]
     pub fn add_light_object(
         &mut self,
         start: i32,
@@ -191,7 +188,6 @@ impl EcsWorld {
             Layer(o.layer),
             SceneId(o.scene_id),
             o.transform,
-            GlobalMatrix::default(),
             EffectStack(o.effects.clone()),
         ));
         if is_audio_kind {
@@ -226,6 +222,9 @@ impl EcsWorld {
         }
         if let Some(parent_id) = o.payload.parent_id {
             self.world.add_component(entity, ParentRef(parent_id));
+        }
+        if let Some(matte) = o.payload.track_matte {
+            self.world.add_component(entity, matte);
         }
         self.world
             .add_component(entity, o.payload.blend_mode.unwrap_or_default());

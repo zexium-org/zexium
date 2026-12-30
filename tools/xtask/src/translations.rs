@@ -12,7 +12,6 @@ pub(super) fn generate_japanese_i18n(root: &Path) {
     collect_source_files(&root.join("crates"), &mut files);
     collect_source_files(&root.join("plugins"), &mut files);
     collect_source_files(&root.join("tools"), &mut files);
-    collect_source_files(&root.join("scripts"), &mut files);
     for path in files {
         let Ok(source) = fs::read_to_string(&path) else {
             continue;
@@ -51,10 +50,7 @@ fn collect_source_files(dir: &Path, files: &mut Vec<PathBuf>) {
         let path = entry.path();
         if path.is_dir() {
             collect_source_files(&path, files);
-        } else if matches!(
-            path.extension().and_then(|e| e.to_str()),
-            Some("rs" | "lua")
-        ) {
+        } else if path.extension().is_some_and(|e| e == "rs") {
             files.push(path);
         }
     }

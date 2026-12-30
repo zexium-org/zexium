@@ -8,7 +8,7 @@
 use super::plugin_effect::EffectContext;
 use super::shaders::EffectObjectDrawKind;
 use super::*;
-use zexium_ecs::components::BlendMode;
+use zexium_foundation::components::BlendMode;
 
 fn log_skipped_effect_once(effect_id: &str) {
     use std::sync::{Mutex, OnceLock};
@@ -281,11 +281,12 @@ impl RenderEngine {
         &self,
         content_pool_tex: &Texture,
         mold_pool_tex: &Texture,
-        mode: zexium_ecs::components::ClipMode,
+        mode: zexium_foundation::components::ClipMode,
         chroma_hue: f32,
         chroma_tolerance: f32,
         blend_edge: bool,
         clear_color: Option<Color>,
+        blend_mode: BlendMode,
     ) {
         let mut encoder = self
             .device
@@ -296,7 +297,7 @@ impl RenderEngine {
                 ResourceUse::texture(content_pool_tex, Access::READ | Access::SAMPLED),
                 ResourceUse::texture(mold_pool_tex, Access::READ | Access::SAMPLED),
             ]);
-            pass.set_pipeline(&self.clip_composite_pipeline);
+            pass.set_pipeline(&self.clip_composite_pipeline[blend_mode.pipeline_index() as usize]);
             if let (Some(content), Some(mold), Some(sampler)) = (
                 content_pool_tex.bindless_id(ResourceAccess::Read, 0),
                 mold_pool_tex.bindless_id(ResourceAccess::Read, 0),

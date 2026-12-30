@@ -5,8 +5,8 @@ use crate::Workspace;
 use serde_json::Value;
 use std::path::PathBuf;
 use zexium_actions::{
-    Action, AnyAction, CommandId, EncoderBackendKind, ExportCodecKind, KeyBinding, SessionAction,
-    SettingsAction, ShortcutScope, SystemSettingValue,
+    AnyAction, CommandId, EffectValue, EncoderBackendKind, ExportCodecKind, ExportSettings,
+    KeyBinding, PropertyAction, SessionAction, SettingsAction, ShortcutScope, SystemSettingValue,
 };
 use zexium_foundation::schema::encode_schema;
 
@@ -23,7 +23,7 @@ fn clipboard_accepts_encoded_documents() {
         docs_json: vec![hex],
     })
     .unwrap();
-    assert_eq!(f.command(Action::Paste)["objects"], 2);
+    assert_eq!(f.command(CommandId::Paste)["objects"], 2);
     for invalid in ["0", "zz", "あ"] {
         let action = SessionAction::SetClipboard {
             docs_json: vec![invalid.into()],
@@ -45,11 +45,11 @@ fn project_settings_survive_save_and_reopen() {
     })
     .unwrap();
     f.text(0);
-    assert_eq!(f.command(Action::SaveProject)["dirty"], false);
+    assert_eq!(f.command(CommandId::SaveProject)["dirty"], false);
     let dir = f.workspace.active().dir().unwrap();
     assert_eq!(dir, f.dir.path().join("projects").join("Movie"));
 
-    f.command(Action::NewProject);
+    f.command(CommandId::NewProject);
     f.session(SessionAction::CloseProjectTab { index: 0 })
         .unwrap();
     let open = SessionAction::OpenProject {
@@ -135,7 +135,7 @@ fn export_requires_a_saved_project() {
         end_frame,
     };
     assert!(f.session(job(90)).is_err());
-    f.command(Action::SaveProject);
+    f.command(CommandId::SaveProject);
     assert!(f.session(job(-1)).is_err());
     assert_eq!(f.session(job(90)).unwrap()["export_queue"], 1);
     assert!(f.session(SessionAction::CancelExport).is_err());
@@ -144,7 +144,7 @@ fn export_requires_a_saved_project() {
 #[test]
 fn autosave_writes_a_recovery_that_reopens() {
     let mut f = Fixture::new();
-    f.command(Action::SaveProject);
+    f.command(CommandId::SaveProject);
     let dir = f.workspace.active().dir().unwrap();
     for (key, value) in [
         ("autosave_enabled", SystemSettingValue::Bool(true)),
@@ -166,4 +166,99 @@ fn autosave_writes_a_recovery_that_reopens() {
         }))
         .unwrap();
     assert_eq!(summary["objects"], 1);
+}
+
+#[test]
+fn export_presets_are_stored_with_the_workspace() {
+    let mut f = Fixture::new();
+    let defaults = f.workspace.export_presets().count();
+    let settings = ExportSettings {
+        codec: ExportCodecKind::H265,
+        backend: EncoderBackendKind::Auto,
+        average_bitrate: 1_000_000,
+        max_bitrate: 2_000_000,
+    };
+    f.settings(SettingsAction::SaveExportPreset {
+        name: "Web".into(),
+        settings,
+    })
+    .unwrap();
+
+    let reopened = Workspace::new(f.dir.path().to_path_buf());
+    assert_eq!(reopened.export_presets().count(), defaults + 1);
+    assert!(
+        reopened
+            .export_presets()
+            .any(|preset| preset == ("Web", settings))
+    );
+
+    f.settings(SettingsAction::DeleteExportPreset { name: "Web".into() })
+        .unwrap();
+    assert_eq!(f.workspace.export_presets().count(), defaults);
+}
+
+#[test]
+fn effect_preset_restores_saved_values() {
+    static EFFECTS: std::sync::Once = std::sync::Once::new();
+    EFFECTS.call_once(|| {
+        let built = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../target/debug/effects");
+        zexium_effects::load_all(std::path::Path::new(built));
+    });
+    let mut f = Fixture::new();
+    let id = f.text(0);
+    let effect = zexium_effects::registry()
+        .iter()
+        .find(|effect| effect.audio().is_none() && !effect.param_schema().is_empty())
+        .unwrap()
+        .clone();
+    let row = effect
+        .param_schema()
+        .into_iter()
+        .find(|row| row.kind == zexium_shared_abi::ParamKind::Float)
+        .unwrap();
+    f.property(PropertyAction::AddEffect {
+        id,
+        effect_id: effect.id.clone(),
+    })
+    .unwrap();
+    let set = |f: &mut Fixture, value| {
+        f.property(PropertyAction::SetEffectParam {
+            id,
+            index: 0,
+            key: row.key.clone(),
+            value: EffectValue::Number(value),
+        })
+        .unwrap();
+    };
+    let current = |f: &Fixture| {
+        f.workspace.active().world().effect_stack_of(id)[0].params[&row.key]
+            .static_value
+            .clone()
+    };
+
+    set(&mut f, row.max);
+    f.settings(SettingsAction::SaveEffectPreset {
+        id,
+        index: 0,
+        name: "max".into(),
+    })
+    .unwrap();
+    set(&mut f, row.min);
+    f.property(PropertyAction::ApplyEffectPreset {
+        id,
+        index: 0,
+        name: "max".into(),
+    })
+    .unwrap();
+
+    assert_eq!(
+        current(&f),
+        zexium_foundation::types::Value::Number(row.max)
+    );
+    assert_eq!(
+        Workspace::new(f.dir.path().to_path_buf())
+            .effect_presets(&effect.id)
+            .collect::<Vec<_>>(),
+        ["max"]
+    );
 }

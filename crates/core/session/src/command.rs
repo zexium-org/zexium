@@ -1,4 +1,4 @@
-use zexium_actions::{Action, SessionAction, TimelineAction};
+use zexium_actions::{CommandId, SessionAction, TimelineAction};
 use zexium_ecs::EcsWorld;
 
 use crate::project::Project;
@@ -8,65 +8,65 @@ const ZOOM_IN: f32 = 1.25;
 const ZOOM_OUT: f32 = 0.8;
 
 impl Workspace {
-    pub(crate) fn command(&mut self, action: Action) -> Result<(), String> {
+    pub(crate) fn command(&mut self, action: CommandId) -> Result<(), String> {
         match action {
-            Action::NewProject => {
+            CommandId::NewProject => {
                 let format = self.active().world().get_project();
                 self.projects
                     .push(Project::untitled(Some(&format), &self.settings));
                 self.active = self.projects.len() - 1;
             }
-            Action::OpenProject => self.panel = Panel::OpenProject,
-            Action::SaveProject => {
+            CommandId::OpenProject => self.panel = Panel::OpenProject,
+            CommandId::SaveProject => {
                 let dir = self.projects_dir();
                 self.active_mut().save(&dir)?;
             }
-            Action::SaveProjectAs => self.panel = Panel::SaveProjectAs,
-            Action::ExportMedia => self.panel = Panel::Export,
-            Action::Quit => self.quit_requested = true,
-            Action::Undo => self.active_mut().undo()?,
-            Action::Redo => self.active_mut().redo()?,
-            Action::TogglePlay => {
+            CommandId::SaveProjectAs => self.panel = Panel::SaveProjectAs,
+            CommandId::ExportMedia => self.panel = Panel::Export,
+            CommandId::Quit => self.quit_requested = true,
+            CommandId::Undo => self.active_mut().undo()?,
+            CommandId::Redo => self.active_mut().redo()?,
+            CommandId::TogglePlay => {
                 self.playing = !self.playing;
                 self.playback.stop();
             }
-            Action::StepFrameFwd => self.step(1),
-            Action::StepFrameBack => self.step(-1),
-            Action::SeekHome => self.seek(0),
-            Action::SeekEnd => self.seek(i32::MAX),
-            Action::ShowTimeline => self.panel = Panel::Timeline,
-            Action::ShowProperties => self.panel = Panel::Properties,
-            Action::ShowPreview => self.panel = Panel::Preview,
-            Action::ShowSystemSettings => self.panel = Panel::SystemSettings,
-            Action::ShowProjectSettings => self.panel = Panel::ProjectSettings,
-            Action::ShowSceneSettings => self.panel = Panel::SceneSettings,
-            Action::ShowKeybindings => self.panel = Panel::Keybindings,
-            Action::NextProjectTab => {
+            CommandId::StepFrameFwd => self.step(1),
+            CommandId::StepFrameBack => self.step(-1),
+            CommandId::SeekHome => self.seek(0),
+            CommandId::SeekEnd => self.seek(i32::MAX),
+            CommandId::ShowTimeline => self.panel = Panel::Timeline,
+            CommandId::ShowProperties => self.panel = Panel::Properties,
+            CommandId::ShowPreview => self.panel = Panel::Preview,
+            CommandId::ShowSystemSettings => self.panel = Panel::SystemSettings,
+            CommandId::ShowProjectSettings => self.panel = Panel::ProjectSettings,
+            CommandId::ShowSceneSettings => self.panel = Panel::SceneSettings,
+            CommandId::ShowKeybindings => self.panel = Panel::Keybindings,
+            CommandId::NextProjectTab => {
                 self.session(SessionAction::SwitchProjectTabRelative { delta: 1 })?;
             }
-            Action::PrevProjectTab => {
+            CommandId::PrevProjectTab => {
                 self.session(SessionAction::SwitchProjectTabRelative { delta: -1 })?;
             }
-            Action::CloseProjectTab => {
+            CommandId::CloseProjectTab => {
                 let index = self.active;
                 self.session(SessionAction::CloseProjectTab { index })?;
             }
-            Action::NewScene => self.new_scene()?,
-            Action::CloseScene => {
+            CommandId::NewScene => self.new_scene()?,
+            CommandId::CloseScene => {
                 let id = self.active().world().active_scene();
                 self.timeline(TimelineAction::CloseScene { id })?;
             }
-            Action::NextScene => self.switch_scene_by(1)?,
-            Action::PrevScene => self.switch_scene_by(-1)?,
-            Action::DeleteSelected => {
+            CommandId::NextScene => self.switch_scene_by(1)?,
+            CommandId::PrevScene => self.switch_scene_by(-1)?,
+            CommandId::DeleteSelected => {
                 let ids = self.active().require_selection()?;
                 self.active_mut().edit(|world| {
                     world.delete_objects(&ids);
                     Ok(())
                 })?;
             }
-            Action::SplitAtPlayhead => self.split_at_playhead()?,
-            Action::Duplicate => {
+            CommandId::SplitAtPlayhead => self.split_at_playhead()?,
+            CommandId::Duplicate => {
                 let ids = self.active().require_selection()?;
                 let layer = self.active().selected_layer();
                 self.active_mut().edit(|world| {
@@ -74,22 +74,22 @@ impl Workspace {
                     Ok(())
                 })?;
             }
-            Action::Cut => {
+            CommandId::Cut => {
                 let ids = self.active().require_selection()?;
                 self.clipboard = self
                     .active_mut()
                     .edit(|world| Ok(world.cut_objects(&ids)))?;
             }
-            Action::Copy => {
+            CommandId::Copy => {
                 let ids = self.active().require_selection()?;
                 self.clipboard = self.active().world().copy_objects(&ids);
             }
-            Action::Paste => self.paste()?,
-            Action::ToggleRipple => self.ripple = !self.ripple,
-            Action::ZoomIn => self.zoom_by(ZOOM_IN),
-            Action::ZoomOut => self.zoom_by(ZOOM_OUT),
-            Action::CutRange => self.cut_range(false)?,
-            Action::CutRangeAndPack => self.cut_range(true)?,
+            CommandId::Paste => self.paste()?,
+            CommandId::ToggleRipple => self.ripple = !self.ripple,
+            CommandId::ZoomIn => self.zoom_by(ZOOM_IN),
+            CommandId::ZoomOut => self.zoom_by(ZOOM_OUT),
+            CommandId::CutRange => self.cut_range(false)?,
+            CommandId::CutRangeAndPack => self.cut_range(true)?,
         }
         Ok(())
     }

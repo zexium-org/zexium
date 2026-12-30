@@ -75,7 +75,6 @@ fn mark_device_lost(reason: &str) {
     }
 }
 
-#[allow(dead_code)]
 pub fn reset_device_lost() {
     DEVICE_LOST.store(false, Ordering::Relaxed);
 }

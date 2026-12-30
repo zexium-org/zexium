@@ -12,7 +12,7 @@ pub enum ProbeFailure {
     CodecUnsupported,
     DeviceUnavailable,
     HwFramesCtxUnsupported,
-    NeoFrameConversionUnsupported,
+    FrameConversionUnsupported,
 }
 
 impl ProbeFailure {
@@ -25,7 +25,7 @@ impl ProbeFailure {
             Self::HwFramesCtxUnsupported => {
                 "この映像形式はGPUデコード非対応です(色形式/ビット深度)"
             }
-            Self::NeoFrameConversionUnsupported => "GPUフレーム変換が非対応の形式です",
+            Self::FrameConversionUnsupported => "GPUフレーム変換が非対応の形式です",
         }
     }
 }

@@ -1,9 +1,9 @@
 use crate::EcsWorld;
-use crate::components::ObjectId;
 use crate::object_query_views::ObjectQueryViews;
 use crate::resolve_stable_id;
 use crate::resources::{ProjectResource, SceneResource, TimelineResource};
 use shipyard::{Get, IntoIter, UniqueView, UniqueViewMut, View};
+use zexium_foundation::components::ObjectId;
 use zexium_foundation::document::{DocumentModel, MediaSourceDoc, ObjectDoc, ObjectPayload};
 
 impl EcsWorld {
@@ -54,6 +54,7 @@ impl EcsWorld {
                         group_control: views.group_controls.get(entity).ok().copied(),
                         clip_target: views.clip_targets.get(entity).ok().copied(),
                         parent_id: views.parent_refs.get(entity).ok().map(|p| p.0),
+                        track_matte: views.track_mattes.get(entity).ok().copied(),
                         blend_mode: views.blend_modes.get(entity).ok().copied(),
                         time_remap: views
                             .time_remaps
@@ -107,7 +108,6 @@ impl EcsWorld {
             self.spawn_object_from_doc(o);
         }
 
-        self.recompute_global_matrices();
         if let Some(scene) = doc.scenes.iter().find(|s| s.id == doc.active_scene) {
             self.apply_scene_resolution(scene.width, scene.height, scene.fps);
         }

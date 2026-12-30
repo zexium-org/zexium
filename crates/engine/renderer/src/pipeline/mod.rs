@@ -2,7 +2,7 @@
 //!
 //! 描画資源は全てngpu型とする。mediaはngpu平面／ephekta合成
 //! テクスチャを直接受け渡す。
-//! ABI v2: プラグイン公開Slang（エフェクト／Lua compute／
+//! ABI v2: プラグイン公開Slang（エフェクト／
 //! custom_render／オブジェクト）は plugin_effect 経由でngpu実行する。
 //! ephekta写像可能なチェーンはephekta経路を優先する。
 
@@ -11,9 +11,9 @@ use shipyard::EntityId;
 use std::collections::{HashMap, HashSet};
 use zexium_ecs::resources::ProjectResource;
 use zexium_ecs::systems::{ActiveObject, CapturedObjects};
-use zexium_ecs::types::Value;
 use zexium_effects as effects;
 use zexium_foundation::config;
+use zexium_foundation::types::Value;
 use zexium_infra::hot_reload::{self as hot_reload_crate, ReloadEvent};
 use zexium_object_api::{IMAGE_STABLE_ID, UNIT_SIZE_PX, VIDEO_STABLE_ID};
 use zexium_objects::{by_kind_id, registry};
@@ -43,9 +43,9 @@ use ngpu::api::{
     ResourceAccess, ResourceUse, Sampler, SamplerDesc, StoreOp, Texture,
 };
 use shaders::{
-    BLEND_VARIANT_COUNT, build_clip_composite_pipeline, build_composite_pipelines,
-    build_media_pipelines, build_readback_pipeline, build_reduce_mean_pipeline,
-    build_standard_pipelines, build_video_pipelines,
+    BLEND_VARIANT_COUNT, build_clip_composite_pipelines, build_composite_pipelines,
+    build_media_pipelines, build_readback_pipeline, build_standard_pipelines,
+    build_video_pipelines,
 };
 use text::{FontSource, RasterTarget};
 use textures::{
@@ -64,7 +64,6 @@ mod uniforms;
 enum ComposeCacheKey {
     Scene(i32),
     FrameBuffer(EntityId),
-    EffectMapScene(i32),
 }
 
 const STANDARD_UNIFORM_SIZE: u64 = 224;
@@ -118,21 +117,16 @@ pub struct RenderEngine {
     effect_pong: Texture,
     effect_object_pool: Vec<(RenderTarget, Texture)>,
     composite_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
-    clip_composite_pipeline: RenderPipeline,
+    clip_composite_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
     media_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
     video_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
-    lua_system: Option<zexium_lua_runtime::LuaSystem>,
-    reduce_mean_pipeline: ComputePipeline,
-    reduce_mean_buffer: Buffer,
     readback_pipeline: ComputePipeline,
     scene_texture_cache: HashMap<ComposeCacheKey, Texture>,
     dummy_map_texture: Texture,
     hot_reload_rx: Option<std::sync::mpsc::Receiver<ReloadEvent>>,
-    scripts_dir: std::path::PathBuf,
     ephekta_chain: Option<zexium_ephekta::EphektaChain>,
     plugin_pipelines: HashMap<String, RenderPipeline>,
     plugin_compute_pipelines: HashMap<String, ngpu::api::ComputePipeline>,
-    lua_computes: Vec<zexium_lua_runtime::ComputeDef>,
 }
 
 impl RenderEngine {
@@ -144,48 +138,14 @@ impl RenderEngine {
     ) -> Self {
         install_device_lost_watcher(&device);
         zexium_media_runtime::set_shared_ngpu_device(device.clone(), queue.clone());
-        let scripts_dir = zexium_effects::default_effects_lua_dir();
         let hot_reload_rx = if config::SYSTEM_DEFAULT_HOT_RELOAD_ENABLED {
             Some(hot_reload_crate::spawn_watcher(
                 zexium_objects::default_objects_dir(),
                 zexium_effects::default_effects_dir(),
-                scripts_dir.clone(),
             ))
         } else {
             None
         };
-        let lua_system = match zexium_lua_runtime::LuaSystem::new() {
-            Ok(sys) => {
-                if let Some(bridge) = zexium_foundation::script_bridge::script_bridge() {
-                    sys.set_script_bridge(bridge);
-                }
-                sys.load_dir(&scripts_dir);
-                Some(sys)
-            }
-            Err(err) => {
-                eprintln!(
-                    "{}",
-                    t!(
-                        "[Zexium] LuaSystem初期化失敗、system拡張を無効化: %{arg0}",
-                        arg0 = format!("{err}")
-                    )
-                );
-                None
-            }
-        };
-        let lua_computes = lua_system
-            .as_ref()
-            .map(|sys| sys.drain_computes())
-            .unwrap_or_default();
-        let reduce_mean_buffer = device
-            .create_buffer(&BufferDesc {
-                label: Some("Reduce Mean Accumulator"),
-                size: 20,
-                kind: BufferKind::Scattered,
-                element_stride: Some(4),
-                flags: BufferFlags::COPY_DST,
-            })
-            .expect(&t!("reduceバッファ生成失敗"));
         Self {
             target: create_render_target(&device, width, height),
             texture: create_texture(&device, "Main Texture", width, height),
@@ -211,21 +171,16 @@ impl RenderEngine {
             effect_pong: create_effect_texture(&device, width, height),
             effect_object_pool: Vec::new(),
             composite_pipeline: build_composite_pipelines(&device),
-            clip_composite_pipeline: build_clip_composite_pipeline(&device),
+            clip_composite_pipeline: build_clip_composite_pipelines(&device),
             media_pipeline: build_media_pipelines(&device),
             video_pipeline: build_video_pipelines(&device),
-            lua_system,
-            reduce_mean_pipeline: build_reduce_mean_pipeline(&device),
-            reduce_mean_buffer,
             readback_pipeline: build_readback_pipeline(&device),
             scene_texture_cache: HashMap::new(),
             dummy_map_texture: create_dummy_map_texture(&device, &queue),
             hot_reload_rx,
-            scripts_dir,
             ephekta_chain: None,
             plugin_pipelines: HashMap::new(),
             plugin_compute_pipelines: HashMap::new(),
-            lua_computes,
             device,
             queue,
         }
@@ -258,10 +213,9 @@ impl RenderEngine {
         self.effect_pong = create_effect_texture(&new_device, width, height);
         self.effect_object_pool.clear();
         self.composite_pipeline = build_composite_pipelines(&new_device);
-        self.clip_composite_pipeline = build_clip_composite_pipeline(&new_device);
+        self.clip_composite_pipeline = build_clip_composite_pipelines(&new_device);
         self.media_pipeline = build_media_pipelines(&new_device);
         self.video_pipeline = build_video_pipelines(&new_device);
-        self.reduce_mean_pipeline = build_reduce_mean_pipeline(&new_device);
         self.readback_pipeline = build_readback_pipeline(&new_device);
         self.dummy_map_texture = create_dummy_map_texture(&new_device, &new_queue);
         self.scene_texture_cache.clear();
@@ -273,18 +227,6 @@ impl RenderEngine {
         self.queue = new_queue;
         let handle = zexium_shared_abi::AcceleratorHandleV2::new(backend_kind, host_table_id);
         zexium_infra::gpu_shared::broadcast_accelerator_v2(&handle);
-    }
-
-    pub fn reconfigure_from_shared_gpu(
-        &mut self,
-        shared_gpu: &zexium_infra::gpu_shared::SharedGpu,
-    ) {
-        self.reconfigure_accelerator(
-            shared_gpu.device.clone(),
-            shared_gpu.queue.clone(),
-            shared_gpu.backend_kind(),
-            shared_gpu.host_table_id(),
-        );
     }
 
     pub(super) fn submit(&self, encoder: ngpu::api::CommandEncoder) {

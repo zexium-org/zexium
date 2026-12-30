@@ -5,7 +5,7 @@
 This assumes you are building on a modern Arch Linux-based distribution. Use the following command to install the necessary toolchain and libraries:
 
 ```sh
-sudo pacman -S --needed base-devel git clang rustup luajit ffmpeg cmake pkgconf vulkan-headers
+sudo pacman -S --needed base-devel git clang rustup ffmpeg cmake pkgconf vulkan-headers
 ```
 
 ```sh
@@ -22,7 +22,7 @@ rustup default stable
 - Run the following command within the CLANG64 environment to install all required dependencies:
 
 ```sh
-pacman -S --needed git fish mingw-w64-clang-x86_64-luajit mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-rust mingw-w64-clang-x86_64-ffmpeg mingw-w64-clang-x86_64-pkgconf mingw-w64-clang-x86_64-make mingw-w64-clang-x86_64-gcc-compat mingw-w64-clang-x86_64-vulkan-headers mingw-w64-clang-x86_64-cmake
+pacman -S --needed git fish mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-rust mingw-w64-clang-x86_64-ffmpeg mingw-w64-clang-x86_64-pkgconf mingw-w64-clang-x86_64-make mingw-w64-clang-x86_64-gcc-compat mingw-w64-clang-x86_64-vulkan-headers mingw-w64-clang-x86_64-cmake
 ```
 
 > [!IMPORTANT]

@@ -71,14 +71,6 @@ impl CurveRegistry {
         }
     }
 
-    pub fn move_by(&mut self, index: usize, delta: isize) {
-        let target = index.saturating_add_signed(delta);
-        if index < self.entries.len() && target < self.entries.len() {
-            self.entries.swap(index, target);
-            self.flush();
-        }
-    }
-
     fn flush(&self) {
         if let Some(parent) = self.path.parent() {
             let _ = std::fs::create_dir_all(parent);

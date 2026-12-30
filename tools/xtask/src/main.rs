@@ -8,8 +8,7 @@ mod build;
 mod translations;
 
 use build::{
-    build_all, discover_crates, exe_filename, stage_crates, stage_plugin_host, stage_scripts,
-    target_dir,
+    build_all, discover_crates, exe_filename, stage_crates, stage_plugin_host, target_dir,
 };
 use translations::generate_japanese_i18n;
 
@@ -37,10 +36,6 @@ fn main() {
             "--target" => {
                 i += 1;
                 target = args.get(i).cloned();
-            }
-            "--lua-feature" => {
-                eprintln!("[xtask] --lua-featureは廃止されました（mluaはLuaJIT固定）");
-                std::process::exit(2);
             }
             _ => {}
         }
@@ -81,7 +76,6 @@ fn main() {
     stage_crates(&root, profile, target, "decoders", &decoders);
     fs::create_dir_all(target_dir(&root, profile, target).join("easings"))
         .expect("easings配置先ディレクトリ作成失敗");
-    stage_scripts(&root, profile, target);
 
     if task != "run" {
         return;

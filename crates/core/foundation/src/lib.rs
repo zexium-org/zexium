@@ -14,7 +14,6 @@ pub mod document;
 pub mod num;
 pub mod scene;
 pub mod schema;
-pub mod script_bridge;
 pub mod track;
 pub mod transform;
 pub mod types;

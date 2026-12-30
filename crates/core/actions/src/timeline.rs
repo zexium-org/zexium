@@ -163,23 +163,9 @@ impl TimelineAction {
     }
 }
 
-/// TimelineActionを受けて状態を更新する側。
-pub trait TimelineReducer {
-    fn reduce_timeline(&mut self, action: TimelineAction);
-}
-
-/// クロージャをTimelineReducerとして使うためのアダプタ。
-pub struct FnTimelineReducer<F>(pub F);
-
-impl<F: FnMut(TimelineAction)> TimelineReducer for FnTimelineReducer<F> {
-    fn reduce_timeline(&mut self, action: TimelineAction) {
-        (self.0)(action);
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{ALL_TIMELINE_ACTION_KINDS, FnTimelineReducer, TimelineAction, TimelineReducer};
+    use super::{ALL_TIMELINE_ACTION_KINDS, TimelineAction};
 
     fn samples() -> Vec<TimelineAction> {
         vec![
@@ -272,13 +258,5 @@ mod tests {
         assert!(!TimelineAction::Seek { frame: 0 }.is_structural());
         assert!(!TimelineAction::ClearSelection.is_structural());
         assert!(!TimelineAction::ToggleLayerVisible { layer: 0 }.is_structural());
-    }
-
-    #[test]
-    fn fn_reducer_delegates() {
-        let mut seen = Vec::new();
-        let mut reducer = FnTimelineReducer(|action| seen.push(action));
-        reducer.reduce_timeline(TimelineAction::ClearSelection);
-        assert_eq!(seen, vec![TimelineAction::ClearSelection]);
     }
 }

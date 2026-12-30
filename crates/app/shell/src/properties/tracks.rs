@@ -9,9 +9,9 @@ use crate::surface::Part;
 use contixion::icons::IconName;
 use contixion::widgets::view::View;
 use zexium_actions::TrackRef;
-use zexium_ecs::components::ParamAccess;
 use zexium_ecs::object_schema::{ParamSchema, is_visible, resolve_range};
-use zexium_ecs::types::Keyframe;
+use zexium_foundation::components::ParamAccess;
+use zexium_foundation::types::Keyframe;
 use zexium_infra::localization::tr;
 use zexium_shared_abi::ParamKind;
 

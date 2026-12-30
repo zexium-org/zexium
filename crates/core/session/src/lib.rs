@@ -3,6 +3,7 @@
 mod command;
 mod export;
 mod playback;
+mod presets;
 mod preview;
 mod project;
 mod property;
@@ -18,7 +19,7 @@ use std::time::Instant;
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use zexium_actions::AnyAction;
+use zexium_actions::{AnyAction, ExportSettings};
 use zexium_ecs::resources::SystemSettingsResource;
 use zexium_foundation::document::ObjectDoc;
 use zexium_project::export::RenderQueue;
@@ -26,6 +27,7 @@ use zexium_schema::KeymapResource;
 
 use export::ExportProgress;
 use playback::Playback;
+use presets::Presets;
 pub use project::{Project, load_world};
 
 /// 表示中の画面。ダイアログを伴うコマンドは対象画面の切替のみを行う。
@@ -54,6 +56,7 @@ pub struct Workspace {
     export_progress: ExportProgress,
     settings: SystemSettingsResource,
     keymap: KeymapResource,
+    presets: Presets,
     ripple: bool,
     playing: bool,
     playback: Playback,
@@ -67,6 +70,7 @@ impl Workspace {
     pub fn new(data_dir: PathBuf) -> Self {
         let settings = settings::load_system_settings(&data_dir);
         let keymap = settings::load_keymap(&data_dir);
+        let presets = Presets::load(data_dir.join("settings"));
         Self {
             projects: vec![Project::untitled(None, &settings)],
             data_dir,
@@ -76,6 +80,7 @@ impl Workspace {
             export_progress: ExportProgress::default(),
             settings,
             keymap,
+            presets,
             ripple: false,
             playing: false,
             playback: Playback::new(),
@@ -136,6 +141,21 @@ impl Workspace {
     #[must_use]
     pub const fn keymap(&self) -> &KeymapResource {
         &self.keymap
+    }
+
+    /// エフェクト`effect_id`の保存済みプリセット名。
+    pub fn effect_presets(&self, effect_id: &str) -> impl Iterator<Item = &str> {
+        self.presets.effect_names(effect_id)
+    }
+
+    /// 曲線のプリセット名と JSON。
+    pub fn curve_presets(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.presets.curves()
+    }
+
+    /// 書き出しのプリセット名と値。
+    pub fn export_presets(&self) -> impl Iterator<Item = (&str, ExportSettings)> {
+        self.presets.exports()
     }
 
     #[must_use]
@@ -218,7 +238,7 @@ impl Workspace {
                 .collect::<Vec<_>>(),
             "effect_ids": zexium_effects::loader::registry()
                 .iter()
-                .map(|effect| effect.id().to_owned())
+                .map(|effect| effect.id.to_owned())
                 .collect::<Vec<_>>(),
         })
     }
@@ -227,10 +247,7 @@ impl Workspace {
 /// オブジェクト・エフェクト・デコーダ・イージングを登録する。`Workspace`生成前に1回呼ぶ。
 pub fn load_plugins() {
     zexium_objects::load_all(&zexium_objects::default_objects_dir());
-    zexium_effects::load_all(
-        &zexium_effects::default_effects_dir(),
-        &zexium_effects::default_effects_lua_dir(),
-    );
+    zexium_effects::load_all(&zexium_effects::default_effects_dir());
     zexium_media_runtime::loader::load_all(&zexium_media_runtime::loader::default_decoders_dir());
     zexium_easings::loader::load_all(&zexium_easings::loader::default_easings_dir());
 }

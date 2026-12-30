@@ -1,6 +1,6 @@
 use crate::EcsWorld;
-use crate::components::{AudioParams, KindId};
 use shipyard::{Get, View, ViewMut};
+use zexium_foundation::components::{AudioParams, KindId};
 
 impl EcsWorld {
     pub fn set_audio_params(&mut self, object_id: usize, volume: f32, pan: f32, mute: bool) {

@@ -1,6 +1,6 @@
 //! テクスチャの複写・読み戻し・合成。
 
-use super::bind_layouts::{NGPU_READBACK_BINDINGS, NGPU_REDUCE_MEAN_BINDINGS};
+use super::bind_layouts::NGPU_READBACK_BINDINGS;
 use super::textures::{create_effect_texture, create_render_target, create_texture};
 use super::{ComposeCacheKey, RenderEngine};
 use ngpu::api::{
@@ -78,65 +78,6 @@ impl RenderEngine {
             .chunks_exact(4)
             .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
             .collect()
-    }
-
-    pub fn reduce_source_mean(&self) -> [f32; 4] {
-        let _ = self
-            .queue
-            .write_buffer(&self.reduce_mean_buffer, 0, &[0u8; 20]);
-        let mut encoder = self
-            .device
-            .create_command_encoder(Some("Reduce Mean Encoder"));
-        {
-            let mut pass = encoder.begin_compute_pass(Some("Reduce Mean Pass"));
-            pass.declare_uses(&[
-                ResourceUse::texture(&self.texture, Access::READ | Access::SAMPLED),
-                ResourceUse::buffer(&self.reduce_mean_buffer, Access::READ | Access::WRITE),
-            ]);
-            pass.set_pipeline(&self.reduce_mean_pipeline);
-            let bindings = [
-                self.texture.bindless_id(ResourceAccess::Read, 0),
-                self.reduce_mean_buffer
-                    .bindless_id(ResourceAccess::ReadWrite),
-            ];
-            if let [Some(src), Some(acc)] = bindings {
-                debug_assert_eq!(NGPU_REDUCE_MEAN_BINDINGS.len(), 2);
-                pass.set_bindings(&[src, acc], &[self.render_width, self.render_height]);
-                pass.dispatch_workgroups(
-                    self.render_width.div_ceil(8),
-                    self.render_height.div_ceil(8),
-                    1,
-                );
-            }
-        }
-        self.submit(encoder);
-        let mut bytes = [0u8; 20];
-        if self
-            .queue
-            .read_buffer(&self.reduce_mean_buffer, 0, &mut bytes)
-            .is_err()
-        {
-            return [0.0; 4];
-        }
-        let raw: Vec<u32> = bytes
-            .chunks_exact(4)
-            .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
-            .collect();
-        let count = raw[4].max(1) as f32;
-        const SCALE: f32 = 1_000_000.0;
-        [
-            raw[0] as f32 / SCALE / count,
-            raw[1] as f32 / SCALE / count,
-            raw[2] as f32 / SCALE / count,
-            raw[3] as f32 / SCALE / count,
-        ]
-    }
-
-    pub fn run_lua_reduce_hooks(&self) {
-        if let Some(sys) = &self.lua_system {
-            let values = self.reduce_source_mean();
-            sys.publish_reduce_result("source_mean", &values);
-        }
     }
 
     pub(super) fn render_composed_texture(

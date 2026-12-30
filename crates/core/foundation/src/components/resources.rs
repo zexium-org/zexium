@@ -113,45 +113,4 @@ impl LayerStates {
             s.locked = v;
         }
     }
-
-    pub fn set_solo(&mut self, layer: usize, v: bool) {
-        if let Some(s) = self.0.get_mut(layer) {
-            s.solo = v;
-        }
-    }
-
-    pub fn set_shy(&mut self, layer: usize, v: bool) {
-        if let Some(s) = self.0.get_mut(layer) {
-            s.shy = v;
-        }
-    }
-
-    pub fn set_video_enabled(&mut self, layer: usize, v: bool) {
-        if let Some(s) = self.0.get_mut(layer) {
-            s.video_enabled = v;
-        }
-    }
-
-    pub fn set_audio_enabled(&mut self, layer: usize, v: bool) {
-        if let Some(s) = self.0.get_mut(layer) {
-            s.audio_enabled = v;
-        }
-    }
-
-            pub fn is_effectively_visible(&self, layer: usize) -> bool {
-        let any_solo = self.0.iter().any(|s| s.solo);
-        match self.0.get(layer) {
-            None => false,
-            Some(s) => {
-                if s.shy {
-                    return false;
-                }
-                if any_solo {
-                    s.solo
-                } else {
-                    s.visible
-                }
-            }
-        }
-    }
 }

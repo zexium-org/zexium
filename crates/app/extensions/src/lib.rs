@@ -1,8 +1,8 @@
-#![recursion_limit = "256"]
-#![warn(clippy::pedantic)]
-#![warn(clippy::indexing_slicing)]
-#![warn(clippy::arithmetic_side_effects)]
-pub mod builtin;
-pub mod manager;
+//! 拡張の読み込みと、本体との接続。
 
-pub use manager::{default_extensions_dir, global_extension_manager};
+mod builtin;
+mod c_abi;
+mod edit;
+mod host;
+
+pub use host::{Extensions, Panel};

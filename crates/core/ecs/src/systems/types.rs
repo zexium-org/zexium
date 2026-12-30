@@ -1,7 +1,7 @@
-use crate::components::{BlendMode, ClipMode, MediaSource, ShapeParams, TextContent};
-use crate::types::Value;
 use shipyard::EntityId;
 use std::collections::HashMap;
+use zexium_foundation::components::{BlendMode, ClipMode, MediaSource, ShapeParams, TextContent};
+use zexium_foundation::types::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FrameBufferKind {

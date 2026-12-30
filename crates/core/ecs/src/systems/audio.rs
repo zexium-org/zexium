@@ -1,8 +1,10 @@
 use super::EcsWorld;
 use super::active_query::is_active_at;
-use crate::components::{AudioParams, KeyframeTracks, MediaSource, ObjectId, SceneId, TimeRange};
 use crate::resources::{ProjectResource, SceneResource};
 use shipyard::{Get, IntoIter, UniqueView, View};
+use zexium_foundation::components::{
+    AudioParams, KeyframeTracks, MediaSource, ObjectId, SceneId, TimeRange,
+};
 use zexium_media_runtime::MediaKind;
 
 type AudioSelectorViews<'v> = (
@@ -14,7 +16,7 @@ type AudioSelectorViews<'v> = (
 type AudioPayloadViews<'v> = (
     View<'v, AudioParams>,
     View<'v, KeyframeTracks>,
-    View<'v, crate::audio_plugins::PluginChain>,
+    View<'v, zexium_foundation::audio_plugins::PluginChain>,
     View<'v, crate::effects::EffectStack>,
 );
 

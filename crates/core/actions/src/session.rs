@@ -17,6 +17,15 @@ pub enum EncoderBackendKind {
     Gstreamer,
 }
 
+/// 書き出しプリセットが持つ値。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExportSettings {
+    pub codec: ExportCodecKind,
+    pub backend: EncoderBackendKind,
+    pub average_bitrate: u32,
+    pub max_bitrate: u32,
+}
+
 /// セッション操作。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum SessionAction {
@@ -90,24 +99,9 @@ impl SessionAction {
     }
 }
 
-pub trait SessionReducer {
-    fn reduce_session(&mut self, action: SessionAction);
-}
-
-pub struct FnSessionReducer<F>(pub F);
-
-impl<F: FnMut(SessionAction)> SessionReducer for FnSessionReducer<F> {
-    fn reduce_session(&mut self, action: SessionAction) {
-        (self.0)(action);
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        ALL_SESSION_ACTION_KINDS, EncoderBackendKind, ExportCodecKind, FnSessionReducer,
-        SessionAction, SessionReducer,
-    };
+    use super::{ALL_SESSION_ACTION_KINDS, EncoderBackendKind, ExportCodecKind, SessionAction};
 
     fn samples() -> Vec<SessionAction> {
         vec![
@@ -153,13 +147,5 @@ mod tests {
             let back: SessionAction = serde_json::from_str(&json).unwrap();
             assert_eq!(back, action);
         }
-    }
-
-    #[test]
-    fn fn_reducer_delegates() {
-        let mut seen = Vec::new();
-        let mut reducer = FnSessionReducer(|action| seen.push(action));
-        reducer.reduce_session(SessionAction::CancelExport);
-        assert_eq!(seen, vec![SessionAction::CancelExport]);
     }
 }

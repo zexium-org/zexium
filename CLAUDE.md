@@ -50,73 +50,76 @@
 
 # GUI
 
-- Apply these rules to every UI you build or change. To clean up an existing screen, check it against each section, fix each violation, then delete more.
-- If the project's own design rules conflict with these, follow the project.
-- Text
-  - Delete any text the user doesn't need in order to act. Don't over-explain, especially with sublabels.
-  - Use words customers understand, with one term per concept on every surface. Don't leak codebase details or tech jargon into the UI unless the tech jargon is important to the product.
-  - Put helpful but secondary explanations in tooltips, not directly on the page as sublabels or walls of text.
-  - Show each fact once per page.
-  - inputs only need 1 label. Don't add a sublabel except when displaying an error.
-  - Write plain, literal copy. No slogans, cute headings, or "X, not Y" phrasing.
-  - Buttons name the exact action ("Create X", not "Submit").
-  - No eyebrow labels, zero-padded numbering ("01", "02"), or all caps.
-  - Never join words with separator characters (word · word, a | b). Use a layout that fits the content.
-  - Don't use decorative or unusual characters such as ¶ or § in headings or lists.
-  - Don't invent placeholder metrics or stats such as "6,545+ happy customers" or "7x faster". Show real data or the actual product UI.
+- 作成または変更するすべてのUIに、以下のルールを適用してください。既存の画面を整理する際は、各セクションと照らし合わせて違反箇所を修正し、さらに不要な要素を削除してください。
+- プロジェクト独自の設計ルールがこれらと矛盾する場合は、プロジェクトのルールを優先してください。
 
-- Less UI
-  - Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.
-  - Delete low-value data: unnecessary counts or timestamps, KPI tiles, and share bars, unless the user can act on them.
-  - Use the fewest borders possible, and never nest them.
-  - Don't repeat a bordered input in every table row. Show the value as text with a caret, and draw the border on hover and focus.
-  - Never use a colored left border as an accent.
-  - Use a badge only for an exception the user must notice, never for the default case or plain metadata.
-  - Use color only for meaning. Build hierarchy with type size and weight first.
-  - Keep routine destructive actions neutral until the confirmation. A column of red "Remove" links reads as a column of errors.
-  - No glows, gradients, pulsing dots, or decorative icons.
-  - Never use sparkle icons (such as IconSparkles). Pick an icon that matches the meaning.
-  - Don't use emojis (such as 💸, 🔥, or ⚙️) as UI or navigation icons. Use a consistent icon set.
-  - Hide a section that doesn't apply. Show an empty state with a CTA only when the user can add the missing data. If the empty state is valuable to nudge users to use a feature or upsell, it's fine to leave it.
-  - An empty state says what the user will get from the feature.
-  - Upsell, cross-sell, and promotional UI is an exception: it can use color, repeat a CTA, and show before the user can act on it. Don't hide locked features.
+## テキスト
 
-- Layout
+  - ユーザーがアクションを起こすために必要のないテキストは削除してください。特にサブラベルなどで、過剰に説明しすぎないようにしましょう。 
+  - 顧客が理解できる言葉を使用し、一つの概念に対しては、画面全体を通して一貫した用語を使ってください。コードベースの詳細や専門用語は、それが製品にとって重要な場合を除き、UIに含めないでください。 
+  - 補助的だが役立つ説明は、ページ上にサブラベルや長い文章として直接配置するのではなく、ツールチップに含めてください。 
+  - 各情報は、1ページにつき1回だけ表示するようにしてください。 
+  - 入力項目に必要なラベルは1つだけです。エラーを表示する場合を除き、サブラベルを追加しないでください。 
+  - 平易で、文字通りの意味を伝えるコピーを作成してください。スローガンや遊び心のある見出し、「YではなくX」といった言い回しは避けてください。 
+  - ボタンには、実行される具体的なアクションを明記してください（「送信」ではなく「Xを作成」など）。 
+  - 「アイブロウラベル（見出しの上部に添える小さなラベル）」や、ゼロ埋めされた番号（「01」、「02」など）、すべて大文字の表記は使用しないでください。 
+  - 単語同士を区切り文字（「単語 · 単語」、「a | b」など）でつなぐことは避けてください。コンテンツに適したレイアウトを使用してください。 
+  - 見出しやリストに、¶や§といった装飾的または特殊な記号を使用しないでください。 
+  - 「6,545人以上の満足した顧客」や「7倍高速」といった、架空の指標や統計を作成しないでください。実際のデータや、製品の実際のUIを表示してください。
 
-  - Use the proximity principle in all designs: related items sit close together, and larger gaps between groups give the page visual breaks.
-  - Put each control next to the thing it changes.
-  - Keep the main content above the fold on a 14-inch laptop, and check narrow widths.
-  - Give each view one dominant element.
-  - Use the project's shared page container if it has one. Inside it, use the available width before wrapping or truncating, and don't add extra max widths to text. Short forms and standalone cards may cap their width.
-  - Put padding on the parent instead of on each child.
-  - Pick one alignment per section.
-  - Align items exactly, and give sibling controls the same size.
-  - Stacked blocks share column edges. A form above the table it adds to lines its fields up with the table's columns.
-  - Size table columns to their content and give the leftover width to one column. Don't spread cells so far apart that a row's action sits far from the value it changes.
-  - Never let a name, date, amount, or status wrap inside a table cell. Widen the column or truncate.
-  - Hide or style default OS scrollbars on inner lists and containers.
-  - No layout shift: reserve space for loading, hover, and selected states, and never change font weight on selection.
+## UIを最小限に
 
-- Behavior
+  - 合理的な範囲で、極力シンプルに保ちます。ページが情報過多で、ユーザーを圧倒するような状態にしないようにします。 
+  - ユーザーがそれに基づいて何らかのアクションを起こせないデータ（不要なカウント数やタイムスタンプ、KPIタイル、共有ボタンなど）は削除します。 
+  - 枠線は可能な限り減らし、決して入れ子（ネスト）にしないでください。 
+  - 表の各行に枠線付きの入力欄を配置するのは避けます。値はテキストとして表示し、キャレット（記号）を添える形にし、ホバー時やフォーカス時にのみ枠線を表示するようにします。 
+  - 左側に色付きの枠線をアクセントとして使用することは禁止します。 
+  - バッジは、ユーザーが必ず気づくべき「例外的な状況」に対してのみ使用します。デフォルトの状態や単なるメタデータには使用しないでください。 
+  - 色は意味を伝えるためだけに用います。情報の階層構造は、まずフォントサイズや太さ（ウェイト）を使って構築します。 
+  - 破壊的な操作（削除など）であっても、確認画面に至るまでは、中立的な見た目に留めます。赤い「削除」リンクが列に並んでいると、エラーが並んでいるように見えてしまうためです。 
+  - 発光（グロー）、グラデーション、点滅するドット、装飾的なアイコンは使用しません。 
+  - 「きらめき」のようなアイコン（Sparkleアイコンなど）は使用せず、意味内容に合致したアイコンを選んでください。 
+  - 絵文字をUIやナビゲーションのアイコンとして使用しないでください。一貫性のあるアイコンセットを使用します。 
+  - 該当しないセクションは非表示にします。ユーザーがデータを追加できる場合に限り、CTA（行動を促す要素）を伴う「空の状態（エンプティステート）」を表示します。ただし、その「空の状態」がユーザーに機能の利用を促したり、アップセル（上位プランへの誘導など）につながったりする場合は、表示しておいても構いません。 
+  - 「空の状態」では、その機能を使うことでユーザーが得られる価値を伝えます。 
+  - アップセル、クロスセル、プロモーション目的のUIは例外です。これらには色を使用したり、CTAを繰り返し表示したり、ユーザーが操作可能になる前に表示したりしても構いません。利用制限されている機能（ロックされた機能）は、隠さずに表示しておきます。
 
-  - Make the full row clickable, with a cue that is visible before hover.
-  - Show a summary first, and cap long lists with "Show more".
-  - Use one skeleton that matches the final layout. Never chain skeletons or flash an empty state while loading.
-  - Use one filled primary button per view.
-  - Never nest modals. Find or propose a different mechanism.
-  - Keep tabs and filters in the URL so views are shareable and survive a refresh.
+## レイアウト
 
-- Consistency
+  - すべての設計において「近接の原則」を適用する。関連する項目は近くに配置し、グループ間には十分な余白を設けて視覚的な区切りを作る。 
+  - 各コントロールは、それが操作対象とする要素の近くに配置する。 
+  - 主要なコンテンツは、14インチのノートPCで「ファーストビュー（スクロールせずに見える範囲）」内に収まるようにし、画面幅が狭い場合の状態も確認する。 
+  - 各画面（ビュー）において、中心となる要素を1つ明確にする。 
+  - プロジェクト共通のページコンテナがある場合はそれを使用する。そのコンテナ内では、折り返しや省略（トリミング）が発生する前に利用可能な幅を最大限に活用し、テキストに対して不必要に最大幅（max-width）を指定しない。ただし、短いフォームや独立したカード形式の要素については、幅を制限してもよい。 
+  - パディングは各子要素ではなく、親要素に設定する。 
+  - セクションごとに配置（アライメント）のルールを1つに統一する。 
+  - 要素は正確に整列させ、関連するコントロール同士は同じサイズにする。 
+  - 縦に並ぶブロックは、列の端を揃える。例えば、テーブルに追加を行うフォームがある場合、そのフォーム内の各フィールドは、テーブルの列と位置を揃える。 
+  - テーブルの列幅はコンテンツに合わせて調整し、余った幅は特定の1列に割り当てる。セル同士を離しすぎて、行内の操作ボタンが、その操作対象となる値から遠く離れてしまわないように注意する。 
+  - テーブルのセル内で、名前、日付、金額、ステータスなどが折り返されないようにする。列幅を広げるか、収まりきらない場合は省略（トリミング）を行う。 
+  - 内部のリストやコンテナにおいて、OS標準のスクロールバーは非表示にするか、独自のスタイルを適用する。 
+  - レイアウトシフト（予期せぬ配置のズレ）を防ぐ。読み込み中、ホバー時、選択時などの状態変化を見越してあらかじめスペースを確保しておくこと。また、選択時にフォントの太さを変更してはならない。
 
-  - Reuse the existing component, and apply each change to all sibling pages.
-  - Keep pages simple but not bland, with one strong visual anchor.
-  - Show logos instead of words whenever possible for brands, dependencies, and integrations.
-  - Use monospace only for literal machine text (code, commands, IDs). Dropdown and menu options use the body font.
-  - Draw charts with straight lines and square marks. Always show isolated points.
+## 動作
 
-- Process
+  - 行全体をクリック可能にし、ホバーする前からクリック可能であることがわかるようなヒントを表示する。 
+  - まずは概要を表示し、長いリストは途中で省略して「もっと見る」を表示する。 
+  - 最終的なレイアウトに合わせたスケルトン（プレースホルダー）を1つだけ使用する。スケルトンを複数つなげたり、読み込み中に空の状態を一瞬表示したりしてはならない。 
+  - 1つの画面につき、塗りつぶしスタイルのプライマリボタンは1つまでとする。 
+  - モーダルを入れ子にしない。別の表示方法を検討するか、提案すること。 
+  - タブやフィルターの状態をURLに反映させ、画面を共有可能にし、ページを再読み込みしても状態が維持されるようにする。
 
-  - For a large redesign, draw about 3 structurally different options in a design tool (Paper, Figma, Subframe) if one is available, then wait for a choice before coding.
-  - If there are any helpful design MCPs installed, then use those to do product research.
-  - Critique your own screen, then delete more, before showing it.
-  - When removing UI, clean up any obsolete plumbing and zombie code.
+## 一貫性
+
+  - 既存のコンポーネントを再利用し、変更を加える場合は関連するすべてのページに適用する。 
+  - ページはシンプルに保ちつつ、単調にならないよう、目を引く視覚的な要素（ビジュアルアンカー）を1つ配置する。 
+  - ブランド、依存関係、統合先などについては、可能な限りテキストではなくロゴを表示する。 
+  - 等幅フォントは、コード、コマンド、IDといった、機械が扱うテキストにのみ使用する。ドロップダウンやメニューの項目には、本文用のフォントを使用する。 
+  - チャートは直線と四角いマーカーで描画する。孤立したデータポイントがある場合は、必ず表示する。
+
+## プロセス
+
+  - 大規模なリデザインを行う際は、デザインツールを用いて、構造の異なる案を3つほど作成します。その後、どれを採用するか決定してからコーディングに移ります。 
+  - デザイン関連のMCPが導入されている場合は、それらを活用してプロダクトリサーチを行います。 
+  - 自身の作成した画面を自分自身で批評し、さらに要素を削ぎ落としてから、他者に見せるようにします。 
+  - UIを削除する際は、不要になった内部構造や、使われていないのに残っているコードも併せて整理・削除します。

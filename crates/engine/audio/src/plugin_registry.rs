@@ -45,10 +45,6 @@ pub fn init_from_cache(entries: Vec<PluginCatalogEntry>, disabled_ids: &[String]
     *disabled_lock().lock().unwrap() = disabled_ids.iter().cloned().collect();
 }
 
-pub fn set_disabled(disabled_ids: &[String]) {
-    *disabled_lock().lock().unwrap() = disabled_ids.iter().cloned().collect();
-}
-
 pub fn rescan(paths: &[PathBuf], auto_detect_system: bool) -> Vec<PluginCatalogEntry> {
     let mut entries = Vec::new();
     entries.extend(zexium_plugin_host::scan_directories(
@@ -87,14 +83,6 @@ pub fn get_all() -> Vec<PluginCatalogEntry> {
         .filter(|e| !disabled.contains(&e.plugin_id))
         .cloned()
         .collect()
-}
-
-pub fn get_all_unfiltered() -> Vec<PluginCatalogEntry> {
-    registry_lock().lock().unwrap().clone()
-}
-
-pub fn is_disabled(plugin_id: &str) -> bool {
-    disabled_lock().lock().unwrap().contains(plugin_id)
 }
 
 pub fn find_by_id_or_path(id_or_path: &str) -> Option<PluginCatalogEntry> {

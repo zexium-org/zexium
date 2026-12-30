@@ -8,7 +8,6 @@ zexium-foundation.workspace = true
 zexium-ecs.workspace = true
 zexium-media-ffmpeg.workspace = true
 prost.workspace = true
-serde_yaml.workspace = true
 zexium-media-runtime.workspace = true
 zexium-schema.workspace = true
 

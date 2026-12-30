@@ -5,16 +5,16 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::sync::Arc;
 
-use zexium_ecs::types::Value;
 use zexium_effect_api::audio::{AudioBlock, AudioVTable};
-use zexium_effects::loader::{self, EffectSource};
+use zexium_effects::loader::{self, EffectPlugin};
+use zexium_foundation::types::Value;
 
 /// クリップとエフェクトの組が持つ状態。
 struct Instance {
     state: *mut c_void,
     table: &'static AudioVTable,
     /// `table` のコードを持つライブラリを、状態より長く保つ。
-    source: Arc<EffectSource>,
+    source: Arc<EffectPlugin>,
 }
 
 impl Drop for Instance {
@@ -116,7 +116,7 @@ impl AudioEffects {
 }
 
 /// `params` をスキーマ順の値にする。
-fn values(source: &EffectSource, params: &HashMap<String, Value>) -> Vec<f32> {
+fn values(source: &EffectPlugin, params: &HashMap<String, Value>) -> Vec<f32> {
     let params = zexium_ecs::systems::numeric_params(params);
     source
         .param_schema()
@@ -172,12 +172,12 @@ mod tests {
         if !built.join("effects").is_dir() {
             return;
         }
-        loader::load_all(&built.join("effects"), &built.join("scripts"));
+        loader::load_all(&built.join("effects"));
         let mut effects = AudioEffects::default();
         let ids: Vec<String> = loader::registry()
             .iter()
             .filter(|source| source.audio().is_some())
-            .map(|source| source.id().to_owned())
+            .map(|source| source.id.to_owned())
             .collect();
         for id in &ids {
             let out = run(&mut effects, id, &[]).unwrap_or_default();
@@ -222,7 +222,7 @@ mod tests {
         if !built.join("effects").is_dir() {
             return;
         }
-        loader::load_all(&built.join("effects"), &built.join("scripts"));
+        loader::load_all(&built.join("effects"));
         let rate = |id: &str, value| {
             (
                 id.to_owned(),

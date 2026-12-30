@@ -19,6 +19,7 @@ use crate::properties::Param;
 use crate::style::{Style, with_alpha};
 use crate::surface::{Part, Surface};
 use crate::widgets::{ColorDrag, Widgets};
+use zexium_easing_standard::Side;
 
 /// contixion の色相の帯の長さ。
 const HUE_LENGTH: f32 = 192.0;
@@ -36,6 +37,25 @@ pub(crate) enum Target {
     Speed,
     Frame,
     Zoom,
+    Curve(CurveField),
+}
+
+/// 曲線の編集画面の欄。`usize` の軸は 0 が横、1 が縦。
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum CurveField {
+    At(usize),
+    Handle(Side, usize),
+    Joint,
+    Shape,
+    /// 関数の名前。`FAMILIES` と `WAYS` の組の番号。
+    ShapeName,
+    ShapeParam(&'static str),
+    ApplyMode,
+    AddModifier,
+    ModifierEnabled(usize),
+    ModifierParam(usize, &'static str),
+    Preset,
+    PresetName,
 }
 
 /// 欄へ入れる新しい値。

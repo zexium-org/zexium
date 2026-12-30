@@ -1,19 +1,8 @@
 use crate::EcsWorld;
-use crate::components::{ParamAccess, ShapeParams, TextContent};
-use crate::effects::EffectStack;
-use crate::types::EffectInstance;
 use shipyard::{Get, View, ViewMut};
+use zexium_foundation::components::{ParamAccess, ShapeParams, TextContent};
 
 impl EcsWorld {
-    pub fn get_effects(&self, object_id: usize) -> Vec<EffectInstance> {
-        let Some(entity) = self.find_entity(object_id) else {
-            return Vec::new();
-        };
-        self.world.run(|stacks: View<EffectStack>| {
-            stacks.get(entity).map(|s| s.0.clone()).unwrap_or_default()
-        })
-    }
-
     pub fn get_text(&self, object_id: usize) -> Option<TextContent> {
         let entity = self.find_entity(object_id)?;
         self.world

@@ -7,6 +7,7 @@ mod app;
 mod color;
 mod command;
 mod control;
+mod curve;
 mod dialog;
 mod export;
 #[cfg(test)]
@@ -24,6 +25,7 @@ mod widgets;
 use contixion::platform::WindowConfig;
 use contixion::shell::run;
 use contixion::text::FontSystem;
+use zexium_extensions::Extensions;
 use zexium_session::Workspace;
 
 /// 画面を開き、終了まで実行する。
@@ -37,7 +39,18 @@ pub fn run_shell() -> Result<(), Box<dyn std::error::Error>> {
             title: "Zexium".to_owned(),
             size: [1440, 900],
         },
-        move |waker| app::ShellApp::new(fonts, Workspace::beside_executable(), waker),
+        move |waker| {
+            let extensions = Extensions::load(&plugins_dir());
+            app::ShellApp::new(fonts, Workspace::beside_executable(), extensions, waker)
+        },
     )?;
     Ok(())
+}
+
+/// 実行ファイルと同じ場所の拡張フォルダ。
+fn plugins_dir() -> std::path::PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.join("plugins")))
+        .unwrap_or_else(|| "plugins".into())
 }

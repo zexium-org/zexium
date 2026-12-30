@@ -67,31 +67,6 @@ impl FrameIndex {
     pub fn gop_end_of(&self, target: i64) -> i64 {
         self.gop_end[self.preceding_keyframe(target) as usize]
     }
-
-    pub fn index_from_seconds(&self, seconds: f64, time_base: (i32, i32)) -> i64 {
-        if self.is_empty() {
-            return 0;
-        }
-        let tb = time_base.0 as f64 / time_base.1.max(1) as f64;
-        if tb <= 0.0 {
-            return 0;
-        }
-        let target_pts = (seconds / tb).round() as i64;
-        let idx = self.entries.partition_point(|e| e.pts < target_pts) as i64;
-        if idx <= 0 {
-            return 0;
-        }
-        if idx >= self.len() {
-            return self.len() - 1;
-        }
-        let a = self.entries[(idx - 1) as usize].pts;
-        let b = self.entries[idx as usize].pts;
-        if (target_pts - a).abs() <= (b - target_pts).abs() {
-            idx - 1
-        } else {
-            idx
-        }
-    }
 }
 
 impl FrameIndex {

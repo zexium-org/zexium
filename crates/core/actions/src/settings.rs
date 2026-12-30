@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::CommandId;
+use crate::{CommandId, ExportSettings};
 
 /// ショートカットのスコープ。数値は永続化形式と対応するため固定。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -73,12 +73,39 @@ pub enum SettingsAction {
         binding: KeyBinding,
     },
     /// ショートカットを既定へ戻す。
-    ResetKeybinding { command: CommandId },
+    ResetKeybinding {
+        command: CommandId,
+    },
     /// 全ショートカットを既定へ戻す。
     ResetAllKeybindings,
+    /// オブジェクト`id`のエフェクト`index`の値を、`name`のプリセットにする。
+    SaveEffectPreset {
+        id: usize,
+        index: usize,
+        name: String,
+    },
+    DeleteEffectPreset {
+        effect_id: String,
+        name: String,
+    },
+    /// `curve` は曲線の JSON。
+    SaveCurvePreset {
+        name: String,
+        curve: String,
+    },
+    DeleteCurvePreset {
+        name: String,
+    },
+    SaveExportPreset {
+        name: String,
+        settings: ExportSettings,
+    },
+    DeleteExportPreset {
+        name: String,
+    },
 }
 
-/// 全SettingsAction種別名（6件）。
+/// 全SettingsAction種別名（12件）。
 pub const ALL_SETTINGS_ACTION_KINDS: &[&str] = &[
     "SetProjectSettings",
     "SetSceneSettings",
@@ -86,6 +113,12 @@ pub const ALL_SETTINGS_ACTION_KINDS: &[&str] = &[
     "SetKeybinding",
     "ResetKeybinding",
     "ResetAllKeybindings",
+    "SaveEffectPreset",
+    "DeleteEffectPreset",
+    "SaveCurvePreset",
+    "DeleteCurvePreset",
+    "SaveExportPreset",
+    "DeleteExportPreset",
 ];
 
 impl SettingsAction {
@@ -98,29 +131,22 @@ impl SettingsAction {
             Self::SetKeybinding { .. } => "SetKeybinding",
             Self::ResetKeybinding { .. } => "ResetKeybinding",
             Self::ResetAllKeybindings => "ResetAllKeybindings",
+            Self::SaveEffectPreset { .. } => "SaveEffectPreset",
+            Self::DeleteEffectPreset { .. } => "DeleteEffectPreset",
+            Self::SaveCurvePreset { .. } => "SaveCurvePreset",
+            Self::DeleteCurvePreset { .. } => "DeleteCurvePreset",
+            Self::SaveExportPreset { .. } => "SaveExportPreset",
+            Self::DeleteExportPreset { .. } => "DeleteExportPreset",
         }
-    }
-}
-
-pub trait SettingsReducer {
-    fn reduce_settings(&mut self, action: SettingsAction);
-}
-
-pub struct FnSettingsReducer<F>(pub F);
-
-impl<F: FnMut(SettingsAction)> SettingsReducer for FnSettingsReducer<F> {
-    fn reduce_settings(&mut self, action: SettingsAction) {
-        (self.0)(action);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        ALL_SETTINGS_ACTION_KINDS, FnSettingsReducer, KeyBinding, SettingsAction, SettingsReducer,
-        ShortcutScope, SystemSettingValue,
+        ALL_SETTINGS_ACTION_KINDS, KeyBinding, SettingsAction, ShortcutScope, SystemSettingValue,
     };
-    use crate::CommandId;
+    use crate::{CommandId, EncoderBackendKind, ExportCodecKind, ExportSettings};
 
     fn samples() -> Vec<SettingsAction> {
         vec![
@@ -164,6 +190,30 @@ mod tests {
                 command: CommandId::Undo,
             },
             SettingsAction::ResetAllKeybindings,
+            SettingsAction::SaveEffectPreset {
+                id: 1,
+                index: 0,
+                name: "a".into(),
+            },
+            SettingsAction::DeleteEffectPreset {
+                effect_id: "e".into(),
+                name: "a".into(),
+            },
+            SettingsAction::SaveCurvePreset {
+                name: "a".into(),
+                curve: "{}".into(),
+            },
+            SettingsAction::DeleteCurvePreset { name: "a".into() },
+            SettingsAction::SaveExportPreset {
+                name: "a".into(),
+                settings: ExportSettings {
+                    codec: ExportCodecKind::H264,
+                    backend: EncoderBackendKind::Auto,
+                    average_bitrate: 1,
+                    max_bitrate: 2,
+                },
+            },
+            SettingsAction::DeleteExportPreset { name: "a".into() },
         ]
     }
 
@@ -180,13 +230,5 @@ mod tests {
             let back: SettingsAction = serde_json::from_str(&json).unwrap();
             assert_eq!(back, action);
         }
-    }
-
-    #[test]
-    fn fn_reducer_delegates() {
-        let mut seen = Vec::new();
-        let mut reducer = FnSettingsReducer(|action| seen.push(action));
-        reducer.reduce_settings(SettingsAction::ResetAllKeybindings);
-        assert_eq!(seen, vec![SettingsAction::ResetAllKeybindings]);
     }
 }

@@ -15,7 +15,6 @@ pub struct PropertyExpressions {
     pub bindings: HashMap<String, ExpressionBinding>,
 }
 
-#[allow(dead_code)]
 impl PropertyExpressions {
     pub fn new() -> Self {
         Self {

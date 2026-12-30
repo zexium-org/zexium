@@ -1,8 +1,8 @@
-use crate::components::ClipMode;
-use crate::transform::{Camera, GlobalMatrix};
-use crate::types::Value;
 use shipyard::EntityId;
 use std::collections::HashMap;
+use zexium_foundation::components::ClipMode;
+use zexium_foundation::transform::{Camera, GlobalMatrix};
+use zexium_foundation::types::Value;
 
 #[derive(Clone, Copy)]
 pub enum ControllerKind {

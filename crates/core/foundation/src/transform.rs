@@ -87,14 +87,8 @@ impl ParamAccess for Transform {
     }
 }
 
-#[derive(Clone, Copy, Debug, Component)]
+#[derive(Clone, Copy, Debug)]
 pub struct GlobalMatrix(pub [f32; 16]);
-
-impl Default for GlobalMatrix {
-    fn default() -> Self {
-        compute_global_matrix(&Transform::default())
-    }
-}
 
 impl From<&Transform> for zexium_schema::Transform {
     fn from(value: &Transform) -> Self {

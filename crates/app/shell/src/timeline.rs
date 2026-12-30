@@ -11,6 +11,8 @@ use crate::style::{Color, Rect};
 use crate::surface::Axis;
 
 mod sheet;
+
+pub(crate) use sheet::clip_name;
 #[cfg(test)]
 mod tests;
 
@@ -78,6 +80,19 @@ impl Timeline {
     pub(crate) fn frame_at(&self, scale: f32, x: f32) -> i32 {
         let frame = (x - self.grid[0] + self.scroll[0]) / scale;
         (frame.round() as i32).max(0)
+    }
+
+    /// 中間点や時刻の目盛を描く領域。
+    pub(crate) const fn grid(&self) -> Rect {
+        self.grid
+    }
+
+    pub(crate) fn x_of(&self, scale: f32, frame: i32) -> f32 {
+        self.grid[0] + frame as f32 * scale - self.scroll[0]
+    }
+
+    pub(crate) fn y_of(&self, layer: i32) -> f32 {
+        self.grid[1] + layer as f32 * LAYER_H - self.scroll[1]
     }
 
     pub(crate) fn layer_at(&self, y: f32) -> i32 {

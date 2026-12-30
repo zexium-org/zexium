@@ -13,6 +13,30 @@ pub enum ClipMode {
     Chroma = 4,
 }
 
+impl From<ClipMode> for zexium_schema::ClipMode {
+    fn from(value: ClipMode) -> Self {
+        match value {
+            ClipMode::Alpha => Self::Alpha,
+            ClipMode::AlphaInvert => Self::AlphaInvert,
+            ClipMode::Luminance => Self::Luminance,
+            ClipMode::LuminanceInvert => Self::LuminanceInvert,
+            ClipMode::Chroma => Self::Chroma,
+        }
+    }
+}
+
+impl From<zexium_schema::ClipMode> for ClipMode {
+    fn from(value: zexium_schema::ClipMode) -> Self {
+        match value {
+            zexium_schema::ClipMode::Alpha => Self::Alpha,
+            zexium_schema::ClipMode::AlphaInvert => Self::AlphaInvert,
+            zexium_schema::ClipMode::Luminance => Self::Luminance,
+            zexium_schema::ClipMode::LuminanceInvert => Self::LuminanceInvert,
+            zexium_schema::ClipMode::Chroma => Self::Chroma,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Component, Serialize, Deserialize)]
 pub struct ClipTarget {
     pub enabled: bool,
@@ -31,13 +55,7 @@ impl From<&ClipTarget> for zexium_schema::ClipTarget {
             enabled: value.enabled,
             layer_count_down: value.layer_count_down,
             layer_count_up: value.layer_count_up,
-            mode: match value.mode {
-                ClipMode::Alpha => zexium_schema::ClipMode::Alpha as i32,
-                ClipMode::AlphaInvert => zexium_schema::ClipMode::AlphaInvert as i32,
-                ClipMode::Luminance => zexium_schema::ClipMode::Luminance as i32,
-                ClipMode::LuminanceInvert => zexium_schema::ClipMode::LuminanceInvert as i32,
-                ClipMode::Chroma => zexium_schema::ClipMode::Chroma as i32,
-            },
+            mode: zexium_schema::ClipMode::from(value.mode) as i32,
             chroma_hue: value.chroma_hue,
             chroma_tolerance: value.chroma_tolerance,
             blend_edge: value.blend_edge,
@@ -54,13 +72,7 @@ impl TryFrom<&zexium_schema::ClipTarget> for ClipTarget {
             enabled: value.enabled,
             layer_count_down: value.layer_count_down,
             layer_count_up: value.layer_count_up,
-            mode: match value.mode() {
-                zexium_schema::ClipMode::Alpha => ClipMode::Alpha,
-                zexium_schema::ClipMode::AlphaInvert => ClipMode::AlphaInvert,
-                zexium_schema::ClipMode::Luminance => ClipMode::Luminance,
-                zexium_schema::ClipMode::LuminanceInvert => ClipMode::LuminanceInvert,
-                zexium_schema::ClipMode::Chroma => ClipMode::Chroma,
-            },
+            mode: value.mode().into(),
             chroma_hue: value.chroma_hue,
             chroma_tolerance: value.chroma_tolerance,
             blend_edge: value.blend_edge,

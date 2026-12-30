@@ -7,6 +7,7 @@ use super::{
 use crate::color::to_hex;
 use crate::command::Command;
 use crate::control::{Choice, Painter, Target};
+use crate::timeline::clip_name;
 use crate::widgets::ColorDrag;
 use contixion::widgets::view::View;
 use zexium_actions::TrackRef;
@@ -111,6 +112,7 @@ impl Rows<'_, '_> {
                 &CLIP_TARGET_SCHEMA[..1]
             };
             self.plain(schema, stage, &target, |key| Param::ClipTarget { id, key });
+            self.links(id);
         }
         if self.header("remap", tr("タイムリマップ")) {
             self.time_remap(id);
@@ -119,6 +121,58 @@ impl Rows<'_, '_> {
         if world.is_audio_object(id) {
             self.plugins(id);
         }
+    }
+
+    /// 親とトラックマット。指定できる相手がある場合だけ出す。
+    fn links(&mut self, id: usize) {
+        let world = self.world;
+        let parent = world.parent_of(id);
+        self.link(
+            tr("親"),
+            Param::Parent(id),
+            &world.parent_candidates(id),
+            parent,
+        );
+        let matte = world.track_matte_of(id);
+        self.link(
+            tr("トラックマット"),
+            Param::Matte(id),
+            &world.matte_candidates(id),
+            matte.map(|matte| matte.source),
+        );
+        if let Some(matte) = matte {
+            let choice = Choice {
+                options: ["アルファ", "アルファ反転", "輝度", "輝度反転"]
+                    .map(tr)
+                    .to_vec(),
+                selected: matte.mode as usize,
+            };
+            self.labeled(tr("マットの種類"), |p, size| {
+                p.choice(param(Param::MatteMode(id)), choice, size)
+            });
+        }
+    }
+
+    fn link(&mut self, label: String, target: Param, candidates: &[usize], current: Option<usize>) {
+        if candidates.is_empty() && current.is_none() {
+            return;
+        }
+        let world = self.world;
+        let objects = world.get_timeline_objects();
+        let names = candidates.iter().filter_map(|&id| {
+            let object = objects
+                .iter()
+                .find(|object| usize::try_from(object.id) == Ok(id))?;
+            let name = clip_name(world, id, object);
+            Some(format!("{name} ({} {})", tr("レイヤー"), object.layer + 1))
+        });
+        let choice = Choice {
+            options: std::iter::once(tr("なし")).chain(names).collect(),
+            selected: current
+                .and_then(|current| candidates.iter().position(|&id| id == current))
+                .map_or(0, |index| index + 1),
+        };
+        self.labeled(label, |p, size| p.choice(param(target), choice, size));
     }
 
     fn colors(&mut self, id: usize, schema: &[ColorParamSchema]) {

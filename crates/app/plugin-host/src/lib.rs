@@ -6,7 +6,7 @@ mod types;
 
 pub use binary_path::default_binary_path;
 pub use crash::{CRASH_THRESHOLD, block_plugin, is_blocked, record_crash};
-pub use registry::{catalog, invalidate, scan_directories};
+pub use registry::{catalog, scan_directories};
 pub use types::{HostError, PluginCatalogEntry, PluginFormat, PluginParamInfo};
 
 use process::{PluginProcess, SpawnConfig};
@@ -34,10 +34,6 @@ impl PluginHost {
 
     pub fn set_sample_rate(&mut self, sample_rate: f64) {
         self.sample_rate = sample_rate;
-    }
-
-    pub fn set_buffer_size(&mut self, buffer_size: usize) {
-        self.buffer_size = buffer_size;
     }
 
     pub fn add_plugin(
@@ -120,6 +116,4 @@ impl PluginHost {
         }
         result
     }
-
-    pub fn idle(&self) {}
 }

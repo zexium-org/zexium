@@ -7,7 +7,7 @@ use fontique::{
     QueryFamily, QueryFont, QueryStatus, SourceCache,
 };
 use ngpu::api::{TextureDataLayout, TextureDesc, TextureFlags, TextureFormat, TextureKind};
-use zexium_ecs::components::{TextAlign, TextContent};
+use zexium_foundation::components::{TextAlign, TextContent};
 use zexium_foundation::num::{floor, real};
 use zexium_media_runtime::text::{HAlign, TextLayout, layout, rasterize};
 

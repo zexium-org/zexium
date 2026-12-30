@@ -1,5 +1,5 @@
 use crate::track::Track;
-use crate::types::{Keyframe, next_edit_seq};
+use crate::types::Keyframe;
 use shipyard::Component;
 
 #[derive(Clone, Debug, Default, Component)]
@@ -19,30 +19,8 @@ impl TimeRemap {
         f32_to_i32(self.keyframes.evaluate(layer_frame, i32_to_f32(fallback)))
     }
 
-    pub fn set_key(&mut self, frame: i32, value: i32, engine_id: String) {
-        if let Some(existing) = self.keyframes.iter_mut().find(|k| k.frame == frame) {
-            existing.value = i32_to_f32(value);
-            existing.engine_id = engine_id;
-            existing.edit_seq = next_edit_seq();
-        } else {
-            self.keyframes.push(Keyframe::new(
-                frame,
-                i32_to_f32(value),
-                engine_id,
-                Vec::new(),
-            ));
-            self.keyframes.sort_by_key(|k| k.frame);
-        }
-    }
-
     pub fn move_key(&mut self, index: usize, frame: i32) -> Option<i32> {
         self.keyframes.move_key(index, frame).ok()
-    }
-
-    pub fn remove_key(&mut self, frame: i32) {
-        if let Some(index) = self.keyframes.index_of(frame) {
-            self.keyframes.remove(index);
-        }
     }
 }
 

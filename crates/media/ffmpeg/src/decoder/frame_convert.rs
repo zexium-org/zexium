@@ -7,8 +7,8 @@ use std::sync::Arc;
 use ngpu::api::video::{PlanarVideoFrame, VideoFormat};
 use ngpu::api::{Device, Queue, TextureDataLayout};
 use zexium_media_api::MediaFrame;
-use zexium_media_cache::NeoMediaCache;
-use zexium_media_core::PixelFormat;
+use zexium_media_cache::FrameCache;
+use zexium_media_cache::PixelFormat;
 
 use crate::bridge::ffi::{self, FrameCore, FrameExtract};
 use crate::frame::{ChannelOrder, DecodedFrame, GpuFrame, PlaneBuffer, RamFrame, VideoFrame};
@@ -108,7 +108,7 @@ fn gpu_frame(
     width: u32,
     height: u32,
     ram: &RamFrame,
-    cache: Option<Arc<NeoMediaCache>>,
+    cache: Option<Arc<FrameCache>>,
     format: PixelFormat,
     pooled_id: Option<u64>,
 ) -> VideoFrame {
@@ -130,7 +130,7 @@ pub(crate) fn compose_output_frame(
     decoded: &DecodedFrame,
     device: &Device,
     queue: &Queue,
-    cache: &Arc<NeoMediaCache>,
+    cache: &Arc<FrameCache>,
     chain: Option<&zexium_ephekta::EphektaChain>,
 ) -> Option<VideoFrame> {
     match decoded {
@@ -172,7 +172,7 @@ fn compose_ram_frame(
     ram: &RamFrame,
     device: &Device,
     queue: &Queue,
-    cache: &Arc<NeoMediaCache>,
+    cache: &Arc<FrameCache>,
     chain: Option<&zexium_ephekta::EphektaChain>,
 ) -> Option<VideoFrame> {
     match ram {

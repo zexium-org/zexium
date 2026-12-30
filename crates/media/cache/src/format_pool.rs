@@ -1,11 +1,11 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
+use crate::pool_types::{PixelFormat, PoolError, PooledTexture};
 use ngpu::api::{
     Device, Maintain, Queue, SubmissionIndex, Texture, TextureDesc, TextureFlags, TextureFormat,
     TextureKind,
 };
-use zexium_media_core::{PixelFormat, PoolError, PooledTexture};
 
 use super::pool_types::{
     ConsumerQuota, RECENT_DURATION_SAMPLES, STALL_MEDIAN_MULTIPLIER, Slot, SlotState,
@@ -232,20 +232,6 @@ impl FormatPool {
                 self.record_write_duration(started.elapsed().as_micros() as u64);
             }
         }
-    }
-
-    /// 外部書き込み完了を確定する。ngpuでは同一テクスチャのまま
-    /// Ready化する（旧wgpu-hal再ラップは不要）。
-    pub(super) fn finalize_write(
-        &mut self,
-        pooled: PooledTexture,
-        submission: Option<SubmissionIndex>,
-    ) -> Result<Texture, PoolError> {
-        if !self.slots.iter().any(|s| s.matches(pooled.id)) {
-            return Err(PoolError::Exhausted);
-        }
-        self.mark_ready(pooled.id, submission);
-        Ok(pooled.texture)
     }
 
     pub(super) fn acquire_for_read(

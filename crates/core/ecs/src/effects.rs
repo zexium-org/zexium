@@ -1,14 +1,14 @@
 use shipyard::Component;
 
-use crate::types::{EffectInstance, EffectParam, Value};
+use zexium_foundation::types::{EffectInstance, EffectParam, Value};
 
 pub use zexium_shared_abi::{ParamKind, ParamRowOwned};
 
-pub fn find_effect(id: &str) -> Option<std::sync::Arc<zexium_effects::EffectSource>> {
+pub fn find_effect(id: &str) -> Option<std::sync::Arc<zexium_effects::EffectPlugin>> {
     zexium_effects::loader::by_id(id)
 }
 
-pub fn param_schema(source: &zexium_effects::EffectSource) -> Vec<ParamRowOwned> {
+pub fn param_schema(source: &zexium_effects::EffectPlugin) -> Vec<ParamRowOwned> {
     source.param_schema()
 }
 

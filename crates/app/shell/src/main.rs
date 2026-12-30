@@ -1,5 +1,5 @@
 //! Zexium エントリポイント（段4: egui剥離後）。
-//! 初期化（プラグイン・デコーダ・拡張のロード）は従来通り、
+//! 初期化（プラグイン・デコーダのロード）は従来通り、
 //! 表示は contixion 最小シェル（`zexium_shell::run_shell`）。
 
 #[cfg(not(feature = "runtime-init"))]
@@ -9,18 +9,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(feature = "runtime-init")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // 合成ルート配線: infra/rendererがeffects/objects/extensionsを直接参照しないよう
+    // 合成ルート配線: infra/rendererがeffects/objectsを直接参照しないよう
     // 基盤モジュールのレジストリへ登録する。
     zexium_foundation::accelerator::register_broadcast(zexium_effects::broadcast_setup_accelerator);
     zexium_foundation::accelerator::register_broadcast(zexium_objects::broadcast_setup_accelerator);
-    zexium_foundation::script_bridge::register_script_bridge(std::sync::Arc::new(
-        |name: &str, args| {
-            zexium_extensions::global_extension_manager()
-                .lock()
-                .unwrap()
-                .call_script_function(name, args)
-        },
-    ));
     zexium_infra::localization::initialize();
     let _sentry_guard = zexium_infra::crash_report::init(false);
     let _ = zexium_project::begin_runtime_session();
@@ -29,10 +21,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .name("zexium-init".into())
         .spawn(move || {
             zexium_session::load_plugins();
-            zexium_extensions::global_extension_manager()
-                .lock()
-                .unwrap()
-                .load_dir(&zexium_extensions::default_extensions_dir());
             match zexium_audio::plugin_settings::load_from_disk() {
                 Some(saved) => {
                     zexium_audio::plugin_registry::init_from_cache(

@@ -5,8 +5,6 @@ pub use zexium_foundation::scene::{GRID_MODE_AUTO, SceneMeta};
 use zexium_media_ffmpeg::default_hw_device_type_priority;
 use zexium_plugin_host::{PluginCatalogEntry, PluginFormat};
 
-pub mod preset_store;
-pub use preset_store::{PresetData, PresetStore};
 pub mod source_size_cache;
 
 #[derive(Clone, Debug, Unique)]

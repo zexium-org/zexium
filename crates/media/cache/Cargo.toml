@@ -5,4 +5,3 @@ edition = "2024"
 
 [dependencies]
 ngpu.workspace = true
-zexium-media-core.workspace = true

@@ -1,5 +1,6 @@
 //! 画面の構成と、入力から操作への変換。
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -19,10 +20,13 @@ use contixion::widgets::{
     SplitViewState, TabsState, TextFieldState,
 };
 use zexium_actions::{AnyAction, SessionAction, TrackRef};
+use zexium_easing_standard::CurvePath;
+use zexium_extensions::Extensions;
 use zexium_session::Workspace;
 
 use crate::command::{Entry, Picked};
 use crate::control::{AreaField, Target};
+use crate::curve::CurveEditor;
 use crate::dialog::Dialog;
 use crate::menus;
 use crate::preview::{Gizmo, Preview};
@@ -33,7 +37,9 @@ use crate::timeline::{Draft, Placement, Timeline};
 use crate::widgets;
 
 mod commands;
+mod curve;
 mod edit;
+pub(crate) mod extensions;
 mod host;
 mod pointer;
 mod screen;
@@ -57,6 +63,7 @@ pub(crate) enum Event {
     User(AnyAction),
     /// 画面側の理由で行わなかった編集。
     Refuse(String),
+    Extension(extensions::Call),
     /// 再生と自動保存を現在時刻まで進める。
     Tick(Instant),
 }
@@ -65,6 +72,10 @@ pub(crate) enum Event {
 pub(crate) struct Model {
     workspace: Workspace,
     error: Option<String>,
+    /// 描画中にも拡張を呼ぶため、内部可変で持つ。
+    pub(crate) extensions: RefCell<Extensions>,
+    /// 拡張からの通知。次の操作まで表示する。
+    notice: Option<String>,
 }
 
 pub(crate) struct Apply;
@@ -74,6 +85,13 @@ impl Reducer for Apply {
     type Action = Event;
 
     fn reduce(&mut self, state: &mut Model, action: Event) -> Effect<Event> {
+        let touched = match &action {
+            Event::User(AnyAction::Property(action)) => Some(action.object_id()),
+            _ => None,
+        };
+        if !matches!(action, Event::Tick(_)) {
+            state.notice = None;
+        }
         match action {
             Event::User(action) => {
                 // まとまりの区切りは編集ではないため、その前の失敗の表示を残す。
@@ -87,7 +105,13 @@ impl Reducer for Apply {
                 }
             }
             Event::Refuse(reason) => state.error = Some(reason),
+            Event::Extension(call) => state.call(call),
             Event::Tick(now) => state.workspace.tick(now),
+        }
+        let extensions = state.extensions.get_mut();
+        extensions.observe(&mut state.workspace, touched);
+        if let Some(toast) = extensions.take_toasts().pop() {
+            state.notice = Some(toast);
         }
         Effect::none()
     }
@@ -156,6 +180,9 @@ pub struct ShellApp {
     project_tabs: TabsState,
     scene_tabs: TabsState,
     drag: Option<Drag>,
+    /// 開いている曲線の編集画面。
+    curve: Option<CurveEditor>,
+    curve_clipboard: Option<CurvePath>,
     draft: Draft,
     dialog: Option<Dialog>,
     dialog_list: ListViewState,
@@ -216,11 +243,18 @@ scrolls [
 
 impl ShellApp {
     #[must_use]
-    pub fn new(fonts: FontSystem, workspace: Workspace, waker: Waker) -> Self {
+    pub fn new(
+        fonts: FontSystem,
+        workspace: Workspace,
+        extensions: Extensions,
+        waker: Waker,
+    ) -> Self {
         zexium_media_runtime::cache::global().set_redraw_handle(waker.clone().into_fn());
         let model = Model {
             workspace,
             error: None,
+            extensions: RefCell::new(extensions),
+            notice: None,
         };
         Self {
             scale: Scale::Desktop,
@@ -241,6 +275,8 @@ impl ShellApp {
             project_tabs: TabsState::new().with_compact(true).with_quiet(true),
             scene_tabs: TabsState::new().with_compact(true).with_quiet(true),
             drag: None,
+            curve: None,
+            curve_clipboard: None,
             draft: Draft::default(),
             dialog: None,
             dialog_list: ListViewState::new(0, SelectionMode::None),

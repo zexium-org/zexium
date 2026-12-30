@@ -84,7 +84,7 @@ fn make_active_object(
         layer: 0,
         clip_target: None,
         zbuffer_depth: None,
-        blend_mode: zexium_ecs::components::BlendMode::default(),
+        blend_mode: zexium_foundation::components::BlendMode::default(),
         anchor: zexium_ecs::systems::Anchor::default(),
         view_projection: [0.0; 16],
         lazy: None,
@@ -225,7 +225,7 @@ fn shape_figures_draw() {
         object.mvp = [
             s, 0.0, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
         ];
-        object.shape_params = Some(zexium_ecs::components::ShapeParams {
+        object.shape_params = Some(zexium_foundation::components::ShapeParams {
             figure,
             stroke_width,
             ..Default::default()
@@ -280,7 +280,7 @@ fn text_object_is_drawn_over_the_background() {
         1,
         text.kind_id,
         0,
-        Some(zexium_ecs::components::TextContent::default()),
+        Some(zexium_foundation::components::TextContent::default()),
     );
     let project = world.get_project();
     let mut engine = RenderEngine::new(device, queue, project.width, project.height);
@@ -320,7 +320,7 @@ fn media_and_video_bindings_match_their_shaders() {
                 &mut pass,
                 frame,
                 0,
-                zexium_ecs::components::BlendMode::default(),
+                zexium_foundation::components::BlendMode::default(),
             );
         }
         assert!(encoder.finish().is_ok());

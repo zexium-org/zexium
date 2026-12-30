@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock},
 };
-use zexium_object_api::{ENTRY_SYMBOL, EntryFn, LEGACY_ENTRY_SYMBOLS, ObjectVTable};
+use zexium_object_api::{ENTRY_SYMBOL, EntryFn, ObjectVTable};
 use zexium_shared_abi::PluginError;
 
 pub struct ObjectPlugin {
@@ -53,7 +53,6 @@ fn kind_id_table() -> &'static Mutex<(HashMap<String, u32>, u32)> {
     TABLE.get_or_init(|| Mutex::new((HashMap::new(), 0)))
 }
 
-#[allow(dead_code)]
 pub fn ensure_kind_id(stable_id: &str) -> u32 {
     assign_kind_id(stable_id)
 }
@@ -69,7 +68,6 @@ fn assign_kind_id(stable_id: &str) -> u32 {
     next
 }
 
-#[allow(dead_code)]
 pub fn register_static(stable_id: &str, name: &str, vtable: &'static ObjectVTable) -> u32 {
     let kind_id = assign_kind_id(stable_id);
     let plugin = Arc::new(ObjectPlugin {
@@ -79,15 +77,17 @@ pub fn register_static(stable_id: &str, name: &str, vtable: &'static ObjectVTabl
         vtable,
         _lib: None,
     });
-    let current = registry_swap().load_full();
-    let mut next = (*current).clone();
-    if let Some(pos) = next.iter().position(|p| p.stable_id == stable_id) {
-        next[pos] = plugin;
-    } else {
-        next.push(plugin);
-        next.sort_by(|a, b| a.stable_id.cmp(&b.stable_id));
-    }
-    registry_swap().store(Arc::new(next));
+    // 並行する登録で互いの結果を失わないよう、比較交換で差し替える。
+    registry_swap().rcu(|current| {
+        let mut next = (**current).clone();
+        if let Some(pos) = next.iter().position(|p| p.stable_id == stable_id) {
+            next[pos] = Arc::clone(&plugin);
+        } else {
+            next.push(Arc::clone(&plugin));
+            next.sort_by(|a, b| a.stable_id.cmp(&b.stable_id));
+        }
+        next
+    });
     kind_id
 }
 
@@ -231,13 +231,6 @@ pub fn default_objects_dir() -> PathBuf {
 fn load_one(path: &Path) -> Result<ObjectPlugin, PluginError> {
     zexium_infra::localization::load_plugin_catalog(path);
     let lib = unsafe { Library::new(path) }.map_err(|e| PluginError::Load(e.to_string()))?;
-    for legacy in LEGACY_ENTRY_SYMBOLS {
-        if unsafe { lib.get::<EntryFn>(*legacy) }.is_ok() {
-            return Err(PluginError::Load(
-                "旧ABIプラグインは非対応（ABI v2で再ビルドが必要）".to_owned(),
-            ));
-        }
-    }
     let entry: Symbol<EntryFn> = unsafe { lib.get(ENTRY_SYMBOL) }
         .map_err(|_| PluginError::Load("ABI v2エントリが無いため拒否".to_owned()))?;
     let vtable: &'static ObjectVTable = unsafe { &*entry() };

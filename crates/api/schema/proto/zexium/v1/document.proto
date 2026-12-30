@@ -21,6 +21,12 @@ message ObjectPayload {
   optional uint64 parent_id = 9;
   optional BlendMode blend_mode = 10;
   optional TimeRemapDoc time_remap = 11;
+  optional TrackMatte track_matte = 12;
+}
+
+message TrackMatte {
+  uint64 source = 1;
+  ClipMode mode = 2;
 }
 
 message KeyframeTrack {

@@ -953,7 +953,7 @@ dependencies = [
 [[package]]
 name = "contixion"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "contixion-core",
  "contixion-design-data",
@@ -975,7 +975,7 @@ dependencies = [
 [[package]]
 name = "contixion-core"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "futures",
 ]
@@ -983,7 +983,7 @@ dependencies = [
 [[package]]
 name = "contixion-design-data"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "contixion-icons",
  "serde",
@@ -994,7 +994,7 @@ dependencies = [
 [[package]]
 name = "contixion-gpu"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "bytemuck",
  "contixion-layout",
@@ -1006,7 +1006,7 @@ dependencies = [
 [[package]]
 name = "contixion-icons"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "roxmltree",
  "serde_json",
@@ -1015,7 +1015,7 @@ dependencies = [
 [[package]]
 name = "contixion-input"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "contixion-core",
  "unicode-segmentation",
@@ -1024,7 +1024,7 @@ dependencies = [
 [[package]]
 name = "contixion-layout"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "bytemuck",
  "thiserror 2.0.27",
@@ -1033,7 +1033,7 @@ dependencies = [
 [[package]]
 name = "contixion-macros"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1043,7 +1043,7 @@ dependencies = [
 [[package]]
 name = "contixion-platform"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -1058,7 +1058,7 @@ dependencies = [
 [[package]]
 name = "contixion-runtime"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "contixion-core",
  "futures",
@@ -1067,7 +1067,7 @@ dependencies = [
 [[package]]
 name = "contixion-text"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "contixion-icons",
  "fontique",
@@ -1082,7 +1082,7 @@ dependencies = [
 [[package]]
 name = "contixion-widgets"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "accesskit",
  "contixion-core",
@@ -1096,7 +1096,7 @@ dependencies = [
 [[package]]
 name = "contixion-widgets-core"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "accesskit",
  "contixion-core",
@@ -1109,7 +1109,7 @@ dependencies = [
 [[package]]
 name = "contixion-widgets-extras"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/contixion#bb034dd00ef2c90716ca9fbd849ceef4026a7fd3"
+source = "git+https://github.com/zexium-org/contixion#7b6ec47178caca8f02459120cd6e95ef972ce1ef"
 dependencies = [
  "accesskit",
  "contixion-core",
@@ -2684,25 +2684,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lua-src"
-version = "551.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc850974ab58b3b4bb65ac2415a077861a1c16b087629ee01cd04ccb9c82be61"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "luajit-src"
-version = "210.7.5+63c8f1a"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a98fb6f037124098f4c2283286a0431a4bb0b1d243b90ca1a4d34dd268ea5b96"
-dependencies = [
- "cc",
- "which",
-]
-
-[[package]]
 name = "lzma-rust2"
 version = "0.26.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2770,12 +2751,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "maybe-dangling"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "59dbb09ed53f8e4f314e353dc6c1853ae5b4c480a668a422657804a544ea9f65"
-
-[[package]]
 name = "maybe-rayon"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2839,36 +2814,6 @@ dependencies = [
  "log",
  "wasi",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "mlua"
-version = "0.12.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b9d9ed6deb2d17dbd89b71140f7fb8c6a3e5d897cd1bbc82ffaec1658bed6983"
-dependencies = [
- "bstr",
- "either",
- "libc",
- "maybe-dangling",
- "mlua-sys",
- "num-traits",
- "parking_lot",
- "rustc-hash",
-]
-
-[[package]]
-name = "mlua-sys"
-version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8db86de232224cf3909104dd1a2b46eaf94f0f31e137dd15f1ff185a1e54a31f"
-dependencies = [
- "cc",
- "cfg-if",
- "libc",
- "lua-src",
- "luajit-src",
- "pkg-config",
 ]
 
 [[package]]
@@ -6462,15 +6407,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
-name = "which"
-version = "8.0.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02dcfab1bfc27ac683a5d3575510a6790986484b7ff56ccfc0aece0ec490f7db"
-dependencies = [
- "libc",
-]
-
-[[package]]
 name = "winapi-util"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6993,7 +6929,6 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "serde",
- "serde_json",
  "toml 1.2.3+spec-1.1.0",
  "ureq",
  "zip",
@@ -7284,7 +7219,6 @@ dependencies = [
 name = "zexium-color"
 version = "0.1.0"
 dependencies = [
- "bytemuck",
  "half",
 ]
 
@@ -7299,7 +7233,6 @@ dependencies = [
 name = "zexium-easing-standard"
 version = "0.1.0"
 dependencies = [
- "mlua",
  "serde",
  "serde_json",
  "zexium-easing-api",
@@ -8182,14 +8115,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-effect-lua"
-version = "0.0.0"
-dependencies = [
- "mlua",
- "zexium-shared-abi",
-]
-
-[[package]]
 name = "zexium-effect-margin"
 version = "0.0.0"
 dependencies = [
@@ -8622,7 +8547,6 @@ dependencies = [
  "libloading 0.9.1",
  "rust-i18n",
  "zexium-effect-api",
- "zexium-effect-lua",
  "zexium-infra",
  "zexium-shared-abi",
 ]
@@ -8647,7 +8571,14 @@ version = "0.8.11"
 dependencies = [
  "libloading 0.9.1",
  "serde_json",
+ "tempfile",
+ "zexium-actions",
+ "zexium-effects",
+ "zexium-foundation",
+ "zexium-object-api",
+ "zexium-objects",
  "zexium-sdk",
+ "zexium-session",
 ]
 
 [[package]]
@@ -8659,7 +8590,6 @@ dependencies = [
  "shipyard",
  "zexium-easings",
  "zexium-expression-api",
- "zexium-lua-runtime",
  "zexium-media-api",
  "zexium-media-ffmpeg",
  "zexium-media-runtime",
@@ -8679,17 +8609,6 @@ dependencies = [
  "sentry",
  "serde_yaml",
  "zexium-foundation",
- "zexium-shared-abi",
-]
-
-[[package]]
-name = "zexium-lua-runtime"
-version = "0.0.0"
-dependencies = [
- "mlua",
- "rust-i18n",
- "zexium-effect-lua",
- "zexium-sdk",
  "zexium-shared-abi",
 ]
 
@@ -8717,21 +8636,12 @@ name = "zexium-media-cache"
 version = "0.0.0"
 dependencies = [
  "ngpu",
- "zexium-media-core",
-]
-
-[[package]]
-name = "zexium-media-core"
-version = "0.0.0"
-dependencies = [
- "ngpu",
 ]
 
 [[package]]
 name = "zexium-media-ffmpeg"
 version = "0.0.0"
 dependencies = [
- "bytemuck",
  "cxx",
  "cxx-build",
  "ngpu",
@@ -8739,7 +8649,6 @@ dependencies = [
  "zexium-ephekta",
  "zexium-media-api",
  "zexium-media-cache",
- "zexium-media-core",
 ]
 
 [[package]]
@@ -8768,25 +8677,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-media-swscale"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "zexium-media-core",
-]
-
-[[package]]
 name = "zexium-media-symphonia-decoder"
 version = "0.0.0"
 dependencies = [
  "symphonia 0.6.1",
- "zexium-media-api",
-]
-
-[[package]]
-name = "zexium-mlt-api"
-version = "0.0.0"
-dependencies = [
  "zexium-media-api",
 ]
 
@@ -8883,11 +8777,9 @@ name = "zexium-plugin-host"
 version = "0.1.0"
 dependencies = [
  "dirs",
- "libc",
  "maolan-plugin-host",
  "serde",
  "serde_json",
- "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -8895,7 +8787,6 @@ name = "zexium-project"
 version = "0.8.11"
 dependencies = [
  "prost",
- "serde_yaml",
  "tempfile",
  "zexium-ecs",
  "zexium-foundation",
@@ -8921,7 +8812,6 @@ dependencies = [
  "zexium-ephekta",
  "zexium-foundation",
  "zexium-infra",
- "zexium-lua-runtime",
  "zexium-media-api",
  "zexium-media-runtime",
  "zexium-object-api",
@@ -8985,6 +8875,7 @@ version = "0.8.11"
 dependencies = [
  "contixion",
  "rfd",
+ "serde_json",
  "tempfile",
  "zexium-actions",
  "zexium-audio",
@@ -9000,6 +8891,7 @@ dependencies = [
  "zexium-objects",
  "zexium-project",
  "zexium-renderer",
+ "zexium-sdk",
  "zexium-session",
  "zexium-shared-abi",
 ]

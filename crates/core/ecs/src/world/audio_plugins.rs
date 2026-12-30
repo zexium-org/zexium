@@ -1,8 +1,8 @@
 use crate::EcsWorld;
-use crate::audio_plugins;
-use crate::audio_plugins::PluginChain;
 use shipyard::{AddComponent, Get, View, ViewMut};
 use std::collections::HashMap;
+use zexium_foundation::audio_plugins;
+use zexium_foundation::audio_plugins::PluginChain;
 
 impl EcsWorld {
     pub fn get_plugin_chain(

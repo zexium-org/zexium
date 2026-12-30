@@ -1,185 +1,174 @@
-use zexium_sdk::extension::*;
+//! 同梱の拡張。
 
-pub struct QuickPaletteExtension {
-    meta: ExtensionMetadata,
-}
+use std::path::Path;
 
-impl QuickPaletteExtension {
-    pub fn new() -> Self {
-        let mut meta = ExtensionMetadata::new(
-            "zexium.builtin.quick_palette",
-            "クイックパレット & タイムライン自動化",
-        );
-        meta.author = "Zexium Core Team".to_owned();
-        meta.description =
-            "タイムラインのバッチ処理やマクロ自動化、HUD表示を提供する標準拡張プラグイン"
-                .to_owned();
-        meta.version = "1.0.0".to_owned();
-        Self { meta }
-    }
-}
+use zexium_sdk::extension::{
+    CommandDescriptor, EditSession, ExtensionContext, ExtensionMetadata, ExtensionPlugin,
+    FileDropDescriptor, MenuItemDescriptor, MenuLocation, PanelDescriptor,
+};
 
-impl ExtensionPlugin for QuickPaletteExtension {
+const ALIGN: &str = "quick_palette.align_selected";
+const ADD_TEXT: &str = "quick_palette.add_text";
+const RESET_OPACITY: &str = "quick_palette.reset_opacity";
+
+/// 選択への一括操作。
+pub(crate) struct QuickPalette;
+
+impl ExtensionPlugin for QuickPalette {
     fn metadata(&self) -> ExtensionMetadata {
-        self.meta.clone()
+        ExtensionMetadata::new("zexium.builtin.quick_palette", "クイックパレット")
     }
 
     fn init(&mut self, ctx: &mut ExtensionContext) -> Result<(), String> {
+        for (id, name) in [
+            (ADD_TEXT, "テキストを追加"),
+            (RESET_OPACITY, "不透明度を100%にする"),
+            (ALIGN, "選択を詰めて並べる"),
+        ] {
+            ctx.register_command(CommandDescriptor {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                default_shortcut: None,
+            });
+        }
         ctx.register_panel(PanelDescriptor {
             id: "quick_palette".to_owned(),
-            title: "クイックパレット & 自動化".to_owned(),
-            default_size: [360.0, 320.0],
-            default_open: false,
-            placement: PanelPlacement::FloatingWindow,
+            title: "クイックパレット".to_owned(),
+            command_ids: [ADD_TEXT, RESET_OPACITY, ALIGN].map(str::to_owned).to_vec(),
         });
-
         ctx.register_menu(MenuItemDescriptor {
-            id: "menu_quick_palette".to_owned(),
-            location: MenuLocation::MenuBar(MenuBarSection::Plugins),
-            label: "クイックパレットを表示".to_owned(),
-            shortcut_hint: Some("Ctrl+Shift+P".to_owned()),
-            command_id: "quick_palette.toggle".to_owned(),
-            enabled: true,
-            checked: None,
+            location: MenuLocation::TimelineClip,
+            label: "選択を詰めて並べる".to_owned(),
+            command_id: ALIGN.to_owned(),
         });
-
-        ctx.register_menu(MenuItemDescriptor {
-            id: "menu_batch_align".to_owned(),
-            location: MenuLocation::MenuBar(MenuBarSection::Tools),
-            label: "選択オブジェクトの整列 (レイヤー詰め)".to_owned(),
-            shortcut_hint: None,
-            command_id: "quick_palette.align_selected".to_owned(),
-            enabled: true,
-            checked: None,
-        });
-
-        ctx.register_command(CommandDescriptor {
-            id: "quick_palette.toggle".to_owned(),
-            name: "クイックパレットの表示切替".to_owned(),
-            description: "クイックパレットウィンドウを開閉します".to_owned(),
-            default_shortcut: Some("Ctrl+Shift+P".to_owned()),
-        });
-
-        ctx.register_command(CommandDescriptor {
-            id: "quick_palette.add_text".to_owned(),
-            name: "カーソル位置に字幕テキスト追加".to_owned(),
-            description: "カーソル位置へ新規テキストオブジェクトを追加します".to_owned(),
-            default_shortcut: None,
-        });
-
-        ctx.register_command(CommandDescriptor {
-            id: "quick_palette.reset_opacity".to_owned(),
-            name: "選択クリップの不透明度を100%にリセット".to_owned(),
-            description: "選択中オブジェクトの不透明度を1.0へ戻します".to_owned(),
-            default_shortcut: None,
-        });
-
-        ctx.register_command(CommandDescriptor {
-            id: "quick_palette.align_selected".to_owned(),
-            name: "選択オブジェクトの整列".to_owned(),
-            description: "選択中のオブジェクトを前のオブジェクトの直後に整列します".to_owned(),
-            default_shortcut: None,
-        });
-
         Ok(())
     }
 
     fn on_command(&mut self, command_id: &str, ctx: &mut ExtensionContext) -> Result<(), String> {
+        let session = ctx
+            .edit_session
+            .as_deref_mut()
+            .ok_or("プロジェクトが開かれていません")?;
         match command_id {
-            "quick_palette.toggle" => {
-                ctx.show_toast("クイックパレットを切り替えました");
-                Ok(())
+            ADD_TEXT => {
+                let start = session.cursor_frame();
+                session
+                    .create_text_object("テキスト", 0, start, 90)
+                    .map(drop)
             }
-            "quick_palette.add_text" => {
-                let session = ctx
-                    .edit_session
-                    .as_deref_mut()
-                    .ok_or("プロジェクトが開かれていません")?;
-                let cur = session.cursor_frame();
-                let id = session.create_text_object("新規テキスト", 1, cur, 90)?;
-                ctx.show_toast(format!("テキストオブジェクト (ID: {id}) を追加しました"));
-                Ok(())
-            }
-            "quick_palette.reset_opacity" => {
-                let session = ctx
-                    .edit_session
-                    .as_deref_mut()
-                    .ok_or("プロジェクトが開かれていません")?;
-                for id in session.selected_object_ids() {
-                    let _ = session.set_param_float(id, None, "opacity", 1.0);
-                }
-                ctx.show_toast("不透明度をリセットしました");
-                Ok(())
-            }
-            "quick_palette.align_selected" => {
-                if let Some(session) = &mut ctx.edit_session {
-                    let selected = session.selected_object_ids();
-                    if selected.is_empty() {
-                        return Err("整列対象のオブジェクトが選択されていません".to_owned());
-                    }
-                    let mut objects: Vec<_> = selected
-                        .iter()
-                        .filter_map(|&id| session.get_object(id))
-                        .collect();
-                    objects.sort_by_key(|o| o.start_frame);
-
-                    for i in 1..objects.len() {
-                        let prev_end = objects[i - 1].end_frame;
-                        let cur_id = objects[i].id;
-                        let cur_layer = objects[i].layer;
-                        let cur_dur = objects[i].duration;
-                        let _ = session.move_object(cur_id, cur_layer, prev_end);
-                        objects[i].start_frame = prev_end;
-                        objects[i].end_frame = prev_end + cur_dur;
-                    }
-                    ctx.show_toast(format!("{} 個のオブジェクトを整列しました", objects.len()));
-                    Ok(())
-                } else {
-                    Err("プロジェクトが開かれていません".to_owned())
-                }
-            }
-            _ => Ok(()),
+            RESET_OPACITY => selection(session)?
+                .into_iter()
+                .try_for_each(|id| session.set_param_float(id, None, "opacity", 1.0)),
+            ALIGN => align(session),
+            _ => Err(format!("未知のコマンド: {command_id}")),
         }
     }
 }
 
-pub struct SubtitleImporterExtension {
-    meta: ExtensionMetadata,
+fn selection(session: &dyn EditSession) -> Result<Vec<usize>, String> {
+    let ids = session.selected_object_ids();
+    if ids.is_empty() {
+        return Err("オブジェクトが選択されていません".to_owned());
+    }
+    Ok(ids)
 }
 
-impl SubtitleImporterExtension {
-    pub fn new() -> Self {
-        let mut meta = ExtensionMetadata::new(
-            "zexium.builtin.subtitle_importer",
-            "字幕 / SRT自動インポーター",
-        );
-        meta.author = "Zexium Core Team".to_owned();
-        meta.description = "SRT/VTT字幕ファイルをドラッグ＆ドロップで自動配置する拡張".to_owned();
-        Self { meta }
+/// 選択を開始順に、前の終端へ詰める。
+fn align(session: &mut dyn EditSession) -> Result<(), String> {
+    let mut objects: Vec<_> = selection(session)?
+        .into_iter()
+        .filter_map(|id| session.get_object(id))
+        .collect();
+    objects.sort_by_key(|o| o.start_frame);
+    let mut end = None;
+    for object in objects {
+        let start = end.unwrap_or(object.start_frame);
+        if start != object.start_frame {
+            session.move_object(object.id, object.layer, start)?;
+        }
+        end = Some(start + object.duration);
+    }
+    Ok(())
+}
+
+/// 四捨五入したフレーム数。範囲外は端へ寄せる。
+fn frames(value: f64) -> i32 {
+    value.round() as i32
+}
+
+struct Cue<'a> {
+    start: f64,
+    end: f64,
+    lines: Vec<&'a str>,
+}
+
+/// SRT と WebVTT の字幕を読む。
+fn cues(text: &str) -> Vec<Cue<'_>> {
+    let mut cues: Vec<Cue> = Vec::new();
+    let mut open = false;
+    for line in text.lines().map(str::trim) {
+        if let Some((start, end)) = line.split_once("-->") {
+            let end = end.split_whitespace().next().unwrap_or_default();
+            open = match (seconds(start.trim()), seconds(end)) {
+                (Some(start), Some(end)) => {
+                    cues.push(Cue {
+                        start,
+                        end,
+                        lines: Vec::new(),
+                    });
+                    true
+                }
+                _ => false,
+            };
+        } else if line.is_empty() {
+            open = false;
+        } else if open && let Some(cue) = cues.last_mut() {
+            cue.lines.push(line);
+        }
+    }
+    cues.retain(|cue| !cue.lines.is_empty());
+    cues
+}
+
+/// `時:分:秒` か `分:秒`。小数点は `,` と `.` を受ける。
+fn seconds(time: &str) -> Option<f64> {
+    time.split(':').try_fold(0.0, |total, part| {
+        Some(total * 60.0 + part.replace(',', ".").parse::<f64>().ok()?)
+    })
+}
+
+/// 字幕ファイルをテキストオブジェクトにする。
+pub(crate) struct SubtitleImporter;
+
+impl SubtitleImporter {
+    fn import(
+        path: &Path,
+        layer: i32,
+        frame: i32,
+        session: &mut dyn EditSession,
+    ) -> Result<usize, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let fps = f64::from(session.project_info().fps.max(1));
+        let cues = cues(&text);
+        for cue in &cues {
+            let start = frames(cue.start * fps);
+            let duration = frames((cue.end - cue.start) * fps).max(1);
+            session.create_text_object(&cue.lines.join("\n"), layer, frame + start, duration)?;
+        }
+        Ok(cues.len())
     }
 }
 
-impl ExtensionPlugin for SubtitleImporterExtension {
+impl ExtensionPlugin for SubtitleImporter {
     fn metadata(&self) -> ExtensionMetadata {
-        self.meta.clone()
+        ExtensionMetadata::new("zexium.builtin.subtitle_importer", "字幕の読み込み")
     }
 
     fn init(&mut self, ctx: &mut ExtensionContext) -> Result<(), String> {
         ctx.register_file_drop(FileDropDescriptor {
-            name: "字幕ファイルインポート (SRT/VTT)".to_owned(),
+            name: "字幕 (SRT / VTT)".to_owned(),
             file_extensions: vec!["srt".to_owned(), "vtt".to_owned()],
         });
-
-        ctx.register_menu(MenuItemDescriptor {
-            id: "menu_import_srt".to_owned(),
-            location: MenuLocation::Import,
-            label: "字幕ファイル (.srt / .vtt)...".to_owned(),
-            shortcut_hint: None,
-            command_id: "subtitle.import_dialog".to_owned(),
-            enabled: true,
-            checked: None,
-        });
-
         Ok(())
     }
 
@@ -187,93 +176,31 @@ impl ExtensionPlugin for SubtitleImporterExtension {
         &mut self,
         path: &str,
         layer: i32,
-        drop_frame: i32,
+        frame: i32,
         ctx: &mut ExtensionContext,
     ) -> bool {
-        let p = std::path::Path::new(path);
-        let ext = p
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        if ext != "srt" && ext != "vtt" {
+        let Some(session) = ctx.edit_session.as_deref_mut() else {
             return false;
-        }
-
-        let content = match std::fs::read_to_string(path) {
-            Ok(c) => c,
-            Err(e) => {
-                ctx.show_toast(format!("字幕ファイルの読み込み失敗: {e}"));
-                return false;
-            }
         };
-
-        if let Some(session) = &mut ctx.edit_session {
-            let fps = session.project_info().fps.max(1);
-            let target_layer = if layer > 0 { layer } else { 2 };
-            let mut added_count = 0;
-
-            let mut cur_text = String::new();
-            let mut start_sec = 0.0f64;
-            let mut end_sec = 0.0f64;
-
-            for line in content.lines() {
-                let trimmed = line.trim();
-                if trimmed.contains("-->") {
-                    let parts: Vec<&str> = trimmed.split("-->").collect();
-                    if parts.len() == 2 {
-                        start_sec = parse_srt_time(parts[0].trim());
-                        end_sec = parse_srt_time(parts[1].trim());
-                    }
-                } else if !trimmed.is_empty() && !trimmed.chars().all(|c| c.is_ascii_digit()) {
-                    if !cur_text.is_empty() {
-                        cur_text.push('\n');
-                    }
-                    cur_text.push_str(trimmed);
-                } else if trimmed.is_empty() && !cur_text.is_empty() {
-                    let start_frame = drop_frame + (start_sec * fps as f64).round() as i32;
-                    let duration = ((end_sec - start_sec) * fps as f64).round().max(1.0) as i32;
-                    if session
-                        .create_text_object(&cur_text, target_layer, start_frame, duration)
-                        .is_ok()
-                    {
-                        added_count += 1;
-                    }
-                    cur_text.clear();
-                }
-            }
-
-            if !cur_text.is_empty() {
-                let start_frame = drop_frame + (start_sec * fps as f64).round() as i32;
-                let duration = ((end_sec - start_sec) * fps as f64).round().max(1.0) as i32;
-                if session
-                    .create_text_object(&cur_text, target_layer, start_frame, duration)
-                    .is_ok()
-                {
-                    added_count += 1;
-                }
-            }
-
-            ctx.show_toast(format!(
-                "字幕ファイルから {} 件のテキストを追加しました",
-                added_count
-            ));
-            true
-        } else {
-            false
-        }
+        let message = match Self::import(Path::new(path), layer, frame, session) {
+            Ok(count) => format!("字幕を {count} 件追加しました"),
+            Err(err) => format!("字幕を読み込めません: {err}"),
+        };
+        ctx.show_toast(message);
+        true
     }
 }
 
-fn parse_srt_time(s: &str) -> f64 {
-    let s = s.replace(',', ".");
-    let parts: Vec<&str> = s.split(':').collect();
-    if parts.len() == 3 {
-        let h: f64 = parts[0].parse().unwrap_or(0.0);
-        let m: f64 = parts[1].parse().unwrap_or(0.0);
-        let s: f64 = parts[2].parse().unwrap_or(0.0);
-        h * 3600.0 + m * 60.0 + s
-    } else {
-        0.0
+#[cfg(test)]
+mod tests {
+    use super::cues;
+
+    #[test]
+    fn reads_srt_and_vtt_cues() {
+        let text = "1\n00:00:01,500 --> 00:00:02,000\n一行目\n2024\n\nWEBVTT\n00:03.000 --> 00:04.000 align:start\n二つ目";
+        let cues = cues(text);
+        assert_eq!(cues.len(), 2);
+        assert_eq!(cues[0].lines, ["一行目", "2024"]);
+        assert!((cues[0].start - 1.5).abs() < 1e-9 && (cues[1].end - 4.0).abs() < 1e-9);
     }
 }

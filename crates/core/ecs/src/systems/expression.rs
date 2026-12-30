@@ -1,6 +1,4 @@
-use crate::components::{ObjectId, PropertyExpressions};
 use crate::effects::EffectStack;
-use crate::transform::Transform;
 use shipyard::{Get, IntoIter, View, ViewMut, World};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -9,6 +7,8 @@ use zexium_expression_api::{
     ExpressionEvalContext, ExpressionHostVTable, STANDARD_EXPRESSION_ENGINE_VTABLE,
     bind_expression_host,
 };
+use zexium_foundation::components::{ObjectId, PropertyExpressions};
+use zexium_foundation::transform::Transform;
 use zexium_shared_abi::StrRef;
 
 #[derive(Default)]
@@ -77,7 +77,6 @@ pub fn ensure_expression_host_bound() {
     });
 }
 
-#[allow(dead_code)]
 pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -> usize {
     ensure_expression_host_bound();
 
@@ -95,7 +94,7 @@ pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -
     world.run(
         |ids: View<ObjectId>,
          transforms: View<Transform>,
-         layers: View<crate::components::Layer>,
+         layers: View<zexium_foundation::components::Layer>,
          stacks: View<EffectStack>| {
             for (entity, id) in ids.iter().with_id() {
                 let obj_id = id.0;
@@ -122,7 +121,8 @@ pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -
                 if let Ok(stack) = stacks.get(entity) {
                     for inst in &stack.0 {
                         for (key, param) in &inst.params {
-                            if let crate::types::Value::Number(val) = param.static_value {
+                            if let zexium_foundation::types::Value::Number(val) = param.static_value
+                            {
                                 ctx_data.properties.insert((obj_id, key.clone()), val);
                             }
                         }
@@ -205,7 +205,8 @@ pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -
                         if let Ok(mut stack) = (&mut stacks).get(entity) {
                             for inst in &mut stack.0 {
                                 if let Some(param) = inst.params.get_mut(&prop_key) {
-                                    param.static_value = crate::types::Value::Number(new_val);
+                                    param.static_value =
+                                        zexium_foundation::types::Value::Number(new_val);
                                 }
                             }
                         }
@@ -223,8 +224,8 @@ pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -
 mod tests {
     use super::*;
     use crate::EcsWorld;
-    use crate::components::PropertyExpressions;
     use shipyard::AddComponent;
+    use zexium_foundation::components::PropertyExpressions;
 
     #[test]
     fn test_expression_system_evaluates_and_updates_transform() {
@@ -264,10 +265,12 @@ mod tests {
 
         ecs_world.world.run(|mut stacks: ViewMut<EffectStack>| {
             let entity = ecs_world.find_entity(obj_id).unwrap();
-            let mut inst = crate::types::EffectInstance::new("test.blur");
+            let mut inst = zexium_foundation::types::EffectInstance::new("test.blur");
             inst.params.insert(
                 "Radius".to_string(),
-                crate::types::EffectParam::new(crate::types::Value::Number(5.0)),
+                zexium_foundation::types::EffectParam::new(
+                    zexium_foundation::types::Value::Number(5.0),
+                ),
             );
             if let Ok(mut stack) = (&mut stacks).get(entity) {
                 stack.0.push(inst);

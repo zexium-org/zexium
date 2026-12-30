@@ -14,13 +14,12 @@ use ngpu::api::{
     PrimitiveTopology, RenderPipeline, RenderPipelineDesc, SampleCount, ShaderDesc, ShaderModule,
     TextureFormat, VertexBufferLayout,
 };
-use zexium_ecs::components::BlendMode;
+use zexium_foundation::components::BlendMode;
 
 mod sources;
 
 use sources::{
-    CLIP_COMPOSITE_SLANG, COMPOSITE_SLANG, MEDIA_SLANG, READBACK_SLANG, REDUCE_MEAN_SLANG,
-    STANDARD_SLANG, VIDEO_SLANG,
+    CLIP_COMPOSITE_SLANG, COMPOSITE_SLANG, MEDIA_SLANG, READBACK_SLANG, STANDARD_SLANG, VIDEO_SLANG,
 };
 
 pub(super) const BLEND_VARIANT_COUNT: usize = 9;
@@ -200,19 +199,10 @@ pub(super) fn build_composite_pipelines(
     build_blend_pipelines(device, "Composite", COMPOSITE_SLANG, false)
 }
 
-pub(super) fn build_clip_composite_pipeline(device: &ngpu::api::Device) -> RenderPipeline {
-    let shader = create_shader(device, "Clip Composite", CLIP_COMPOSITE_SLANG);
-    build_render_pipeline(device, &shader, Some(BlendState::ALPHA), false)
-}
-
-pub(super) fn build_reduce_mean_pipeline(device: &ngpu::api::Device) -> ComputePipeline {
-    let shader = create_shader(device, "Reduce Mean", REDUCE_MEAN_SLANG);
-    device
-        .create_compute_pipeline(&ComputePipelineDesc {
-            label: Some("Reduce Mean"),
-            shader: &shader,
-        })
-        .expect(&t!("computeパイプライン生成失敗"))
+pub(super) fn build_clip_composite_pipelines(
+    device: &ngpu::api::Device,
+) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
+    build_blend_pipelines(device, "Clip Composite", CLIP_COMPOSITE_SLANG, false)
 }
 
 pub(super) fn build_readback_pipeline(device: &ngpu::api::Device) -> ComputePipeline {

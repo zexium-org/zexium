@@ -20,6 +20,8 @@ pub(crate) enum Part {
     Backdrop,
     DialogBody,
     Preview,
+    /// 曲線の編集画面のグラフ。
+    CurveGraph,
     Ruler,
     Grid,
     Layer(i32),

@@ -5,9 +5,7 @@ edition = "2024"
 
 [dependencies]
 zexium-media-api.workspace = true
-zexium-media-core.workspace = true
 zexium-media-cache.workspace = true
-bytemuck.workspace = true
 ngpu.workspace = true
 zexium-ephekta.workspace = true
 

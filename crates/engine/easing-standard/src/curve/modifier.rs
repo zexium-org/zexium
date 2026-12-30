@@ -56,16 +56,6 @@ impl Modifier {
         }
     }
 
-    pub fn display_name(&self) -> &str {
-        let named = match self {
-            Modifier::Discretization { name, .. }
-            | Modifier::Noise { name, .. }
-            | Modifier::SineWave { name, .. }
-            | Modifier::SquareWave { name, .. } => name.as_deref(),
-        };
-        named.filter(|n| !n.is_empty()).unwrap_or(self.kind_label())
-    }
-
     pub fn is_enabled(&self) -> bool {
         match self {
             Modifier::Discretization { enabled, .. }
@@ -154,13 +144,12 @@ impl Modifier {
     }
 }
 
-pub fn apply_modifiers(
-    base: impl Fn(f32) -> f32 + 'static,
-    mods: &[Modifier],
-) -> Box<dyn Fn(f32) -> f32> {
+pub fn apply_modifiers<'a>(
+    base: impl Fn(f32) -> f32 + 'a,
+    mods: &'a [Modifier],
+) -> Box<dyn Fn(f32) -> f32 + 'a> {
     mods.iter()
-        .cloned()
-        .fold(Box::new(base) as Box<dyn Fn(f32) -> f32>, |acc, m| {
+        .fold(Box::new(base) as Box<dyn Fn(f32) -> f32 + 'a>, |acc, m| {
             if !m.is_enabled() {
                 return acc;
             }

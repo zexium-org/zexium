@@ -1,7 +1,7 @@
 use crate::EcsWorld;
-use crate::components::{GroupControl, KeyframeTracks, ParamAccess};
-use crate::types::Keyframe;
 use shipyard::{Get, View, ViewMut};
+use zexium_foundation::components::{GroupControl, KeyframeTracks, ParamAccess};
+use zexium_foundation::types::Keyframe;
 
 impl EcsWorld {
     pub(super) fn sync_constant_tracks(&mut self, object_id: usize, params: &impl ParamAccess) {
@@ -89,7 +89,11 @@ impl EcsWorld {
         moved
     }
 
-    pub fn get_keyframes(&self, object_id: usize, key: &str) -> Vec<crate::types::Keyframe> {
+    pub fn get_keyframes(
+        &self,
+        object_id: usize,
+        key: &str,
+    ) -> Vec<zexium_foundation::types::Keyframe> {
         let Some(entity) = self.find_entity(object_id) else {
             return Vec::new();
         };

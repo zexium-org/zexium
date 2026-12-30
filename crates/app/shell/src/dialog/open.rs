@@ -1,10 +1,8 @@
 //! ダイアログの内容を作る。
 
 use super::{Dialog, DialogKind, Field, FieldValue, choice, number, text, toggle};
-use crate::properties;
-use zexium_actions::{AnyAction, PropertyAction, TrackRef};
-use zexium_easing_standard::{CurveKind, EasingPayload, encode_payload, parse_payload};
-use zexium_ecs::EcsWorld;
+use crate::control::Choice;
+use zexium_actions::ExportSettings;
 use zexium_ecs::resources::SystemSettingsResource;
 use zexium_infra::localization::tr;
 use zexium_session::Workspace;
@@ -94,36 +92,14 @@ pub(super) fn system_fields(s: &SystemSettingsResource) -> Vec<(&'static str, Fi
     ]
 }
 
-/// `target` の現在の区間の始点。
-fn section_start(world: &EcsWorld, target: &TrackRef) -> Option<zexium_ecs::types::Keyframe> {
-    let keys = properties::keys(world, target);
-    let at = properties::section(&keys, world.current_frame());
-    keys.into_iter().nth(at)
-}
-
-/// 区間の始点へイージングを付ける編集。
-pub(crate) fn easing_action(
-    world: &EcsWorld,
-    target: &TrackRef,
-    kind: CurveKind,
-) -> Option<AnyAction> {
-    let key = section_start(world, target)?;
-    let payload = EasingPayload {
-        kind,
-        ..parse_payload(&key.engine_payload)
-    };
-    Some(AnyAction::Property(PropertyAction::SetKeyframe {
-        target: target.clone(),
-        frame: key.frame,
-        value: key.value,
-        engine_id: properties::zexium_easing_id().to_owned(),
-        engine_payload: encode_payload(&payload),
-    }))
-}
-
 impl Dialog {
     pub(crate) fn new(kind: DialogKind, workspace: &Workspace) -> Self {
         let world = workspace.active().world();
+        let presets = if kind == DialogKind::Export {
+            export_presets(workspace)
+        } else {
+            Vec::new()
+        };
         let (title, fields) = match &kind {
             DialogKind::Project => {
                 let p = world.get_project();
@@ -201,6 +177,7 @@ impl Dialog {
                 (
                     "メディアの書き出し",
                     vec![
+                        preset_choice(&presets, 0),
                         Field {
                             label: tr("出力先"),
                             value: FieldValue::Output(String::new()),
@@ -211,10 +188,12 @@ impl Dialog {
                         number("最大ビットレート（kbps）", 20_000, [100.0, 400_000.0], 0),
                         number("開始フレーム", 0, [0.0, last.into()], 0),
                         number("終了フレーム", (end - 1).max(0), [0.0, last.into()], 0),
+                        text("プリセット名", ""),
                     ],
                 )
             }
             DialogKind::About => ("バージョン情報", Vec::new()),
+            DialogKind::SavePreset { .. } => ("プリセットを保存", vec![text("プリセット名", "")]),
             DialogKind::AddEffect(_) => ("エフェクトを追加", vec![text("検索", "")]),
             DialogKind::AddPlugin(_) => ("音声プラグインを追加", vec![text("検索", "")]),
             DialogKind::Unsaved(_) => ("未保存の変更", Vec::new()),
@@ -230,26 +209,6 @@ impl Dialog {
                     number("移動する行数", 1, [-127.0, 127.0], 0),
                 ],
             ),
-            DialogKind::Curve(target) => {
-                let kind =
-                    section_start(world, target).map(|key| parse_payload(&key.engine_payload).kind);
-                let (left, right) = match kind {
-                    Some(CurveKind::Bezier {
-                        handle_left,
-                        handle_right,
-                    }) => (handle_left, handle_right),
-                    _ => ([0.42, 0.0], [0.58, 1.0]),
-                };
-                (
-                    "ベジェ曲線",
-                    vec![
-                        number("始点ハンドル X", left[0], [0.0, 1.0], 3),
-                        number("始点ハンドル Y", left[1], [-2.0, 3.0], 3),
-                        number("終点ハンドル X", right[0], [0.0, 1.0], 3),
-                        number("終点ハンドル Y", right[1], [-2.0, 3.0], 3),
-                    ],
-                )
-            }
         };
         let projects = if kind == DialogKind::Open {
             zexium_project::list_projects()
@@ -257,6 +216,7 @@ impl Dialog {
             Vec::new()
         };
         Self {
+            presets,
             projects,
             kind,
             title: tr(title),
@@ -265,5 +225,25 @@ impl Dialog {
             error: None,
             capture: None,
         }
+    }
+}
+
+pub(super) fn export_presets(workspace: &Workspace) -> Vec<(String, ExportSettings)> {
+    workspace
+        .export_presets()
+        .map(|(name, settings)| (name.to_owned(), settings))
+        .collect()
+}
+
+/// 先頭は、値を変えない「指定なし」。
+pub(super) fn preset_choice(presets: &[(String, ExportSettings)], selected: usize) -> Field {
+    Field {
+        label: tr("プリセット"),
+        value: FieldValue::Choice(Choice {
+            options: std::iter::once(tr("指定なし"))
+                .chain(presets.iter().map(|(name, _)| name.clone()))
+                .collect(),
+            selected,
+        }),
     }
 }

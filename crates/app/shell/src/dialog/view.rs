@@ -1,6 +1,6 @@
 //! ダイアログの描画。
 
-use super::{CURVE, Dialog, DialogKind, Field, FieldValue, Item, LABEL_W, ROW};
+use super::{Dialog, DialogKind, Field, FieldValue, Item, LABEL_W, ROW};
 use crate::app::Slot;
 use crate::command::{Command, Pick};
 use crate::control::{Painter, Target};
@@ -11,7 +11,6 @@ use contixion::widget::{ScrollHost, WidgetId};
 use contixion::widgets::view::View;
 use contixion::widgets::{DialogState, ListViewPart, ListViewState, UnderlayState};
 use zexium_actions::{AnyAction, SettingsAction};
-use zexium_easing_standard::{EasingPayload, ease};
 use zexium_infra::localization::tr;
 use zexium_session::Workspace;
 
@@ -52,9 +51,6 @@ impl Dialog {
         content.extend(self.notes(style, inner));
         if self.searches() {
             content.push(list(painter, state, &items, [inner, list_h]));
-        }
-        if matches!(self.kind, DialogKind::Curve(_)) {
-            content.push(self.curve_view(style));
         }
         if let Some(error) = &self.error {
             content.push(style.cell(error.clone(), [inner, ROW], ERROR));
@@ -122,29 +118,15 @@ impl Dialog {
             .collect()
     }
 
-    fn curve_view(&self, style: Style) -> View {
-        const STEPS: u8 = 60;
-        let payload = EasingPayload {
-            kind: self.curve(),
-            ..EasingPayload::linear()
-        };
-        let dots = (0..=STEPS).map(|step| {
-            let t = f32::from(step) / f32::from(STEPS);
-            // 行き過ぎる曲線も収まるよう、上下に余白を置く。
-            let y = CURVE * (0.8 - 0.6 * ease(&payload, t));
-            View::boxed()
-                .size(3.0, 3.0)
-                .fill(style.accent())
-                .at(t * (CURVE * 2.0 - 3.0), y.clamp(0.0, CURVE - 3.0))
-        });
-        View::boxed()
-            .size(CURVE * 2.0, CURVE)
-            .fill(style.base())
-            .with_all(dots)
-    }
-
     fn buttons(&self, painter: &mut Painter, inner: f32) -> View {
-        let size = [110.0, ROW];
+        let size = [
+            if matches!(self.kind, DialogKind::Export) {
+                130.0
+            } else {
+                110.0
+            },
+            ROW,
+        ];
         let mut row = View::row()
             .size(inner, ROW + 12.0)
             .gap(8.0)
@@ -180,6 +162,18 @@ impl Dialog {
                 push("キャンセル", Command::CloseDialog, false);
                 push("保存しない", resolve(false), false);
                 push("保存", resolve(true), true);
+            }
+            DialogKind::Export => {
+                push("キャンセル", Command::CloseDialog, false);
+                if self.preset_selected() {
+                    push("プリセットを削除", Command::DeletePreset, false);
+                }
+                push("プリセットを保存", Command::SavePreset, false);
+                push("書き出す", Command::Submit, true);
+            }
+            DialogKind::SavePreset { .. } => {
+                push("キャンセル", Command::CloseDialog, false);
+                push("保存", Command::Submit, true);
             }
             _ => {
                 push("キャンセル", Command::CloseDialog, false);

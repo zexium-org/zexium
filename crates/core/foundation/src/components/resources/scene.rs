@@ -47,18 +47,6 @@ impl SceneMeta {
         }
     }
 
-    pub fn new_with_defaults(
-        id: i32,
-        name: impl Into<String>,
-        default_snap: bool,
-        magnetic_snap_range: i32,
-    ) -> Self {
-        let mut meta = Self::new(id, name);
-        meta.enable_snap = default_snap;
-        meta.magnetic_snap_range = magnetic_snap_range;
-        meta
-    }
-
     pub fn effective_grid_interval(&self) -> i32 {
         let fps = self.fps.max(1) as f32;
         let interval = match self.grid_mode {

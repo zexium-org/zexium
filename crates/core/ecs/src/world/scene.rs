@@ -1,9 +1,9 @@
 use crate::EcsWorld;
 use crate::SceneSettings;
-use crate::components::{ObjectId, SceneId, SceneObject};
 use crate::resources::{LayerStates, SceneMeta, SceneResource, TimelineResource};
 use shipyard::{Get, IntoIter, UniqueView, UniqueViewMut, View};
 use std::collections::HashMap;
+use zexium_foundation::components::{ObjectId, SceneId, SceneObject};
 
 impl EcsWorld {
     pub fn add_scene(&mut self, name: impl Into<String>) -> i32 {

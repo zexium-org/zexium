@@ -12,6 +12,7 @@ use contixion::platform::Window;
 use contixion::widget::Widgets;
 use contixion::widgets::ScrollViewAction;
 use zexium_actions::{AnyAction, PropertyAction, TimelineAction, TrackDragKind};
+use zexium_sdk::extension::MenuLocation;
 
 impl ShellApp {
     pub(super) fn press(
@@ -22,6 +23,11 @@ impl ShellApp {
         clicks: u32,
     ) {
         let at = event.at;
+        if part == Part::CurveGraph {
+            self.focus(window, None);
+            self.curve_press(contixion::input::PointerButton::Primary, clicks, at);
+            return;
+        }
         let project = self.workspace().active();
         let world = project.world();
         let scale = world.zoom();
@@ -88,7 +94,8 @@ impl ShellApp {
                 }));
                 None
             }
-            Part::Backdrop
+            Part::CurveGraph
+            | Part::Backdrop
             | Part::Pane
             | Part::DialogBody
             | Part::PropertiesBody
@@ -160,10 +167,16 @@ impl ShellApp {
         let project = self.workspace().active();
         let world = project.world();
         let entries = match part {
-            Part::Layer(layer) => menus::layer(world, layer),
+            Part::Layer(layer) => {
+                let mut entries = menus::layer(world, layer);
+                entries.extend(self.extension_entries(&MenuLocation::TimelineLayer));
+                entries
+            }
             Part::Clip(id) | Part::ClipEdge { id, .. } => {
                 self.select(id, false);
-                menus::clip(self.workspace(), id)
+                let mut entries = menus::clip(self.workspace(), id);
+                entries.extend(self.extension_entries(&MenuLocation::TimelineClip));
+                entries
             }
             Part::Grid => {
                 let keep = if self.held().ctrl {
@@ -202,6 +215,9 @@ impl ShellApp {
 
     /// つかんでいるものを `at` へ動かす。
     pub(super) fn drag_to(&mut self, at: [f32; 2]) {
+        if self.curve_drag(at) {
+            return;
+        }
         let Some(mut drag) = self.drag.take() else {
             return;
         };
@@ -328,6 +344,9 @@ impl ShellApp {
     }
 
     pub(super) fn release(&mut self, at: [f32; 2]) {
+        if self.curve_release() {
+            return;
+        }
         let Some(drag) = self.drag.take() else {
             return;
         };
@@ -425,6 +444,7 @@ impl ShellApp {
         match part {
             Some(Part::Backdrop) => {}
             _ if self.dialog.is_some() => {}
+            Some(Part::CurveGraph) => self.curve_wheel(at, [dx, dy]),
             Some(Part::Ruler) => self.zoom_wheel(at[0], dy),
             _ if self.timeline.contains(at) && (held.ctrl || held.alt) => {
                 self.zoom_wheel(at[0], dy);

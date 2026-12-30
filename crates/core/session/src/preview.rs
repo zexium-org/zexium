@@ -1,6 +1,6 @@
 use zexium_actions::PreviewAction;
 use zexium_ecs::EcsWorld;
-use zexium_ecs::transform::Transform;
+use zexium_foundation::transform::Transform;
 
 use crate::Workspace;
 use crate::property::require_static;

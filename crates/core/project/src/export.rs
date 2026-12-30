@@ -70,14 +70,6 @@ pub fn default_export_presets() -> Vec<ExportPreset> {
     ]
 }
 
-fn presets_path() -> PathBuf {
-    crate::projects_dir()
-        .parent()
-        .unwrap_or_else(|| Path::new("."))
-        .join("settings")
-        .join("export_presets.npb")
-}
-
 impl From<&ExportPreset> for zexium_schema::ExportPreset {
     fn from(value: &ExportPreset) -> Self {
         Self {
@@ -122,29 +114,36 @@ impl TryFrom<zexium_schema::ExportPreset> for ExportPreset {
     }
 }
 
-pub fn load_export_presets() -> Vec<ExportPreset> {
-    let path = presets_path();
-    let Ok(bytes) = std::fs::read(path) else {
-        return default_export_presets();
+/// `path` の書き出しプリセット。ファイルが無ければ既定の一覧。
+///
+/// # Errors
+/// ファイルがあるのに読めない場合。
+pub fn load_export_presets(path: &Path) -> Result<Vec<ExportPreset>, String> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(default_export_presets());
+        }
+        Err(err) => return Err(err.to_string()),
     };
-    let Ok(file) = zexium_schema::ExportPresetFile::decode(bytes.as_slice()) else {
-        return default_export_presets();
-    };
-    file.presets
-        .iter()
-        .map(|p| zexium_foundation::schema::SchemaContract::from_schema(p))
-        .collect::<Result<Vec<_>, _>>()
-        .unwrap_or_else(|_| default_export_presets())
+    zexium_schema::ExportPresetFile::decode(bytes.as_slice())
+        .map_err(|e| e.to_string())?
+        .presets
+        .into_iter()
+        .map(ExportPreset::try_from)
+        .collect()
 }
 
-pub fn save_export_presets(presets: &[ExportPreset]) -> Result<(), String> {
-    let path = presets_path();
-    std::fs::create_dir_all(path.parent().unwrap_or_else(|| Path::new(".")))
-        .map_err(|e| e.to_string())?;
+/// # Errors
+/// 書き込めない場合。
+pub fn save_export_presets(path: &Path, presets: &[ExportPreset]) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     let file = zexium_schema::ExportPresetFile {
         presets: presets
             .iter()
-            .map(zexium_foundation::schema::SchemaContract::to_schema)
+            .map(zexium_schema::ExportPreset::from)
             .collect(),
     };
     std::fs::write(path, file.encode_to_vec()).map_err(|e| e.to_string())

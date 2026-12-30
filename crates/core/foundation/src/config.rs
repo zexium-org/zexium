@@ -30,13 +30,10 @@ pub const SYSTEM_DEFAULT_CRASH_REPORTING_ENABLED: bool = false;
 pub const SYSTEM_DEFAULT_MAX_GROUP_CHAIN_DEPTH: i32 = 32;
 pub const SYSTEM_DEFAULT_HW_DECODE_EXTRA_FRAMES: i32 = 16;
 pub const HW_DECODE_EXTRA_FRAMES_MIN: i32 = 4;
-pub const HW_DECODE_EXTRA_FRAMES_MAX: i32 = 64;
 pub const SENTRY_DSN: &str = "https://a5c5db74531842109880e0e97e054915@app.glitchtip.com/26533";
 pub const SYSTEM_DEFAULT_HOT_RELOAD_ENABLED: bool = cfg!(debug_assertions);
 
 pub const DECODE_BACKEND_AUTO: i32 = 0;
-pub const DECODE_BACKEND_GPU_FIXED: i32 = 1;
-pub const DECODE_BACKEND_CPU_FIXED: i32 = 2;
 
 pub const UNDO_HISTORY_LIMIT: usize = 100;
 
@@ -47,10 +44,5 @@ const _: () = assert!(DECODE_RING_CAPACITY as i64 > DECODE_PREFETCH_RADIUS * 2);
 pub const MAX_SCENE_OBJECTS: u64 = 512;
 
 pub const MAX_SCENE_NESTING_DEPTH: u32 = 8;
-pub const UNIFORM_STRIDE_BYTES: u64 = 256;
-pub const MAX_EFFECT_UNIFORM_BYTES: u64 = 128;
 
 pub const MAX_EFFECT_OBJECTS: usize = 64;
-
-pub const PLAYBACK_SPEED_MIN_PERCENT: i32 = 10;
-pub const PLAYBACK_SPEED_MAX_PERCENT: i32 = 400;

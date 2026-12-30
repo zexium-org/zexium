@@ -15,7 +15,7 @@ fn bundled_effects_run_on_gpu() {
     if !effects_dir.is_dir() {
         return;
     }
-    zexium_effects::loader::load_all(&effects_dir, &root.join("scripts"));
+    zexium_effects::loader::load_all(&effects_dir);
     let mut engine = RenderEngine::new(device, queue, 32, 32);
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let context = super::super::plugin_effect::EffectContext {
@@ -29,9 +29,9 @@ fn bundled_effects_run_on_gpu() {
         .iter()
         .filter(|effect| !matches!(effect.kind(), zexium_effect_api::EffectKind::Audio))
         .filter(|effect| {
-            !engine.run_plugin_effect(effect.id(), &HashMap::new(), &context, &src, &dst)
+            !engine.run_plugin_effect(&effect.id, &HashMap::new(), &context, &src, &dst)
         })
-        .map(|effect| effect.id().to_owned())
+        .map(|effect| effect.id.clone())
         .collect();
     assert!(failed.is_empty(), "{failed:?}");
 }
@@ -48,7 +48,7 @@ fn effect_context_reaches_the_shader() {
     if !effects_dir.join("effects").is_dir() {
         return;
     }
-    zexium_effects::loader::load_all(&effects_dir.join("effects"), &effects_dir.join("scripts"));
+    zexium_effects::loader::load_all(&effects_dir.join("effects"));
     let mut engine = RenderEngine::new(device, queue, 4, 4);
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let white: Vec<u8> = half::f16::from_f32(1.0).to_le_bytes().repeat(4 * 4 * 4);
@@ -98,7 +98,7 @@ fn transform_effects_move_the_expected_pixels() {
     if !effects_dir.join("effects").is_dir() {
         return;
     }
-    zexium_effects::loader::load_all(&effects_dir.join("effects"), &effects_dir.join("scripts"));
+    zexium_effects::loader::load_all(&effects_dir.join("effects"));
     let mut engine = RenderEngine::new(device, queue, 4, 4);
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     // (0, 1) の1画素だけを不透明にする。
@@ -158,7 +158,7 @@ fn blur_based_effects_keep_their_sizes() {
     if !root.join("effects").is_dir() {
         return;
     }
-    zexium_effects::loader::load_all(&root.join("effects"), &root.join("scripts"));
+    zexium_effects::loader::load_all(&root.join("effects"));
     const N: usize = 128;
     let mut engine = RenderEngine::new(device, queue, N as u32, N as u32);
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
@@ -249,7 +249,7 @@ fn every_plugin_effect_runs() {
     if !built.join("effects").is_dir() {
         return;
     }
-    zexium_effects::loader::load_all(&built.join("effects"), &built.join("scripts"));
+    zexium_effects::loader::load_all(&built.join("effects"));
     const N: usize = 64;
     let mut engine = RenderEngine::new(device, queue, N as u32, N as u32);
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
@@ -303,7 +303,7 @@ fn image_file_effect_samples_the_file() {
     if !built.join("effects").is_dir() || !built.join("decoders").is_dir() {
         return;
     }
-    zexium_effects::loader::load_all(&built.join("effects"), &built.join("scripts"));
+    zexium_effects::loader::load_all(&built.join("effects"));
     zexium_media_runtime::loader::load_all(&built.join("decoders"));
     // 赤一色の 2x2 の 24bit BMP。
     let mut bmp = b"BM".to_vec();
@@ -340,7 +340,7 @@ fn image_file_effect_samples_the_file() {
     };
     let params = HashMap::from([(
         "file".to_owned(),
-        zexium_ecs::types::Value::FilePath(path.to_string_lossy().into_owned()),
+        zexium_foundation::types::Value::FilePath(path.to_string_lossy().into_owned()),
     )]);
     assert!(engine.run_plugin_effect("texture", &params, &context, &src, &dst));
     let out = engine.read_texture_f32(&dst, n, n);
@@ -355,7 +355,7 @@ fn image_file_effect_samples_the_file() {
 
 #[test]
 fn preview_only_and_user_shader_change_the_output() {
-    use zexium_ecs::types::Value;
+    use zexium_foundation::types::Value;
     let Some((device, queue)) = headless_device() else {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
@@ -365,7 +365,7 @@ fn preview_only_and_user_shader_change_the_output() {
     if !effects_dir.join("effects").is_dir() {
         return;
     }
-    zexium_effects::loader::load_all(&effects_dir.join("effects"), &effects_dir.join("scripts"));
+    zexium_effects::loader::load_all(&effects_dir.join("effects"));
     let mut engine = RenderEngine::new(device, queue, 4, 4);
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let white: Vec<u8> = half::f16::from_f32(1.0).to_le_bytes().repeat(4 * 4 * 4);

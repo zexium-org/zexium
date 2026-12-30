@@ -271,27 +271,6 @@ float4 fs_main(Interpolated<float4> content_tex, Interpolated<float4> mold_tex,
 }
 ";
 
-pub(super) const REDUCE_MEAN_SLANG: &str = r"
-import ngpu_std;
-
-static const float SCALE = 1000000.0;
-
-[ngpu_compute]
-[numthreads(8, 8, 1)]
-void cs_main(Interpolated<float4> src_tex, Scattered<Interlocked<uint>> acc,
-             uint width, uint height, ThreadId id) {
-    if (id.x >= width || id.y >= height) {
-        return;
-    }
-    float4 c = src_tex.Load(int3(int(id.x), int(id.y), 0));
-    InterlockedAdd(acc[0], uint(clamp(c.r, 0.0, 1.0) * SCALE));
-    InterlockedAdd(acc[1], uint(clamp(c.g, 0.0, 1.0) * SCALE));
-    InterlockedAdd(acc[2], uint(clamp(c.b, 0.0, 1.0) * SCALE));
-    InterlockedAdd(acc[3], uint(clamp(c.a, 0.0, 1.0) * SCALE));
-    InterlockedAdd(acc[4], 1u);
-}
-";
-
 pub(super) const READBACK_SLANG: &str = r"
 import ngpu_std;
 

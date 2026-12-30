@@ -1,46 +1,44 @@
-# Zexium task runner. Recipes delegate to scripts/build.lua (ngpu方式).
-# Requires: just, lua (or luajit), cargo. Set LUA=luajit to override.
-
-lua := env_var_or_default("LUA", "lua")
+# Zexium task runner.
+# Requires: just, cargo.
 
 default:
     @just --list
 
 # cargo check (workspace, all targets/features)
 check *args:
-    {{ lua }} scripts/build.lua check {{ args }}
+    cargo check --workspace --all-targets --all-features {{ args }}
 
 # clippy with -D warnings
 clippy *args:
-    {{ lua }} scripts/build.lua clippy {{ args }}
+    cargo clippy --workspace --all-targets --all-features {{ args }} -- -D warnings
 
 # format
 fmt:
-    {{ lua }} scripts/build.lua fmt
+    cargo fmt --all
 
 # format check (CI)
 fmt-check:
-    {{ lua }} scripts/build.lua fmt-check
+    cargo fmt --all -- --check
 
 # workspace tests
 test *args:
-    {{ lua }} scripts/build.lua test {{ args }}
+    cargo test --workspace --all-features {{ args }}
 
 # fmt-check + clippy + test
 verify: fmt-check clippy test
 
 # debug build via xtask (plugins, slang, dxc staging included)
 build:
-    {{ lua }} scripts/build.lua build
+    cargo xtask build
 
 # release build via xtask
 build-release:
-    {{ lua }} scripts/build.lua build-release
+    cargo xtask build --release
 
 # build and run
 run:
-    {{ lua }} scripts/build.lua run
+    cargo xtask run
 
 # xtask lint
 lint:
-    {{ lua }} scripts/build.lua lint
+    cargo xtask lint

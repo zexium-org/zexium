@@ -4,8 +4,10 @@ use std::path::PathBuf;
 
 use contixion::icons::IconName;
 use contixion::widgets::MenuItemData;
-use zexium_actions::{Action, AnyAction, CommandId, TrackRef};
+use zexium_actions::{AnyAction, CommandId, TrackRef};
+use zexium_easing_standard::{Joint, Shape};
 
+use crate::app::extensions::Call;
 use crate::control::{Setting, Target};
 use crate::dialog::{After, DialogKind};
 
@@ -13,19 +15,35 @@ use crate::dialog::{After, DialogKind};
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Pick {
     Project,
-    Media { frame: i32, layer: i32 },
+    Media {
+        frame: i32,
+        layer: i32,
+    },
+    /// 拡張が読み込むファイル。
+    Import {
+        extensions: Vec<String>,
+        frame: i32,
+        layer: i32,
+    },
     ExportTo,
-    Path { target: Target, folder: bool },
+    Path {
+        target: Target,
+        folder: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Command {
     Act(AnyAction),
+    Extension(Call),
     /// 1 件の履歴にまとめる編集。
     Group(Vec<AnyAction>),
     Set(Target, Setting),
     Dialog(DialogKind),
     Submit,
+    /// 書き出しの欄の値をプリセットに保存する。
+    SavePreset,
+    DeletePreset,
     CloseDialog,
     Pick(Pick),
     /// 保存確認を経てプロジェクトタブを閉じる。
@@ -39,6 +57,9 @@ pub(crate) enum Command {
     ZoomMenu,
     ToggleSection(String),
     EasingMenu(TrackRef),
+    /// 区間の曲線の編集画面を開く。
+    EditCurve(TrackRef),
+    Curve(CurveCommand),
     /// 色の選択欄の開閉。`end` は区間の終了値。
     PickColor {
         target: TrackRef,
@@ -61,8 +82,28 @@ pub(crate) enum Command {
     SelectAll,
 }
 
+/// 曲線の編集画面の操作。
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum CurveCommand {
+    Close,
+    Fit,
+    Reverse,
+    ToggleSnap,
+    SelectAll,
+    Delete,
+    /// 横位置 `x` にアンカーを足す。
+    Insert(f32),
+    Joint(Joint),
+    Shape(Shape),
+    Copy,
+    Paste,
+    RemoveModifier(usize),
+    SavePreset,
+    DeletePreset(String),
+}
+
 impl Command {
-    pub(crate) const fn action(action: Action) -> Self {
+    pub(crate) const fn action(action: CommandId) -> Self {
         Self::Act(AnyAction::Command(action))
     }
 }

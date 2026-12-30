@@ -17,7 +17,6 @@ rust-i18n.workspace = true
 shipyard.workspace = true
 ngpu.workspace = true
 zexium-effect-api.workspace = true
-zexium-lua-runtime.workspace = true
 zexium-media-api.workspace = true
 zexium-media-runtime.workspace = true
 zexium-object-api.workspace = true

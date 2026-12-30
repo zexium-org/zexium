@@ -1,6 +1,6 @@
 use crate::EcsWorld;
 use crate::effects::{self, EffectStack};
-use shipyard::{Get, UniqueView, UniqueViewMut, View, ViewMut};
+use shipyard::{Get, View, ViewMut};
 
 impl EcsWorld {
     pub fn add_effect(&mut self, object_id: usize, effect_id: &str) {
@@ -10,11 +10,11 @@ impl EcsWorld {
         let Some(entity) = self.find_entity(object_id) else {
             return;
         };
-        let clip_start = self
-            .world
-            .run(|ranges: View<crate::components::TimeRange>| {
-                ranges.get(entity).ok().map_or(0, |r| r.start_frame)
-            });
+        let clip_start =
+            self.world
+                .run(|ranges: View<zexium_foundation::components::TimeRange>| {
+                    ranges.get(entity).ok().map_or(0, |r| r.start_frame)
+                });
         self.world.run(|mut stacks: ViewMut<EffectStack>| {
             if let Ok(mut stack) = (&mut stacks).get(entity) {
                 stack.push(effect_id, clip_start);
@@ -180,30 +180,12 @@ impl EcsWorld {
         self.touch();
     }
 
-    pub fn remove_effect_keyframe(
-        &mut self,
-        object_id: usize,
-        index: usize,
-        key: &str,
-        frame: i32,
-    ) {
-        let Some(entity) = self.find_entity(object_id) else {
-            return;
-        };
-        self.world.run(|mut stacks: ViewMut<EffectStack>| {
-            if let Ok(mut stack) = (&mut stacks).get(entity) {
-                stack.remove_keyframe(index, key, frame);
-            }
-        });
-        self.touch();
-    }
-
     pub fn replace_effect_keyframes(
         &mut self,
         object_id: usize,
         index: usize,
         key: &str,
-        keys: Vec<crate::types::Keyframe>,
+        keys: Vec<zexium_foundation::types::Keyframe>,
     ) {
         let Some(entity) = self.find_entity(object_id) else {
             return;
@@ -226,7 +208,7 @@ impl EcsWorld {
         object_id: usize,
         index: usize,
         key: &str,
-    ) -> Vec<crate::types::Keyframe> {
+    ) -> Vec<zexium_foundation::types::Keyframe> {
         let Some(entity) = self.find_entity(object_id) else {
             return Vec::new();
         };
@@ -241,7 +223,10 @@ impl EcsWorld {
         })
     }
 
-    pub fn effect_stack_of(&self, object_id: usize) -> Vec<crate::types::EffectInstance> {
+    pub fn effect_stack_of(
+        &self,
+        object_id: usize,
+    ) -> Vec<zexium_foundation::types::EffectInstance> {
         let Some(entity) = self.find_entity(object_id) else {
             return Vec::new();
         };
@@ -262,156 +247,9 @@ impl EcsWorld {
                 .get(key)?
                 .static_value
             {
-                crate::types::Value::Number(v) => Some(v),
+                zexium_foundation::types::Value::Number(v) => Some(v),
                 _ => None,
             }
         })
-    }
-
-    pub fn effect_param_bool(&self, object_id: usize, index: usize, key: &str) -> bool {
-        let Some(entity) = self.find_entity(object_id) else {
-            return false;
-        };
-        self.world.run(|stacks: View<EffectStack>| {
-            matches!(
-                stacks
-                    .get(entity)
-                    .ok()
-                    .and_then(|s| s.0.get(index))
-                    .and_then(|e| e.params.get(key))
-                    .map(|p| &p.static_value),
-                Some(crate::types::Value::Bool(true))
-            )
-        })
-    }
-
-    #[allow(dead_code)]
-    pub fn save_effect_preset(
-        &mut self,
-        object_id: usize,
-        effect_index: usize,
-        preset_name: &str,
-    ) -> Result<crate::resources::PresetData, String> {
-        let Some(entity) = self.find_entity(object_id) else {
-            return Err("Object not found".to_string());
-        };
-
-        let (effect_id, params) = self.world.run(|stacks: View<EffectStack>| {
-            let stack = stacks
-                .get(entity)
-                .map_err(|_| "EffectStack not found".to_string())?;
-            let instance = stack
-                .0
-                .get(effect_index)
-                .ok_or_else(|| "Effect index out of range".to_string())?;
-            let mut list = Vec::new();
-            for (key, param) in &instance.params {
-                if let crate::types::Value::Number(val) = param.static_value {
-                    list.push((key.clone(), val));
-                }
-            }
-            list.sort_by(|a, b| a.0.cmp(&b.0));
-            Ok::<_, String>((instance.effect_id.clone(), list))
-        })?;
-
-        let effect_uuid = zexium_effects::loader::by_id(&effect_id)
-            .map(|s| s.uuid().to_string())
-            .unwrap_or(effect_id);
-
-        let mut store = self
-            .world
-            .borrow::<UniqueViewMut<crate::resources::PresetStore>>()
-            .map_err(|e| e.to_string())?;
-        store
-            .save_preset(&effect_uuid, preset_name, params)
-            .map_err(|e| e.to_string())
-    }
-
-    #[allow(dead_code)]
-    pub fn apply_effect_preset(
-        &mut self,
-        object_id: usize,
-        effect_index: usize,
-        preset_id: &str,
-    ) -> Result<bool, String> {
-        let Some(entity) = self.find_entity(object_id) else {
-            return Err("Object not found".to_string());
-        };
-
-        let effect_id = self.world.run(|stacks: View<EffectStack>| {
-            let stack = stacks
-                .get(entity)
-                .map_err(|_| "EffectStack not found".to_string())?;
-            let instance = stack
-                .0
-                .get(effect_index)
-                .ok_or_else(|| "Effect index out of range".to_string())?;
-            Ok::<_, String>(instance.effect_id.clone())
-        })?;
-
-        let effect_uuid = zexium_effects::loader::by_id(&effect_id)
-            .map(|s| s.uuid().to_string())
-            .unwrap_or(effect_id);
-
-        let preset = {
-            let store = self
-                .world
-                .borrow::<UniqueView<crate::resources::PresetStore>>()
-                .map_err(|e| e.to_string())?;
-            store.find_preset(&effect_uuid, preset_id).cloned()
-        };
-
-        let Some(preset) = preset else {
-            return Ok(false);
-        };
-
-        self.world.run(|mut stacks: ViewMut<EffectStack>| {
-            if let Ok(mut stack) = (&mut stacks).get(entity) {
-                if let Some(instance) = stack.0.get_mut(effect_index) {
-                    for (key, val) in preset.params {
-                        if let Some(param) = instance.params.get_mut(&key) {
-                            param.set_static(crate::types::Value::Number(val));
-                        }
-                    }
-                }
-            }
-        });
-
-        self.touch();
-        Ok(true)
-    }
-
-    #[allow(dead_code)]
-    pub fn get_effect_presets_for(
-        &self,
-        effect_id_or_uuid: &str,
-    ) -> Vec<crate::resources::PresetData> {
-        let effect_uuid = zexium_effects::loader::by_id(effect_id_or_uuid)
-            .map(|s| s.uuid().to_string())
-            .unwrap_or_else(|| effect_id_or_uuid.to_string());
-
-        self.world
-            .borrow::<UniqueView<crate::resources::PresetStore>>()
-            .map(|store| store.get_presets_for_effect(&effect_uuid).to_vec())
-            .unwrap_or_default()
-    }
-
-    #[allow(dead_code)]
-    pub fn delete_effect_preset(
-        &mut self,
-        effect_id_or_uuid: &str,
-        preset_id: &str,
-    ) -> Result<bool, String> {
-        let effect_uuid = zexium_effects::loader::by_id(effect_id_or_uuid)
-            .map(|s| s.uuid().to_string())
-            .unwrap_or_else(|| effect_id_or_uuid.to_string());
-
-        let mut store = self
-            .world
-            .borrow::<UniqueViewMut<crate::resources::PresetStore>>()
-            .map_err(|e| e.to_string())?;
-        store
-            .delete_preset(&effect_uuid, preset_id)
-            .map_err(|e| e.to_string())
     }
 }

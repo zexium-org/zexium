@@ -1,22 +1,9 @@
 use crate::EcsWorld;
 use crate::resources::{ProjectResource, SystemSettingsResource};
-use crate::transform::Camera;
 use shipyard::{UniqueView, UniqueViewMut};
+use zexium_foundation::transform::Camera;
 
 impl EcsWorld {
-    pub fn set_fps(&mut self, fps: u32) {
-        self.world
-            .run(|mut project: UniqueViewMut<ProjectResource>| {
-                project.fps = fps;
-            });
-        self.touch();
-    }
-
-    pub fn set_resolution(&mut self, width: u32, height: u32) {
-        let fps = self.get_project().fps;
-        self.apply_scene_resolution(width, height, fps);
-    }
-
     pub fn get_project(&self) -> ProjectResource {
         self.world
             .run(|project: UniqueView<ProjectResource>| project.clone())

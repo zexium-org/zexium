@@ -160,12 +160,6 @@ pub struct EffectVTable {
 }
 
 pub const ENTRY_SYMBOL: &[u8] = b"zexium_effect_entry_abi2\0";
-/// ABI v2 以前のエントリシンボル。見つけた場合は旧ABIとして拒否する。
-pub const LEGACY_ENTRY_SYMBOLS: &[&[u8]] = &[
-    b"zexium_effect_entry_v2\0",
-    b"zexium_effect_entry_v1\0",
-    b"zexium_effect_entry\0",
-];
 pub type EntryFn = unsafe extern "C" fn() -> *const EffectVTable;
 
 pub const fn uniform_size_std(count: u32) -> u32 {

@@ -1,7 +1,7 @@
 use zexium_actions::{TrackDragKind, TrackRef};
 use zexium_ecs::EcsWorld;
-use zexium_ecs::track::{Track, TrackError};
-use zexium_ecs::types::Keyframe;
+use zexium_foundation::track::{Track, TrackError};
+use zexium_foundation::types::Keyframe;
 
 pub(crate) fn read(world: &EcsWorld, target: &TrackRef) -> Vec<Keyframe> {
     match target {

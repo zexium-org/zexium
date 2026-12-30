@@ -1,11 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use zexium_actions::{EncoderBackendKind, ExportCodecKind, SessionAction};
+use zexium_actions::SessionAction;
 use zexium_foundation::document::ObjectDoc;
 use zexium_foundation::schema::decode_schema;
-use zexium_project::export::{EncoderBackend, ExportCodec, ExportJob, QueueState};
+use zexium_project::export::{ExportJob, QueueState};
 
 use crate::Workspace;
+use crate::presets;
 use crate::project::Project;
 
 impl Workspace {
@@ -67,15 +68,8 @@ impl Workspace {
                     .ok_or("書き出し前にプロジェクトを保存してください")?;
                 let job = ExportJob {
                     output_path: output_path.into(),
-                    codec: match codec {
-                        ExportCodecKind::H264 => ExportCodec::H264,
-                        ExportCodecKind::H265 => ExportCodec::H265,
-                    },
-                    backend: match backend {
-                        EncoderBackendKind::Auto => EncoderBackend::Auto,
-                        EncoderBackendKind::GpuVideo => EncoderBackend::GpuVideo,
-                        EncoderBackendKind::Gstreamer => EncoderBackend::Gstreamer,
-                    },
+                    codec: presets::codec(codec),
+                    backend: presets::backend(backend),
                     average_bitrate,
                     max_bitrate,
                     start_frame,

@@ -1,11 +1,8 @@
 pub mod curve;
-pub mod script;
 
 pub use curve::{
-    ApplyMode, CurveKind, CurveSegment, Modifier, SegmentCurveKind, add_segment, bounce_handle,
-    bounce_set_handle, drag_anchor_x, elastic_amp_handle_y, elastic_freq_decay_handle,
-    elastic_set_amp, elastic_set_freq_decay, evaluate_kind_with_modifiers, remove_segment,
-    replace_segment_kind,
+    ApplyMode, CurveKind, CurvePath, FAMILIES, Joint, Modifier, Node, Param, Shape, Side, WAYS,
+    Y_RANGE, evaluate_kind_with_modifiers,
 };
 
 use serde::{Deserialize, Serialize};
@@ -30,13 +27,6 @@ impl EasingPayload {
             modifiers: Vec::new(),
             apply_mode: ApplyMode::Normal,
         }
-    }
-
-    pub fn is_step(&self) -> bool {
-        matches!(
-            self.kind,
-            CurveKind::Bounce { cor, .. } if cor == 0.0
-        )
     }
 }
 
@@ -134,9 +124,6 @@ fn evaluate_track(points: &[DecodedKeyframe], frame: i32, fallback: f32) -> f32 
             let pos = effective.partition_point(|&i| points[i].frame <= frame);
             let pos = pos.clamp(1, effective.len() - 1);
             let (ia, ib) = (effective[pos - 1], effective[pos]);
-            if points[ia].easing.is_step() {
-                return values[ia];
-            }
             let span = (points[ib].frame - points[ia].frame).max(1) as f32;
             let t = (frame - points[ia].frame) as f32 / span;
             values[ia] + (values[ib] - values[ia]) * ease(&points[ia].easing, t)

@@ -13,8 +13,9 @@ use contixion::widget::Widgets;
 use contixion::widgets::{ContextMenuState, ListViewState, SelectionMode};
 use std::path::PathBuf;
 use std::sync::Arc;
-use zexium_actions::{Action, AnyAction, PropertyAction, SessionAction, TimelineAction};
+use zexium_actions::{AnyAction, CommandId, PropertyAction, SessionAction, TimelineAction};
 use zexium_infra::localization::tr;
+use zexium_sdk::extension::MenuLocation;
 
 impl ShellApp {
     pub(super) fn open_popup(&mut self, entries: Vec<Entry>) {
@@ -32,6 +33,7 @@ impl ShellApp {
     pub(super) fn run(&mut self, window: &Window, command: Command) {
         match command {
             Command::Act(AnyAction::Command(action)) => self.command(window, action),
+            Command::Extension(call) => self.send(Event::Extension(call)),
             Command::Act(action) => {
                 let opened = matches!(
                     action,
@@ -49,6 +51,16 @@ impl ShellApp {
             Command::Set(target, setting) => self.set(&target, setting),
             Command::Dialog(kind) => self.open_dialog(window, kind),
             Command::Submit => self.submit(),
+            Command::EditCurve(target) => self.open_curve(target),
+            Command::Curve(command) => self.curve_command(command),
+            Command::SavePreset => {
+                let action = self.dialog.as_ref().map(Dialog::save_export_preset);
+                self.edit_presets(action);
+            }
+            Command::DeletePreset => {
+                let action = self.dialog.as_ref().and_then(Dialog::delete_export_preset);
+                self.edit_presets(action);
+            }
             Command::CloseDialog => self.dialog = None,
             Command::Pick(pick) => self.pick(pick),
             Command::Track { id, index } => {
@@ -94,7 +106,11 @@ impl ShellApp {
                 index,
                 count,
                 plugin,
-            } => self.open_popup(menus::stack(id, index, count, plugin)),
+            } => {
+                let mut entries = menus::stack(self.workspace(), id, index, count, plugin);
+                entries.extend(self.extension_entries(&MenuLocation::PropertyItem));
+                self.open_popup(entries);
+            }
             Command::Capture(id) => {
                 if let Some(dialog) = &mut self.dialog {
                     dialog.capture = Some(id);
@@ -112,44 +128,60 @@ impl ShellApp {
         }
     }
 
-    pub(super) fn command(&mut self, window: &Window, action: Action) {
+    /// 書き出しのプリセットを編集し、一覧を読み直す。
+    fn edit_presets(&mut self, action: Option<AnyAction>) {
+        let Some(action) = action else {
+            return;
+        };
+        let done = self.act(action);
+        let model = self.store.state();
+        if let Some(dialog) = &mut self.dialog {
+            dialog.error = model.error.clone().filter(|_| !done);
+            dialog.reload_presets(&model.workspace);
+        }
+    }
+
+    pub(super) fn command(&mut self, window: &Window, action: CommandId) {
         let kind = match action {
-            Action::OpenProject => DialogKind::Open,
-            Action::SaveProjectAs => DialogKind::SaveAs,
-            Action::ExportMedia => DialogKind::Export,
-            Action::ShowSystemSettings => DialogKind::System,
-            Action::ShowProjectSettings => DialogKind::Project,
-            Action::ShowSceneSettings => {
+            CommandId::OpenProject => DialogKind::Open,
+            CommandId::SaveProjectAs => DialogKind::SaveAs,
+            CommandId::ExportMedia => DialogKind::Export,
+            CommandId::ShowSystemSettings => DialogKind::System,
+            CommandId::ShowProjectSettings => DialogKind::Project,
+            CommandId::ShowSceneSettings => {
                 DialogKind::Scene(Some(self.workspace().active().world().active_scene()))
             }
-            Action::ShowKeybindings => DialogKind::Keys,
-            Action::Quit => return self.ask_quit(),
-            Action::CloseProjectTab => {
+            CommandId::ShowKeybindings => DialogKind::Keys,
+            CommandId::Quit => return self.ask_quit(),
+            CommandId::CloseProjectTab => {
                 let index = self.workspace().active_index();
                 return self.run(window, Command::CloseProject(index));
             }
-            Action::ShowTimeline => {
+            CommandId::ShowTimeline => {
                 self.shown.timeline = !self.shown.timeline;
                 return;
             }
-            Action::ShowProperties => {
+            CommandId::ShowProperties => {
                 self.shown.properties = !self.shown.properties;
                 return;
             }
-            Action::ShowPreview => {
+            CommandId::ShowPreview => {
                 let show = !self.shown.timeline && !self.shown.properties;
                 self.shown.timeline = show;
                 self.shown.properties = show;
                 return;
             }
-            Action::DeleteSelected | Action::Cut | Action::SplitAtPlayhead | Action::Duplicate
+            CommandId::DeleteSelected
+            | CommandId::Cut
+            | CommandId::SplitAtPlayhead
+            | CommandId::Duplicate
                 if self.selection_locked() =>
             {
                 self.send(Event::Refuse(tr("ロック中のレイヤーです")));
                 return;
             }
             _ => {
-                self.follow = self.follow || action == Action::TogglePlay;
+                self.follow = self.follow || action == CommandId::TogglePlay;
                 self.act(AnyAction::Command(action));
                 return;
             }
@@ -188,7 +220,7 @@ impl ShellApp {
             After::Quit => self.quit = true,
             After::CloseTab(index) if self.workspace().projects().len() == 1 => {
                 // タブは 1 つ以上必要なため、空のものと入れ替える。
-                if self.act(AnyAction::Command(Action::NewProject)) {
+                if self.act(AnyAction::Command(CommandId::NewProject)) {
                     self.act(AnyAction::Session(SessionAction::CloseProjectTab { index }));
                 }
             }
@@ -210,7 +242,7 @@ impl ShellApp {
         let saved = targets.into_iter().all(|index| {
             self.act(AnyAction::Session(SessionAction::SwitchProjectTab {
                 index,
-            })) && self.act(AnyAction::Command(Action::SaveProject))
+            })) && self.act(AnyAction::Command(CommandId::SaveProject))
         });
         if saved {
             self.act(AnyAction::Session(SessionAction::SwitchProjectTab {
@@ -244,19 +276,6 @@ impl ShellApp {
                 }
             }
         }
-    }
-
-    /// `paths` を `layer` から下へ 1 行ずつ置く。
-    pub(super) fn add_media(&mut self, paths: &[PathBuf], frame: i32, layer: i32) {
-        self.begin_group();
-        for (layer, path) in (layer..).zip(paths) {
-            self.timeline_act(TimelineAction::AddMedia {
-                frame,
-                layer,
-                path: path.to_string_lossy().into_owned(),
-            });
-        }
-        self.end_group();
     }
 
     /// 未読込の音声の波形を別のスレッドで作る。

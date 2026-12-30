@@ -1,6 +1,7 @@
 //! contixion からの呼び出しとキー操作。
 
 use super::Slot;
+use super::extensions::Call;
 use super::{Drag, Event, ShellApp, tab_of};
 use crate::command::{Command, command_at};
 use crate::control::Setting;
@@ -17,7 +18,7 @@ use contixion::widget::{Hit, PointerEvent, Widgets};
 use contixion::widgets::view::View;
 use std::path::PathBuf;
 use std::time::Instant;
-use zexium_actions::{Action, AnyAction, CommandId, SessionAction, SettingsAction, TimelineAction};
+use zexium_actions::{AnyAction, CommandId, SessionAction, SettingsAction, TimelineAction};
 
 impl Shell for ShellApp {
     const LABEL: &'static str = "Zexium";
@@ -211,6 +212,11 @@ impl Shell for ShellApp {
                     return;
                 };
                 match button {
+                    PointerButton::Secondary | PointerButton::Middle
+                        if part == Part::CurveGraph =>
+                    {
+                        self.curve_press(button, clicks, event.at);
+                    }
                     PointerButton::Primary => self.press(window, part, event, clicks),
                     PointerButton::Secondary => self.press_secondary(part, event.at),
                     PointerButton::Middle => {}
@@ -290,8 +296,24 @@ impl Shell for ShellApp {
             }
             return true;
         }
+        if self.curve_key(&key) {
+            return true;
+        }
         if let Some(id) = shortcuts::find(self.workspace(), &key) {
-            self.command(window, Action::from(id));
+            self.command(window, id);
+            return true;
+        }
+        let pressed = shortcuts::describe(&key);
+        let extension = self
+            .store
+            .state()
+            .extensions
+            .borrow()
+            .shortcuts()
+            .find(|(_, shortcut)| shortcut.eq_ignore_ascii_case(&pressed))
+            .map(|(id, _)| id.to_owned());
+        if let Some(id) = extension {
+            self.send(Event::Extension(Call::Run(id)));
             return true;
         }
         self.fixed_key(window, &key)
@@ -356,7 +378,7 @@ impl Shell for ShellApp {
                 self.workspace().active().selected_layer(),
             )
         };
-        self.add_media(paths, frame, layer);
+        self.drop_files(paths, frame, layer);
     }
 
     fn wake(&mut self, window: &Window) {
@@ -396,7 +418,7 @@ impl ShellApp {
                 self.run(window, Command::Dialog(DialogKind::Scene(Some(scene))));
             }
             (true, true, false, "Delete") => {
-                self.command(window, Action::from(CommandId::CloseScene));
+                self.command(window, CommandId::CloseScene);
             }
             (false, false, true, "Left") => self.nudge(-1, 0),
             (false, false, true, "Right") => self.nudge(1, 0),

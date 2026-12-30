@@ -11,7 +11,6 @@ prost.workspace = true
 serde = { workspace = true, features = ["derive"] }
 shipyard.workspace = true
 zexium-expression-api.workspace = true
-zexium-lua-runtime.workspace = true
 zexium-media-api.workspace = true
 zexium-media-runtime.workspace = true
 zexium-object-api.workspace = true

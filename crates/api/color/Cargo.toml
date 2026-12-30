@@ -4,5 +4,4 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bytemuck = { workspace = true, features = ["derive"] }
 half = { workspace = true, features = ["bytemuck"] }

@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use zexium_media_api::MediaFrame;
-use zexium_media_cache::NeoMediaCache;
-use zexium_media_core::PixelFormat;
+use zexium_media_cache::FrameCache;
+use zexium_media_cache::PixelFormat;
 
 /// GPU化済みフレーム。`pooled_id` がある場合のみDropで
 /// プールへ返却する（平面／ephekta合成テクスチャは所有のみ）。
@@ -12,7 +12,7 @@ pub struct GpuFrame {
     pub width: u32,
     pub height: u32,
     pub color_meta: zexium_media_api::ColorMeta,
-    cache: Option<Arc<NeoMediaCache>>,
+    cache: Option<Arc<FrameCache>>,
     format: PixelFormat,
     pooled_id: Option<u64>,
 }
@@ -23,7 +23,7 @@ impl GpuFrame {
         width: u32,
         height: u32,
         color_meta: zexium_media_api::ColorMeta,
-        cache: Option<Arc<NeoMediaCache>>,
+        cache: Option<Arc<FrameCache>>,
         format: PixelFormat,
         pooled_id: Option<u64>,
     ) -> Self {
@@ -136,17 +136,6 @@ impl RamFrame {
         }
     }
 
-    pub fn pixel_format(&self) -> PixelFormat {
-        match self {
-            RamFrame::P0xx { bit_depth: 8, .. } => PixelFormat::Nv12,
-            RamFrame::P0xx { bit_depth: 10, .. } => PixelFormat::P010,
-            RamFrame::P0xx { bit_depth: 12, .. } => PixelFormat::P012,
-            RamFrame::P0xx { .. } => PixelFormat::P016,
-            RamFrame::Yuv420p { .. } => PixelFormat::Yuv420p,
-            RamFrame::Rgba8 { .. } => PixelFormat::Rgba8,
-        }
-    }
-
     pub fn color_meta(&self) -> zexium_media_api::ColorMeta {
         match self {
             RamFrame::P0xx {
@@ -236,35 +225,12 @@ impl VideoFrameStore {
             })
     }
 
-    pub fn has_frame(&self, key: &str, expected_index: i64) -> bool {
-        self.frames
-            .lock()
-            .expect("frames mutex poisoned")
-            .get(key)
-            .is_some_and(|(index, _)| *index == expected_index)
-    }
-
     pub fn any_frame(&self, key: &str) -> Option<VideoFrame> {
         self.frames
             .lock()
             .expect("frames mutex poisoned")
             .get(key)
             .map(|(_, frame)| frame.clone())
-    }
-
-    pub fn invalidate_frame(&self, key: &str) {
-        self.frames
-            .lock()
-            .expect("frames mutex poisoned")
-            .remove(key);
-    }
-
-    pub fn invalidate_scene(&self, scene_id: i32) {
-        let prefix = format!("{scene_id}_");
-        self.frames
-            .lock()
-            .expect("frames mutex poisoned")
-            .retain(|k, _| !k.starts_with(&prefix));
     }
 
     pub fn clear(&self) {

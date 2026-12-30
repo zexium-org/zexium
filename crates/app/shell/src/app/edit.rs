@@ -4,7 +4,8 @@ use super::Slot;
 use super::{Event, ShellApp};
 use crate::color::Hsv;
 use crate::command::{Command, Pick, Picked};
-use crate::control::{Setting, Target};
+use crate::control::{CurveField, Setting, Target};
+use crate::dialog::export;
 use crate::menus;
 use crate::preview::Held;
 use crate::properties::{Param, set_actions};
@@ -154,6 +155,7 @@ impl ShellApp {
                 frame: number as i32,
             }),
             Target::Zoom => self.zoom_to(menus::set_zoom(number), None),
+            Target::Curve(field) => self.set_curve(field, setting),
         }
     }
 
@@ -178,6 +180,10 @@ impl ShellApp {
                 }
                 Pick::Path { folder: false, .. } => dialog.pick_file().into_iter().collect(),
                 Pick::Media { .. } => dialog.pick_files().unwrap_or_default(),
+                Pick::Import { extensions, .. } => dialog
+                    .add_filter(extensions.join(" "), extensions)
+                    .pick_files()
+                    .unwrap_or_default(),
                 Pick::ExportTo => dialog
                     .add_filter("MP4", &["mp4"])
                     .set_file_name("output.mp4")
@@ -201,10 +207,12 @@ impl ShellApp {
                 window,
                 Command::Act(AnyAction::Session(SessionAction::OpenProject { dir: path })),
             ),
-            Pick::Media { frame, layer } => self.add_media(&paths, frame, layer),
+            Pick::Media { frame, layer } | Pick::Import { frame, layer, .. } => {
+                self.drop_files(&paths, frame, layer);
+            }
             Pick::ExportTo => {
                 if let Some(dialog) = &mut self.dialog {
-                    dialog.set(0, Setting::Text(path));
+                    dialog.set(export::OUTPUT, Setting::Text(path));
                 }
             }
             Pick::Path { target, .. } => self.set(&target, Setting::Text(path)),
@@ -219,6 +227,7 @@ impl ShellApp {
             Target::Param { param, .. } => param.is_numeric(),
             Target::Field(index) => self.dialog.as_ref().is_some_and(|d| d.is_numeric(*index)),
             Target::Speed | Target::Frame | Target::Zoom => true,
+            Target::Curve(field) => *field != CurveField::PresetName,
         }
     }
 

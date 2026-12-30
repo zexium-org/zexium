@@ -3,10 +3,12 @@
 use contixion::shell::Chrome;
 use contixion::widgets::view::View;
 use zexium_ecs::EcsWorld;
-use zexium_ecs::systems::{ActiveObject, get_active_objects_system, resolve_object_camera};
-use zexium_ecs::transform::{
-    Camera, Projection, compute_global_matrix, compute_mvp, compute_perspective_matrix,
-    compute_view_matrix, mat4_inverse, mat4_mul,
+use zexium_ecs::systems::{
+    ActiveObject, get_active_objects_system, parent_matrix, resolve_object_camera,
+};
+use zexium_foundation::transform::{
+    Camera, Projection, compute_chained_matrix, compute_global_matrix, compute_mvp,
+    compute_perspective_matrix, compute_view_matrix, mat4_inverse, mat4_mul,
 };
 use zexium_renderer::{RenderEngine, Usage};
 use zexium_session::Workspace;
@@ -148,8 +150,9 @@ fn matrix(world: &EcsWorld, active: &[ActiveObject], id: usize) -> Option<([f32;
     }
     let project = world.get_project();
     let camera = resolve_object_camera(world, id);
+    let own = compute_global_matrix(&world.get_transform(id)?);
     let mvp = compute_mvp(
-        &compute_global_matrix(&world.get_transform(id)?),
+        &compute_chained_matrix(parent_matrix(world, id).as_slice(), &own),
         &camera,
         project.width.max(1) as f32,
         project.height.max(1) as f32,

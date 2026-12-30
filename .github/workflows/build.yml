@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [neoutl]
+    branches: [main]
     tags: ["*"]
   pull_request:
 
@@ -29,11 +29,11 @@ jobs:
           sudo apt-get install -y clang cmake ninja-build mold pkg-config \
             libwayland-dev libxkbcommon-dev libasound2-dev libfontconfig1-dev \
             libfreetype-dev libexpat1-dev libavcodec-dev libavformat-dev \
-            libavutil-dev libswscale-dev libswresample-dev libva-dev lua5.4 just
+            libavutil-dev libswscale-dev libswresample-dev libva-dev just
 
       - name: ネイティブ依存関係 (macOS)
         if: runner.os == 'macOS'
-        run: brew install cmake ninja pkg-config ffmpeg lua just
+        run: brew install cmake ninja pkg-config ffmpeg just
 
       - name: MSYS2セットアップ (Windows)
         if: runner.os == 'Windows'
@@ -50,7 +50,6 @@ jobs:
             mingw-w64-clang-x86_64-ninja
             mingw-w64-clang-x86_64-vulkan-headers
             mingw-w64-clang-x86_64-ffmpeg
-            mingw-w64-clang-x86_64-luajit
             mingw-w64-clang-x86_64-just
             git
             make
@@ -75,7 +74,6 @@ jobs:
           PKG_CONFIG: pkg-config
           CC: clang
           CXX: clang++
-          LUA: luajit
         run: just verify
 
   build:
@@ -110,7 +108,7 @@ jobs:
         run: >-
           pacman -Syu --noconfirm --needed base-devel clang cmake ninja mold
           rust pkgconf curl tar git zip wayland libxkbcommon mesa alsa-lib
-          fontconfig freetype2 expat ffmpeg libva lua just
+          fontconfig freetype2 expat ffmpeg libva just
 
       - name: サブモジュール取得 (Linux)
         if: runner.os == 'Linux'
@@ -137,7 +135,6 @@ jobs:
             mingw-w64-clang-x86_64-ninja
             mingw-w64-clang-x86_64-vulkan-headers
             mingw-w64-clang-x86_64-ffmpeg
-            mingw-w64-clang-x86_64-luajit
             mingw-w64-clang-x86_64-just
             curl
             zip
@@ -169,7 +166,6 @@ jobs:
           PKG_CONFIG: pkg-config
           CC: clang
           CXX: clang++
-          LUA: luajit
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: just build-release
 
