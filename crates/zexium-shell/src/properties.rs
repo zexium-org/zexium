@@ -35,7 +35,8 @@ const NAME_W: f32 = 112.0;
 const HEADER: f32 = 26.0;
 const TRACK_H: f32 = 14.0;
 /// 本文の欄の高さ。
-const BODY_H: f32 = 84.0;
+const BODY_H: f32 = 96.0;
+const CODE_H: f32 = 320.0;
 /// contixion の彩度と明度の面の高さ。
 const PICKER_H: f32 = 192.0;
 const BLEND_MODES: [&str; 9] = [
@@ -73,6 +74,8 @@ pub(crate) enum Param {
         id: usize,
         frame: i32,
     },
+    /// テキストの本文。
+    Body(usize),
     /// 中間点を持たないエフェクトの値。`path` はファイルの場所。
     Effect {
         id: usize,
@@ -96,9 +99,43 @@ pub(crate) enum Param {
 }
 
 impl Param {
+    /// 複数行の欄が属するオブジェクト。
+    pub(crate) const fn area_object(&self) -> Option<usize> {
+        match self {
+            Self::Body(id) | Self::Effect { id, .. } => Some(*id),
+            _ => None,
+        }
+    }
+
+    /// 複数行の欄の現在の本文。
+    pub(crate) fn area_value(&self, world: &EcsWorld) -> Option<String> {
+        match self {
+            Self::Body(id) => world.get_text(*id).map(|text| text.text),
+            Self::Effect { id, index, key, .. } => {
+                let effect = world.effect_stack_of(*id).into_iter().nth(*index)?;
+                match &effect.params.get(key)?.static_value {
+                    Value::Text(text) => Some(text.clone()),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// 複数行の欄の高さ。
+    pub(crate) const fn area_height(&self) -> f32 {
+        match self {
+            Self::Body(_) => BODY_H,
+            _ => CODE_H,
+        }
+    }
+
     /// 文字入力を数として読む値か。
     pub(crate) const fn is_numeric(&self) -> bool {
-        !matches!(self, Self::Fonts(_) | Self::Effect { .. } | Self::Color(_))
+        !matches!(
+            self,
+            Self::Fonts(_) | Self::Body(_) | Self::Effect { .. } | Self::Color(_)
+        )
     }
 }
 
@@ -337,6 +374,16 @@ pub(crate) fn set_actions(
                     .collect(),
             }
         }
+        Param::Body(id) => {
+            let (Setting::Text(text), Some(content)) = (setting, world.get_text(id)) else {
+                return Vec::new();
+            };
+            PropertyAction::SetText {
+                id,
+                text,
+                font_size: content.font_size,
+            }
+        }
         Param::Freeze(id) => PropertyAction::SetTimeRemap {
             id,
             freeze_frame: match setting {
@@ -456,7 +503,6 @@ impl Properties {
         &mut self,
         painter: &mut Painter,
         world: &EcsWorld,
-        body: &View,
         [x, y, w, h]: Rect,
     ) -> View {
         let style = painter.style;
@@ -473,7 +519,7 @@ impl Properties {
         ids.sort_unstable();
         match ids.as_slice() {
             [] => rows.caption(tr("オブジェクトを選択してください")),
-            [id] => rows.object(*id, body),
+            [id] => rows.object(*id),
             many => rows.caption(format!("{} {}", many.len(), tr("個のオブジェクトを選択中"))),
         }
         let content = View::column()
@@ -542,7 +588,7 @@ impl Rows<'_, '_> {
         });
     }
 
-    fn object(&mut self, id: usize, body: &View) {
+    fn object(&mut self, id: usize) {
         let world = self.world;
         let project = world.get_project();
         let stage = [project.width as f32, project.height as f32];
@@ -552,8 +598,9 @@ impl Rows<'_, '_> {
         if let Some(text) = world.get_text(id)
             && self.header("text", tr("テキスト"))
         {
-            self.row(BODY_H, |_, w| {
-                View::clip().size(w, BODY_H).with(body.clone().width(w))
+            let body = Param::Body(id);
+            self.row(BODY_H, |p, w| {
+                p.multiline(body, text.text.clone(), [w, BODY_H])
             });
             let fonts = text.font_family_stack.join(", ");
             self.labeled(tr("フォント"), |p, size| {
@@ -990,7 +1037,14 @@ impl Rows<'_, '_> {
                     self.labeled(label, |p, size| p.choice(to(false), choice, size));
                 }
                 ParamKind::Text => {
-                    self.labeled(label, |p, size| p.text(to(false), text, size));
+                    let code = Param::Effect {
+                        id,
+                        index,
+                        key: row.key.clone(),
+                        path: false,
+                    };
+                    self.caption(label);
+                    self.row(CODE_H, |p, w| p.multiline(code, text, [w, CODE_H]));
                 }
                 ParamKind::FilePath | ParamKind::Folder => {
                     self.labeled(label, |p, [w, h]| {

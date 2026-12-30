@@ -5,6 +5,7 @@ use zexium_actions::TrackRef;
 
 use crate::app::Slot;
 use crate::control::Target;
+use crate::properties::Param;
 
 /// 描画面の項目が表すもの。
 #[derive(Debug, Clone, PartialEq)]
@@ -13,6 +14,8 @@ pub(crate) enum Part {
         target: Target,
         value: String,
     },
+    /// 選択していない複数行の欄。
+    Area(Param),
     /// 背面への操作を止める面。
     Backdrop,
     DialogBody,

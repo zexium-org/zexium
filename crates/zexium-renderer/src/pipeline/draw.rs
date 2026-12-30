@@ -160,7 +160,7 @@ impl RenderEngine {
                     uv.bindless_id(ResourceAccess::Read, 0),
                 ) {
                     debug_assert_eq!(NGPU_VIDEO_BINDINGS.len(), 4);
-                    pass.set_bindings(&[uniforms, y_id, uv_id, sampler], &[index]);
+                    pass.set_bindings(&[y_id, uv_id, sampler, uniforms], &[index]);
                     pass.draw(0..6, 0..1);
                 }
             }
@@ -172,7 +172,7 @@ impl RenderEngine {
                 pass.set_pipeline(&self.media_pipeline[variant]);
                 if let Some(tex_id) = texture.bindless_id(ResourceAccess::Read, 0) {
                     debug_assert_eq!(NGPU_MEDIA_BINDINGS.len(), 3);
-                    pass.set_bindings(&[uniforms, tex_id, sampler], &[index]);
+                    pass.set_bindings(&[tex_id, sampler, uniforms], &[index]);
                     pass.draw(0..6, 0..1);
                 }
             }

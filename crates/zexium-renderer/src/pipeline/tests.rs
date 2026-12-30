@@ -666,3 +666,72 @@ float4 fs_main(VertexOutput in) : SV_Target
     let [red, green, ..] = first_pixel("slang_code", HashMap::new(), super::Usage::Exporting);
     assert!(red > 0.99 && green > 0.99);
 }
+
+/// テキストを置くと文字が描かれ、背景も失われない。
+#[test]
+fn text_object_is_drawn_over_the_background() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let objects =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/objects");
+    if !objects.is_dir() {
+        return;
+    }
+    zexium_objects::loader::load_all(&objects);
+    let Some(text) = zexium_objects::loader::by_stable_id(zexium_object_api::TEXT_STABLE_ID) else {
+        return;
+    };
+    let mut world = zexium_ecs::EcsWorld::new();
+    world.add_object(
+        0,
+        1,
+        text.kind_id,
+        0,
+        Some(zexium_ecs::components::TextContent::default()),
+    );
+    let project = world.get_project();
+    let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    let (active, captured) = zexium_ecs::systems::get_active_objects_system(&world);
+    engine.render(&world, &active, &captured, &project);
+    let pixels = engine.read_frame_rgba8();
+    let (background, glyphs): (Vec<&[u8; 4]>, Vec<&[u8; 4]>) = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .partition(|pixel| pixel[0] < 32);
+    assert!(background.iter().all(|pixel| pixel[3] == 255));
+    assert!(!background.is_empty() && !glyphs.is_empty());
+}
+
+/// 画像と動画の描画命令が、引数の順の不一致なく記録できる。
+#[test]
+fn media_and_video_bindings_match_their_shaders() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let engine = RenderEngine::new(device, queue, 4, 4);
+    let texture = engine.effect_ping.clone();
+    let frames = [
+        super::MediaFrame::Rgba(texture.clone()),
+        super::MediaFrame::Planar {
+            y: texture.clone(),
+            uv: texture,
+        },
+    ];
+    for frame in &frames {
+        let mut encoder = engine.device.create_command_encoder(Some("Binding Test"));
+        {
+            let mut pass = engine.begin_main_pass(&mut encoder, "Binding Test", None);
+            engine.draw_media_pass(
+                &mut pass,
+                frame,
+                0,
+                zexium_ecs::components::BlendMode::default(),
+            );
+        }
+        assert!(encoder.finish().is_ok());
+    }
+}

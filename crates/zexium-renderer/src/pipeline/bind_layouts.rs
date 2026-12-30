@@ -28,19 +28,20 @@ const fn binding(slot: u32, name: &'static str, kind: NgpuBindingKind) -> NgpuBi
 pub(super) const NGPU_STANDARD_BINDINGS: &[NgpuBinding] =
     &[binding(0, "uniforms", NgpuBindingKind::UniformBuffer)];
 
-/// メディア／テキスト: uniforms, media_texture, media_sampler。
+/// メディア／テキスト: `media_texture`, `media_sampler`, uniforms。
+/// ngpu は段をまたぐ引数をフラグメント、頂点の順に並べる。
 pub(super) const NGPU_MEDIA_BINDINGS: &[NgpuBinding] = &[
-    binding(0, "uniforms", NgpuBindingKind::UniformBuffer),
-    binding(1, "media_texture", NgpuBindingKind::SampledTexture),
-    binding(2, "media_sampler", NgpuBindingKind::Sampler),
+    binding(0, "media_texture", NgpuBindingKind::SampledTexture),
+    binding(1, "media_sampler", NgpuBindingKind::Sampler),
+    binding(2, "uniforms", NgpuBindingKind::UniformBuffer),
 ];
 
-/// 動画（NV12平面）: uniforms, plane_y, plane_uv, media_sampler。
+/// 動画（NV12平面）: `plane_y`, `plane_uv`, `media_sampler`, uniforms。
 pub(super) const NGPU_VIDEO_BINDINGS: &[NgpuBinding] = &[
-    binding(0, "uniforms", NgpuBindingKind::UniformBuffer),
-    binding(1, "plane_y", NgpuBindingKind::SampledTexture),
-    binding(2, "plane_uv", NgpuBindingKind::SampledTexture),
-    binding(3, "media_sampler", NgpuBindingKind::Sampler),
+    binding(0, "plane_y", NgpuBindingKind::SampledTexture),
+    binding(1, "plane_uv", NgpuBindingKind::SampledTexture),
+    binding(2, "media_sampler", NgpuBindingKind::Sampler),
+    binding(3, "uniforms", NgpuBindingKind::UniformBuffer),
 ];
 
 /// 合成: src_tex, src_sampler。

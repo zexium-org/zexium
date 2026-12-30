@@ -8,6 +8,7 @@ use fontique::{
 };
 use ngpu::api::{TextureDataLayout, TextureDesc, TextureFlags, TextureFormat, TextureKind};
 use zexium_ecs::components::{TextAlign, TextContent};
+use zexium_foundation::num::{floor, real};
 use zexium_media_runtime::text::{HAlign, TextLayout, layout, rasterize};
 
 pub(super) struct RasterTarget {
@@ -131,10 +132,19 @@ impl RenderEngine {
             content.italic,
         )?;
         let text_layout = layout(&font, &content.text, content.font_size, content.line_height);
-        let TextLayout { width, height, .. } = text_layout;
+        let TextLayout {
+            mut width,
+            mut height,
+            ..
+        } = text_layout;
         let mut pixels = rasterize(&font, &text_layout, content.color, h_align(content.align));
         if content.outline_width > 0.0 {
-            apply_outline_cpu(&mut pixels, width, height, content);
+            let size = [width, height].map(|side| usize::try_from(side).unwrap_or(usize::MAX));
+            let (grown, wide, tall) =
+                outlined(&pixels, size, content.outline_width, content.outline_color);
+            pixels = grown;
+            width = u32::try_from(wide).unwrap_or(u32::MAX);
+            height = u32::try_from(tall).unwrap_or(u32::MAX);
         }
         let texture = self.upload_raster(&pixels, width, height)?;
         self.raster_targets.insert(
@@ -187,36 +197,86 @@ impl RenderEngine {
     }
 }
 
-/// 旧text_outlineエフェクト代替のCPU膨張。
-fn apply_outline_cpu(pixels: &mut [[f32; 4]], width: u32, height: u32, tc: &TextContent) {
-    let radius = tc.outline_width.ceil().max(1.0) as i32;
-    let (w, h) = (width as i32, height as i32);
-    let src: Vec<[f32; 4]> = pixels.to_vec();
-    for y in 0..h {
-        for x in 0..w {
-            let idx = (y * w + x) as usize;
-            if src[idx][3] > 0.0 {
-                continue;
-            }
-            let mut covered = false;
-            'outer: for dy in -radius..=radius {
-                for dx in -radius..=radius {
-                    if dx * dx + dy * dy > radius * radius {
-                        continue;
-                    }
-                    let (nx, ny) = (x + dx, y + dy);
-                    if nx < 0 || ny < 0 || nx >= w || ny >= h {
-                        continue;
-                    }
-                    if src[(ny * w + nx) as usize][3] > 0.0 {
-                        covered = true;
-                        break 'outer;
-                    }
-                }
-            }
-            if covered {
-                pixels[idx] = tc.outline_color;
+/// 縁取りを文字の下へ敷く。縁が切れないよう、画像を四方へ縁の幅だけ広げる。
+///
+/// 返すのは (画素, 幅, 高さ)。画素は非乗算 RGBA。
+fn outlined(
+    pixels: &[[f32; 4]],
+    [width, height]: [usize; 2],
+    radius: f32,
+    color: [f32; 4],
+) -> (Vec<[f32; 4]>, usize, usize) {
+    let margin = floor(radius.ceil());
+    let [wide, tall] = [width, height].map(|side| side.saturating_add(margin.saturating_mul(2)));
+    // 膨張の重み。文字画素の端から `radius` までを覆い、外周の画素は覆う割合を重みにする。
+    let mut kernel = Vec::new();
+    for y in 0..=margin.saturating_mul(2) {
+        for x in 0..=margin.saturating_mul(2) {
+            let distance = (real(x) - real(margin)).hypot(real(y) - real(margin));
+            let weight = (radius + 1.0 - distance).clamp(0.0, 1.0);
+            if weight > 0.0 {
+                kernel.push((x, y, weight));
             }
         }
+    }
+    let mut coverage = vec![0.0f32; wide.saturating_mul(tall)];
+    for (y, line) in pixels.chunks(width.max(1)).enumerate() {
+        for (x, &[.., alpha]) in line.iter().enumerate() {
+            if alpha <= 0.0 {
+                continue;
+            }
+            for &(dx, dy, weight) in &kernel {
+                let at = y
+                    .saturating_add(dy)
+                    .saturating_mul(wide)
+                    .saturating_add(x.saturating_add(dx));
+                if let Some(covered) = coverage.get_mut(at) {
+                    *covered = covered.max(alpha * weight);
+                }
+            }
+        }
+    }
+    let [red, green, blue, opacity] = color;
+    let mut out: Vec<[f32; 4]> = coverage
+        .into_iter()
+        .map(|covered| [red, green, blue, covered * opacity])
+        .collect();
+    for (row, line) in out
+        .chunks_mut(wide.max(1))
+        .skip(margin)
+        .zip(pixels.chunks(width.max(1)))
+    {
+        for (below, &[r, g, b, above]) in row.iter_mut().skip(margin).zip(line) {
+            let [br, bg, bb, under] = *below;
+            let rest = under * (1.0 - above);
+            let total = above + rest;
+            if total > 0.0 {
+                let mix = |top: f32, bottom: f32| (top * above + bottom * rest) / total;
+                *below = [mix(r, br), mix(g, bg), mix(b, bb), total];
+            }
+        }
+    }
+    (out, wide, tall)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::outlined;
+
+    #[test]
+    fn outline_surrounds_only_covered_pixels() {
+        // 中央だけが不透明。隣の極小値は枠を作らない。
+        let mut pixels = vec![[1.0, 1.0, 1.0, 0.0]; 9];
+        for (at, alpha) in [(4, 1.0), (0, 1e-7)] {
+            if let Some(pixel) = pixels.get_mut(at) {
+                pixel[3] = alpha;
+            }
+        }
+        let (out, width, height) = outlined(&pixels, [3, 3], 1.0, [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!((width, height), (5, 5));
+        let at = |x: usize, y: usize| out.get(y * width + x).copied().unwrap_or_default();
+        assert_eq!(at(2, 2), [1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(at(1, 2), [1.0, 0.0, 0.0, 1.0]);
+        assert!(at(0, 0)[3] < 1e-3);
     }
 }

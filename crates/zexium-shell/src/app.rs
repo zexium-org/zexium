@@ -35,12 +35,12 @@ use zexium_session::Workspace;
 
 use crate::color::Hsv;
 use crate::command::{Command, Entry, Pick, Picked, command_at, items};
-use crate::control::{EditingField, NumberSpec, Painter, Setting, Target};
+use crate::control::{AreaField, EditingArea, EditingField, NumberSpec, Painter, Setting, Target};
 use crate::dialog::{After, Dialog, DialogKind};
 use crate::export::Exporter;
 use crate::menus;
 use crate::preview::{self, Gizmo, Held, Preview};
-use crate::properties::{Properties, set_actions};
+use crate::properties::{Param, Properties, set_actions};
 use crate::shortcuts;
 use crate::style::{ERROR, Style};
 use crate::surface::{Axis, Part, Surface};
@@ -158,8 +158,7 @@ pub struct ShellApp {
     /// `field` か `number` が編集している値。
     field_target: Option<Target>,
     /// 選択中のテキストの本文。
-    area: TextFieldState,
-    area_of: Option<usize>,
+    area: AreaField,
     surface: Surface,
     widgets: widgets::Widgets,
     project_tabs: TabsState,
@@ -208,7 +207,7 @@ contixion::widget_slots!(ShellApp, ui, pub enum Slot {
     ColorAreas => widgets.areas.pool [Drag],
     Hues => widgets.hues.pool [Drag],
     Choices => widgets.choices.pool,
-    Area => area [Text, Ime],
+    Area => area.state [Text, Ime],
     PropertiesScroll => properties.scroll,
     DialogList => dialog_list [Virtual],
     Seek => seek [Drag],
@@ -244,8 +243,7 @@ impl ShellApp {
             field: TextFieldState::default(),
             number: NumberFieldState::default().with_hidden_stepper(true),
             field_target: None,
-            area: TextFieldState::default().with_multiline(true),
-            area_of: None,
+            area: AreaField::default(),
             surface: Surface::default(),
             widgets: widgets::Widgets::default(),
             project_tabs: TabsState::new().with_compact(true).with_quiet(true),
@@ -812,32 +810,40 @@ impl ShellApp {
         }
     }
 
-    /// 本文の欄と、選択中のテキストを一致させる。
+    /// 複数行欄と、その値を一致させる。
     fn sync_area(&mut self) {
+        let focused = self.ui.focus == Some(Slot::Area);
+        let world = self.workspace().active().world();
+        let value = self
+            .area
+            .param
+            .as_ref()
+            .and_then(|param| param.area_value(world));
+        let written = value.and_then(|value| self.area.reconcile(value, focused));
+        if let Some((param, text)) = written {
+            self.set(&Target::Param { param, end: false }, Setting::Text(text));
+        }
+        // 選択から外れた欄は手放し、本文へ戻す。
         let project = self.workspace().active();
-        let selection = project.selection();
-        let current = match selection.as_slice() {
-            [id] => project.world().get_text(*id).map(|text| (*id, text)),
+        let selected = match project.selection().as_slice() {
+            [id] => Some(*id),
             _ => None,
         };
-        let focused = self.ui.focus == Some(Slot::Area);
-        let Some((id, content)) = current else {
-            self.area_of = None;
+        let world = project.world();
+        let kept = self.area.param.as_ref().is_some_and(|param| {
+            param.area_object() == selected && param.area_value(world).is_some()
+        });
+        if kept {
             return;
-        };
-        if self.area_of != Some(id) || (!focused && self.area.input.text != content.text) {
-            self.area = TextFieldState::new(content.text).with_multiline(true);
-            self.area_of = Some(id);
-        } else if focused
-            && self.area.input.preedit.is_none()
-            && self.area.input.text != content.text
-        {
-            let text = self.area.input.text.clone();
-            self.act(AnyAction::Property(PropertyAction::SetText {
-                id,
-                text,
-                font_size: content.font_size,
-            }));
+        }
+        let body = selected.and_then(|id| {
+            let param = Param::Body(id);
+            let value = param.area_value(world)?;
+            Some((param, value))
+        });
+        match body {
+            Some((param, value)) => self.area.load(param, value),
+            None => self.area.param = None,
         }
     }
 }
@@ -852,6 +858,15 @@ impl ShellApp {
         self.drag = match part {
             Part::Text { target, value } => {
                 self.edit(window, target, value);
+                None
+            }
+            Part::Area(param) => {
+                // 先に欄を離れ、前の欄の入力を反映する。
+                self.focus(window, None);
+                if let Some(value) = param.area_value(self.workspace().active().world()) {
+                    self.area.load(param, value);
+                    self.focus(window, Some(Slot::Area));
+                }
                 None
             }
             Part::Preview => {
@@ -1440,6 +1455,10 @@ impl ShellApp {
                 target: self.field_target.as_ref(),
                 view: &field,
             },
+            area: EditingArea {
+                param: self.area.param.as_ref(),
+                view: &area,
+            },
         };
         let Model { workspace, error } = self.store.state();
         let project = workspace.active();
@@ -1478,7 +1497,7 @@ impl ShellApp {
                 w - areas.preview_w - SPLIT,
                 (areas.split - areas.top).max(0.0),
             ];
-            screen = screen.with(self.properties.view(&mut painter, world, &area, rect));
+            screen = screen.with(self.properties.view(&mut painter, world, rect));
         }
         screen = screen
             .with(View::clip().size(w, MENU_H).fill(style.panel()).with(menu))
@@ -1511,8 +1530,10 @@ impl ShellApp {
         self.update_area(Slot::Area, self.properties_w + 18.0);
         let view = self
             .area
-            .view_with_lines(style.theme, style.scale, self.editing.lines())
+            .state
+            .field_view(style.theme, style.scale, self.editing.lines())
             .width(self.editing.width());
+        let view = self.scrolled(Slot::Area, view);
         self.target_widget(Slot::Area, view)
     }
 }
@@ -1904,6 +1925,18 @@ impl Shell for ShellApp {
         if matches!(self.ui.focus, Some(Slot::Field | Slot::Number | Slot::Area)) {
             if escape && self.ui.focus != Some(Slot::Area) {
                 self.field_target = None;
+            }
+            // コード欄の Tab は字下げ。
+            let tab = matches!(input, Input::Key { key: Key::Tab, .. });
+            if tab
+                && self.ui.focus == Some(Slot::Area)
+                && matches!(self.area.param, Some(Param::Effect { .. }))
+            {
+                self.send_text(
+                    Slot::Area,
+                    contixion::input::TextInputAction::Insert("    ".to_owned()),
+                );
+                return true;
             }
             return false;
         }
