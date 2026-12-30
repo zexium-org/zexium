@@ -111,7 +111,7 @@ pub(super) fn build_all(
     extra_packages: &[&str],
 ) {
     let mut cmd = Command::new("cargo");
-    cmd.current_dir(workspace_root).arg("build").arg("--locked");
+    cmd.current_dir(workspace_root).arg("build");
     if profile == "release" {
         cmd.arg("--release");
     }
