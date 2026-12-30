@@ -236,6 +236,22 @@ macro_rules! param_row {
     };
 }
 
+/// 透明な画素を透明のまま返すエフェクトの外接矩形。入力と同じ。
+///
+/// # Safety
+///
+/// ポインタを読まないため、どの引数でも安全。`EffectVTable::calc_roi` の型に合わせて `unsafe`。
+pub const unsafe extern "C" fn keep_bounds(
+    bounds: Roi,
+    _params: *const f32,
+    _count: u32,
+    _time_us: i64,
+    _scale_x: f32,
+    _scale_y: f32,
+) -> Roi {
+    bounds
+}
+
 /// 全画面フラグメントで完結する画像エフェクトのエントリを定義する。
 ///
 /// `$shader` は `build.rs` が生成する Slang のファイル名。各行は
@@ -251,6 +267,8 @@ macro_rules! fragment_effect {
         $(render: $render:path,)?
         // `map_tex` に読む画像を指定する `FilePath` パラメータの位置。
         $(texture: $texture:literal,)?
+        // 出力が入力の外へ広がらないことの宣言。`keep_bounds` を指定する。
+        $(roi: $roi:path,)?
         params: [$($row:tt),* $(,)?] $(,)?
     ) => {
         static SLANG: &[u8] = include_str!(concat!(env!("OUT_DIR"), "/", $shader, ".slang")).as_bytes();
@@ -332,7 +350,17 @@ macro_rules! fragment_effect {
                 )?
                 custom
             },
-            calc_roi: None,
+            calc_roi: {
+                let roi: Option<
+                    unsafe extern "C" fn($crate::Roi, *const f32, u32, i64, f32, f32) -> $crate::Roi,
+                > = None;
+                $(
+                    let roi: Option<
+                        unsafe extern "C" fn($crate::Roi, *const f32, u32, i64, f32, f32) -> $crate::Roi,
+                    > = Some($roi);
+                )?
+                roi
+            },
             is_need_render_frame: None,
             audio: None,
             placement: None,

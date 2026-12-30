@@ -8,8 +8,8 @@ use super::{
     ResourceAccess, ResourceUse, StoreOp, Texture, create_texture, shaders,
 };
 use ngpu::api::{
-    BufferDesc, BufferFlags, BufferKind, DepthFormat, RenderTarget, RenderTargetDesc, SampleCount,
-    TextureDesc, TextureFlags, TextureFormat, TextureKind,
+    Buffer, BufferDesc, BufferFlags, BufferKind, DepthFormat, RenderTarget, RenderTargetDesc,
+    SampleCount, TextureDesc, TextureFlags, TextureFormat, TextureKind,
 };
 use zexium_ephekta::{Extrusion as Spec, Mesh, Surface};
 use zexium_foundation::num::real;
@@ -58,22 +58,27 @@ impl RenderEngine {
     }
 
     /// `from` の配置で描いた `texture` を、`to` の配置の立体にする。
+    /// 描けた場合は `pool` の深度へ立体の深度を写し、`true` を返す。
     pub(super) fn extrude(
         &mut self,
         clip_instance: u64,
+        pool: usize,
         texture: &Texture,
         from: &[f32; 16],
         to: &[f32; 16],
         extrusion: &Extrusion,
-    ) {
-        if let Err(err) = self.try_extrude(clip_instance, texture, from, to, extrusion) {
+    ) -> bool {
+        let result = self.try_extrude(clip_instance, pool, texture, from, to, extrusion);
+        if let Err(err) = &result {
             eprintln!("{}", t!("[Zexium] ephekta実行失敗: %{arg0}", arg0 = err));
         }
+        result.is_ok()
     }
 
     fn try_extrude(
         &mut self,
         clip_instance: u64,
+        pool: usize,
         texture: &Texture,
         from: &[f32; 16],
         to: &[f32; 16],
@@ -117,7 +122,13 @@ impl RenderEngine {
             opacity,
         };
         let mesh = self.compositor()?.extrude(&spec, solid.mesh.take())?;
-        self.draw_mesh(&mesh, texture, &solid.depth)?;
+        let pixels = self
+            .effect_object_pool
+            .get(pool)
+            .ok_or("描き先がありません")?
+            .depth
+            .clone();
+        self.draw_mesh(&mesh, to, texture, &solid.depth, &pixels)?;
         solid.mesh = Some(mesh);
         solid.drawn = true;
         self.solids.insert(clip_instance, solid);
@@ -147,13 +158,21 @@ impl RenderEngine {
         Ok(self.extrude_target.insert(target).clone())
     }
 
-    /// `mesh` を描き、色を `color` へ、奥行きを `depth` へ写す。
-    fn draw_mesh(&mut self, mesh: &Mesh, color: &Texture, depth: &Texture) -> Result<(), String> {
+    /// `mesh` を描き、色を `color` へ、奥行きを `depth` へ、画面の深度を `pixels` へ写す。
+    fn draw_mesh(
+        &mut self,
+        mesh: &Mesh,
+        mvp: &[f32; 16],
+        color: &Texture,
+        depth: &Texture,
+        pixels: &Buffer,
+    ) -> Result<(), String> {
         let target = self.extrude_target(color.width(), color.height())?;
         let drawn_depth = target.texture(1).map_err(|e| e.to_string())?;
         let size = [color.width(), color.height()]
             .map(|side| real(usize::try_from(side).unwrap_or(usize::MAX)));
-        let uniforms: Vec<u8> = [size[0], size[1], 0.0, 0.0]
+        let [scale, offset] = clip_depth(mvp);
+        let uniforms: Vec<u8> = [size[0], size[1], scale, offset]
             .iter()
             .flat_map(|v| v.to_le_bytes())
             .collect();
@@ -210,8 +229,20 @@ impl RenderEngine {
             pass.draw(0..Mesh::VERTEX_COUNT, 0..1);
         }
         encoder.copy_render_target_to_texture(&target, color);
+        encoder.copy_render_target_depth_to_buffer(&target, pixels);
         self.submit(encoder);
         self.copy_texture(&drawn_depth, depth, color.width(), color.height());
         Ok(())
     }
+}
+
+/// 投影の `clip_z = scale * clip_w + offset` の係数。画面の合成と同じ深度を立体に書く。
+fn clip_depth(mvp: &[f32; 16]) -> [f32; 2] {
+    let [_, _, z0, w0, _, _, z1, w1, _, _, z2, w2, _, _, z3, w3] = *mvp;
+    let length = w0 * w0 + w1 * w1 + w2 * w2;
+    if length <= f32::EPSILON {
+        return [1.0, -1.0];
+    }
+    let scale = (z0 * w0 + z1 * w1 + z2 * w2) / length;
+    [scale, z3 - scale * w3]
 }

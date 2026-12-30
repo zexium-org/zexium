@@ -188,13 +188,13 @@ pub(super) fn build_media_pipelines(
 pub(super) fn build_composite_pipelines(
     device: &ngpu::api::Device,
 ) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
-    build_blend_pipelines(device, "Composite", COMPOSITE_SLANG, false)
+    build_blend_pipelines(device, "Composite", COMPOSITE_SLANG, true)
 }
 
 pub(super) fn build_clip_composite_pipelines(
     device: &ngpu::api::Device,
 ) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
-    build_blend_pipelines(device, "Clip Composite", CLIP_COMPOSITE_SLANG, false)
+    build_blend_pipelines(device, "Clip Composite", CLIP_COMPOSITE_SLANG, true)
 }
 
 pub(super) fn build_readback_pipeline(device: &ngpu::api::Device) -> ComputePipeline {

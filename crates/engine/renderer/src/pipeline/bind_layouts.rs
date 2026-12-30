@@ -36,21 +36,19 @@ pub(super) const NGPU_MEDIA_BINDINGS: &[NgpuBinding] = &[
     binding(2, "uniforms", NgpuBindingKind::UniformBuffer),
 ];
 
-/// 合成: `src_tex`, `src_sampler`。
-/// 旧wgpu版にあった深度テクスチャ入力は、ngpuのRenderTargetが
-/// 深度をテクスチャとして公開しないため削除した（合成時の
-/// `frag_depth書き込みは行わない`）。
+/// 合成: `src_tex`, `src_sampler`, `pixels`（画素ごとの深度）。
 pub(super) const NGPU_COMPOSITE_BINDINGS: &[NgpuBinding] = &[
     binding(0, "src_tex", NgpuBindingKind::SampledTexture),
     binding(1, "src_sampler", NgpuBindingKind::Sampler),
+    binding(2, "pixels", NgpuBindingKind::StorageBuffer),
 ];
 
-/// クリップ合成: `content_tex`, `mold_tex`, `clip_sampler`。
-/// uniformはpush `word（mode/hue/tolerance/blend_edge`）。
+/// クリップ合成: `content_tex`, `mold_tex`, `clip_sampler`, `pixels`。
 pub(super) const NGPU_CLIP_COMPOSITE_BINDINGS: &[NgpuBinding] = &[
     binding(0, "content_tex", NgpuBindingKind::SampledTexture),
     binding(1, "mold_tex", NgpuBindingKind::SampledTexture),
     binding(2, "clip_sampler", NgpuBindingKind::Sampler),
+    binding(3, "pixels", NgpuBindingKind::StorageBuffer),
 ];
 
 /// テクスチャ読み戻し（compute）: src, dst。

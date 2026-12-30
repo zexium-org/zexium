@@ -4,8 +4,9 @@
 //! 従来どおり。mediaフレームは境界ブリッジ経由でngpuテクスチャ化し、
 //! テキストはtext.rsがngpuテクスチャ化する。
 
+use super::composite::Depth;
 use super::extrude::Extrusion;
-use super::plugin_effect::{EffectContext, screen_bounds};
+use super::plugin_effect::{EffectContext, screen, screen_bounds};
 use super::prepare::Prepared;
 use super::shaders::EffectObjectDrawKind;
 use super::{
@@ -162,18 +163,29 @@ impl RenderEngine {
 
         let pool_tex = self.ensure_effect_object_target(pool);
         self.render_effect_object_offscreen(pool, &draw_kind);
-        self.apply_object_effects(item, &pool_tex, fps);
+        let (placed, per_pixel) = self.apply_object_effects(item, pool, &pool_tex, fps);
+        let Some(target) = self.effect_object_pool.get(pool) else {
+            return false;
+        };
+        let depth = Depth::new(target, &placed, per_pixel);
         match &obj.clip_target {
             Some(info) => {
                 let mold = item.mold.as_ref().unwrap_or(&pool_tex);
-                self.composite_clipped_object(&pool_tex, mold, info, clear, obj.blend_mode);
+                self.composite_clipped_object(&pool_tex, mold, info, depth, clear, obj.blend_mode);
             }
-            None => self.composite_effect_object(&pool_tex, clear, obj.blend_mode),
+            None => self.composite_effect_object(&pool_tex, depth, clear, obj.blend_mode),
         }
         true
     }
 
-    fn apply_object_effects(&mut self, item: &Prepared<'_>, pool_tex: &Texture, fps: u32) {
+    /// エフェクトを掛け、合成する面の行列と、画素ごとの深度の有無を返す。
+    fn apply_object_effects(
+        &mut self,
+        item: &Prepared<'_>,
+        pool: usize,
+        pool_tex: &Texture,
+        fps: u32,
+    ) -> ([f32; 16], bool) {
         let obj = item.obj;
         let [width, height] = [self.render_width, self.render_height].map(real_u32);
         let drawn_mvp = item.raster.map_or(item.mvp, |draw| draw.mvp);
@@ -184,12 +196,18 @@ impl RenderEngine {
             seed: u16::try_from(obj.clip_instance & u64::from(u16::MAX)).unwrap_or(0),
             usage: self.usage,
             bounds: screen_bounds(&drawn_mvp, width, height),
+            // 図形は単位矩形の外へも描く。画像とテキストは矩形の中だけ。
+            drawn: if item.standard.is_some() {
+                screen(width, height)
+            } else {
+                screen_bounds(&drawn_mvp, width, height)
+            },
         };
         let Some(lazy) = obj.lazy else {
             if !obj.effects.is_empty() {
                 self.apply_effect_chain(pool_tex, pool_tex, &obj.effects, context);
             }
-            return;
+            return (drawn_mvp, item.standard.is_some());
         };
         let placed = |base: [f32; 16]| match item.raster {
             Some(draw) => anchored(obj, text_mvp(base, draw.size), draw.size),
@@ -201,21 +219,37 @@ impl RenderEngine {
             self.apply_effect_chain(pool_tex, pool_tex, before, context);
         }
         // 立体化は配置を済ませて画面の画像にするので、後のエフェクトは画面上で掛ける。
+        let mut per_pixel = false;
         let placement = if let Some(extrusion) = extrusion(obj, lazy.at) {
-            self.extrude(obj.clip_instance, pool_tex, &drawn_mvp, &last, &extrusion);
+            per_pixel = self.extrude(
+                obj.clip_instance,
+                pool,
+                pool_tex,
+                &drawn_mvp,
+                &last,
+                &extrusion,
+            );
             last
         } else {
             self.warp_placement(pool_tex, &drawn_mvp, &baked);
             baked
         };
         if !after.is_empty() {
+            let bounds = screen_bounds(&placement, width, height);
             let context = EffectContext {
-                bounds: screen_bounds(&placement, width, height),
+                bounds,
+                // 立体は矩形の外へも写る。
+                drawn: if per_pixel || item.standard.is_some() {
+                    screen(width, height)
+                } else {
+                    bounds
+                },
                 ..context
             };
             self.apply_effect_chain(pool_tex, pool_tex, after, context);
         }
         self.warp_placement(pool_tex, &placement, &last);
+        (last, per_pixel)
     }
 }
 

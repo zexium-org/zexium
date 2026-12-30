@@ -110,20 +110,18 @@ impl EffectPlugin {
         unsafe { apply(out, values.as_ptr(), count) }
     }
 
-    /// 後のエフェクトへ渡す外接矩形。矩形を変えないエフェクトは `bounds` のまま。
+    /// `bounds` を入力にした出力の外接矩形。宣言しないエフェクトは `None`。
     #[must_use]
     pub fn bounds(
         &self,
         params: &std::collections::HashMap<String, f32>,
         bounds: zexium_effect_api::Roi,
-    ) -> zexium_effect_api::Roi {
-        let Some(roi) = self.vtable.calc_roi else {
-            return bounds;
-        };
+    ) -> Option<zexium_effect_api::Roi> {
+        let roi = self.vtable.calc_roi?;
         let values = self.values(params);
         let count = u32::try_from(values.len()).unwrap_or(u32::MAX);
         // Safety: `values` は `len` 個の値を持つ。
-        unsafe { roi(bounds, values.as_ptr(), count, 0, 1.0, 1.0) }
+        Some(unsafe { roi(bounds, values.as_ptr(), count, 0, 1.0, 1.0) })
     }
 
     /// 画素を処理せず、配置か外接矩形だけを変えるエフェクトか。

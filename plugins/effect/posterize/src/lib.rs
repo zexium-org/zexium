@@ -3,6 +3,7 @@ zexium_effect_api::fragment_effect! {
     name: "Posterize",
     category: "Color",
     shader: "posterize",
+    roi: zexium_effect_api::keep_bounds,
     params: [
         ("levels_r", "階調 R", Float, 2.0, 16.0, 1.0, 4.0),
         ("levels_g", "階調 G", Float, 2.0, 16.0, 1.0, 4.0),

@@ -2,22 +2,20 @@
 //!
 //! エフェクトチェーンは1件ずつ実行する。ephekta のエフェクトは
 //! ephekta、それ以外はプラグイン公開Slang（フラグメント／
-//! `compute_slang／custom_render／Lua` compute）をngpuで実行する。
-//! ROI scissorはngpuにscissor APIが無いため適用しない。
+//! `compute_slang／custom_render`）をngpuで実行する。
 
-use super::plugin_effect::EffectContext;
+use super::composite::ObjectTarget;
+use super::plugin_effect::{EffectContext, screen};
 use super::shaders::EffectObjectDrawKind;
 use super::{
-    Access, ActiveObject, Color, ColorAttachment, HashMap, HashSet, LoadOp,
-    NGPU_CLIP_COMPOSITE_BINDINGS, NGPU_COMPOSITE_BINDINGS, NGPU_MEDIA_BINDINGS,
+    Access, ActiveObject, Color, ColorAttachment, HashMap, HashSet, LoadOp, NGPU_MEDIA_BINDINGS,
     NGPU_STANDARD_BINDINGS, RenderEngine, RenderPass, RenderPassDesc, ResourceAccess, ResourceUse,
     StoreOp, Texture, Value, by_kind_id, effects,
 };
-use zexium_ecs::systems::ClipTargetInfo;
 use zexium_foundation::components::BlendMode;
 
 /// 合成モードに対応するパイプライン。
-fn variant<T>(pipelines: &[T], mode: BlendMode) -> Option<&T> {
+pub(super) fn variant<T>(pipelines: &[T], mode: BlendMode) -> Option<&T> {
     pipelines.get(usize::try_from(mode.pipeline_index()).ok()?)
 }
 
@@ -72,7 +70,9 @@ impl RenderEngine {
                 // 配置は行列へ反映済み。外接矩形の変更は後続のエフェクトへ渡す。
                 if source.is_geometry_only() {
                     let values = zexium_ecs::systems::numeric_params(params);
-                    context.bounds = source.bounds(&values, context.bounds);
+                    context.bounds = source
+                        .bounds(&values, context.bounds)
+                        .unwrap_or(context.bounds);
                     continue;
                 }
             }
@@ -86,6 +86,15 @@ impl RenderEngine {
             } else {
                 self.run_plugin_effect(effect_id, params, &context, &step_src, &step_dst)
             };
+            // 範囲を宣言しないエフェクトの後は、画面のどこにでも画素があり得る。
+            let bounded = effects::loader::by_id(effect_id).and_then(|source| {
+                source.bounds(&zexium_ecs::systems::numeric_params(params), context.drawn)
+            });
+            context.drawn = bounded.unwrap_or_else(|| {
+                let [width, height] =
+                    [self.render_width, self.render_height].map(zexium_foundation::num::real_u32);
+                screen(width, height)
+            });
             if done {
                 current_is_ping = !current_is_ping;
             } else {
@@ -186,7 +195,12 @@ impl RenderEngine {
         pool_index: usize,
         draw_kind: &EffectObjectDrawKind<'_>,
     ) {
-        let Some((target, texture)) = self.effect_object_pool.get(pool_index) else {
+        let Some(ObjectTarget {
+            target,
+            texture,
+            depth,
+        }) = self.effect_object_pool.get(pool_index)
+        else {
             return;
         };
         let mut encoder = self
@@ -229,76 +243,9 @@ impl RenderEngine {
             }
         }
         encoder.copy_render_target_to_texture(target, texture);
-        self.submit(encoder);
-    }
-
-    pub(super) fn composite_effect_object(
-        &self,
-        pool_tex: &Texture,
-        clear_color: Option<Color>,
-        blend_mode: BlendMode,
-    ) {
-        let mut encoder = self
-            .device
-            .create_command_encoder(Some("Composite Encoder"));
-        {
-            let mut pass = self.begin_main_pass(&mut encoder, "Composite Pass", clear_color);
-            pass.declare_uses(&[ResourceUse::texture(
-                pool_tex,
-                Access::READ | Access::SAMPLED,
-            )]);
-            let Some(pipeline) = variant(&self.composite_pipeline, blend_mode) else {
-                return;
-            };
-            pass.set_pipeline(pipeline);
-            if let (Some(src), Some(sampler)) = (
-                pool_tex.bindless_id(ResourceAccess::Read, 0),
-                self.sampler.bindless_id(),
-            ) {
-                debug_assert_eq!(NGPU_COMPOSITE_BINDINGS.len(), 2);
-                pass.set_bindings(&[src, sampler], &[]);
-                pass.draw(0..3, 0..1);
-            }
-        }
-        self.submit(encoder);
-    }
-
-    pub(super) fn composite_clipped_object(
-        &self,
-        content_pool_tex: &Texture,
-        mold_pool_tex: &Texture,
-        clip: &ClipTargetInfo,
-        clear_color: Option<Color>,
-        blend_mode: BlendMode,
-    ) {
-        let mut encoder = self
-            .device
-            .create_command_encoder(Some("Clip Composite Encoder"));
-        {
-            let mut pass = self.begin_main_pass(&mut encoder, "Clip Composite Pass", clear_color);
-            pass.declare_uses(&[
-                ResourceUse::texture(content_pool_tex, Access::READ | Access::SAMPLED),
-                ResourceUse::texture(mold_pool_tex, Access::READ | Access::SAMPLED),
-            ]);
-            let Some(pipeline) = variant(&self.clip_composite_pipeline, blend_mode) else {
-                return;
-            };
-            pass.set_pipeline(pipeline);
-            if let (Some(content), Some(mold), Some(sampler)) = (
-                content_pool_tex.bindless_id(ResourceAccess::Read, 0),
-                mold_pool_tex.bindless_id(ResourceAccess::Read, 0),
-                self.sampler.bindless_id(),
-            ) {
-                debug_assert_eq!(NGPU_CLIP_COMPOSITE_BINDINGS.len(), 3);
-                let words = [
-                    u32::from(clip.mode as u8),
-                    clip.chroma_hue.to_bits(),
-                    clip.chroma_tolerance.to_bits(),
-                    u32::from(clip.blend_edge),
-                ];
-                pass.set_bindings(&[content, mold, sampler], &words);
-                pass.draw(0..3, 0..1);
-            }
+        // 深度を書くのは図形だけ。他は合成で面の深度を使う。
+        if matches!(draw_kind, EffectObjectDrawKind::Standard { .. }) {
+            encoder.copy_render_target_depth_to_buffer(target, depth);
         }
         self.submit(encoder);
     }

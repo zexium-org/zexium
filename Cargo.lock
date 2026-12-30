@@ -2919,7 +2919,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 [[package]]
 name = "ngpu"
 version = "0.3.0"
-source = "git+https://github.com/zexium-org/ngpu#88d69eb25400a54839d70d111aa7276a1526900f"
+source = "git+https://github.com/zexium-org/ngpu#35424a6af6968a67b9855aee3734aff7ebeddf19"
 dependencies = [
  "anyhow",
  "bitflags 2.13.3",

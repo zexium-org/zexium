@@ -2,7 +2,7 @@
 import ngpu_std;
 
 struct Uniforms {
-    // 画像の幅と高さ。
+    // 画像の幅と高さ、投影の `clip_z = z * w + w項` の係数 2 つ。
     float4 size;
 };
 
@@ -66,8 +66,8 @@ VertexOutput vs_main(Interpolated<float4> image, BufRO<float4> geometry, BufRO<U
     float w = position.z;
     float2 clip = float2(position.x / size.x * 2.0 - w, w - position.y / size.y * 2.0);
     VertexOutput result;
-    // 深度値 1 - 1/w は奥行きに対して単調に増える。奥行き 1 より手前は切り取られる。
-    result.position = float4(clip, w - 1.0, w);
+    // 画面の合成と同じ深度。近い面より手前は切り取られる。
+    result.position = float4(clip, uniforms[index].size.z * w + uniforms[index].size.w, w);
     result.pixel = vertex.pixel;
     result.depth = w;
     result.shade = position.w;

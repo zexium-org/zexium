@@ -59,6 +59,7 @@ pub use zexium_infra::device_lost::{
 };
 
 mod compose;
+mod composite;
 mod prepare;
 mod uniforms;
 
@@ -125,7 +126,7 @@ pub struct RenderEngine {
     sampler: Sampler,
     effect_ping: Texture,
     effect_pong: Texture,
-    effect_object_pool: Vec<(RenderTarget, Texture)>,
+    effect_object_pool: Vec<composite::ObjectTarget>,
     composite_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
     clip_composite_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
     media_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
@@ -289,19 +290,16 @@ impl RenderEngine {
 
     fn ensure_effect_object_target(&mut self, index: usize) -> Texture {
         while self.effect_object_pool.len() <= index {
-            let target = create_render_target(&self.device, self.render_width, self.render_height);
-            let texture = create_texture(
+            self.effect_object_pool.push(composite::ObjectTarget::new(
                 &self.device,
-                "Effect Object Texture",
                 self.render_width,
                 self.render_height,
-            );
-            self.effect_object_pool.push((target, texture));
+            ));
         }
         self.effect_object_pool
             .get(index)
             .expect("直前に確保した描き先")
-            .1
+            .texture
             .clone()
     }
 

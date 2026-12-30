@@ -3,6 +3,7 @@ zexium_effect_api::fragment_effect! {
     name: "Invert",
     category: "Color",
     shader: "invert",
+    roi: zexium_effect_api::keep_bounds,
     params: [
     ],
 }

@@ -3,6 +3,7 @@ zexium_effect_api::fragment_effect! {
     name: "Noise",
     category: "Color",
     shader: "noise",
+    roi: zexium_effect_api::keep_bounds,
     params: [
         ("noise_type", "ノイズの種類", Enum, 0.0, 9.0, 1.0, 0.0, "Fractal\0Random\0Block\0Perlin\0Cellular\0Voronoi\0Simplex\0Curl\0Marble\0Flow"),
         ("noise_strength", "ノイズの強さ", Float, 0.0, 200.0, 0.1, 100.0),

@@ -59,7 +59,7 @@ impl RenderEngine {
             .flat_map(f32::to_le_bytes)
             .collect();
         let source = format!("{EFFECT_PRELUDE}\n{SHADER}");
-        if !self.run_slang_fragment("warp", &source, texture, None, texture, &uniforms) {
+        if !self.run_slang_fragment("warp", &source, texture, None, &uniforms, (texture, None)) {
             eprintln!("[Zexium] warp pass failed");
         }
     }

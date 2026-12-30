@@ -1,6 +1,7 @@
 use super::*;
 use zexium_ecs::resources::ProjectResource;
 
+mod composite;
 mod effects;
 mod ray_tracing;
 

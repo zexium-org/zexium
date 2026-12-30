@@ -3,6 +3,7 @@ zexium_effect_api::fragment_effect! {
     name: "Exposure",
     category: "Color",
     shader: "exposure",
+    roi: zexium_effect_api::keep_bounds,
     params: [
         ("exposure", "露出", Float, -200.0, 200.0, 0.1, 0.0),
     ],

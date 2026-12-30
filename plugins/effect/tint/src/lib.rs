@@ -3,6 +3,7 @@ zexium_effect_api::fragment_effect! {
     name: "Tint",
     category: "Color",
     shader: "tint",
+    roi: zexium_effect_api::keep_bounds,
     params: [
         ("color", "色", Color, [1.0, 1.0, 1.0, 1.0]),
     ],

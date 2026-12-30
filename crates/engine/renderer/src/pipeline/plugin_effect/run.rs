@@ -4,6 +4,7 @@ use super::super::{
     Access, Buffer, Color, ColorAttachment, LoadOp, RenderEngine, RenderPassDesc, RenderPipeline,
     ResourceAccess, ResourceUse, StoreOp, Texture, Value, create_render_target, effects,
 };
+use super::PixelRect;
 use super::{
     CACHE_HANDLE, CUSTOM_STATE, CustomState, EFFECT_PRELUDE, EffectContext,
     custom_exec_computeshader, custom_exec_pixelshader, custom_get_resource_data,
@@ -13,7 +14,8 @@ use super::{
 use ngpu::api::{
     BufferDesc, BufferFlags, BufferKind, ColorTargetState, ColorWrites, CompareFunction,
     ComputePipeline, ComputePipelineDesc, DepthFormat, DepthStencilState, PrimitiveTopology,
-    RenderPipelineDesc, SampleCount, ShaderDesc, TextureFormat, VertexBufferLayout,
+    RenderPipelineDesc, SampleCount, ShaderDesc, TextureCopyRegion, TextureFormat,
+    VertexBufferLayout,
 };
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -89,8 +91,9 @@ impl RenderEngine {
         source: &str,
         src: &Texture,
         aux: Option<&Texture>,
-        dst: &Texture,
         uniform_bytes: &[u8],
+        // 書き込み先と処理する矩形。矩形の外は `src` の画素を残す。`None` は全体。
+        (dst, region): (&Texture, Option<PixelRect>),
     ) -> bool {
         let Some(pipeline) = self.plugin_pipeline(key, source) else {
             return false;
@@ -98,6 +101,19 @@ impl RenderEngine {
         let Some(uniforms) = self.uniform_buffer_for(uniform_bytes) else {
             return false;
         };
+        let whole = PixelRect {
+            x: 0,
+            y: 0,
+            width: dst.width(),
+            height: dst.height(),
+        };
+        let region = region.unwrap_or(whole);
+        if region != whole {
+            self.copy_texture(src, dst, whole.width, whole.height);
+        }
+        if region.width == 0 || region.height == 0 {
+            return true;
+        }
         let target = create_render_target(&self.device, dst.width(), dst.height());
         let mut encoder = self
             .device
@@ -125,6 +141,7 @@ impl RenderEngine {
                 ResourceUse::buffer(&uniforms, Access::READ | Access::UNIFORM),
             ]);
             pass.set_pipeline(&pipeline);
+            pass.set_scissor_rect(region.x, region.y, region.width, region.height);
             let has_map = declares_map(source);
             let has_uniforms = source.contains("struct Uniforms");
             let mut ids = Vec::new();
@@ -145,7 +162,25 @@ impl RenderEngine {
                 pass.draw(0..3, 0..1);
             }
         }
-        encoder.copy_render_target_to_texture(&target, dst);
+        if region == whole {
+            encoder.copy_render_target_to_texture(&target, dst);
+        } else {
+            let Ok(drawn) = target.texture(0) else {
+                return false;
+            };
+            encoder.copy_texture_to_texture(
+                &drawn,
+                dst,
+                &TextureCopyRegion {
+                    src_x: region.x,
+                    src_y: region.y,
+                    dst_x: region.x,
+                    dst_y: region.y,
+                    width: region.width,
+                    height: region.height,
+                },
+            );
+        }
         self.submit(encoder);
         true
     }
@@ -292,7 +327,18 @@ impl RenderEngine {
                 Some(Value::FilePath(path)) if !path.is_empty() => self.image_texture(path),
                 _ => None,
             });
-        self.run_slang_fragment(&key, &slang, src, map.as_ref(), dst, &uniform_bytes)
+        // 出力の範囲を宣言したエフェクトは、その矩形だけを処理する。
+        let region = source
+            .bounds(&zexium_ecs::systems::numeric_params(params), context.drawn)
+            .map(|roi| PixelRect::covering(roi, dst.width(), dst.height()));
+        self.run_slang_fragment(
+            &key,
+            &slang,
+            src,
+            map.as_ref(),
+            &uniform_bytes,
+            (dst, region),
+        )
     }
 
     /// 画像ファイルのテクスチャ。読めないファイルは `None`。

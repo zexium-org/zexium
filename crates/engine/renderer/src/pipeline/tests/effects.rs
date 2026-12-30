@@ -42,6 +42,7 @@ fn bundled_effects_run_on_gpu() {
         seed: 0,
         usage: super::super::Usage::default(),
         bounds: super::super::plugin_effect::screen_bounds(&[0.0; 16], 32.0, 32.0),
+        drawn: super::super::plugin_effect::screen_bounds(&[0.0; 16], 32.0, 32.0),
     };
     let failed: Vec<String> = zexium_effects::loader::registry()
         .iter()
@@ -87,6 +88,7 @@ fn effect_context_reaches_the_shader() {
             seed: 0,
             usage: super::super::Usage::default(),
             bounds: super::super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
+            drawn: super::super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
         };
         assert!(engine.run_plugin_effect("in_out_fade", &HashMap::new(), &context, &src, &dst));
         let pixels = engine.read_texture_f32(&dst, 4, 4);
@@ -137,6 +139,7 @@ fn transform_effects_move_the_expected_pixels() {
         seed: 0,
         usage: super::super::Usage::default(),
         bounds: super::super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
+        drawn: super::super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
     };
     let mut lit = |id: &str, key: &str, value: f32| {
         let params = HashMap::from([(key.to_owned(), Value::Number(value))]);
@@ -191,6 +194,7 @@ fn blur_based_effects_keep_their_sizes() {
             real_u32(SIDE),
             real_u32(SIDE),
         ),
+        drawn: super::super::plugin_effect::screen(real_u32(SIDE), real_u32(SIDE)),
     };
     let mut run = |id: &str, square: std::ops::Range<usize>, params: &[(&str, f32)]| {
         let one = half::f16::from_f32(1.0).to_le_bytes();
@@ -289,6 +293,7 @@ fn every_plugin_effect_runs() {
             real_u32(SIDE),
             real_u32(SIDE),
         ),
+        drawn: super::super::plugin_effect::screen(real_u32(SIDE), real_u32(SIDE)),
     };
     let one = half::f16::from_f32(1.0).to_le_bytes();
     let pixels: Vec<u8> = (0..N * N)
@@ -367,6 +372,7 @@ fn image_file_effect_samples_the_file() {
         seed: 0,
         usage: super::super::Usage::default(),
         bounds: super::super::plugin_effect::screen_bounds(&[0.0; 16], f32::from(N), f32::from(N)),
+        drawn: super::super::plugin_effect::screen_bounds(&[0.0; 16], f32::from(N), f32::from(N)),
     };
     let params = HashMap::from([(
         "file".to_owned(),
@@ -418,6 +424,7 @@ fn preview_only_and_user_shader_change_the_output() {
             seed: 0,
             usage,
             bounds: super::super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
+            drawn: super::super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
         };
         assert!(engine.run_plugin_effect(id, &params, &context, &src, &dst));
         let pixels = engine.read_texture_f32(&dst, 4, 4);

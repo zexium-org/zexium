@@ -108,7 +108,7 @@ pub(super) unsafe extern "C" fn custom_exec_pixelshader(
         let mut constant = constant.clone();
         state.context.append_to(&mut constant);
         let key = source_key("custom-pixel", &source);
-        engine.run_slang_fragment(&key, &source, &src, aux.as_ref(), &dst, &constant)
+        engine.run_slang_fragment(&key, &source, &src, aux.as_ref(), &constant, (&dst, None))
     })
     .unwrap_or(false);
     u32::from(!ok)

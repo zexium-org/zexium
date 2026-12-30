@@ -101,33 +101,15 @@ float4 fs_main(Interpolated<float4> media_texture, Filter media_sampler,
 }
 ";
 
-pub(super) const COMPOSITE_SLANG: &str = concat!(
-    "import ngpu_std;\n",
-    r"
-struct VertexOutput {
-    float4 position : SV_Position;
-    float2 uv : TEXCOORD0;
-};
-
-[ngpu_vertex]
-VertexOutput vs_main(VertexId vertex_id) {
-    float2 uv = float2(float((vertex_id.value << 1u) & 2u),
-                       float(vertex_id.value & 2u));
-    VertexOutput out;
-    out.position = float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
-    out.uv = uv;
-    return out;
-}
-
-[ngpu_fragment]
-float4 fs_main(Interpolated<float4> src_tex, Filter src_sampler,
-               VertexOutput input) : SV_Target {
-    return src_tex.Sample(src_sampler, input.uv);
-}
-"
-);
-
-pub(super) const CLIP_COMPOSITE_SLANG: &str = r"
+/// 合成シェーダの共通部分。画面全体の三角形と、色と深度の出力。
+///
+/// オブジェクトが深度を書いた画素はその値、他の画素は置いた面の深度で合成する。
+/// 見えない画素は捨て、後のオブジェクトを隠さない。面の深度は、同じ面の図形と丸め誤差で
+/// 前後しないように、わずかに手前へ寄せる。
+macro_rules! composite_shader {
+    ($body:literal) => {
+        concat!(
+            r"
 import ngpu_std;
 
 struct VertexOutput {
@@ -145,6 +127,46 @@ VertexOutput vs_main(VertexId vertex_id) {
     return out;
 }
 
+struct Composited {
+    float4 color : SV_Target;
+    float depth : SV_Depth;
+};
+
+Composited composited(float4 color, BufRO<float> pixels, uint stride, float3 plane,
+                      VertexOutput input) {
+    if (color.a <= 1.0 / 255.0) {
+        discard;
+    }
+    Composited result;
+    result.color = color;
+    float written = 1.0;
+    if (stride != 0u) {
+        written = pixels[uint(input.position.y) * stride + uint(input.position.x)];
+    }
+    float2 ndc = input.uv * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    result.depth = written < 1.0 ? written : saturate(dot(plane, float3(ndc, 1.0)) - 2e-6);
+    return result;
+}
+",
+            $body
+        )
+    };
+}
+
+pub(super) const COMPOSITE_SLANG: &str = composite_shader!(
+    r"
+[ngpu_fragment]
+Composited fs_main(Interpolated<float4> src_tex, Filter src_sampler, BufRO<float> pixels,
+                   uint stride, float plane_x, float plane_y, float plane_w,
+                   VertexOutput input) {
+    return composited(src_tex.Sample(src_sampler, input.uv), pixels, stride,
+                      float3(plane_x, plane_y, plane_w), input);
+}
+"
+);
+
+pub(super) const CLIP_COMPOSITE_SLANG: &str = composite_shader!(
+    r"
 float rgb_to_hue(float3 c) {
     float mx = max(c.r, max(c.g, c.b));
     float mn = min(c.r, min(c.g, c.b));
@@ -167,10 +189,10 @@ float hue_distance(float a, float b) {
 }
 
 [ngpu_fragment]
-float4 fs_main(Interpolated<float4> content_tex, Interpolated<float4> mold_tex,
-               Filter clip_sampler, uint mode, float chroma_hue,
-               float chroma_tolerance, uint blend_edge,
-               VertexOutput input) : SV_Target {
+Composited fs_main(Interpolated<float4> content_tex, Interpolated<float4> mold_tex,
+                   Filter clip_sampler, BufRO<float> pixels, uint mode, float chroma_hue,
+                   float chroma_tolerance, uint blend_edge, uint stride, float plane_x,
+                   float plane_y, float plane_w, VertexOutput input) {
     float4 content = content_tex.Sample(clip_sampler, input.uv);
     float4 mold = mold_tex.Sample(clip_sampler, input.uv);
     float mask;
@@ -189,9 +211,11 @@ float4 fs_main(Interpolated<float4> content_tex, Interpolated<float4> mold_tex,
     if (blend_edge == 0u) {
         mask = mask > 0.5 ? 1.0 : 0.0;
     }
-    return float4(content.rgb, content.a * mask);
+    return composited(float4(content.rgb, content.a * mask), pixels, stride,
+                      float3(plane_x, plane_y, plane_w), input);
 }
-";
+"
+);
 
 pub(super) const READBACK_SLANG: &str = r"
 import ngpu_std;

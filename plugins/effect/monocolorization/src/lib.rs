@@ -3,6 +3,7 @@ zexium_effect_api::fragment_effect! {
     name: "Monocolorization",
     category: "Color",
     shader: "monocolorization",
+    roi: zexium_effect_api::keep_bounds,
     params: [
         ("strength", "強さ", Float, 0.0, 100.0, 0.1, 100.0),
         ("color", "色", Color, [1.0, 1.0, 1.0, 1.0]),
