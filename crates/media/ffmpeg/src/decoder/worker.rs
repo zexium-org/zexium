@@ -160,7 +160,7 @@ fn dispatch_frame(
     if ctx.gpu_device.is_none() || ctx.gpu_queue.is_none() {
         return false;
     }
-    let chain = shared
+    let mut chain = shared
         .chain
         .as_ref()
         .map(|chain| chain.lock().unwrap_or_else(PoisonError::into_inner));
@@ -169,7 +169,7 @@ fn dispatch_frame(
         &shared.device,
         &shared.queue,
         &shared.cache,
-        chain.as_deref(),
+        chain.as_deref_mut(),
     ) else {
         return false;
     };

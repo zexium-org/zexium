@@ -74,6 +74,7 @@ pub const AUDIO_STABLE_ID: &str = "zexium.object.audio";
 pub const SCENE_STABLE_ID: &str = "zexium.object.scene";
 
 pub const GROUP_CONTROL_STABLE_ID: &str = "zexium.object.group_control";
+pub const RAY_TRACING_STABLE_ID: &str = "zexium.object.ray_tracing";
 
 pub const CAMERA_STABLE_ID: &str = "zexium.object.camera";
 

@@ -6,8 +6,8 @@ use zexium_foundation::components::{GroupControl, MediaSource, ShapeParams, Text
 use zexium_foundation::transform::Camera;
 use zexium_media_runtime::MediaKind;
 use zexium_object_api::{
-    AUDIO_STABLE_ID, CAMERA_STABLE_ID, GROUP_CONTROL_STABLE_ID, IMAGE_STABLE_ID, SCENE_STABLE_ID,
-    SHAPE_STABLE_ID, TEXT_STABLE_ID, VIDEO_STABLE_ID,
+    AUDIO_STABLE_ID, CAMERA_STABLE_ID, GROUP_CONTROL_STABLE_ID, IMAGE_STABLE_ID,
+    RAY_TRACING_STABLE_ID, SCENE_STABLE_ID, SHAPE_STABLE_ID, TEXT_STABLE_ID, VIDEO_STABLE_ID,
 };
 
 use crate::Workspace;
@@ -293,6 +293,18 @@ fn add_object(world: &mut EcsWorld, frame: i32, layer: i32, kind: i32) -> Result
         GROUP_CONTROL_STABLE_ID => {
             world.add_group_control_object(start, duration, kind_id, layer, GroupControl::default())
         }
+        RAY_TRACING_STABLE_ID => world.add_group_control_object(
+            start,
+            duration,
+            kind_id,
+            layer,
+            // まとめた対象は光線追跡の合成だけに現れる。
+            GroupControl {
+                generate_framebuffer: true,
+                hide_captured: true,
+                ..GroupControl::default()
+            },
+        ),
         CAMERA_STABLE_ID => {
             let project = world.get_project();
             let camera = Camera::for_resolution(project.width as f32, project.height as f32);

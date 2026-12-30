@@ -14,7 +14,7 @@ use zexium_ecs::{EcsWorld, SceneSettings, TimelineData};
 use zexium_media_runtime::waveform::{self, Peak};
 use zexium_object_api::{
     AUDIO_STABLE_ID, CAMERA_STABLE_ID, GROUP_CONTROL_STABLE_ID, IMAGE_STABLE_ID, LIGHT_STABLE_ID,
-    SCENE_STABLE_ID, SHAPE_STABLE_ID, TEXT_STABLE_ID, VIDEO_STABLE_ID,
+    RAY_TRACING_STABLE_ID, SCENE_STABLE_ID, SHAPE_STABLE_ID, TEXT_STABLE_ID, VIDEO_STABLE_ID,
 };
 use zexium_session::Project;
 
@@ -438,6 +438,7 @@ fn kind_color(kind: i32) -> Color {
         GROUP_CONTROL_STABLE_ID => [0.72, 0.36, 0.42],
         CAMERA_STABLE_ID => [0.74, 0.40, 0.60],
         LIGHT_STABLE_ID => [0.72, 0.66, 0.28],
+        RAY_TRACING_STABLE_ID => [0.62, 0.40, 0.66],
         _ => [0.45, 0.48, 0.52],
     };
     [r, g, b, 1.0]

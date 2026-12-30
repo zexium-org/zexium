@@ -131,7 +131,7 @@ pub(crate) fn compose_output_frame(
     device: &Device,
     queue: &Queue,
     cache: &Arc<FrameCache>,
-    chain: Option<&zexium_ephekta::EphektaChain>,
+    chain: Option<&mut zexium_ephekta::Compositor>,
 ) -> Option<VideoFrame> {
     match decoded {
         DecodedFrame::Hw(surface) => {
@@ -173,7 +173,7 @@ fn compose_ram_frame(
     device: &Device,
     queue: &Queue,
     cache: &Arc<FrameCache>,
-    chain: Option<&zexium_ephekta::EphektaChain>,
+    chain: Option<&mut zexium_ephekta::Compositor>,
 ) -> Option<VideoFrame> {
     match ram {
         RamFrame::P0xx {

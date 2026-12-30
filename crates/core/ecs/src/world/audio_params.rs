@@ -27,6 +27,14 @@ impl EcsWorld {
     }
 
     pub fn is_audio_object(&self, object_id: usize) -> bool {
+        self.is_kind(object_id, zexium_object_api::AUDIO_STABLE_ID)
+    }
+
+    pub fn is_ray_tracing_object(&self, object_id: usize) -> bool {
+        self.is_kind(object_id, zexium_object_api::RAY_TRACING_STABLE_ID)
+    }
+
+    fn is_kind(&self, object_id: usize, stable_id: &str) -> bool {
         let Some(entity) = self.find_entity(object_id) else {
             return false;
         };
@@ -35,7 +43,7 @@ impl EcsWorld {
                 .get(entity)
                 .ok()
                 .and_then(|k| zexium_objects::loader::by_kind_id(k.0))
-                .is_some_and(|p| p.stable_id == zexium_object_api::AUDIO_STABLE_ID)
+                .is_some_and(|p| p.stable_id == stable_id)
         })
     }
 }

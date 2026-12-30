@@ -1580,7 +1580,7 @@ dependencies = [
 [[package]]
 name = "ephekta"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/ephekta#63aa15a86c4d88e53d5cf610e29beaa253482cd2"
+source = "git+https://github.com/zexium-org/ephekta#dbcdd10b57e265e588ca84990a6ab0564aecb2c8"
 dependencies = [
  "ngpu",
 ]
@@ -7581,6 +7581,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-bloom"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
 name = "zexium-effect-border-blur"
 version = "0.0.0"
 dependencies = [
@@ -7681,6 +7689,14 @@ dependencies = [
  "rust-i18n",
  "zexium-effect-api",
  "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-color-wheels"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
 ]
 
 [[package]]
@@ -8115,6 +8131,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-lut"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
 name = "zexium-effect-margin"
 version = "0.0.0"
 dependencies = [
@@ -8428,6 +8452,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-rt-depth-of-field"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
+name = "zexium-effect-rt-light"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
+name = "zexium-effect-rt-material"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
+name = "zexium-effect-rt-motion-blur"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
 name = "zexium-effect-sepia"
 version = "0.0.0"
 dependencies = [
@@ -8510,6 +8566,14 @@ dependencies = [
  "rust-i18n",
  "zexium-effect-api",
  "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-tone-curve"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
 ]
 
 [[package]]
@@ -8721,6 +8785,13 @@ dependencies = [
 
 [[package]]
 name = "zexium-object-light"
+version = "0.0.0"
+dependencies = [
+ "zexium-object-api",
+]
+
+[[package]]
+name = "zexium-object-ray-tracing"
 version = "0.0.0"
 dependencies = [
  "zexium-object-api",

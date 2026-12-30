@@ -3,6 +3,23 @@
 use super::super::*;
 use super::headless_device;
 
+/// エフェクトを描画と同じ経路で実行する。レイトレーシングの設定は画像を持たない。
+fn run(
+    engine: &mut RenderEngine,
+    id: &str,
+    context: &super::super::plugin_effect::EffectContext,
+    source: &ngpu::api::Texture,
+    target: &ngpu::api::Texture,
+) -> bool {
+    if zexium_ephekta::is_scene_effect(id) {
+        true
+    } else if zexium_ephekta::is_host_effect(id) {
+        engine.run_host_effect(id, &HashMap::new(), source, target)
+    } else {
+        engine.run_plugin_effect(id, &HashMap::new(), context, source, target)
+    }
+}
+
 /// `cargo xtask build` で配置した同梱エフェクトの全シェーダーが実行できる。
 #[test]
 fn bundled_effects_run_on_gpu() {
@@ -28,9 +45,7 @@ fn bundled_effects_run_on_gpu() {
     let failed: Vec<String> = zexium_effects::loader::registry()
         .iter()
         .filter(|effect| !matches!(effect.kind(), zexium_effect_api::EffectKind::Audio))
-        .filter(|effect| {
-            !engine.run_plugin_effect(&effect.id, &HashMap::new(), &context, &src, &dst)
-        })
+        .filter(|effect| !run(&mut engine, &effect.id, &context, &src, &dst))
         .map(|effect| effect.id.clone())
         .collect();
     assert!(failed.is_empty(), "{failed:?}");
@@ -281,7 +296,7 @@ fn every_plugin_effect_runs() {
         .filter(|id| !id.starts_with("audio_"))
         .filter(|id| {
             assert!(engine.queue.write_texture(&src, &pixels, &layout).is_ok());
-            !engine.run_plugin_effect(id, &HashMap::new(), &context, &src, &dst)
+            !run(&mut engine, id, &context, &src, &dst)
                 || !engine
                     .read_texture_f32(&dst, N as u32, N as u32)
                     .iter()

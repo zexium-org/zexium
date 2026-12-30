@@ -127,17 +127,28 @@ impl RenderEngine {
                     }) => {
                         let empty = Vec::new();
                         let objects = captured.get(&controller).unwrap_or(&empty);
-                        self.render_composed_texture(
-                            world,
-                            objects,
-                            captured,
-                            self.render_width,
-                            self.render_height,
-                            ComposeCacheKey::FrameBuffer(controller),
-                            depth + 1,
-                            None,
-                            timeline_frame,
-                        )
+                        if stable_id == Some(zexium_object_api::RAY_TRACING_STABLE_ID) {
+                            self.render_ray_traced(
+                                world,
+                                obj,
+                                objects,
+                                captured,
+                                depth,
+                                timeline_frame,
+                            )
+                        } else {
+                            self.render_composed_texture(
+                                world,
+                                objects,
+                                captured,
+                                self.render_width,
+                                self.render_height,
+                                ComposeCacheKey::FrameBuffer(controller),
+                                depth + 1,
+                                None,
+                                timeline_frame,
+                            )
+                        }
                     }
                     None => None,
                 };

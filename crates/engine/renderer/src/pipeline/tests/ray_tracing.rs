@@ -1,0 +1,67 @@
+//! レイトレーシングオブジェクトの通し描画。
+
+use super::super::*;
+use super::headless_device;
+use zexium_foundation::components::{GroupControl, TextContent};
+
+/// 文字の画素数。背景は暗いので赤成分で数える。
+fn glyph_pixels(engine: &RenderEngine) -> usize {
+    let pixels = engine.read_frame_rgba8();
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] >= 32)
+        .count()
+}
+
+#[test]
+fn captured_objects_are_lit_by_the_controller_effects() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let objects =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug/objects");
+    if !objects.is_dir() {
+        return;
+    }
+    zexium_objects::loader::load_all(&objects);
+    let kind = |id| zexium_objects::loader::by_stable_id(id).map(|plugin| plugin.kind_id);
+    let (Some(ray_tracing), Some(text)) = (
+        kind(zexium_object_api::RAY_TRACING_STABLE_ID),
+        kind(zexium_object_api::TEXT_STABLE_ID),
+    ) else {
+        return;
+    };
+    let mut world = zexium_ecs::EcsWorld::new();
+    let controller = GroupControl {
+        generate_framebuffer: true,
+        hide_captured: true,
+        ..GroupControl::default()
+    };
+    world.add_group_control_object(0, 1, ray_tracing, 0, controller);
+    world.add_object(0, 1, text, 1, Some(TextContent::default()));
+    let project = world.get_project();
+    let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    let (mut active, captured) = zexium_ecs::systems::get_active_objects_system(&world);
+    assert_eq!((active.len(), captured.len()), (1, 1));
+
+    engine.render(&world, &active, &captured, &project);
+    let unlit = glyph_pixels(&engine);
+    assert!(unlit > 0);
+
+    // 光量 0 の環境光だけを置くと、対象は照らされず黒くなる。
+    let dark = HashMap::from([("type".to_owned(), Value::Enum(2))]);
+    let blur = HashMap::from([
+        ("shutter".to_owned(), Value::Number(180.0)),
+        ("samples".to_owned(), Value::Number(8.0)),
+    ]);
+    for obj in &mut active {
+        obj.effects.push(("rt_light".to_owned(), dark.clone()));
+        obj.effects
+            .push(("rt_motion_blur".to_owned(), blur.clone()));
+    }
+    engine.render(&world, &active, &captured, &project);
+    assert_eq!(glyph_pixels(&engine), 0);
+}

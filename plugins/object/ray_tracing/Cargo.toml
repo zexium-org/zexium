@@ -1,0 +1,11 @@
+[package]
+name    = "zexium-object-ray-tracing"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+name       = "zexium_object_ray_tracing"
+crate-type = ["cdylib"]
+
+[dependencies]
+zexium-object-api.workspace = true

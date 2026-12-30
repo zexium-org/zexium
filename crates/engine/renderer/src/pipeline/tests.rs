@@ -2,6 +2,7 @@ use super::*;
 use zexium_ecs::resources::ProjectResource;
 
 mod effects;
+mod ray_tracing;
 
 fn headless_device() -> Option<(ngpu::api::Device, ngpu::api::Queue)> {
     let instance = ngpu::api::Instance::new().ok()?;

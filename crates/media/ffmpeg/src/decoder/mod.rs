@@ -29,7 +29,7 @@ pub(crate) struct SharedGpu {
     pub(crate) device: ngpu::api::Device,
     pub(crate) queue: ngpu::api::Queue,
     pub(crate) cache: Arc<FrameCache>,
-    pub(crate) chain: Option<Mutex<zexium_ephekta::EphektaChain>>,
+    pub(crate) chain: Option<Mutex<zexium_ephekta::Compositor>>,
 }
 
 static SHARED_GPU: std::sync::RwLock<Option<Arc<SharedGpu>>> = std::sync::RwLock::new(None);
@@ -66,7 +66,7 @@ pub fn set_shared_ngpu_device(device: ngpu::api::Device, queue: ngpu::api::Queue
     let cache = Arc::new(FrameCache::new(device.clone(), queue.clone(), None, None));
     cache.register_consumer(zexium_media_cache::KIND_PLAYBACK, 3);
     cache.register_consumer(zexium_media_cache::KIND_THUMBNAIL, 1);
-    let chain = match zexium_ephekta::EphektaChain::with_device(device.clone(), queue.clone()) {
+    let chain = match zexium_ephekta::Compositor::new(device.clone(), queue.clone()) {
         Ok(chain) => Some(Mutex::new(chain)),
         Err(err) => {
             eprintln!("[zexium-video-decoder][診断] ephekta初期化失敗 HW面合成不可 err={err}");

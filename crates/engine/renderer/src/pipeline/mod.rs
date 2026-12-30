@@ -4,7 +4,7 @@
 //! テクスチャを直接受け渡す。
 //! ABI v2: プラグイン公開Slang（エフェクト／
 //! custom_render／オブジェクト）は plugin_effect 経由でngpu実行する。
-//! ephekta写像可能なチェーンはephekta経路を優先する。
+//! ephekta のエフェクトと深度平面の合成は `zexium-ephekta` が実行する。
 
 use ab_glyph::{Font, FontArc};
 use shipyard::EntityId;
@@ -20,10 +20,11 @@ use zexium_objects::{by_kind_id, registry};
 
 mod bind_layouts;
 mod draw;
-mod ephekta_path;
 mod frame;
+mod host_effect;
 mod hot_reload;
 mod plugin_effect;
+mod ray_tracing;
 mod shaders;
 mod spectrum;
 #[cfg(test)]
@@ -64,6 +65,8 @@ mod uniforms;
 enum ComposeCacheKey {
     Scene(i32),
     FrameBuffer(EntityId),
+    /// レイトレーシングが 1 枚ずつ描くオブジェクト。
+    Plane(u64),
 }
 
 const STANDARD_UNIFORM_SIZE: u64 = 224;
@@ -124,7 +127,7 @@ pub struct RenderEngine {
     scene_texture_cache: HashMap<ComposeCacheKey, Texture>,
     dummy_map_texture: Texture,
     hot_reload_rx: Option<std::sync::mpsc::Receiver<ReloadEvent>>,
-    ephekta_chain: Option<zexium_ephekta::EphektaChain>,
+    compositor: Option<zexium_ephekta::Compositor>,
     plugin_pipelines: HashMap<String, RenderPipeline>,
     plugin_compute_pipelines: HashMap<String, ngpu::api::ComputePipeline>,
 }
@@ -178,7 +181,7 @@ impl RenderEngine {
             scene_texture_cache: HashMap::new(),
             dummy_map_texture: create_dummy_map_texture(&device, &queue),
             hot_reload_rx,
-            ephekta_chain: None,
+            compositor: None,
             plugin_pipelines: HashMap::new(),
             plugin_compute_pipelines: HashMap::new(),
             device,
@@ -220,7 +223,7 @@ impl RenderEngine {
         self.dummy_map_texture = create_dummy_map_texture(&new_device, &new_queue);
         self.scene_texture_cache.clear();
         self.raster_targets.clear();
-        self.ephekta_chain = None;
+        self.compositor = None;
         self.plugin_pipelines.clear();
         self.plugin_compute_pipelines.clear();
         self.device = new_device;

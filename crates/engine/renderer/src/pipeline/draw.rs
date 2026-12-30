@@ -1,7 +1,7 @@
 //! 描画パス（ABI v2）。
 //!
-//! エフェクトチェーンは1件ずつ実行する。ephekta写像可能なものは
-//! ephekta経路、それ以外はプラグイン公開Slang（フラグメント／
+//! エフェクトチェーンは1件ずつ実行する。ephekta のエフェクトは
+//! ephekta、それ以外はプラグイン公開Slang（フラグメント／
 //! compute_slang／custom_render／Lua compute）をngpuで実行する。
 //! ROI scissorはngpuにscissor APIが無いため適用しない。
 
@@ -41,20 +41,7 @@ impl RenderEngine {
             return;
         }
         let mut context = context;
-        let converted: Vec<(String, HashMap<String, f32>)> = chain
-            .iter()
-            .map(|(id, params)| (id.clone(), zexium_ecs::systems::numeric_params(params)))
-            .collect();
-        if self.run_effect_chain_ephekta(
-            &converted,
-            src,
-            dst,
-            self.render_width,
-            self.render_height,
-        ) {
-            return;
-        }
-        // 1件ずつ ping-pong 実行する（ephekta単体写像→プラグインSlang）。
+        // 1件ずつ ping-pong 実行する（ephekta または プラグインSlang）。
         self.copy_texture(
             src,
             &self.effect_ping.clone(),
@@ -62,14 +49,19 @@ impl RenderEngine {
             self.render_height,
         );
         let mut current_is_ping = true;
-        for ((effect_id, params), converted_one) in chain.iter().zip(converted.iter()) {
+        for (effect_id, params) in chain {
+            // レイトレーシングの設定は合成が読む。
+            if zexium_ephekta::is_scene_effect(effect_id) {
+                continue;
+            }
             if let Some(source) = effects::loader::by_id(effect_id) {
                 if source.kind() == zexium_effect_api::EffectKind::Audio {
                     continue;
                 }
                 // 配置は行列へ反映済み。外接矩形の変更は後続のエフェクトへ渡す。
                 if source.is_geometry_only() {
-                    context.bounds = source.bounds(&converted_one.1, context.bounds);
+                    let values = zexium_ecs::systems::numeric_params(params);
+                    context.bounds = source.bounds(&values, context.bounds);
                     continue;
                 }
             }
@@ -78,14 +70,11 @@ impl RenderEngine {
             } else {
                 (self.effect_pong.clone(), self.effect_ping.clone())
             };
-            let done = self.run_effect_chain_ephekta(
-                std::slice::from_ref(converted_one),
-                &step_src,
-                &step_dst,
-                self.render_width,
-                self.render_height,
-            ) || self
-                .run_plugin_effect(effect_id, params, &context, &step_src, &step_dst);
+            let done = if zexium_ephekta::is_host_effect(effect_id) {
+                self.run_host_effect(effect_id, params, &step_src, &step_dst)
+            } else {
+                self.run_plugin_effect(effect_id, params, &context, &step_src, &step_dst)
+            };
             if done {
                 current_is_ping = !current_is_ping;
             } else {

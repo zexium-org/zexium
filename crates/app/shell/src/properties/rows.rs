@@ -85,13 +85,23 @@ impl Rows<'_, '_> {
         if world.is_audio_object(id) && self.header("audio", tr("オーディオ")) {
             self.schema(id, AUDIO_SCHEMA, stage);
         }
+        let ray_tracing = world.is_ray_tracing_object(id);
+        let title = if ray_tracing {
+            tr("レイトレーシング")
+        } else {
+            tr("グループ制御")
+        };
         if let Some(control) = world.get_group_control(id)
-            && self.header("group", tr("グループ制御"))
+            && self.header("group", title)
         {
-            self.plain(GROUP_CONTROL_SCHEMA, stage, &control, |key| Param::Group {
-                id,
-                key,
-            });
+            // レイトレーシングは対象を常に取り込んで隠すため、その 2 項目を出さない。
+            let hidden = if ray_tracing { 2..4 } else { 0..0 };
+            for schema in [
+                &GROUP_CONTROL_SCHEMA[..hidden.start],
+                &GROUP_CONTROL_SCHEMA[hidden.end..],
+            ] {
+                self.plain(schema, stage, &control, |key| Param::Group { id, key });
+            }
         }
         if !world.is_audio_object(id) && self.header("compositing", tr("合成")) {
             let mode = format!("{:?}", world.blend_mode_of(id));
