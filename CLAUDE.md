@@ -44,7 +44,7 @@
 - 既存コードの特定の関数・構造体・メソッドの詳細読解および編集には、`serena` MCP ツール（`find_symbol`, `replace_symbol_body`, `insert_after_symbol`, `insert_before_symbol`）を使用せよ。
 - ファイル全体の読み込み（`Read`）は、設定ファイル（`Cargo.toml`, `CMakeLists.txt`, `.json`, `.toml`）、150行以下の小規模ファイル、および新規作成直後のファイル確認のみに限定せよ。
 - 作業開始時にプロジェクトが未アクティブな場合は、`serena` の `activate_project` を最初に実行せよ。
-4-06. `Bash` ツールを用いたファイル内容の読み取り・検索（`cat`, `head`, `tail`, `sed`, `awk`, `grep`, `rg`）は厳禁とする。
+- `Bash` ツールを用いたファイル内容の読み取り・検索（`cat`, `head`, `tail`, `sed`, `awk`, `grep`, `rg`）は厳禁とする。
 - `Bash` で実行するコマンドは常に単一コマンド（例: `cargo check`, `cargo test`, `git status`）とし、`;`・`&&`・`||` による連結、`cd` の前置、`timeout` ラッパー、環境変数プレフィックスを禁止する。
 - `Bash` 実行時の手動による出力加工（`>` によるファイル退避、`|` パイプ、`grep`・`cut` による絞り込み）を禁止する。出力の圧縮・フィルタリングは `rtk` のフックに完全に委ね、詳細が必要な場合のみ `~/.local/share/rtk/tee/` の生ログを参照せよ。
 
