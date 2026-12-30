@@ -1,6 +1,6 @@
 use crate::cube::parse;
 use crate::effect::cubic;
-use crate::{is_host_effect, is_scene_effect};
+use crate::{is_host_effect, is_passthrough};
 
 #[test]
 fn curve_passes_through_its_points() {
@@ -32,5 +32,5 @@ fn cube_file_is_parsed_red_fastest() {
 #[test]
 fn effect_ids_are_classified() {
     assert!(is_host_effect("bloom") && !is_host_effect("mosaic"));
-    assert!(is_scene_effect("rt_light") && !is_scene_effect("rotate"));
+    assert!(is_passthrough("rt_light") && !is_passthrough("rotate"));
 }

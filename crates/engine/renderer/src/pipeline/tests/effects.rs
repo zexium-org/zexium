@@ -3,7 +3,7 @@
 use super::super::*;
 use super::headless_device;
 
-/// エフェクトを描画と同じ経路で実行する。レイトレーシングの設定は画像を持たない。
+/// エフェクトを描画と同じ経路で実行する。画素を変えないものは実行しない。
 fn run(
     engine: &mut RenderEngine,
     id: &str,
@@ -11,7 +11,7 @@ fn run(
     source: &ngpu::api::Texture,
     target: &ngpu::api::Texture,
 ) -> bool {
-    if zexium_ephekta::is_scene_effect(id) {
+    if zexium_ephekta::is_passthrough(id) {
         true
     } else if zexium_ephekta::is_host_effect(id) {
         engine.run_host_effect(id, &HashMap::new(), source, target)

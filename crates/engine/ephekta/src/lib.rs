@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use ephekta::ngpu::api::{Texture, TextureDesc, TextureFlags, TextureFormat, TextureKind};
 use ephekta::{ColorMeta, Ephekta, FrameDesc, LayerSource, Output, ToneMap, Transform};
 
-pub use effect::{Request, is_host_effect, is_scene_effect};
+pub use effect::{Request, is_host_effect, is_passthrough};
 pub use ephekta::ngpu::api::{Device, ExternalHandle, Queue};
 pub use ephekta::{Blend, Effect, Light, MAX_PLANES, Plane, PlaneLighting, VideoFormat};
 

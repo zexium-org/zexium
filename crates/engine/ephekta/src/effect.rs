@@ -35,10 +35,10 @@ pub fn is_host_effect(id: &str) -> bool {
     )
 }
 
-/// レイトレーシングオブジェクトの合成設定か。単独では画像を変えない。
+/// 画像を変えないエフェクトか。合成の設定と、平面では画素が変わらない画像化。
 #[must_use]
-pub fn is_scene_effect(id: &str) -> bool {
-    id.starts_with("rt_")
+pub fn is_passthrough(id: &str) -> bool {
+    id.starts_with("rt_") || id == "flatten"
 }
 
 /// `(0, black)` `(1/3, shadow)` `(2/3, highlight)` `(1, white)` を通る3次式の係数。

@@ -362,12 +362,12 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
         PropertyAction::AddEffect { id, effect_id } => add_effect(world, id, &effect_id)?,
         PropertyAction::RemoveEffect { id, index } => {
             require_effect(world, id, index)?;
-            world.remove_effect(id, index);
+            world.remove_effect(id, index)?;
         }
         PropertyAction::ReorderEffect { id, from, to } => {
             require_effect(world, id, from)?;
             require_effect(world, id, to)?;
-            world.reorder_effect(id, from, to);
+            world.reorder_effect(id, from, to)?;
         }
         PropertyAction::SetParent { id, parent } => {
             if let Some(parent) = parent
@@ -396,7 +396,7 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
         }
         PropertyAction::SetEffectEnabled { id, index, enabled } => {
             require_effect(world, id, index)?;
-            world.set_effect_enabled(id, index, enabled);
+            world.set_effect_enabled(id, index, enabled)?;
         }
         PropertyAction::SetEffectParam {
             id,
@@ -470,8 +470,7 @@ fn add_effect(world: &mut EcsWorld, id: usize, effect_id: &str) -> Result<(), St
     if zexium_effects::loader::by_id(effect_id).is_none() {
         return Err(format!("未知のエフェクトです: {effect_id}"));
     }
-    world.add_effect(id, effect_id);
-    Ok(())
+    world.add_effect(id, effect_id)
 }
 
 fn set_time_remap(

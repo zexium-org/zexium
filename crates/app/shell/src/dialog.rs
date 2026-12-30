@@ -293,7 +293,9 @@ impl Dialog {
                 .iter()
                 .filter(|plugin| {
                     // 音声オブジェクトには音声エフェクトだけ、他には画像エフェクトだけを出す。
-                    plugin.audio().is_some() == workspace.active().world().is_audio_object(*id)
+                    let world = workspace.active().world();
+                    plugin.audio().is_some() == world.is_audio_object(*id)
+                        && world.accepts_effect(*id, &plugin.id)
                 })
                 .map(|plugin| Item {
                     label: effect_name(plugin.name.as_str()),

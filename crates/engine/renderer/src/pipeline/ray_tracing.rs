@@ -43,8 +43,11 @@ fn settings(obj: &ActiveObject) -> Settings {
 
 /// 発光と反射の強さ。
 fn material(obj: &ActiveObject) -> [f32; 2] {
+    // 画像化より前の材質は、画像に戻した時点で失われる。
     obj.effects
         .iter()
+        .rev()
+        .take_while(|(id, _)| id != "flatten")
         .find(|(id, _)| id == "rt_material")
         .map_or([0.0; 2], |(id, params)| {
             let values = request(id, params).values;

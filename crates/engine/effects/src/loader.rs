@@ -9,6 +9,19 @@ use std::{
 use zexium_effect_api::{ENTRY_SYMBOL, EffectVTable, EntryFn};
 use zexium_shared_abi::{ParamRowOwned, PluginError};
 
+/// エフェクトが受け付ける次元と、掛けた後の次元。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    /// 2D だけに掛かる。画像を処理する。
+    Flat,
+    /// 2D にも 3D にも掛かり、3D にする。
+    Solid,
+    /// 2D にも 3D にも掛かり、2D にする。
+    Project,
+    /// 次元を変えず、どちらにも掛かる。配置、音声、合成の設定。
+    Neutral,
+}
+
 pub struct EffectPlugin {
     pub id: String,
     pub name: String,
@@ -28,6 +41,17 @@ impl EffectPlugin {
     #[must_use]
     pub fn audio(&self) -> Option<&'static zexium_effect_api::audio::AudioVTable> {
         self.vtable.audio
+    }
+
+    #[must_use]
+    pub fn stage(&self) -> Stage {
+        match self.id.as_str() {
+            "rt_material" => Stage::Solid,
+            "flatten" => Stage::Project,
+            id if id.starts_with("rt_") => Stage::Neutral,
+            _ if self.audio().is_some() || self.vtable.placement.is_some() => Stage::Neutral,
+            _ => Stage::Flat,
+        }
     }
 
     pub fn kind(&self) -> zexium_effect_api::EffectKind {

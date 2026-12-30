@@ -7852,6 +7852,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-flatten"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
 name = "zexium-effect-frame-line"
 version = "0.0.0"
 dependencies = [

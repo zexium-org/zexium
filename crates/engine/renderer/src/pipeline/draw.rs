@@ -50,8 +50,8 @@ impl RenderEngine {
         );
         let mut current_is_ping = true;
         for (effect_id, params) in chain {
-            // レイトレーシングの設定は合成が読む。
-            if zexium_ephekta::is_scene_effect(effect_id) {
+            // 画素を変えないもの。合成の設定は合成が読む。
+            if zexium_ephekta::is_passthrough(effect_id) {
                 continue;
             }
             if let Some(source) = effects::loader::by_id(effect_id) {

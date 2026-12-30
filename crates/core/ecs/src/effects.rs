@@ -1,5 +1,6 @@
 use shipyard::Component;
 
+use zexium_effects::loader::Stage;
 use zexium_foundation::types::{EffectInstance, EffectParam, Value};
 
 pub use zexium_shared_abi::{ParamKind, ParamRowOwned};
@@ -10,6 +11,31 @@ pub fn find_effect(id: &str) -> Option<std::sync::Arc<zexium_effects::EffectPlug
 
 pub fn param_schema(source: &zexium_effects::EffectPlugin) -> Vec<ParamRowOwned> {
     source.param_schema()
+}
+
+/// 上から順に掛けたとき、3D になった後に 2D のエフェクトが来ないか。
+fn stages_fit(stages: impl IntoIterator<Item = Stage>) -> bool {
+    let mut solid = false;
+    stages.into_iter().all(|stage| {
+        let fits = !(solid && stage == Stage::Flat);
+        match stage {
+            Stage::Solid => solid = true,
+            Stage::Project => solid = false,
+            Stage::Flat | Stage::Neutral => {}
+        }
+        fits
+    })
+}
+
+/// 有効なエフェクトの次元がつながるか。未登録のエフェクトは次元を変えない。
+pub(crate) fn well_typed(effects: &[EffectInstance]) -> bool {
+    stages_fit(
+        effects
+            .iter()
+            .filter(|effect| effect.enabled)
+            .filter_map(|effect| find_effect(&effect.effect_id))
+            .map(|source| source.stage()),
+    )
 }
 
 #[derive(Clone, Debug, Default, Component)]
@@ -184,4 +210,19 @@ pub fn compute_effect_params_at(
             (e.effect_id.clone(), evaluated)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Stage, stages_fit};
+
+    #[test]
+    fn flat_effects_need_a_flat_input() {
+        use Stage::{Flat, Neutral, Project, Solid};
+        assert!(stages_fit([Flat, Neutral, Solid, Solid, Neutral]));
+        assert!(stages_fit([Solid, Project, Flat]));
+        assert!(stages_fit([Project, Flat]));
+        assert!(!stages_fit([Solid, Flat]));
+        assert!(!stages_fit([Solid, Neutral, Flat]));
+    }
 }

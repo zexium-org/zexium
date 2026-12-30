@@ -1,66 +1,90 @@
 use crate::EcsWorld;
 use crate::effects::{self, EffectStack};
 use shipyard::{Get, View, ViewMut};
+use zexium_foundation::types::EffectInstance;
 
 impl EcsWorld {
-    pub fn add_effect(&mut self, object_id: usize, effect_id: &str) {
+    /// 末尾に足しても次元がつながるか。
+    #[must_use]
+    pub fn accepts_effect(&self, object_id: usize, effect_id: &str) -> bool {
+        let mut effects = self.effect_stack_of(object_id);
+        effects.push(EffectInstance::new(effect_id.to_owned()));
+        effects::well_typed(&effects)
+    }
+
+    /// # Errors
+    /// 次元がつながらない。
+    pub fn add_effect(&mut self, object_id: usize, effect_id: &str) -> Result<(), String> {
         if effects::find_effect(effect_id).is_none() {
-            return;
+            return Ok(());
         }
         let Some(entity) = self.find_entity(object_id) else {
-            return;
+            return Ok(());
         };
         let clip_start =
             self.world
                 .run(|ranges: View<zexium_foundation::components::TimeRange>| {
                     ranges.get(entity).ok().map_or(0, |r| r.start_frame)
                 });
-        self.world.run(|mut stacks: ViewMut<EffectStack>| {
-            if let Ok(mut stack) = (&mut stacks).get(entity) {
-                stack.push(effect_id, clip_start);
-            }
-        });
-        self.touch();
+        self.edit_effects(object_id, |stack| stack.push(effect_id, clip_start))
     }
 
-    pub fn reorder_effect(&mut self, object_id: usize, from: usize, to: usize) {
-        let Some(entity) = self.find_entity(object_id) else {
-            return;
-        };
-        self.world.run(|mut stacks: ViewMut<EffectStack>| {
-            if let Ok(mut stack) = (&mut stacks).get(entity)
-                && from < stack.0.len()
-                && to < stack.0.len()
-            {
+    /// # Errors
+    /// 次元がつながらない。
+    pub fn reorder_effect(
+        &mut self,
+        object_id: usize,
+        from: usize,
+        to: usize,
+    ) -> Result<(), String> {
+        self.edit_effects(object_id, |stack| {
+            if from < stack.0.len() && to < stack.0.len() {
                 let item = stack.0.remove(from);
                 stack.0.insert(to, item);
             }
-        });
-        self.touch();
+        })
     }
 
-    pub fn set_effect_enabled(&mut self, object_id: usize, index: usize, enabled: bool) {
+    /// # Errors
+    /// 次元がつながらない。
+    pub fn set_effect_enabled(
+        &mut self,
+        object_id: usize,
+        index: usize,
+        enabled: bool,
+    ) -> Result<(), String> {
+        self.edit_effects(object_id, |stack| stack.set_enabled(index, enabled))
+    }
+
+    /// # Errors
+    /// 次元がつながらない。
+    pub fn remove_effect(&mut self, object_id: usize, index: usize) -> Result<(), String> {
+        self.edit_effects(object_id, |stack| stack.remove(index))
+    }
+
+    /// エフェクトの並びを変える。次元がつながらなくなる変更は適用しない。
+    fn edit_effects(
+        &mut self,
+        object_id: usize,
+        edit: impl FnOnce(&mut EffectStack),
+    ) -> Result<(), String> {
         let Some(entity) = self.find_entity(object_id) else {
-            return;
+            return Ok(());
         };
+        let before = self.effect_stack_of(object_id);
+        let mut after = EffectStack(before.clone());
+        edit(&mut after);
+        // 読み込んだ並びが壊れている場合は、直す操作を止めない。
+        if effects::well_typed(&before) && !effects::well_typed(&after.0) {
+            return Err("3Dエフェクトの後に2Dエフェクトは置けません".to_owned());
+        }
         self.world.run(|mut stacks: ViewMut<EffectStack>| {
             if let Ok(mut stack) = (&mut stacks).get(entity) {
-                stack.set_enabled(index, enabled);
+                *stack = after;
             }
         });
         self.touch();
-    }
-
-    pub fn remove_effect(&mut self, object_id: usize, index: usize) {
-        let Some(entity) = self.find_entity(object_id) else {
-            return;
-        };
-        self.world.run(|mut stacks: ViewMut<EffectStack>| {
-            if let Ok(mut stack) = (&mut stacks).get(entity) {
-                stack.remove(index);
-            }
-        });
-        self.touch();
+        Ok(())
     }
 
     pub fn set_effect_param(&mut self, object_id: usize, index: usize, key: &str, value: f32) {

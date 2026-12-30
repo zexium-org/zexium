@@ -65,3 +65,24 @@ fn captured_objects_are_lit_by_the_controller_effects() {
     engine.render(&world, &active, &captured, &project);
     assert_eq!(glyph_pixels(&engine), 0);
 }
+
+#[test]
+fn flat_effects_are_rejected_after_solid_ones() {
+    let built = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug");
+    if !built.join("effects").is_dir() {
+        return;
+    }
+    zexium_effects::loader::load_all(&built.join("effects"));
+    let mut world = zexium_ecs::EcsWorld::new();
+    let id = world.add_object(0, 1, 0, 0, None);
+    assert!(world.add_effect(id, "rt_material").is_ok());
+    assert!(!world.accepts_effect(id, "gaussian_blur"));
+    assert!(world.add_effect(id, "gaussian_blur").is_err());
+    assert!(world.add_effect(id, "flatten").is_ok());
+    assert!(world.add_effect(id, "gaussian_blur").is_ok());
+    // 画像化を外す、無効にする、前へ動かす操作は、どれも並びを壊す。
+    assert!(world.remove_effect(id, 1).is_err());
+    assert!(world.set_effect_enabled(id, 1, false).is_err());
+    assert!(world.reorder_effect(id, 2, 1).is_err());
+    assert_eq!(world.effect_stack_of(id).len(), 3);
+}
