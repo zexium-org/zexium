@@ -4,6 +4,7 @@ use contixion::shell::Chrome;
 use contixion::widgets::view::View;
 use zexium_ecs::EcsWorld;
 use zexium_ecs::systems::get_active_objects_system;
+use zexium_infra::localization::tr;
 use zexium_renderer::{RenderEngine, Usage};
 use zexium_session::Workspace;
 
@@ -198,7 +199,9 @@ impl Preview {
             (Tool::Move, "移動"),
             (Tool::Rotate, "回転"),
         ]
-        .map(|(tool, label)| painter.segment(label, Command::Tool(tool), SIZE, self.tool == tool));
+        .map(|(tool, label)| {
+            painter.segment(&tr(label), Command::Tool(tool), SIZE, self.tool == tool)
+        });
         Some(
             View::row()
                 .gap(2.0)

@@ -5,7 +5,7 @@ use super::{DRAG_START, Drag, MARQUEE_START, ShellApp};
 use crate::menus;
 use crate::preview::{self, Gizmo};
 use crate::surface::{Axis, Part};
-use crate::timeline::{MIN_DURATION, Placement, snap};
+use crate::timeline::{Lift, MIN_DURATION, Placement, snap};
 use contixion::canvas::CanvasEvent;
 use contixion::editing::Editor;
 use contixion::platform::Window;
@@ -146,6 +146,7 @@ impl ShellApp {
                 self.timeline.frame_at(scale, at[0]),
                 self.timeline.layer_at(at[1]),
             ),
+            lift: (id, self.timeline.content(at)),
             moved: false,
         })
     }
@@ -255,11 +256,17 @@ impl ShellApp {
                 starts,
                 from,
                 grabbed,
+                lift: (id, anchor),
                 moved,
             } => {
                 *moved = *moved || (at[0] - from[0]).hypot(at[1] - from[1]) >= DRAG_START;
                 if *moved {
                     self.draft.clips = self.moved_clips(starts, *grabbed, at, !shift);
+                    self.draft.lift = Some(Lift {
+                        grabbed: *id,
+                        from: *anchor,
+                        to: self.timeline.content(at),
+                    });
                 }
             }
             Drag::Trim { id, start, end } => {
@@ -372,6 +379,7 @@ impl ShellApp {
         };
         let clips = std::mem::take(&mut self.draft.clips);
         let marquee = self.draft.marquee.take();
+        self.draft.lift = None;
         let ripple = self.workspace().ripple();
         match drag {
             Drag::Gizmo(_) => {

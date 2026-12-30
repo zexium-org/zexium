@@ -1,7 +1,7 @@
 //! タイムラインの描画。
 
 use super::{
-    BAR, BPM_LINE, Draft, EDGE_W, HEADER_W, LAYER_H, LOCKED, Placement, RULER_H, tick_step,
+    BAR, BPM_LINE, Draft, EDGE_W, HEADER_W, LAYER_H, LOCKED, Lift, Placement, RULER_H, tick_step,
     zoom_percent,
 };
 use crate::command::Command;
@@ -17,6 +17,11 @@ use zexium_object_api::{
     RAY_TRACING_STABLE_ID, SCENE_STABLE_ID, SHAPE_STABLE_ID, TEXT_STABLE_ID, VIDEO_STABLE_ID,
 };
 use zexium_session::Project;
+
+/// 持ち上げたオブジェクトの、つかんだものの幅の上限と高さ、不透明度。
+const LIFTED_W: f32 = 140.0;
+const LIFTED_H: f32 = LAYER_H * 0.6;
+const LIFTED_OPACITY: f32 = 0.55;
 
 /// 1 フレーム分の描画。
 pub(super) struct Sheet<'a, 'p> {
@@ -204,15 +209,21 @@ impl Sheet<'_, '_> {
         body = body.with_all(self.grid_lines());
         let (first, last) = self.frames();
         let mut clips = Vec::new();
+        let mut lifted = Vec::new();
         for object in objects {
             let Ok(id) = usize::try_from(object.id) else {
                 continue;
             };
-            let place = draft.clips.get(&id).copied().unwrap_or(Placement {
+            let origin = Placement {
                 start: object.start_frame,
                 end: object.end_frame,
                 layer: object.layer,
-            });
+            };
+            let drafted = draft.clips.get(&id).copied();
+            let place = drafted.unwrap_or(origin);
+            if drafted.is_some() && draft.lift.is_some() {
+                lifted.push((id, object, origin));
+            }
             if place.end < first || place.start > last {
                 continue;
             }
@@ -222,11 +233,18 @@ impl Sheet<'_, '_> {
             }
         }
         for (id, object, place) in clips {
+            if draft.lift.is_some() && draft.clips.contains_key(&id) {
+                body = body.with(self.ghost(object, place));
+                continue;
+            }
             let locked = usize::try_from(place.layer)
                 .ok()
                 .and_then(|layer| layers.get(layer))
                 .is_some_and(|(_, locked)| *locked);
             body = body.with(self.clip(id, object, place, locked));
+        }
+        if let Some(lift) = draft.lift {
+            body = body.with_all(self.lifted(&lifted, lift));
         }
         let playhead = View::boxed()
             .size(2.0, extent[1].max(h))
@@ -302,21 +320,57 @@ impl Sheet<'_, '_> {
         )
     }
 
-    fn clip(&mut self, id: usize, object: &TimelineData, place: Placement, locked: bool) -> View {
+    /// オブジェクトの画面上の左端と幅。
+    fn span(&self, place: Placement) -> [f32; 2] {
+        [
+            place.start as f32 * self.scale,
+            ((place.end - place.start) as f32 * self.scale).max(2.0),
+        ]
+    }
+
+    /// 落ちる位置。
+    fn ghost(&self, object: &TimelineData, place: Placement) -> View {
+        let [x, w] = self.span(place);
+        View::boxed()
+            .size(w, LAYER_H * 0.8)
+            .fill(with_alpha(kind_color(object.kind), 0.3))
+            .border(1.5, self.painter.style.accent())
+            .at(x, row_top(place.layer))
+    }
+
+    /// ポインタに付いて動く表示。長いものは、つかんだ位置へ向けて横に縮める。
+    fn lifted(&self, objects: &[(usize, &TimelineData, Placement)], lift: Lift) -> Vec<View> {
+        let shrink = objects
+            .iter()
+            .find(|(id, ..)| *id == lift.grabbed)
+            .map_or(1.0, |&(.., place)| {
+                (LIFTED_W / self.span(place)[1]).min(1.0)
+            });
+        objects
+            .iter()
+            .map(|&(id, object, place)| {
+                let [x, w] = self.span(place);
+                let left = (x - lift.from[0]).mul_add(shrink, lift.to[0]);
+                let top = row_top(place.layer) + lift.to[1] - lift.from[1]
+                    + (LAYER_H * 0.8 - LIFTED_H) / 2.0;
+                self.face(id, object, [left, (w * shrink).max(2.0), LIFTED_H])
+                    .opacity(LIFTED_OPACITY)
+                    .at(left, top)
+            })
+            .collect()
+    }
+
+    /// 配置を持たないオブジェクトの見た目。
+    fn face(&self, id: usize, object: &TimelineData, [x, w, h]: [f32; 3]) -> View {
         let style = self.painter.style;
-        let x = place.start as f32 * self.scale;
-        let w = ((place.end - place.start) as f32 * self.scale).max(2.0);
-        let h = LAYER_H * 0.8;
         let selected = self.world.is_selected(id);
         let color = kind_color(object.kind);
         let inset = (self.scroll[0] - x).max(0.0);
-        let mut clip = View::clip()
-            .size(w, h)
-            .target(self.painter.surface.tag(Part::Clip(id)));
-        clip = if selected {
-            clip.fill(darker(color, 0.8)).border(2.0, style.accent())
+        let mut face = View::clip().size(w, h);
+        face = if selected {
+            face.fill(darker(color, 0.8)).border(2.0, style.accent())
         } else {
-            clip.gradient(color, darker(color, 2.0), 0.0)
+            face.gradient(color, darker(color, 2.0), 0.0)
                 .border(1.0, darker(color, 1.4))
         };
         if let Some(path) = &object.media_path
@@ -324,13 +378,21 @@ impl Sheet<'_, '_> {
             && let Some(wave) = waveform::get(path)
             && let Some(peaks) = wave.levels.last()
         {
-            clip = clip.with_all(self.wave(peaks, [x, w, h]));
+            face = face.with_all(self.wave(peaks, [x, w, h]));
         }
-        clip = clip.with(
+        face.with(
             style
                 .label(clip_name(self.world, id, object), 10.0, [1.0; 4])
-                .at(inset + 6.0, 5.0),
-        );
+                .at(inset + 6.0, (h - 14.0) / 2.0),
+        )
+    }
+
+    fn clip(&mut self, id: usize, object: &TimelineData, place: Placement, locked: bool) -> View {
+        let [x, w] = self.span(place);
+        let h = LAYER_H * 0.8;
+        let mut clip = self
+            .face(id, object, [x, w, h])
+            .target(self.painter.surface.tag(Part::Clip(id)));
         if !locked {
             for (end, at) in [(false, 0.0), (true, w - EDGE_W)] {
                 clip = clip.with(
@@ -343,7 +405,7 @@ impl Sheet<'_, '_> {
         } else {
             clip = clip.opacity(0.6);
         }
-        clip.at(x, LAYER_H.mul_add(place.layer.max(0) as f32, LAYER_H * 0.1))
+        clip.at(x, row_top(place.layer))
     }
 
     /// 見えている範囲の波形。
@@ -389,6 +451,11 @@ impl Sheet<'_, '_> {
             vertical.target(tag(Axis::Vertical)),
         ]
     }
+}
+
+/// レイヤーの行に置くオブジェクトの上端。
+fn row_top(layer: i32) -> f32 {
+    LAYER_H.mul_add(layer.max(0) as f32, LAYER_H * 0.1)
 }
 
 fn knob(style: Style, [w, h]: [f32; 2]) -> View {

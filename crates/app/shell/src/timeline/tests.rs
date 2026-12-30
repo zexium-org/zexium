@@ -21,6 +21,25 @@ fn rescale_keeps_the_frame_under_the_pointer() {
 }
 
 #[test]
+fn auto_scroll_runs_past_the_end_and_faster_near_the_edge() {
+    let timeline = || Timeline {
+        scroll: [0.0; 2],
+        grid: [60.0, 0.0, 500.0, 300.0],
+        extent: [500.0, 900.0],
+    };
+    let travel = |x: f32| {
+        let mut timeline = timeline();
+        assert!(timeline.auto_scroll([x, 150.0], true, 0.016));
+        timeline.scroll[0]
+    };
+    assert!(travel(600.0) > travel(520.0));
+    let mut inner = timeline();
+    assert!(!inner.auto_scroll([300.0, 150.0], true, 0.016));
+    assert!(!inner.auto_scroll([300.0, 299.0], false, 0.016));
+    assert!(inner.auto_scroll([300.0, 299.0], true, 0.016));
+}
+
+#[test]
 fn clock_uses_the_shortest_form() {
     assert_eq!(clock(5), "5s");
     assert_eq!(clock(65), "1:05");

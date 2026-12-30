@@ -60,12 +60,19 @@ impl Shell for ShellApp {
         if self.workspace().playing() && self.follow {
             self.timeline.follow(scale, frame);
         }
-        if matches!(
-            self.drag,
-            Some(Drag::Clips { moved: true, .. } | Drag::Trim { .. })
-        ) {
+        let vertical = match self.drag {
+            Some(Drag::Clips { moved: true, .. }) => Some(true),
+            Some(Drag::Trim { .. }) => Some(false),
+            _ => None,
+        };
+        if let Some(vertical) = vertical {
             let at = self.ui.pointer_at();
-            if self.timeline.auto_scroll(at) {
+            if self
+                .timeline
+                .auto_scroll(at, vertical, lap.elapsed.as_secs_f32())
+            {
+                // 再生位置への追従が、送った位置を戻さないようにする。
+                self.follow = false;
                 self.drag_to(at);
             }
         }

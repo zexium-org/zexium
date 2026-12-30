@@ -134,6 +134,8 @@ enum Drag {
         starts: Vec<(usize, Placement)>,
         from: [f32; 2],
         grabbed: (i32, i32),
+        /// つかんだオブジェクトと、その内容の座標。
+        lift: (usize, [f32; 2]),
         moved: bool,
     },
     Trim {

@@ -25,8 +25,12 @@ const RULER_H: f32 = 32.0;
 const HEADER_W: f32 = 60.0;
 const BAR: f32 = 14.0;
 const EDGE_W: f32 = 6.0;
-/// 端に近いとみなす距離と、1 回に送る距離。
-const AUTO_SCROLL: (f32, f32) = (48.0, 24.0);
+/// 端に近いとみなす距離 (横, 縦)。
+const SCROLL_MARGIN: [f32; 2] = [48.0, 30.0];
+/// 端の帯に入った直後と、端に達したときに送る速さ (px/秒)。
+const SCROLL_SPEED: [(f32, f32); 2] = [(90.0, 1100.0), (60.0, 360.0)];
+/// 描画の間隔が空いた後に、一度に大きく送らないための上限 (秒)。
+const SCROLL_STEP: f32 = 0.05;
 pub(crate) const MIN_DURATION: i32 = 5;
 const BPM_LINE: Color = [0.5, 0.8, 1.0, 0.5];
 const LOCKED: Color = [0.6, 0.3, 0.3, 1.0];
@@ -59,10 +63,21 @@ pub(crate) struct Placement {
     pub(crate) layer: i32,
 }
 
+/// ポインタに付いて動くオブジェクト。座標はタイムラインの内容の座標。
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Lift {
+    /// つかんだオブジェクト。
+    pub(crate) grabbed: usize,
+    pub(crate) from: [f32; 2],
+    pub(crate) to: [f32; 2],
+}
+
 /// 確定前の表示。
 #[derive(Default)]
 pub(crate) struct Draft {
     pub(crate) clips: HashMap<usize, Placement>,
+    /// 移動中なら、`clips` は落ちる位置を示す。
+    pub(crate) lift: Option<Lift>,
     /// 選択の枠 (画面の座標の対角)。
     pub(crate) marquee: Option<[[f32; 2]; 2]>,
 }
@@ -99,6 +114,14 @@ impl Timeline {
         ((y - self.grid[1] + self.scroll[1]) / LAYER_H).floor() as i32
     }
 
+    /// 画面の座標を、送りによらない内容の座標にする。
+    pub(crate) fn content(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        [
+            x - self.grid[0] + self.scroll[0],
+            y - self.grid[1] + self.scroll[1],
+        ]
+    }
+
     pub(crate) fn scroll_by(&mut self, dx: f32, dy: f32) {
         let [_, _, w, h] = self.grid;
         self.scroll = [
@@ -127,21 +150,28 @@ impl Timeline {
     }
 
     /// ドラッグ中のポインタが端にあれば送る。送ったら `true`。
-    pub(crate) fn auto_scroll(&mut self, [x, y]: [f32; 2]) -> bool {
-        let (margin, step) = AUTO_SCROLL;
+    ///
+    /// 端に近いほど速い。右は内容の末尾を越えて送れる。`vertical` は縦にも送るか。
+    pub(crate) fn auto_scroll(&mut self, at: [f32; 2], vertical: bool, seconds: f32) -> bool {
         let [left, top, w, h] = self.grid;
-        let push = |at: f32, from: f32, size: f32| {
-            if at < from + margin {
-                -step
-            } else if at > from + size - margin {
-                step
-            } else {
-                0.0
+        let step = seconds.min(SCROLL_STEP);
+        let push = |axis: usize, from: f32, size: f32| {
+            let margin = SCROLL_MARGIN[axis].min(size / 3.0);
+            let near = (from + margin - at[axis]).max(0.0);
+            let far = (at[axis] - (from + size - margin)).max(0.0);
+            let depth = (near.max(far) / margin.max(1.0)).min(1.0);
+            if depth <= 0.0 {
+                return 0.0;
             }
+            let (slow, fast) = SCROLL_SPEED[axis];
+            let speed = (depth * depth).mul_add(fast - slow, slow);
+            speed * step * if near > 0.0 { -1.0 } else { 1.0 }
         };
         let before = self.scroll;
-        let dy = push(y, top, h) * f32::from(u8::from(h > margin * 2.0)) * 0.25;
-        self.scroll_by(push(x, left, w), dy);
+        let dx = push(0, left, w);
+        let dy = if vertical { push(1, top, h) } else { 0.0 };
+        self.extent[0] = self.extent[0].max(self.scroll[0] + dx + w);
+        self.scroll_by(dx, dy);
         self.scroll != before
     }
 
@@ -193,7 +223,16 @@ impl Timeline {
         let objects = world.get_timeline_objects();
         let last = objects.iter().map(|object| object.end_frame).max();
         let frames = 100.max(world.total_frames()).max(last.unwrap_or(0) + 120);
-        self.extent = [frames as f32 * scale, layers.len() as f32 * LAYER_H];
+        // 移動と収縮の間は、送った先を内容の末尾より手前へ戻さない。
+        let reached = if draft.clips.is_empty() {
+            0.0
+        } else {
+            self.scroll[0] + self.grid[2]
+        };
+        self.extent = [
+            (frames as f32 * scale).max(reached),
+            layers.len() as f32 * LAYER_H,
+        ];
         self.scroll_by(0.0, 0.0);
         let scene = world.get_scene(world.active_scene()).unwrap_or_default();
         let sheet = Sheet {

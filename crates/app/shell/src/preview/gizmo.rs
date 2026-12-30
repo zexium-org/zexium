@@ -13,6 +13,7 @@ use zexium_actions::{AnyAction, CameraParams, PreviewAction};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::systems::{ActiveObject, get_active_objects_system};
 use zexium_foundation::transform::Camera;
+use zexium_infra::localization::tr;
 use zexium_object_api::UNIT_SIZE_PX;
 
 /// 回転を刻む角度。
@@ -611,7 +612,7 @@ impl Gizmo {
                         let [x, y] = [round(x * rx, 3), round(y * ry, 3)];
                         if id == self.id {
                             let [w, h] = [x, y].map(|scale| round(scale * 100.0, 1));
-                            readout = format!("横 {w}%  縦 {h}%");
+                            readout = format!("{} {w}%  {} {h}%", tr("横"), tr("縦"));
                         }
                         [set(world, id, "scale_x", x), set(world, id, "scale_y", y)].concat()
                     })
