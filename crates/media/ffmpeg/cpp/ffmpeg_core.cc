@@ -35,7 +35,7 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
-#include "neo-media-ffmpeg/src/bridge.rs.h"
+#include "zexium-media-ffmpeg/src/bridge.rs.h"
 
 namespace zexium::ffmpeg {
 

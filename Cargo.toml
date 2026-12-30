@@ -1,68 +1,31 @@
 [workspace]
 members = [
-    "crates/core/schema",
-    "crates/core/shared-abi",
-    "crates/core/color",
-    "crates/object/api",
-    "crates/effect/api",
-    "crates/effect/lua",
-    "crates/lua-runtime",
-    "crates/easing/api",
-    "crates/expression/api",
-    "crates/easing/standard",
-    "crates/object/plugins/*",
-    "crates/effect/plugins/*",
-    "crates/media/api",
-    "crates/media/runtime",
-    "crates/media/mlt-api",
-    "crates/media/decoders/symphonia",
-    "crates/media/decoders/image",
-    "crates/media/core",
-    "crates/media/cache",
-    "crates/media/swscale",
-    "crates/media/ffmpeg",
-    "crates/effect/shader-build",
-    "crates/object/shader-build",
-    "xtask",
-    "crates/host-adapter",
+    "crates/*/*",
+    "plugins/*/*",
+    "tools/*",
     "sdk/zexium/0.8.11/rust",
-    "crates/zexium-foundation",
-    "crates/zexium-easings",
-    "crates/zexium-infra",
-    "crates/zexium-effects",
-    "crates/zexium-objects",
-    "crates/zexium-ecs",
-    "crates/zexium-audio",
-    "crates/zexium-project",
-    "crates/zexium-renderer",
-    "crates/zexium-extensions",
-    "crates/zexium-actions",
-    "crates/zexium-session",
-    "crates/zexium-mcp",
-    "crates/zexium-shell",
-    "crates/zexium-ephekta",
 ]
 resolver = "2"
 
 [workspace.dependencies]
-maolan-host-adapter = { path = "crates/host-adapter" }
-zexium-shared-abi = { path = "crates/core/shared-abi" }
-zexium-color = { path = "crates/core/color" }
-zexium-object-api = { path = "crates/object/api" }
-zexium-effect-api = { path = "crates/effect/api" }
-zexium-effect-lua = { path = "crates/effect/lua" }
-zexium-lua-runtime = { path = "crates/lua-runtime" }
-zexium-easing-api = { path = "crates/easing/api" }
-zexium-expression-api = { path = "crates/expression/api" }
-zexium-media-api = { path = "crates/media/api" }
+zexium-plugin-host = { path = "crates/app/plugin-host" }
+zexium-shared-abi = { path = "crates/api/abi" }
+zexium-color = { path = "crates/api/color" }
+zexium-object-api = { path = "crates/api/object" }
+zexium-effect-api = { path = "crates/api/effect" }
+zexium-effect-lua = { path = "crates/engine/effect-lua" }
+zexium-lua-runtime = { path = "crates/engine/lua-runtime" }
+zexium-easing-api = { path = "crates/api/easing" }
+zexium-expression-api = { path = "crates/api/expression" }
+zexium-media-api = { path = "crates/api/media" }
 zexium-media-runtime = { path = "crates/media/runtime" }
-zexium-easing-standard = { path = "crates/easing/standard" }
-zexium-effect-shader-build = { path = "crates/effect/shader-build" }
-zexium-object-shader-build = { path = "crates/object/shader-build" }
-neo-media-core = { path = "crates/media/core" }
-neo-media-cache = { path = "crates/media/cache" }
-neo-media-ffmpeg = { path = "crates/media/ffmpeg" }
-zexium-schema = { path = "crates/core/schema" }
+zexium-easing-standard = { path = "crates/engine/easing-standard" }
+zexium-effect-shader-build = { path = "tools/effect-shader-build" }
+zexium-object-shader-build = { path = "tools/object-shader-build" }
+zexium-media-core = { path = "crates/media/core" }
+zexium-media-cache = { path = "crates/media/cache" }
+zexium-media-ffmpeg = { path = "crates/media/ffmpeg" }
+zexium-schema = { path = "crates/api/schema" }
 zexium-sdk = { path = "sdk/zexium/0.8.11/rust" }
 bytemuck = "1"
 half = "2"
@@ -82,19 +45,20 @@ tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 arc-swap = "1"
 libloading = "0.9"
 
-zexium-foundation = { path = "crates/zexium-foundation" }
-zexium-easings = { path = "crates/zexium-easings" }
-zexium-infra = { path = "crates/zexium-infra" }
-zexium-effects = { path = "crates/zexium-effects" }
-zexium-objects = { path = "crates/zexium-objects" }
-zexium-ecs = { path = "crates/zexium-ecs" }
-zexium-audio = { path = "crates/zexium-audio" }
-zexium-project = { path = "crates/zexium-project" }
-zexium-ephekta = { path = "crates/zexium-ephekta" }
-zexium-extensions = { path = "crates/zexium-extensions" }
-zexium-actions = { path = "crates/zexium-actions" }
-zexium-session = { path = "crates/zexium-session" }
-zexium-renderer = { path = "crates/zexium-renderer" }
+zexium-foundation = { path = "crates/core/foundation" }
+zexium-easings = { path = "crates/engine/easings" }
+zexium-infra = { path = "crates/core/infra" }
+zexium-effects = { path = "crates/engine/effects" }
+zexium-objects = { path = "crates/engine/objects" }
+zexium-ecs = { path = "crates/core/ecs" }
+zexium-audio = { path = "crates/engine/audio" }
+zexium-project = { path = "crates/core/project" }
+zexium-ephekta = { path = "crates/engine/ephekta" }
+zexium-extensions = { path = "crates/app/extensions" }
+zexium-actions = { path = "crates/core/actions" }
+zexium-session = { path = "crates/core/session" }
+zexium-renderer = { path = "crates/engine/renderer" }
+ngpu = { git = "https://github.com/zexium-org/ngpu" }
 shipyard = "0.11"
 notify = "9"
 tempfile = "3"

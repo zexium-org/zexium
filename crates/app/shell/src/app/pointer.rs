@@ -1,0 +1,476 @@
+//! ポインタとホイールの操作。
+
+use super::Slot;
+use super::{DRAG_START, Drag, MARQUEE_START, ShellApp};
+use crate::menus;
+use crate::preview::{self, Gizmo};
+use crate::surface::{Axis, Part};
+use crate::timeline::{MIN_DURATION, Placement, snap};
+use contixion::canvas::CanvasEvent;
+use contixion::editing::Editor;
+use contixion::platform::Window;
+use contixion::widget::Widgets;
+use contixion::widgets::ScrollViewAction;
+use zexium_actions::{AnyAction, PropertyAction, TimelineAction, TrackDragKind};
+
+impl ShellApp {
+    pub(super) fn press(
+        &mut self,
+        window: &Window,
+        part: Part,
+        event: CanvasEvent<Slot>,
+        clicks: u32,
+    ) {
+        let at = event.at;
+        let project = self.workspace().active();
+        let world = project.world();
+        let scale = world.zoom();
+        self.drag = match part {
+            Part::Text { target, value } => {
+                self.edit(window, target, value);
+                None
+            }
+            Part::Area(param) => {
+                // 先に欄を離れ、前の欄の入力を反映する。
+                self.focus(window, None);
+                if let Some(value) = param.area_value(self.workspace().active().world()) {
+                    self.area.load(param, value);
+                    self.focus(window, Some(Slot::Area));
+                }
+                None
+            }
+            Part::Preview => {
+                let hit = preview::hit(world, self.preview.image, at);
+                self.press_preview(hit, at)
+            }
+            Part::Ruler if event.modifiers.shift => {
+                Some(Drag::Range(self.timeline.frame_at(scale, at[0])))
+            }
+            Part::Ruler => Some(Drag::Ruler),
+            Part::Grid => {
+                let layer = self.timeline.layer_at(at[1]);
+                self.timeline_act(TimelineAction::ClearSelection);
+                self.timeline_act(TimelineAction::SelectLayer { layer });
+                Some(Drag::Ruler)
+            }
+            Part::Layer(layer) => {
+                self.timeline_act(TimelineAction::SelectLayer { layer });
+                self.timeline_act(TimelineAction::ToggleLayerVisible { layer });
+                None
+            }
+            Part::Clip(_) if clicks == 2 => {
+                self.shown.properties = true;
+                None
+            }
+            Part::Clip(id) => self.press_clip(id, at),
+            Part::ClipEdge { id, end } => {
+                self.select(id, false);
+                self.placement(id)
+                    .map(|start| Drag::Trim { id, start, end })
+            }
+            Part::TimelineBar(axis) => Some(Drag::TimelineBar { axis, last: at }),
+            Part::Key {
+                target,
+                span,
+                bar,
+                frame,
+            } => Some(Drag::Key {
+                target,
+                span,
+                bar,
+                frame,
+            }),
+            Part::Track { target, span, bar } if clicks == 2 => {
+                let frame = track_frame(self.properties_x(), span, bar, at[0]);
+                self.act(AnyAction::Property(PropertyAction::InsertKeyframePoint {
+                    target,
+                    frame,
+                }));
+                None
+            }
+            Part::Backdrop
+            | Part::Pane
+            | Part::DialogBody
+            | Part::PropertiesBody
+            | Part::Track { .. } => None,
+        };
+        if matches!(self.drag, Some(Drag::Gizmo(_))) {
+            self.begin_group();
+        }
+        self.drag_to(at);
+    }
+
+    fn select(&mut self, id: usize, toggle: bool) {
+        let Ok(object) = i32::try_from(id) else {
+            return;
+        };
+        let selected = self.workspace().active().world().is_selected(id);
+        if toggle {
+            self.timeline_act(TimelineAction::ToggleObjectSelection { id: object });
+        } else if !selected {
+            self.timeline_act(TimelineAction::SelectObject {
+                id: object,
+                additive: false,
+            });
+        }
+    }
+
+    fn press_clip(&mut self, id: usize, at: [f32; 2]) -> Option<Drag> {
+        let toggle = self.held().ctrl;
+        self.select(id, toggle);
+        let place = self.placement(id)?;
+        self.timeline_act(TimelineAction::SelectLayer { layer: place.layer });
+        if toggle || self.locked(place.layer) {
+            return None;
+        }
+        let starts = self
+            .workspace()
+            .active()
+            .selection()
+            .into_iter()
+            .filter_map(|id| Some((id, self.placement(id)?)))
+            .filter(|(_, place)| !self.locked(place.layer))
+            .collect();
+        let scale = self.workspace().active().world().zoom();
+        Some(Drag::Clips {
+            starts,
+            from: at,
+            grabbed: (
+                self.timeline.frame_at(scale, at[0]),
+                self.timeline.layer_at(at[1]),
+            ),
+            moved: false,
+        })
+    }
+
+    fn press_preview(&mut self, hit: Option<preview::Hit>, at: [f32; 2]) -> Option<Drag> {
+        let held = self.held();
+        let Some(hit) = hit else {
+            self.timeline_act(TimelineAction::ClearSelection);
+            return None;
+        };
+        if let preview::Hit::Object(id) = hit {
+            self.select(id, held.ctrl && !held.alt);
+        }
+        let world = self.workspace().active().world();
+        Gizmo::grab(world, self.preview.image, hit, at, held).map(Drag::Gizmo)
+    }
+
+    pub(super) fn press_secondary(&mut self, part: Part, at: [f32; 2]) {
+        let project = self.workspace().active();
+        let world = project.world();
+        let entries = match part {
+            Part::Layer(layer) => menus::layer(world, layer),
+            Part::Clip(id) | Part::ClipEdge { id, .. } => {
+                self.select(id, false);
+                menus::clip(self.workspace(), id)
+            }
+            Part::Grid => {
+                let keep = if self.held().ctrl {
+                    project.selection()
+                } else {
+                    Vec::new()
+                };
+                self.drag = Some(Drag::Marquee {
+                    from: at,
+                    keep,
+                    moved: false,
+                });
+                return;
+            }
+            Part::Key { target, frame, .. } => menus::key(&target, frame),
+            Part::Track { target, .. } => menus::easing(world, &target),
+            Part::Preview => {
+                let grabbed = Gizmo::grab_camera(world, self.preview.image, at, self.held());
+                if let Some(gizmo) = grabbed {
+                    self.drag = Some(Drag::Gizmo(gizmo));
+                    self.begin_group();
+                    return;
+                }
+                match preview::hit(world, self.preview.image, at) {
+                    Some(preview::Hit::Object(id)) => {
+                        self.select(id, false);
+                        menus::preview(self.workspace().active().world(), id)
+                    }
+                    _ => Vec::new(),
+                }
+            }
+            _ => Vec::new(),
+        };
+        self.open_popup(entries);
+    }
+
+    /// つかんでいるものを `at` へ動かす。
+    pub(super) fn drag_to(&mut self, at: [f32; 2]) {
+        let Some(mut drag) = self.drag.take() else {
+            return;
+        };
+        let shift = self.ui.modifiers.shift;
+        match &mut drag {
+            Drag::Key { .. } => {}
+            Drag::Ruler => {
+                let world = self.workspace().active().world();
+                let frame = self.timeline.frame_at(world.zoom(), at[0]);
+                self.timeline_act(TimelineAction::Seek { frame });
+            }
+            Drag::Range(from) => {
+                let world = self.workspace().active().world();
+                let to = self.timeline.frame_at(world.zoom(), at[0]);
+                let range = (*from != to).then(|| ((*from).min(to), (*from).max(to)));
+                self.timeline_act(TimelineAction::SetSelectionRange { range });
+            }
+            Drag::Clips {
+                starts,
+                from,
+                grabbed,
+                moved,
+            } => {
+                *moved = *moved || (at[0] - from[0]).hypot(at[1] - from[1]) >= DRAG_START;
+                if *moved {
+                    self.draft.clips = self.moved_clips(starts, *grabbed, at, !shift);
+                }
+            }
+            Drag::Trim { id, start, end } => {
+                let place = self.trimmed(*id, *start, *end, at[0], !shift);
+                self.draft.clips = [(*id, place)].into();
+            }
+            Drag::Marquee { from, moved, .. } => {
+                *moved = *moved || (at[0] - from[0]).hypot(at[1] - from[1]) >= MARQUEE_START;
+                self.draft.marquee = moved.then_some([*from, at]);
+            }
+            Drag::TimelineBar { axis, last } => {
+                let delta = match axis {
+                    Axis::Horizontal => at[0] - last[0],
+                    Axis::Vertical => at[1] - last[1],
+                };
+                self.timeline.drag_bar(*axis, delta);
+                self.follow = false;
+                *last = at;
+            }
+            Drag::Gizmo(gizmo) => {
+                if at != gizmo.start() {
+                    let actions = gizmo.drag(self.workspace().active().world(), at);
+                    self.act_all(actions);
+                }
+            }
+        }
+        self.drag = Some(drag);
+    }
+
+    /// `grabbed` (フレーム, レイヤー) をつかんで `at` へ運んだ配置。
+    fn moved_clips(
+        &self,
+        starts: &[(usize, Placement)],
+        grabbed: (i32, i32),
+        at: [f32; 2],
+        snaps: bool,
+    ) -> std::collections::HashMap<usize, Placement> {
+        let world = self.workspace().active().world();
+        let layers = i32::try_from(world.layer_states().len()).unwrap_or(1);
+        let first = starts
+            .iter()
+            .map(|(_, place)| place.start)
+            .min()
+            .unwrap_or(0);
+        let top = starts
+            .iter()
+            .map(|(_, place)| place.layer)
+            .min()
+            .unwrap_or(0);
+        let bottom = starts
+            .iter()
+            .map(|(_, place)| place.layer)
+            .max()
+            .unwrap_or(0);
+        let mut frames = self.timeline.frame_at(world.zoom(), at[0]) - grabbed.0;
+        if snaps {
+            let ids: Vec<usize> = starts.iter().map(|(id, _)| *id).collect();
+            let edges: Vec<i32> = starts
+                .iter()
+                .flat_map(|(_, place)| [place.start + frames, place.end + frames])
+                .collect();
+            frames += snap(world, &ids, &edges);
+        }
+        let frames = frames.max(-first);
+        let rows = (self.timeline.layer_at(at[1]) - grabbed.1).clamp(-top, layers - 1 - bottom);
+        starts
+            .iter()
+            .map(|&(id, place)| {
+                (
+                    id,
+                    Placement {
+                        start: place.start + frames,
+                        end: place.end + frames,
+                        layer: place.layer + rows,
+                    },
+                )
+            })
+            .collect()
+    }
+
+    fn trimmed(&self, id: usize, start: Placement, end: bool, x: f32, snaps: bool) -> Placement {
+        let world = self.workspace().active().world();
+        let mut frame = self.timeline.frame_at(world.zoom(), x);
+        if snaps {
+            frame += snap(world, &[id], &[frame]);
+        }
+        if end {
+            Placement {
+                end: frame.max(start.start + MIN_DURATION),
+                ..start
+            }
+        } else {
+            Placement {
+                start: frame.min(start.end - MIN_DURATION).max(0),
+                ..start
+            }
+        }
+    }
+
+    pub(super) fn release(&mut self, at: [f32; 2]) {
+        let Some(drag) = self.drag.take() else {
+            return;
+        };
+        let clips = std::mem::take(&mut self.draft.clips);
+        let marquee = self.draft.marquee.take();
+        let ripple = self.workspace().ripple();
+        match drag {
+            Drag::Gizmo(_) => self.end_group(),
+            Drag::Clips {
+                starts,
+                moved: true,
+                ..
+            } => {
+                let changed = starts
+                    .iter()
+                    .any(|(id, place)| clips.get(id).is_some_and(|new| new != place));
+                if !changed {
+                    return;
+                }
+                if let ([(id, _)], true) = (starts.as_slice(), ripple)
+                    && let Some(place) = clips.get(id)
+                {
+                    self.timeline_act(TimelineAction::MoveObject {
+                        id: *id,
+                        start_frame: place.start,
+                        layer: place.layer,
+                        ripple,
+                    });
+                } else {
+                    let placements = clips
+                        .into_iter()
+                        .map(|(id, place)| (id, place.start, place.layer))
+                        .collect();
+                    self.timeline_act(TimelineAction::PlaceObjects { placements });
+                }
+            }
+            Drag::Trim { id, start, end } => {
+                if let Some(place) = clips.get(&id).filter(|place| **place != start) {
+                    self.timeline_act(TimelineAction::TrimObject {
+                        id,
+                        start_frame: place.start,
+                        end_frame: place.end,
+                        ripple: ripple && end,
+                        snap: false,
+                    });
+                }
+            }
+            Drag::Marquee {
+                keep, moved: true, ..
+            } => {
+                if let Some(marquee) = marquee {
+                    let world = self.workspace().active().world();
+                    let mut ids = self.timeline.enclosed(world, marquee);
+                    ids.extend(keep);
+                    self.timeline_act(TimelineAction::SelectObjects { ids });
+                }
+            }
+            Drag::Marquee { .. } => {
+                let scale = self.workspace().active().world().zoom();
+                let frame = self.timeline.frame_at(scale, at[0]);
+                let layer = self.timeline.layer_at(at[1]);
+                self.timeline_act(TimelineAction::SelectLayer { layer });
+                let entries = menus::grid(self.workspace(), frame, layer);
+                self.open_popup(entries);
+            }
+            Drag::Key {
+                target,
+                span,
+                bar,
+                frame,
+            } => {
+                let to = track_frame(self.properties_x(), span, bar, at[0]);
+                let held = self.held();
+                let kind = match (held.shift, held.ctrl) {
+                    (true, true) => TrackDragKind::Prefix,
+                    (true, false) => TrackDragKind::Suffix,
+                    _ => TrackDragKind::Single,
+                };
+                if to != frame {
+                    self.act(AnyAction::Property(PropertyAction::DragKeyframeTrack {
+                        target,
+                        from: frame,
+                        to,
+                        kind,
+                    }));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn wheel(&mut self, part: Option<&Part>, at: [f32; 2], [dx, dy]: [f32; 2]) {
+        let held = self.held();
+        let world = self.workspace().active().world();
+        match part {
+            Some(Part::Backdrop) => {}
+            _ if self.dialog.is_some() => {}
+            Some(Part::Ruler) => self.zoom_wheel(at[0], dy),
+            _ if self.timeline.contains(at) && (held.ctrl || held.alt) => {
+                self.zoom_wheel(at[0], dy);
+            }
+            Some(Part::Layer(_)) => self.timeline.scroll_by(0.0, -dy),
+            _ if self.timeline.contains(at) => {
+                self.follow = false;
+                if held.shift {
+                    self.timeline.scroll_by(0.0, -dy - dx);
+                } else {
+                    self.timeline.scroll_by(-dy - dx, 0.0);
+                }
+            }
+            Some(Part::Preview) => {
+                let frame = world.current_frame() - dy.signum() as i32;
+                self.timeline_act(TimelineAction::Seek { frame });
+            }
+            _ if at[0] >= self.viewport[0] - self.properties_w => {
+                self.send_scroll(
+                    Slot::PropertiesScroll,
+                    ScrollViewAction::Wheel { dx: 0.0, dy },
+                );
+            }
+            _ => {}
+        }
+    }
+
+    fn zoom_wheel(&mut self, x: f32, dy: f32) {
+        if dy == 0.0 {
+            return;
+        }
+        let zoom = self.workspace().active().world().zoom() * 100.0;
+        let factor = if dy > 0.0 { 1.1 } else { 0.9 };
+        // 小さい倍率でも必ず 1% は動かす。
+        let step = (zoom * factor - zoom).abs().max(1.0).copysign(dy);
+        let percent = (zoom + step).round() as i32;
+        self.zoom_to(TimelineAction::SetZoom { percent }, Some(x));
+    }
+
+    fn properties_x(&self) -> f32 {
+        self.viewport[0] - self.properties_w
+    }
+}
+
+/// 中間点の帯の上の `x` が指すフレーム。
+fn track_frame(left: f32, (start, end): (i32, i32), [from, width]: [f32; 2], x: f32) -> i32 {
+    let ratio = ((x - left - from - 7.0) / width.max(1.0)).clamp(0.0, 1.0);
+    start + (ratio * (end - start) as f32).round() as i32
+}

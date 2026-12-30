@@ -1,7 +1,7 @@
-use neo_media_core::{NeoFramePool, PixelFormat, PoolError, PooledTexture};
 use ngpu::api::{Device, SubmissionIndex, Texture};
+use zexium_media_core::{NeoFramePool, PixelFormat, PoolError, PooledTexture};
 
-use super::neo_media_cache::NeoMediaCache;
+use super::zexium_media_cache::NeoMediaCache;
 
 impl NeoFramePool for NeoMediaCache {
     fn acquire(

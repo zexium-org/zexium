@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::thread::JoinHandle;
 
-use neo_media_cache::NeoMediaCache;
+use zexium_media_cache::NeoMediaCache;
 
 use crate::frame::VideoFrameStore;
 use crate::index::FrameIndex;
@@ -78,9 +78,9 @@ pub fn set_shared_ngpu_device(device: ngpu::api::Device, queue: ngpu::api::Queue
         None,
         None,
     ));
-    cache.register_consumer(neo_media_cache::KIND_PLAYBACK, 3);
-    cache.register_consumer(neo_media_cache::KIND_THUMBNAIL, 1);
-    cache.register_consumer(neo_media_cache::KIND_LUA_SAMPLE, 1);
+    cache.register_consumer(zexium_media_cache::KIND_PLAYBACK, 3);
+    cache.register_consumer(zexium_media_cache::KIND_THUMBNAIL, 1);
+    cache.register_consumer(zexium_media_cache::KIND_LUA_SAMPLE, 1);
     let chain = match zexium_ephekta::EphektaChain::with_device(device.clone(), queue.clone()) {
         Ok(chain) => Some(Mutex::new(chain)),
         Err(err) => {

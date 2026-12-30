@@ -2718,18 +2718,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
-name = "maolan-host-adapter"
-version = "0.1.0"
-dependencies = [
- "dirs",
- "libc",
- "maolan-plugin-host",
- "serde",
- "serde_json",
- "windows-sys 0.101.0",
-]
-
-[[package]]
 name = "maolan-lv2"
 version = "0.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2975,44 +2963,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee6cda3051665f1fb8d9e08fc35c96d5a244fb1be711a03b71118828afc9a873"
 dependencies = [
  "jni-sys 0.3.1",
-]
-
-[[package]]
-name = "neo-media-cache"
-version = "0.0.0"
-dependencies = [
- "neo-media-core",
- "ngpu",
-]
-
-[[package]]
-name = "neo-media-core"
-version = "0.0.0"
-dependencies = [
- "ngpu",
-]
-
-[[package]]
-name = "neo-media-ffmpeg"
-version = "0.0.0"
-dependencies = [
- "bytemuck",
- "cxx",
- "cxx-build",
- "neo-media-cache",
- "neo-media-core",
- "ngpu",
- "pkg-config",
- "zexium-ephekta",
- "zexium-media-api",
-]
-
-[[package]]
-name = "neo-media-swscale"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "neo-media-core",
 ]
 
 [[package]]
@@ -7319,7 +7269,6 @@ dependencies = [
 name = "zexium-audio"
 version = "0.8.11"
 dependencies = [
- "maolan-host-adapter",
  "rodio",
  "rust-i18n",
  "zexium-ecs",
@@ -7328,6 +7277,7 @@ dependencies = [
  "zexium-foundation",
  "zexium-media-api",
  "zexium-media-runtime",
+ "zexium-plugin-host",
 ]
 
 [[package]]
@@ -7373,8 +7323,6 @@ dependencies = [
 name = "zexium-ecs"
 version = "0.8.11"
 dependencies = [
- "maolan-host-adapter",
- "neo-media-ffmpeg",
  "rust-i18n",
  "serde",
  "serde_json",
@@ -7384,9 +7332,11 @@ dependencies = [
  "zexium-effects",
  "zexium-expression-api",
  "zexium-foundation",
+ "zexium-media-ffmpeg",
  "zexium-media-runtime",
  "zexium-object-api",
  "zexium-objects",
+ "zexium-plugin-host",
  "zexium-schema",
  "zexium-shared-abi",
 ]
@@ -8704,8 +8654,6 @@ dependencies = [
 name = "zexium-foundation"
 version = "0.8.11"
 dependencies = [
- "maolan-host-adapter",
- "neo-media-ffmpeg",
  "prost",
  "serde",
  "shipyard",
@@ -8713,8 +8661,10 @@ dependencies = [
  "zexium-expression-api",
  "zexium-lua-runtime",
  "zexium-media-api",
+ "zexium-media-ffmpeg",
  "zexium-media-runtime",
  "zexium-object-api",
+ "zexium-plugin-host",
  "zexium-schema",
  "zexium-shared-abi",
 ]
@@ -8763,6 +8713,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-media-cache"
+version = "0.0.0"
+dependencies = [
+ "ngpu",
+ "zexium-media-core",
+]
+
+[[package]]
+name = "zexium-media-core"
+version = "0.0.0"
+dependencies = [
+ "ngpu",
+]
+
+[[package]]
+name = "zexium-media-ffmpeg"
+version = "0.0.0"
+dependencies = [
+ "bytemuck",
+ "cxx",
+ "cxx-build",
+ "ngpu",
+ "pkg-config",
+ "zexium-ephekta",
+ "zexium-media-api",
+ "zexium-media-cache",
+ "zexium-media-core",
+]
+
+[[package]]
 name = "zexium-media-image-decoder"
 version = "0.0.0"
 dependencies = [
@@ -8781,10 +8761,18 @@ dependencies = [
  "ab_glyph",
  "arc-swap",
  "libloading 0.9.1",
- "neo-media-ffmpeg",
  "rust-i18n",
  "tokio",
  "zexium-media-api",
+ "zexium-media-ffmpeg",
+]
+
+[[package]]
+name = "zexium-media-swscale"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "zexium-media-core",
 ]
 
 [[package]]
@@ -8891,15 +8879,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-plugin-host"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "libc",
+ "maolan-plugin-host",
+ "serde",
+ "serde_json",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "zexium-project"
 version = "0.8.11"
 dependencies = [
- "neo-media-ffmpeg",
  "prost",
  "serde_yaml",
  "tempfile",
  "zexium-ecs",
  "zexium-foundation",
+ "zexium-media-ffmpeg",
  "zexium-media-runtime",
  "zexium-schema",
 ]
@@ -8956,7 +8956,6 @@ dependencies = [
 name = "zexium-session"
 version = "0.8.11"
 dependencies = [
- "neo-media-ffmpeg",
  "prost",
  "serde",
  "serde_json",
@@ -8967,6 +8966,7 @@ dependencies = [
  "zexium-ecs",
  "zexium-effects",
  "zexium-foundation",
+ "zexium-media-ffmpeg",
  "zexium-media-runtime",
  "zexium-object-api",
  "zexium-objects",

@@ -1,8 +1,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use neo_media_core::PixelFormat;
 use ngpu::api::{SubmissionIndex, Texture};
+use zexium_media_core::PixelFormat;
 
 pub const KIND_PLAYBACK: u8 = 0;
 pub const KIND_THUMBNAIL: u8 = 1;

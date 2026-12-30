@@ -1,8 +1,8 @@
 [package]
-name = "neo-media-cache"
+name = "zexium-media-cache"
 version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-ngpu = { git = "https://github.com/zexium-org/ngpu" }
-neo-media-core.workspace = true
+ngpu.workspace = true
+zexium-media-core.workspace = true

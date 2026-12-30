@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use neo_media_cache::NeoMediaCache;
-use neo_media_core::PixelFormat;
 use ngpu::api::video::{PlanarVideoFrame, VideoFormat};
 use ngpu::api::{Device, Queue, TextureDataLayout};
 use zexium_media_api::MediaFrame;
+use zexium_media_cache::NeoMediaCache;
+use zexium_media_core::PixelFormat;
 
 use crate::bridge::ffi::{self, FrameCore, FrameExtract};
 use crate::frame::{ChannelOrder, DecodedFrame, GpuFrame, PlaneBuffer, RamFrame, VideoFrame};
@@ -280,7 +280,7 @@ fn compose_ram_frame(
             channel_order,
         } => {
             let pooled = match cache.acquire_for_write_as(
-                neo_media_cache::KIND_PLAYBACK,
+                zexium_media_cache::KIND_PLAYBACK,
                 PixelFormat::Rgba8,
                 *width,
                 *height,

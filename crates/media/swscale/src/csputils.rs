@@ -1,4 +1,4 @@
-use neo_media_core::MatrixCoefficients;
+use zexium_media_core::MatrixCoefficients;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MatrixCoeffs {

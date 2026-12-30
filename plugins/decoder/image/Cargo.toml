@@ -1,0 +1,16 @@
+[package]
+name = "zexium-media-image-decoder"
+version = "0.0.0"
+edition = "2024"
+
+[lib]
+name       = "zexium_media_image_decoder"
+crate-type = ["cdylib"]
+
+[dependencies]
+zexium-media-api.workspace = true
+zexium-color.workspace = true
+bytemuck.workspace = true
+image = "0.25"
+ngpu.workspace = true
+resvg = "0.51.0"

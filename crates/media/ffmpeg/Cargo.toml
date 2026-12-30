@@ -1,14 +1,14 @@
 [package]
-name = "neo-media-ffmpeg"
+name = "zexium-media-ffmpeg"
 version = "0.0.0"
 edition = "2024"
 
 [dependencies]
 zexium-media-api.workspace = true
-neo-media-core.workspace = true
-neo-media-cache.workspace = true
+zexium-media-core.workspace = true
+zexium-media-cache.workspace = true
 bytemuck.workspace = true
-ngpu = { git = "https://github.com/zexium-org/ngpu" }
+ngpu.workspace = true
 zexium-ephekta.workspace = true
 
 cxx = "1"

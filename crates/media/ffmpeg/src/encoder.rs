@@ -80,7 +80,9 @@ impl VideoEncoder {
             match Self::open_with_encoder(output_path, config, name) {
                 Ok(encoder) => return Ok(encoder),
                 Err(err) => {
-                    eprintln!("[neo-media-ffmpeg][encoder] {name} 初期化失敗: {err}、次候補へ縮退");
+                    eprintln!(
+                        "[zexium-media-ffmpeg][encoder] {name} 初期化失敗: {err}、次候補へ縮退"
+                    );
                     last_error = err;
                 }
             }

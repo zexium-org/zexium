@@ -1,4 +1,4 @@
-use neo_media_core::PixelFormat;
+use zexium_media_core::PixelFormat;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlaneDesc {

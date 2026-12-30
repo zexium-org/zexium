@@ -1,0 +1,289 @@
+//! コマンドとダイアログの実行。
+
+use super::Slot;
+use super::{Event, MENU_MAX_H, ShellApp, menu_of};
+use crate::command::{Command, Entry};
+use crate::dialog::{After, Dialog, DialogKind};
+use crate::export::Exporter;
+use crate::menus;
+use crate::tracking;
+use contixion::editing::Editor;
+use contixion::platform::Window;
+use contixion::widget::Widgets;
+use contixion::widgets::{ContextMenuState, ListViewState, SelectionMode};
+use std::path::PathBuf;
+use std::sync::Arc;
+use zexium_actions::{Action, AnyAction, PropertyAction, SessionAction, TimelineAction};
+use zexium_infra::localization::tr;
+
+impl ShellApp {
+    pub(super) fn open_popup(&mut self, entries: Vec<Entry>) {
+        if entries.is_empty() {
+            return;
+        }
+        let mut menu = menu_of(&entries);
+        menu.max_height = Some(MENU_MAX_H);
+        self.popup = ContextMenuState::new().with_menu(menu);
+        self.popup_entries = entries;
+        let at = self.ui.pointer_at();
+        self.open_surface(Slot::Popup, at);
+    }
+
+    pub(super) fn run(&mut self, window: &Window, command: Command) {
+        match command {
+            Command::Act(AnyAction::Command(action)) => self.command(window, action),
+            Command::Act(action) => {
+                let opened = matches!(
+                    action,
+                    AnyAction::Session(SessionAction::OpenProject { .. })
+                        | AnyAction::Property(
+                            PropertyAction::AddEffect { .. }
+                                | PropertyAction::AddAudioPlugin { .. }
+                        )
+                );
+                if self.act(action) && opened {
+                    self.dialog = None;
+                }
+            }
+            Command::Group(actions) => self.group(actions),
+            Command::Set(target, setting) => self.set(&target, setting),
+            Command::Dialog(kind) => self.open_dialog(window, kind),
+            Command::Submit => self.submit(),
+            Command::CloseDialog => self.dialog = None,
+            Command::Pick(pick) => self.pick(pick),
+            Command::Track { id, index } => {
+                if let Some(actions) = self.placement(id).and_then(|placement| {
+                    let (device, queue) = self.chrome.gpu()?;
+                    let world = self.workspace().active().world();
+                    let gpu = (device.clone(), queue.clone());
+                    Some(tracking::analyze(gpu, world, id, index, placement))
+                }) {
+                    self.group(actions);
+                }
+            }
+            Command::CloseProject(index) => {
+                let dirty = self.workspace().projects().get(index).map(|p| p.dirty());
+                if dirty == Some(true) {
+                    self.open_dialog(window, DialogKind::Unsaved(After::CloseTab(index)));
+                } else {
+                    self.finish(After::CloseTab(index));
+                }
+            }
+            Command::Resolve { after, save } => {
+                self.dialog = None;
+                if !save || self.save_before(after) {
+                    self.finish(after);
+                }
+            }
+            Command::SceneMenu(id) => {
+                let entries = menus::scene(self.workspace().active().world(), id);
+                self.open_popup(entries);
+            }
+            Command::ZoomMenu => {
+                let entries = menus::zoom(self.workspace().active().world());
+                self.open_popup(entries);
+            }
+            Command::ToggleSection(section) => self.properties.toggle(section),
+            Command::PickColor { target, end } => self.properties.toggle_color(target, end),
+            Command::EasingMenu(target) => {
+                let entries = menus::easing(self.workspace().active().world(), &target);
+                self.open_popup(entries);
+            }
+            Command::StackMenu {
+                id,
+                index,
+                count,
+                plugin,
+            } => self.open_popup(menus::stack(id, index, count, plugin)),
+            Command::Capture(id) => {
+                if let Some(dialog) = &mut self.dialog {
+                    dialog.capture = Some(id);
+                }
+            }
+            Command::SelectAll => {
+                let objects = self.workspace().active().world().get_timeline_objects();
+                let ids = objects
+                    .iter()
+                    .filter(|object| !self.locked(object.layer))
+                    .filter_map(|object| usize::try_from(object.id).ok())
+                    .collect();
+                self.timeline_act(TimelineAction::SelectObjects { ids });
+            }
+        }
+    }
+
+    pub(super) fn command(&mut self, window: &Window, action: Action) {
+        let kind = match action {
+            Action::OpenProject => DialogKind::Open,
+            Action::SaveProjectAs => DialogKind::SaveAs,
+            Action::ExportMedia => DialogKind::Export,
+            Action::ShowSystemSettings => DialogKind::System,
+            Action::ShowProjectSettings => DialogKind::Project,
+            Action::ShowSceneSettings => {
+                DialogKind::Scene(Some(self.workspace().active().world().active_scene()))
+            }
+            Action::ShowKeybindings => DialogKind::Keys,
+            Action::Quit => return self.ask_quit(),
+            Action::CloseProjectTab => {
+                let index = self.workspace().active_index();
+                return self.run(window, Command::CloseProject(index));
+            }
+            Action::ShowTimeline => {
+                self.shown.timeline = !self.shown.timeline;
+                return;
+            }
+            Action::ShowProperties => {
+                self.shown.properties = !self.shown.properties;
+                return;
+            }
+            Action::ShowPreview => {
+                let show = !self.shown.timeline && !self.shown.properties;
+                self.shown.timeline = show;
+                self.shown.properties = show;
+                return;
+            }
+            Action::DeleteSelected | Action::Cut | Action::SplitAtPlayhead | Action::Duplicate
+                if self.selection_locked() =>
+            {
+                self.send(Event::Refuse(tr("ロック中のレイヤーです")));
+                return;
+            }
+            _ => {
+                self.follow = self.follow || action == Action::TogglePlay;
+                self.act(AnyAction::Command(action));
+                return;
+            }
+        };
+        self.open_dialog(window, kind);
+    }
+
+    fn selection_locked(&self) -> bool {
+        self.workspace()
+            .active()
+            .selection()
+            .into_iter()
+            .filter_map(|id| self.placement(id))
+            .any(|place| self.locked(place.layer))
+    }
+
+    fn open_dialog(&mut self, window: &Window, kind: DialogKind) {
+        self.focus(window, None);
+        self.dialog_list = ListViewState::new(0, SelectionMode::None);
+        self.dialog = Some(Dialog::new(kind, self.workspace()));
+    }
+
+    pub(super) fn ask_quit(&mut self) {
+        if self.workspace().projects().iter().any(|p| p.dirty()) {
+            self.dialog = Some(Dialog::new(
+                DialogKind::Unsaved(After::Quit),
+                self.workspace(),
+            ));
+        } else {
+            self.quit = true;
+        }
+    }
+
+    fn finish(&mut self, after: After) {
+        match after {
+            After::Quit => self.quit = true,
+            After::CloseTab(index) if self.workspace().projects().len() == 1 => {
+                // タブは 1 つ以上必要なため、空のものと入れ替える。
+                if self.act(AnyAction::Command(Action::NewProject)) {
+                    self.act(AnyAction::Session(SessionAction::CloseProjectTab { index }));
+                }
+            }
+            After::CloseTab(index) => {
+                self.act(AnyAction::Session(SessionAction::CloseProjectTab { index }));
+            }
+        }
+    }
+
+    /// `after` で失われる編集を保存する。全て保存できたら `true`。
+    fn save_before(&mut self, after: After) -> bool {
+        let current = self.workspace().active_index();
+        let targets: Vec<usize> = match after {
+            After::CloseTab(index) => vec![index],
+            After::Quit => (0..self.workspace().projects().len())
+                .filter(|&index| self.workspace().projects()[index].dirty())
+                .collect(),
+        };
+        let saved = targets.into_iter().all(|index| {
+            self.act(AnyAction::Session(SessionAction::SwitchProjectTab {
+                index,
+            })) && self.act(AnyAction::Command(Action::SaveProject))
+        });
+        if saved {
+            self.act(AnyAction::Session(SessionAction::SwitchProjectTab {
+                index: current,
+            }));
+        }
+        saved
+    }
+
+    pub(super) fn submit(&mut self) {
+        let Some(dialog) = &self.dialog else {
+            return;
+        };
+        let export = dialog.kind == DialogKind::Export;
+        let result = dialog.submit(self.workspace()).and_then(|actions| {
+            self.act_all(actions)
+                .then_some(())
+                .ok_or_else(|| self.store.state().error.clone().unwrap_or_default())
+        });
+        match result {
+            Ok(()) => {
+                self.dialog = None;
+                if export && let Some((device, queue)) = self.chrome.gpu() {
+                    let host = Exporter::new(device.clone(), queue.clone());
+                    self.workspace().start_exports(Arc::new(host));
+                }
+            }
+            Err(error) => {
+                if let Some(dialog) = &mut self.dialog {
+                    dialog.error = Some(error);
+                }
+            }
+        }
+    }
+
+    /// `paths` を `layer` から下へ 1 行ずつ置く。
+    pub(super) fn add_media(&mut self, paths: &[PathBuf], frame: i32, layer: i32) {
+        self.begin_group();
+        for (layer, path) in (layer..).zip(paths) {
+            self.timeline_act(TimelineAction::AddMedia {
+                frame,
+                layer,
+                path: path.to_string_lossy().into_owned(),
+            });
+        }
+        self.end_group();
+    }
+
+    /// 未読込の音声の波形を別のスレッドで作る。
+    pub(super) fn load_waves(&mut self) {
+        let world = self.workspace().active().world();
+        let missing: Vec<PathBuf> = world
+            .get_timeline_objects()
+            .into_iter()
+            .filter(|object| usize::try_from(object.id).is_ok_and(|id| world.is_audio_object(id)))
+            .filter_map(|object| object.media_path)
+            .filter(|path| !self.waves.contains(path))
+            .collect();
+        for path in missing {
+            if !self.waves.insert(path.clone()) {
+                continue;
+            }
+            let waker = self.waker.clone();
+            std::thread::spawn(
+                move || match zexium_media_runtime::loader::decode_audio(&path) {
+                    Ok(audio) => {
+                        let wave = zexium_media_runtime::waveform::build(&path, &audio);
+                        zexium_media_runtime::waveform::insert(wave);
+                        waker.wake();
+                    }
+                    Err(error) => eprintln!("[Zexium] 波形を作成できません: {error}"),
+                },
+            );
+        }
+    }
+}

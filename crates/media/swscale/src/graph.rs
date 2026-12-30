@@ -1,4 +1,4 @@
-use neo_media_core::{MatrixCoefficients, PixelFormat};
+use zexium_media_core::{MatrixCoefficients, PixelFormat};
 
 use crate::filters::{FilterKind, FilterTaps, build_taps};
 use crate::format::describe;

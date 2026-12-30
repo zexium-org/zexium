@@ -19,7 +19,7 @@ pub use zexium_media_api::MediaKind;
 /// 共有ngpuデバイスをmedia側（FFmpegデコーダ／プール／ephekta合成）へ
 /// 登録する。合成ルートが描画デバイス確定時に呼ぶ。
 pub fn set_shared_ngpu_device(device: zexium_media_api::Device, queue: zexium_media_api::Queue) {
-    neo_media_ffmpeg::set_shared_ngpu_device(device, queue);
+    zexium_media_ffmpeg::set_shared_ngpu_device(device, queue);
 }
 
 pub fn detect_kind(path: &std::path::Path) -> Option<MediaKind> {

@@ -53,6 +53,22 @@ cargo xtask build --release
 
 If the build fails, please open an issue and provide your environment details (OS, compiler version, and error logs).
 
+# Repository Layout
+
+| Path | Contents |
+|---|---|
+| `crates/api` | Contracts shared by the host and plugins (ABI, schema, traits) |
+| `crates/core` | Document model, editing actions, project files and sessions |
+| `crates/engine` | Rendering, audio, scripting and plugin loaders |
+| `crates/media` | Decoding, encoding, scaling and frame caches |
+| `crates/app` | GUI, MCP server, extensions and the audio plugin host |
+| `plugins/{effect,object,decoder}` | Bundled plugins, one directory per plugin |
+| `tools` | `xtask` and the shader build helpers |
+
+A crate directory is named after its package without the `zexium-` prefix and without the category already expressed by its parent directory.
+
+Keep source files at around 500 lines. Split by responsibility into child modules, and keep unit tests in `tests.rs`.
+
 # Development Rules
 
 ## Mark incomplete pull requests as [WIP]

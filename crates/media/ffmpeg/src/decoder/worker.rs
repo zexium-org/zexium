@@ -24,7 +24,7 @@ fn rgba16f_frame_bytes(width: u32, height: u32) -> u64 {
 fn ram_frame_cache_capacity(width: u32, height: u32) -> usize {
     shared_media_cache()
         .map(|cache| cache.effective_ram_capacity(rgba16f_frame_bytes(width, height)))
-        .unwrap_or(neo_media_cache::RAM_MIN_CAPACITY)
+        .unwrap_or(zexium_media_cache::RAM_MIN_CAPACITY)
         .saturating_sub(RAM_FRAME_CACHE_MARGIN)
         .max(1)
 }

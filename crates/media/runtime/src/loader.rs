@@ -39,7 +39,7 @@ fn from_vtable(vtable: MediaVTable, lib: Option<Library>) -> MediaPlugin {
 }
 
 fn native_plugins() -> Vec<MediaPlugin> {
-    vec![from_vtable(neo_media_ffmpeg::native_vtable(), None)]
+    vec![from_vtable(zexium_media_ffmpeg::native_vtable(), None)]
 }
 
 pub fn load_all(decoders_dir: &Path) {

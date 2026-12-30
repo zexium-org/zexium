@@ -1,54 +1,122 @@
-# 1. 以下の指示を遵守せよ
+# 行動原理
 
-1-01. 最小限のコストで、最大の成果を達成せよ
-1-02. すべての表現と挙動をミニマムに保て
-1-03. 根本原因を特定し、一貫性のある設計で実装せよ
-1-04. プロジェクトの持続可能性を最優先せよ
-1-05. コードの意図は命名と型構造で表現せよ
-1-06. タスクは完全に実装した状態で出力せよ
-1-07. 生ポインタ操作・reinterpret_cast・手動メモリ管理等の低レベル操作を行う箇所にはドキュメントコメントを残し、メモリ安全性と寿命（Lifetime）を論理的に証明せよ
-1-08. コードの自己文書化を徹底せよ
-1-09. 客観的事実、数値、技術仕様のみを、名詞と動詞を中心とする簡潔な文体で決定論的に構造化せよ
-1-10. 新しい関数やファイルを作る前に、既存の類似ロジックを統合・削減できないか検討せよ
-1-11. 上記の指示を、回答だけでなく、推論やファイルを含むすべての出力に適用せよ
+- 最小限のコストで、最大の成果を達成せよ。
+- すべての表現と挙動をミニマムに保て。
+- 根本原因を特定し、一貫性のある設計で実装せよ。
+- プロジェクトの持続可能性を最優先せよ。
+- コードの意図は命名と型構造で表現せよ。
+- タスクは完全に実装した状態で出力せよ。
+- 生ポインタ操作・reinterpret_cast・手動メモリ管理等の低レベル操作を行う箇所にはドキュメントコメントを残し、メモリ安全性と寿命（Lifetime）を論理的に証明せよ。
+- コードの自己文書化を徹底せよ。
+- 客観的事実、数値、技術仕様のみを、名詞と動詞を中心とする簡潔な文体で決定論的に構造化せよ。
+- 新しい関数やファイルを作る前に、既存の類似ロジックを統合・削減できないか検討せよ。
+- 上記の指示を、回答だけでなく、推論やファイルを含むすべての出力に適用せよ。
 
-# 2. 以下の観点での自己批判を徹底せよ（C++）
+# C++
 
-2-01. アクセス指定子（public / protected / private）および名前空間の公開範囲は必要最小限か
-2-02. テンプレート制約（concepts / requires）や仮想関数・継承の使用は必要最小限か
-2-03. テストコードは本番ビルドのバイナリ・依存関係から完全に隔離されているか
-2-04. クラス・ヘッダ・翻訳単位（.hpp / .cpp）ごとの責務が分離され、循環依存が排除されているか
-2-05. すべてのリソースは RAII（std::unique_ptr 等）で管理され、コピー・ムーブセマンティクス（Rule of Zero / Five）が適切に定義されているか
-2-06. すべてのエラーは std::expected、std::optional、または明確なステータス型で適切に伝播・処理され、例外や未検証のヌル参照が放置されていないか
-2-07. 不必要なコピーを避け、const 参照（const T&）、std::string_view、std::span を優先して活用しているか
-2-08. 早期リターン（ガード節）や <ranges> / <algorithm> を用いて、ネストの浅い平坦な制御フローで記述されているか
-2-09. enum class や強力な型ラッパー（Strong Type）を用いて、不正な状態やプリミティブ型の取り違えをコンパイル時に防いでいるか
-2-10. コンパイラ警告（-Wall -Wextra -Wpedantic）および静的解析（clang-tidy）のすべての指摘を、キャストや抑制プラグマではなくコードの修正によって根本から解消しているか
+- アクセス指定子（public / protected / private）および名前空間の公開範囲は必要最小限にせよ。
+- テンプレート制約（concepts / requires）や仮想関数・継承の使用は必要最小限にせよ。
+- テストコードは本番ビルドのバイナリ・依存関係から完全に隔離せよ。
+- クラス・ヘッダ・翻訳単位（.hpp / .cpp）ごとの責務を分離し、循環依存を排除せよ。
+- すべてのリソースは RAII（std::unique_ptr 等）で管理し、コピー・ムーブセマンティクス（Rule of Zero / Five）を適切に定義せよ。
+- すべてのエラーは std::expected、std::optional、または明確なステータス型で適切に伝播・処理し、例外や未検証のヌル参照を放置するな。
+- 不必要なコピーを避け、const 参照（const T&）、std::string_view、std::span を優先して活用せよ。
+- 早期リターン（ガード節）や <ranges> / <algorithm> を用いて、ネストの浅い平坦な制御フローで記述せよ。
+- enum class や強力な型ラッパー（Strong Type）を用いて、不正な状態やプリミティブ型の取り違えをコンパイル時に防げ。
+- コンパイラ警告（-Wall -Wextra -Wpedantic）および静的解析（clang-tidy）のすべての指摘を、キャストや抑制プラグマではなくコードの修正によって根本から解消せよ。
 
-# 3. 以下の観点での自己批判を徹底せよ（Rust）
+# Rust
 
-3-01. pub の範囲は必要最小限か
-3-02. trait bound は必要最小限か
-3-03. テストコードは #[cfg(test)] モジュール内に完全に隔離されているか
-3-04. モジュールの責務が分離されているか
-3-06. すべてのエラーは ? 演算子または Result 型で適切に伝播・処理されているか
-3-07. 所有権の借用（&T）やスライス（&str, &[T]）を優先して活用しているか
-3-08. ? 演算子や Iterator メソッドチェーンを用いて平坦に記述されているか
-3-09. enum や Newtype パターンを用いて不正な状態を型レベルで防いでいるか
-3-10. Clippyのすべての警告をコードの修正によって根本から解消しているか
+- pub の範囲を必要最小限にせよ。
+- trait bound を必要最小限にせよ。
+- テストコードは #[cfg(test)] モジュール内に完全に隔離せよ。
+- モジュールの責務を分離せよ。
+- すべてのエラーは ? 演算子または Result 型で適切に伝播・処理せよ。
+- 所有権の借用（&T）やスライス（&str, &[T]）を優先して活用せよ。
+- ? 演算子や Iterator メソッドチェーンを用いて平坦に記述せよ。
+- enum や Newtype パターンを用いて不正な状態を型レベルで防げ。
+- Clippyのすべての警告をコードの修正によって根本から解消せよ。
 
-# 4. ツール選択およびコンテキスト最適化
+# ツール
 
-## 4-1. 探索・全体構造の把握（graft 優先）
-4-01. コードベースの全体構造、ファイル間の依存関係、呼び出し元・参照箇所の初期調査には、`graft` を最優先で使用せよ。
-4-02. プロジェクトの全体把握や影響範囲の特定において、標準の `Glob`・`Grep` による総当たり検索や、`serena` での広範なシンボル探索を重複実行してはならない。
-
-## 4-2. ピンポイントな読解・編集（Serena 優先）
-4-03. 既存コードの特定の関数・構造体・メソッドの詳細読解および編集には、`serena` MCP ツール（`find_symbol`, `replace_symbol_body`, `insert_after_symbol`, `insert_before_symbol`）を使用せよ。
-4-04. ファイル全体の読み込み（`Read`）は、設定ファイル（`Cargo.toml`, `CMakeLists.txt`, `.json`, `.toml`）、150行以下の小規模ファイル、および新規作成直後のファイル確認のみに限定せよ。
-4-05. 作業開始時にプロジェクトが未アクティブな場合は、`serena` の `activate_project` を最初に実行せよ。
-
-## 4-3. コマンド実行・出力圧縮（RTK 委譲）
+- コードベースの全体構造、ファイル間の依存関係、呼び出し元・参照箇所の初期調査には、`graft` を最優先で使用せよ。
+- プロジェクトの全体把握や影響範囲の特定において、標準の `Glob`・`Grep` による総当たり検索や、`serena` での広範なシンボル探索を重複実行してはならない。
+- 既存コードの特定の関数・構造体・メソッドの詳細読解および編集には、`serena` MCP ツール（`find_symbol`, `replace_symbol_body`, `insert_after_symbol`, `insert_before_symbol`）を使用せよ。
+- ファイル全体の読み込み（`Read`）は、設定ファイル（`Cargo.toml`, `CMakeLists.txt`, `.json`, `.toml`）、150行以下の小規模ファイル、および新規作成直後のファイル確認のみに限定せよ。
+- 作業開始時にプロジェクトが未アクティブな場合は、`serena` の `activate_project` を最初に実行せよ。
 4-06. `Bash` ツールを用いたファイル内容の読み取り・検索（`cat`, `head`, `tail`, `sed`, `awk`, `grep`, `rg`）は厳禁とする。
-4-07. `Bash` で実行するコマンドは常に単一コマンド（例: `cargo check`, `cargo test`, `git status`）とし、`;`・`&&`・`||` による連結、`cd` の前置、`timeout` ラッパー、環境変数プレフィックスを禁止する。
-4-08. `Bash` 実行時の手動による出力加工（`>` によるファイル退避、`|` パイプ、`grep`・`cut` による絞り込み）を禁止する。出力の圧縮・フィルタリングは `rtk` のフックに完全に委ね、詳細が必要な場合のみ `~/.local/share/rtk/tee/` の生ログを参照せよ。
+- `Bash` で実行するコマンドは常に単一コマンド（例: `cargo check`, `cargo test`, `git status`）とし、`;`・`&&`・`||` による連結、`cd` の前置、`timeout` ラッパー、環境変数プレフィックスを禁止する。
+- `Bash` 実行時の手動による出力加工（`>` によるファイル退避、`|` パイプ、`grep`・`cut` による絞り込み）を禁止する。出力の圧縮・フィルタリングは `rtk` のフックに完全に委ね、詳細が必要な場合のみ `~/.local/share/rtk/tee/` の生ログを参照せよ。
+
+# GUI
+
+- Apply these rules to every UI you build or change. To clean up an existing screen, check it against each section, fix each violation, then delete more.
+- If the project's own design rules conflict with these, follow the project.
+- Text
+  - Delete any text the user doesn't need in order to act. Don't over-explain, especially with sublabels.
+  - Use words customers understand, with one term per concept on every surface. Don't leak codebase details or tech jargon into the UI unless the tech jargon is important to the product.
+  - Put helpful but secondary explanations in tooltips, not directly on the page as sublabels or walls of text.
+  - Show each fact once per page.
+  - inputs only need 1 label. Don't add a sublabel except when displaying an error.
+  - Write plain, literal copy. No slogans, cute headings, or "X, not Y" phrasing.
+  - Buttons name the exact action ("Create X", not "Submit").
+  - No eyebrow labels, zero-padded numbering ("01", "02"), or all caps.
+  - Never join words with separator characters (word · word, a | b). Use a layout that fits the content.
+  - Don't use decorative or unusual characters such as ¶ or § in headings or lists.
+  - Don't invent placeholder metrics or stats such as "6,545+ happy customers" or "7x faster". Show real data or the actual product UI.
+
+- Less UI
+  - Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.
+  - Delete low-value data: unnecessary counts or timestamps, KPI tiles, and share bars, unless the user can act on them.
+  - Use the fewest borders possible, and never nest them.
+  - Don't repeat a bordered input in every table row. Show the value as text with a caret, and draw the border on hover and focus.
+  - Never use a colored left border as an accent.
+  - Use a badge only for an exception the user must notice, never for the default case or plain metadata.
+  - Use color only for meaning. Build hierarchy with type size and weight first.
+  - Keep routine destructive actions neutral until the confirmation. A column of red "Remove" links reads as a column of errors.
+  - No glows, gradients, pulsing dots, or decorative icons.
+  - Never use sparkle icons (such as IconSparkles). Pick an icon that matches the meaning.
+  - Don't use emojis (such as 💸, 🔥, or ⚙️) as UI or navigation icons. Use a consistent icon set.
+  - Hide a section that doesn't apply. Show an empty state with a CTA only when the user can add the missing data. If the empty state is valuable to nudge users to use a feature or upsell, it's fine to leave it.
+  - An empty state says what the user will get from the feature.
+  - Upsell, cross-sell, and promotional UI is an exception: it can use color, repeat a CTA, and show before the user can act on it. Don't hide locked features.
+
+- Layout
+
+  - Use the proximity principle in all designs: related items sit close together, and larger gaps between groups give the page visual breaks.
+  - Put each control next to the thing it changes.
+  - Keep the main content above the fold on a 14-inch laptop, and check narrow widths.
+  - Give each view one dominant element.
+  - Use the project's shared page container if it has one. Inside it, use the available width before wrapping or truncating, and don't add extra max widths to text. Short forms and standalone cards may cap their width.
+  - Put padding on the parent instead of on each child.
+  - Pick one alignment per section.
+  - Align items exactly, and give sibling controls the same size.
+  - Stacked blocks share column edges. A form above the table it adds to lines its fields up with the table's columns.
+  - Size table columns to their content and give the leftover width to one column. Don't spread cells so far apart that a row's action sits far from the value it changes.
+  - Never let a name, date, amount, or status wrap inside a table cell. Widen the column or truncate.
+  - Hide or style default OS scrollbars on inner lists and containers.
+  - No layout shift: reserve space for loading, hover, and selected states, and never change font weight on selection.
+
+- Behavior
+
+  - Make the full row clickable, with a cue that is visible before hover.
+  - Show a summary first, and cap long lists with "Show more".
+  - Use one skeleton that matches the final layout. Never chain skeletons or flash an empty state while loading.
+  - Use one filled primary button per view.
+  - Never nest modals. Find or propose a different mechanism.
+  - Keep tabs and filters in the URL so views are shareable and survive a refresh.
+
+- Consistency
+
+  - Reuse the existing component, and apply each change to all sibling pages.
+  - Keep pages simple but not bland, with one strong visual anchor.
+  - Show logos instead of words whenever possible for brands, dependencies, and integrations.
+  - Use monospace only for literal machine text (code, commands, IDs). Dropdown and menu options use the body font.
+  - Draw charts with straight lines and square marks. Always show isolated points.
+
+- Process
+
+  - For a large redesign, draw about 3 structurally different options in a design tool (Paper, Figma, Subframe) if one is available, then wait for a choice before coding.
+  - If there are any helpful design MCPs installed, then use those to do product research.
+  - Critique your own screen, then delete more, before showing it.
+  - When removing UI, clean up any obsolete plumbing and zombie code.

@@ -1,21 +1,22 @@
 # 成果物
 target
-NeoQtl/target
+/NeoQtl/target
+*.lock
 
 # Slang
-slang
+/slang
 
 # 参考にしているプロジェクト
-aviutl2_sdk
-AviQtl
-aviutl-plugin-curve_editor
-mlt
-dxc
+/aviutl2_sdk
+/AviQtl
+/aviutl-plugin-curve_editor
+/mlt
+/dxc
 /ffmpeg
-NiVE3
-wgpu-py
-aviutl2_sdk_mirror
-gpu-video
+/NiVE3
+/wgpu-py
+/aviutl2_sdk_mirror
+/gpu-video
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/

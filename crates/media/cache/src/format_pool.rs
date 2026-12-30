@@ -1,11 +1,11 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use neo_media_core::{PixelFormat, PoolError, PooledTexture};
 use ngpu::api::{
     Device, Maintain, Queue, SubmissionIndex, Texture, TextureDesc, TextureFlags, TextureFormat,
     TextureKind,
 };
+use zexium_media_core::{PixelFormat, PoolError, PooledTexture};
 
 use super::pool_types::{
     ConsumerQuota, RECENT_DURATION_SAMPLES, STALL_MEDIAN_MULTIPLIER, Slot, SlotState,
@@ -44,7 +44,7 @@ fn create_texture(
 ) -> Result<Texture, PoolError> {
     device
         .create_texture(&TextureDesc {
-            label: Some("neo-media-cache-slot"),
+            label: Some("zexium-media-cache-slot"),
             width: width.max(1),
             height: height.max(1),
             format: ngpu_texture_format(format)?,
@@ -122,7 +122,7 @@ impl FormatPool {
             let elapsed_micros = started.elapsed().as_micros() as u64;
             if elapsed_micros > threshold && threshold > 0 {
                 eprintln!(
-                    "[neo-media-cache][異常検知] {clip_key_hint} writing状態滞留 経過={elapsed_micros}us 閾値={threshold}us(中央値{median}us x{STALL_MEDIAN_MULTIPLIER})"
+                    "[zexium-media-cache][異常検知] {clip_key_hint} writing状態滞留 経過={elapsed_micros}us 閾値={threshold}us(中央値{median}us x{STALL_MEDIAN_MULTIPLIER})"
                 );
             }
         }

@@ -1,0 +1,8 @@
+[package]
+name = "zexium-media-api"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+ngpu.workspace = true
+serde = { workspace = true, features = ["derive"] }
