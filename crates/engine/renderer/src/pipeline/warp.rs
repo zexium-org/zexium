@@ -20,7 +20,7 @@ float4 fs_main(VertexOutput in) : SV_Target
 "#;
 
 /// `to` の配置の NDC を `from` の配置の NDC へ写す同次行列の行。`to` が面を潰す場合は `None`。
-fn homography(from: &[f32; 16], to: &[f32; 16]) -> Option<[[f32; 3]; 3]> {
+pub(super) fn homography(from: &[f32; 16], to: &[f32; 16]) -> Option<[[f32; 3]; 3]> {
     // z = 0 の面の写像。列は x, y, 定数、行は x, y, w。
     let plane = |m: &[f32; 16]| {
         let [m0, m1, _, m3, m4, m5, _, m7, _, _, _, _, m12, m13, _, m15] = *m;

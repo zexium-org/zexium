@@ -7834,6 +7834,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-extrude"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
 name = "zexium-effect-fill-background"
 version = "0.0.0"
 dependencies = [

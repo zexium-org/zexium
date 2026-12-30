@@ -14,6 +14,8 @@ use zexium_shared_abi::{ParamRowOwned, PluginError};
 pub enum Stage {
     /// 2D だけに掛かる。画像を処理する。
     Flat,
+    /// 2D だけに掛かり、3D にする。
+    Raise,
     /// 2D にも 3D にも掛かり、3D にする。
     Solid,
     /// 2D にも 3D にも掛かり、2D にする。
@@ -46,6 +48,7 @@ impl EffectPlugin {
     #[must_use]
     pub fn stage(&self) -> Stage {
         match self.id.as_str() {
+            "extrude" => Stage::Raise,
             "rt_material" => Stage::Solid,
             "flatten" => Stage::Project,
             id if id.starts_with("rt_") => Stage::Neutral,

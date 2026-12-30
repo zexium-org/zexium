@@ -17,9 +17,9 @@ pub fn param_schema(source: &zexium_effects::EffectPlugin) -> Vec<ParamRowOwned>
 fn stages_fit(stages: impl IntoIterator<Item = Stage>) -> bool {
     let mut solid = false;
     stages.into_iter().all(|stage| {
-        let fits = !(solid && stage == Stage::Flat);
+        let fits = !(solid && matches!(stage, Stage::Flat | Stage::Raise));
         match stage {
-            Stage::Solid => solid = true,
+            Stage::Solid | Stage::Raise => solid = true,
             Stage::Project => solid = false,
             Stage::Flat | Stage::Neutral => {}
         }
@@ -218,7 +218,11 @@ mod tests {
 
     #[test]
     fn flat_effects_need_a_flat_input() {
-        use Stage::{Flat, Neutral, Project, Solid};
+        use Stage::{Flat, Neutral, Project, Raise, Solid};
+        assert!(stages_fit([Flat, Raise, Solid, Project, Raise]));
+        assert!(!stages_fit([Raise, Raise]));
+        assert!(!stages_fit([Solid, Raise]));
+        assert!(!stages_fit([Raise, Flat]));
         assert!(stages_fit([Flat, Neutral, Solid, Solid, Neutral]));
         assert!(stages_fit([Solid, Project, Flat]));
         assert!(stages_fit([Project, Flat]));

@@ -20,6 +20,7 @@ use zexium_objects::{by_kind_id, registry};
 
 mod bind_layouts;
 mod draw;
+mod extrude;
 mod frame;
 mod host_effect;
 mod hot_reload;
@@ -128,6 +129,7 @@ pub struct RenderEngine {
     dummy_map_texture: Texture,
     hot_reload_rx: Option<std::sync::mpsc::Receiver<ReloadEvent>>,
     compositor: Option<zexium_ephekta::Compositor>,
+    extrude_pipeline: Option<RenderPipeline>,
     plugin_pipelines: HashMap<String, RenderPipeline>,
     plugin_compute_pipelines: HashMap<String, ngpu::api::ComputePipeline>,
 }
@@ -182,6 +184,7 @@ impl RenderEngine {
             dummy_map_texture: create_dummy_map_texture(&device, &queue),
             hot_reload_rx,
             compositor: None,
+            extrude_pipeline: None,
             plugin_pipelines: HashMap::new(),
             plugin_compute_pipelines: HashMap::new(),
             device,

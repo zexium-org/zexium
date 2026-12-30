@@ -4,6 +4,7 @@
 //! 従来どおり。mediaフレームは境界ブリッジ経由でngpuテクスチャ化し、
 //! テキストはtext.rsがngpuテクスチャ化する。
 
+use super::extrude::Extrusion;
 use super::plugin_effect::{EffectContext, screen_bounds};
 use super::shaders::EffectObjectDrawKind;
 use super::spectrum::spectrum_shape;
@@ -351,15 +352,23 @@ impl RenderEngine {
                     if !before.is_empty() {
                         self.apply_effect_chain(&pool_tex, &pool_tex, before, context);
                     }
-                    self.warp_placement(&pool_tex, &drawn_mvp, &baked);
+                    let extrusion = extrusion(obj, lazy.at);
+                    // 立体化は配置を済ませて画面の画像にするので、後のエフェクトは画面上で掛ける。
+                    let placement = if let Some(extrusion) = &extrusion {
+                        self.extrude(&pool_tex, &drawn_mvp, &last, extrusion);
+                        last
+                    } else {
+                        self.warp_placement(&pool_tex, &drawn_mvp, &baked);
+                        baked
+                    };
                     if !after.is_empty() {
                         let context = EffectContext {
-                            bounds: screen_bounds(&baked, size[0], size[1]),
+                            bounds: screen_bounds(&placement, size[0], size[1]),
                             ..context
                         };
                         self.apply_effect_chain(&pool_tex, &pool_tex, after, context);
                     }
-                    self.warp_placement(&pool_tex, &baked, &last);
+                    self.warp_placement(&pool_tex, &placement, &last);
                 } else if !obj.effects.is_empty() {
                     self.apply_effect_chain(&pool_tex, &pool_tex, &obj.effects, context);
                 }
@@ -478,6 +487,20 @@ fn text_mvp(mut mvp: [f32; 16], [width, height]: [f32; 2]) -> [f32; 16] {
 fn anchored(obj: &ActiveObject, mut mvp: [f32; 16], size: [f32; 2]) -> [f32; 16] {
     obj.anchor.apply(&mut mvp, &obj.view_projection, size);
     mvp
+}
+
+/// `at` のエフェクトが押し出しなら、その指定。
+fn extrusion(obj: &ActiveObject, at: usize) -> Option<Extrusion> {
+    let (id, params) = obj.effects.get(at)?;
+    (id == "extrude").then(|| {
+        let values = zexium_ecs::systems::numeric_params(params);
+        let get = |key: &str, default| values.get(key).copied().unwrap_or(default);
+        Extrusion {
+            depth: get("depth", 50.0),
+            shade: get("side", 0.6),
+            opacity: obj.opacity,
+        }
+    })
 }
 
 fn is_text(obj: &ActiveObject) -> bool {

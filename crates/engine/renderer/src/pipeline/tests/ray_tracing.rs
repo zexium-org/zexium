@@ -86,3 +86,42 @@ fn flat_effects_are_rejected_after_solid_ones() {
     assert!(world.reorder_effect(id, 2, 1).is_err());
     assert_eq!(world.effect_stack_of(id).len(), 3);
 }
+
+/// 押し出した図形は、傾けると側面の分だけ広く映る。
+#[test]
+fn extruded_objects_show_their_sides() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let built = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug");
+    if !built.join("objects").is_dir() || !built.join("effects").is_dir() {
+        return;
+    }
+    zexium_objects::loader::load_all(&built.join("objects"));
+    zexium_effects::loader::load_all(&built.join("effects"));
+    let Some(text) = zexium_objects::loader::by_stable_id(zexium_object_api::TEXT_STABLE_ID) else {
+        return;
+    };
+    let mut world = zexium_ecs::EcsWorld::new();
+    let id = world.add_object(0, 1, text.kind_id, 0, Some(TextContent::default()));
+    let project = world.get_project();
+    let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    let mut draw = |world: &zexium_ecs::EcsWorld| {
+        let (active, captured) = zexium_ecs::systems::get_active_objects_system(world);
+        engine.render(world, &active, &captured, &project);
+        glyph_pixels(&engine)
+    };
+    world.set_transform_param(id, "rot_y", 60.0);
+    let flat = draw(&world);
+    assert!(world.add_effect(id, "extrude").is_ok());
+    let solid = draw(&world);
+    assert!(flat > 0 && solid > flat * 3 / 2, "{flat} -> {solid}");
+
+    // 正面から見ると側面は隠れ、平面とほぼ同じ形になる。
+    world.set_transform_param(id, "rot_y", 0.0);
+    let front = draw(&world);
+    assert!(world.remove_effect(id, 0).is_ok());
+    let plain = draw(&world);
+    assert!(front.abs_diff(plain) < plain / 5, "{plain} vs {front}");
+}

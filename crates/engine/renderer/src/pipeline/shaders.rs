@@ -231,3 +231,22 @@ pub(super) enum EffectObjectDrawKind<'a> {
         blend_mode: BlendMode,
     },
 }
+
+/// 押し出しのパイプライン。乗算済みアルファを重ね、深度で前後を決める。
+pub(super) fn build_extrude_pipeline(device: &ngpu::api::Device, source: &str) -> RenderPipeline {
+    let over = BlendComponent {
+        src_factor: BlendFactor::One,
+        dst_factor: BlendFactor::OneMinusSrcAlpha,
+        op: BlendOp::Add,
+    };
+    let shader = create_shader(device, "Extrude", source);
+    build_render_pipeline(
+        device,
+        &shader,
+        Some(BlendState {
+            color: over,
+            alpha: over,
+        }),
+        true,
+    )
+}

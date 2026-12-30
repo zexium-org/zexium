@@ -35,10 +35,11 @@ pub fn is_host_effect(id: &str) -> bool {
     )
 }
 
-/// 画像を変えないエフェクトか。合成の設定と、平面では画素が変わらない画像化。
+/// 画像処理の順では何もしないエフェクトか。合成の設定、平面では画素が変わらない画像化、
+/// 描画側が配置と共に実行する押し出し。
 #[must_use]
 pub fn is_passthrough(id: &str) -> bool {
-    id.starts_with("rt_") || id == "flatten"
+    id.starts_with("rt_") || matches!(id, "flatten" | "extrude")
 }
 
 /// `(0, black)` `(1/3, shadow)` `(2/3, highlight)` `(1, white)` を通る3次式の係数。

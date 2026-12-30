@@ -121,10 +121,17 @@ pub(super) fn place(
     let (placement, at) = evaluate(effects, &stage.camera);
     let model = (stage.model)(transform, true);
     let (mvp, view_projection) = matrices(&model, &stage.camera, &placement, stage.project);
-    let lazy = (placement.lazy != 0).then(|| {
+    // 押し出しは、正面向きの画像から立体を作る。その位置で全ての配置を遅らせる。
+    let extrude = effects.iter().position(|(id, _)| id == "extrude");
+    let deferred = if extrude.is_some() {
+        LAZY_POSITION | LAZY_ZOOM | LAZY_ROTATION | LAZY_CAMERA
+    } else {
+        placement.lazy
+    };
+    let lazy = (deferred != 0).then(|| {
         let plain = Placement::new(stage.camera.fov_deg, placement.camera_distance);
         let default_camera = Camera::for_resolution(stage.project[0], stage.project[1]);
-        let has = |bit| placement.lazy & bit != 0;
+        let has = |bit| deferred & bit != 0;
         let stage_matrix = |bits: u32| {
             let keep = |bit| bits & bit != 0;
             let mut t = Transform {
@@ -155,7 +162,7 @@ pub(super) fn place(
             .filter(|&bit| has(bit))
             .fold(0, |bits, bit| bits | bit);
         LazyDraw {
-            at,
+            at: extrude.unwrap_or(at),
             source: stage_matrix(0),
             baked: stage_matrix(all),
         }
