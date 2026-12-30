@@ -29,6 +29,14 @@ pub(crate) mod ffi {
         planes: Vec<PlaneDesc>,
     }
 
+    /// `handle` は共有 NT ハンドル、寸法は面全体のもの。
+    #[cfg(target_os = "windows")]
+    struct SharedSurface {
+        handle: usize,
+        width: u32,
+        height: u32,
+    }
+
     struct EncoderSettings {
         width: u32,
         height: u32,
@@ -56,6 +64,8 @@ pub(crate) mod ffi {
         fn dma_buf(self: &VideoDecoder) -> Result<DmaBuf>;
         #[cfg(target_os = "macos")]
         fn io_surface(self: &VideoDecoder) -> Result<usize>;
+        #[cfg(target_os = "windows")]
+        fn shared_surface(self: Pin<&mut VideoDecoder>) -> Result<SharedSurface>;
 
         type VideoEncoder;
         fn open_encoder(path: &str, settings: &EncoderSettings) -> Result<UniquePtr<VideoEncoder>>;

@@ -11,10 +11,18 @@ namespace zexium::ffmpeg {
 
 struct FrameInfo;
 struct DmaBuf;
+struct SharedSurface;
 
 struct FormatDeleter {
     void operator()(AVFormatContext* p) const { avformat_close_input(&p); }
 };
+
+#if defined(_WIN32)
+// `HANDLE` を閉じる。定義は decoder.cc（このヘッダに windows.h を持ち込まない）。
+struct HandleDeleter {
+    void operator()(void* handle) const;
+};
+#endif
 
 // 映像を番号で取り出す。呼び出しは単一スレッドから行う。
 class VideoDecoder {
@@ -36,6 +44,9 @@ public:
 #elif defined(__APPLE__)
     // 現在フレームの IOSurface。次の decode まで有効。
     std::size_t io_surface() const;
+#elif defined(_WIN32)
+    // 現在フレーム（D3D12 面）の共有 NT ハンドル。次の呼び出しまで有効。
+    SharedSurface shared_surface();
 #endif
 
 private:
@@ -53,6 +64,9 @@ private:
     // 表示順の pts と、そのうちキーフレームのもの。
     std::vector<std::int64_t> pts_;
     std::vector<std::int64_t> keys_;
+#if defined(_WIN32)
+    std::unique_ptr<void, HandleDeleter> shared_handle_;
+#endif
     int stream_ = 0;
     bool hardware_ = false;
     bool has_frame_ = false;

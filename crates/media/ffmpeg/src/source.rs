@@ -11,6 +11,9 @@ use zexium_media_api::{MediaKind, MediaMeta, MediaVTable, VideoSource};
 
 use crate::bridge::ffi;
 
+/// 共有ハンドルと、それが指す面全体の寸法。
+type Surface = (ExternalHandle, [u32; 2]);
+
 struct FfmpegVideoSource {
     decoder: UniquePtr<ffi::VideoDecoder>,
     compositor: Option<Compositor>,
@@ -37,11 +40,11 @@ impl FfmpegVideoSource {
     }
 
     #[cfg(target_os = "linux")]
-    fn surface_handle(&self) -> Result<ExternalHandle, String> {
+    fn surface(&mut self, size: [u32; 2]) -> Result<Surface, String> {
         use std::os::fd::{FromRawFd, OwnedFd};
 
         let buffer = self.decoder.dma_buf().map_err(|e| e.to_string())?;
-        Ok(ExternalHandle::DmaBuf {
+        let handle = ExternalHandle::DmaBuf {
             fds: buffer
                 .fds
                 .into_iter()
@@ -58,19 +61,35 @@ impl FfmpegVideoSource {
                     row_pitch: p.row_pitch,
                 })
                 .collect(),
-        })
+        };
+        Ok((handle, size))
     }
 
     #[cfg(target_os = "macos")]
-    fn surface_handle(&self) -> Result<ExternalHandle, String> {
+    fn surface(&mut self, size: [u32; 2]) -> Result<Surface, String> {
         let surface = self.decoder.io_surface().map_err(|e| e.to_string())?;
         ngpu::api::NativeHandle::new(surface)
-            .map(ExternalHandle::IoSurface)
+            .map(|handle| (ExternalHandle::IoSurface(handle), size))
             .ok_or_else(|| "IOSurface が null".to_owned())
     }
 
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    fn surface_handle(&self) -> Result<ExternalHandle, String> {
+    #[cfg(target_os = "windows")]
+    fn surface(&mut self, _size: [u32; 2]) -> Result<Surface, String> {
+        let surface = self
+            .decoder
+            .pin_mut()
+            .shared_surface()
+            .map_err(|e| e.to_string())?;
+        ngpu::api::NativeHandle::new(surface.handle)
+            .map(|handle| {
+                let size = [surface.width, surface.height];
+                (ExternalHandle::Win32Shared(handle), size)
+            })
+            .ok_or_else(|| "共有ハンドルが null".to_owned())
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    fn surface(&mut self, _size: [u32; 2]) -> Result<Surface, String> {
         Err("この OS はゼロコピー非対応".to_owned())
     }
 
@@ -97,9 +116,9 @@ impl FfmpegVideoSource {
 
         if info.shareable && self.zero_copy {
             // 面は次の decode まで C++ が保持する。合成は GPU の完了を待って返る。
-            let imported = self.surface_handle().and_then(|handle| {
+            let imported = self.surface(size).and_then(|(handle, surface)| {
                 self.compositor(device, queue)?
-                    .composite_imported(format, size, meta, &handle)
+                    .composite_imported(format, surface, size, meta, &handle)
             });
             match imported {
                 Ok(texture) => return Ok(texture),

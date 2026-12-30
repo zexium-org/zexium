@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ephekta::ngpu::api::{Texture, TextureDesc, TextureFlags, TextureFormat, TextureKind};
-use ephekta::{ColorMeta, Ephekta, FrameDesc, LayerSource, Output, ToneMap, Transform};
+use ephekta::{ColorMeta, CropRect, Ephekta, FrameDesc, LayerSource, Output, ToneMap, Transform};
 
 pub use effect::{Request, is_host_effect, is_passthrough};
 pub use ephekta::ngpu::api::{Device, ExternalHandle, Queue};
@@ -148,6 +148,7 @@ impl Compositor {
     /// 外部ハンドル（dma-buf / Win32Shared / IOSurface）のHWデコード面を
     /// ephekta `ImportedFrame` でゼロコピーimportし、sRGB RGBA16F
     /// テクスチャへ合成して返す。CPUコピーは行わない。
+    /// 面の寸法 `surface` のうち、左上の `size` を出力する。
     /// ハンドルの所有権は呼び出し側に残り、本関数の完了まで
     /// 解放・再利用してはならない（import自体は参照を複製する）。
     ///
@@ -156,13 +157,15 @@ impl Compositor {
     pub fn composite_imported(
         &mut self,
         format: ephekta::VideoFormat,
+        surface: [u32; 2],
         size: [u32; 2],
         meta: ColorMeta,
         handle: &ExternalHandle,
     ) -> Result<Texture, String> {
-        let imported = ephekta::ImportedFrame::new(&self.device, format, size, meta, handle, None)
-            .map_err(|e| format!("{e}"))?;
-        self.composite_planar(imported.frame(), imported.meta())
+        let imported =
+            ephekta::ImportedFrame::new(&self.device, format, surface, meta, handle, None)
+                .map_err(|e| format!("{e}"))?;
+        self.composite_cropped(imported.frame(), size, imported.meta())
     }
 
     /// 平面フレーム（NV12/YUV420P/P010）をephektaで合成し、
@@ -176,7 +179,19 @@ impl Compositor {
         frame: &ephekta::PlanarVideoFrame,
         meta: ColorMeta,
     ) -> Result<Texture, String> {
-        let size = [frame.width(), frame.height()];
+        self.composite_cropped(frame, [frame.width(), frame.height()], meta)
+    }
+
+    fn composite_cropped(
+        &mut self,
+        frame: &ephekta::PlanarVideoFrame,
+        size: [u32; 2],
+        meta: ColorMeta,
+    ) -> Result<Texture, String> {
+        let mut transform = Transform::identity();
+        if size != [frame.width(), frame.height()] {
+            transform = transform.with_crop(CropRect::new([0.0; 2], size.map(|v| v as f32)));
+        }
         let target = self
             .device
             .create_texture(&TextureDesc {
@@ -197,7 +212,7 @@ impl Compositor {
             .layer(
                 LayerSource::Video(frame),
                 meta,
-                Transform::identity(),
+                transform,
                 Blend::Normal,
                 1.0,
             )

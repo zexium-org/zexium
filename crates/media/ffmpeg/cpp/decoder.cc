@@ -12,6 +12,12 @@
 extern "C" {
 #include <libavutil/hwcontext_drm.h>
 }
+#elif defined(_WIN32)
+// FFmpeg のヘッダが読む前に、C++ の連結で取り込む。
+#include <d3d12.h>
+extern "C" {
+#include <libavutil/hwcontext_d3d12va.h>
+}
 #endif
 
 #include "zexium-media-ffmpeg/src/bridge.rs.h"
@@ -25,8 +31,41 @@ constexpr AVHWDeviceType kNativeDevice = AV_HWDEVICE_TYPE_VAAPI;
 #elif defined(__APPLE__)
 constexpr AVHWDeviceType kNativeDevice = AV_HWDEVICE_TYPE_VIDEOTOOLBOX;
 #else
-constexpr AVHWDeviceType kNativeDevice = AV_HWDEVICE_TYPE_D3D11VA;
+constexpr AVHWDeviceType kNativeDevice = AV_HWDEVICE_TYPE_D3D12VA;
 #endif
+
+// 復号先の面を、描画側のデバイスから開けるように確保させる。
+void make_shareable([[maybe_unused]] AVBufferRef* device) {
+#if defined(_WIN32)
+    // data は AVHWDeviceContext（FFmpeg の公開契約）。
+    auto* context = reinterpret_cast<AVHWDeviceContext*>(device->data);
+    if (context->type == AV_HWDEVICE_TYPE_D3D12VA) {
+        static_cast<AVD3D12VADeviceContext*>(context->hwctx)->heap_flags = D3D12_HEAP_FLAG_SHARED;
+    }
+#endif
+}
+
+#if defined(_WIN32)
+// D3D12 フレームの data[0] は AVD3D12VAFrame（FFmpeg の公開契約）。frame が寿命を持つ。
+const AVD3D12VAFrame& d3d12_frame(const AVFrame* frame) {
+    return *reinterpret_cast<const AVD3D12VAFrame*>(frame->data[0]);
+}
+#endif
+
+// 現在フレームの面を、コピーせず描画側へ渡せる形か。
+bool is_shareable_surface([[maybe_unused]] const AVFrame* frame) {
+#if defined(__linux__)
+    return frame->format == AV_PIX_FMT_VAAPI;
+#elif defined(__APPLE__)
+    return frame->format == AV_PIX_FMT_VIDEOTOOLBOX;
+#elif defined(_WIN32)
+    // テクスチャ配列（一部の GPU が要求する）は取り込めない。
+    return frame->format == AV_PIX_FMT_D3D12 &&
+           (d3d12_frame(frame).flags & AV_D3D12VA_FRAME_FLAG_TEXTURE_ARRAY) == 0;
+#else
+    return false;
+#endif
+}
 
 // `codec` が使える HW デバイスを作る。ネイティブの種類を先に、次に FFmpeg の列挙順で試す。
 Av<AVBufferRef> create_device(const AVCodec* codec) {
@@ -36,6 +75,7 @@ Av<AVBufferRef> create_device(const AVCodec* codec) {
             if ((config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX) != 0 &&
                 (config->device_type == kNativeDevice) == native &&
                 av_hwdevice_ctx_create(&device, config->device_type, nullptr, nullptr, 0) >= 0) {
+                make_shareable(device);
                 return Av<AVBufferRef>(device);
             }
         }
@@ -243,10 +283,8 @@ FrameInfo VideoDecoder::decode(std::int64_t index) {
     }
     const AVPixFmtDescriptor* desc = av_pix_fmt_desc_get(software_format(current_.get()));
     const AVPixelFormat format = software_format(current_.get());
-    const bool shareable =
-        is_surface(current_.get()) &&
-        (current_->format == AV_PIX_FMT_VAAPI || current_->format == AV_PIX_FMT_VIDEOTOOLBOX) &&
-        (format == AV_PIX_FMT_NV12 || format == AV_PIX_FMT_P010);
+    const bool shareable = is_surface(current_.get()) && is_shareable_surface(current_.get()) &&
+                           (format == AV_PIX_FMT_NV12 || format == AV_PIX_FMT_P010);
     // NV12 / P010 は偶数寸法。奇数は右端・下端の 1px を落とす。
     return FrameInfo{static_cast<std::uint32_t>(current_->width & ~1),
                      static_cast<std::uint32_t>(current_->height & ~1),
@@ -336,6 +374,30 @@ std::size_t VideoDecoder::io_surface() const {
         throw std::runtime_error("IOSurface を取得できない");
     }
     return reinterpret_cast<std::size_t>(surface);
+}
+#elif defined(_WIN32)
+void HandleDeleter::operator()(void* handle) const { ::CloseHandle(handle); }
+
+SharedSurface VideoDecoder::shared_surface() {
+    const AVD3D12VAFrame& frame = d3d12_frame(current_.get());
+    // 復号の完了を待つ。FFmpeg のフェンスは共有できないため、CPU で待つ。
+    if (FAILED(frame.sync_ctx.fence->SetEventOnCompletion(frame.sync_ctx.fence_value, nullptr))) {
+        throw std::runtime_error("復号の完了を待てない");
+    }
+    // hw_frames_ctx->data は AVHWFramesContext（FFmpeg の公開契約）。
+    const auto* frames =
+        reinterpret_cast<const AVHWFramesContext*>(current_->hw_frames_ctx->data);
+    ID3D12Device* device =
+        static_cast<const AVD3D12VADeviceContext*>(frames->device_ctx->hwctx)->device;
+    HANDLE handle = nullptr;
+    if (FAILED(device->CreateSharedHandle(frame.texture, nullptr, GENERIC_ALL, nullptr, &handle))) {
+        throw std::runtime_error("復号先の面を共有できない");
+    }
+    shared_handle_.reset(handle);
+    // 面の寸法は符号化単位に切り上げられ、表示寸法より大きいことがある。
+    return SharedSurface{reinterpret_cast<std::size_t>(handle),
+                         static_cast<std::uint32_t>(frames->width),
+                         static_cast<std::uint32_t>(frames->height)};
 }
 #endif
 
