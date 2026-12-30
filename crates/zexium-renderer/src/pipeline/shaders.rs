@@ -534,7 +534,7 @@ pub(super) enum EffectObjectDrawKind<'a> {
         index: u32,
         blend_mode: BlendMode,
     },
-    Text {
+    Raster {
         clip_instance: u64,
         index: u32,
         blend_mode: BlendMode,

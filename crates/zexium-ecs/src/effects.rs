@@ -33,7 +33,9 @@ impl EffectStack {
                             .parse()
                             .unwrap_or(u32::MAX),
                     ),
-                    ParamKind::Text => Value::Text(String::new()),
+                    ParamKind::Text => {
+                        Value::Text(p.enum_options.first().cloned().unwrap_or_default())
+                    }
                     ParamKind::FilePath | ParamKind::Folder => Value::FilePath(String::new()),
                     ParamKind::Track => Value::TrackRef(-1),
                     ParamKind::Float | ParamKind::Color => Value::Number(p.default_float),

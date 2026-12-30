@@ -10,4 +10,4 @@ macro_rules! t {
     };
 }
 pub mod pipeline;
-pub use pipeline::RenderEngine;
+pub use pipeline::{RenderEngine, Usage};

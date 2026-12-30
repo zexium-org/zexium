@@ -121,6 +121,57 @@ impl EffectSource {
         }
     }
 
+    /// 配置エフェクトなら `out` を書き換える。値は `params` をスキーマ順に渡す。
+    pub fn place(
+        &self,
+        params: &std::collections::HashMap<String, f32>,
+        out: &mut zexium_effect_api::placement::Placement,
+    ) {
+        let Self::Native(plugin) = self else {
+            return;
+        };
+        let Some(apply) = plugin.vtable.placement else {
+            return;
+        };
+        let values = self.values(params);
+        let count = u32::try_from(values.len()).unwrap_or(u32::MAX);
+        // Safety: `out` はこの呼び出しだけが書き、`values` は `len` 個の値を持つ。
+        unsafe { apply(out, values.as_ptr(), count) }
+    }
+
+    /// 後のエフェクトへ渡す外接矩形。矩形を変えないエフェクトは `bounds` のまま。
+    #[must_use]
+    pub fn bounds(
+        &self,
+        params: &std::collections::HashMap<String, f32>,
+        bounds: zexium_effect_api::Roi,
+    ) -> zexium_effect_api::Roi {
+        let Self::Native(plugin) = self else {
+            return bounds;
+        };
+        let Some(roi) = plugin.vtable.calc_roi else {
+            return bounds;
+        };
+        let values = self.values(params);
+        let count = u32::try_from(values.len()).unwrap_or(u32::MAX);
+        // Safety: `values` は `len` 個の値を持つ。
+        unsafe { roi(bounds, values.as_ptr(), count, 0, 1.0, 1.0) }
+    }
+
+    /// 画素を処理せず、配置か外接矩形だけを変えるエフェクトか。
+    #[must_use]
+    pub fn is_geometry_only(&self) -> bool {
+        matches!(self, Self::Native(p) if p.vtable.placement.is_some() || p.vtable.calc_roi.is_some())
+            && self.slang_bytes().is_empty()
+    }
+
+    fn values(&self, params: &std::collections::HashMap<String, f32>) -> Vec<f32> {
+        self.param_schema()
+            .iter()
+            .map(|row| params.get(&row.key).copied().unwrap_or(row.default_float))
+            .collect()
+    }
+
     pub fn custom_render(
         &self,
     ) -> Option<

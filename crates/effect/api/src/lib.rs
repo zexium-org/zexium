@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod passes;
+pub mod placement;
 
 pub use zexium_shared_abi::{
     AcceleratorBackend, AcceleratorHandleV2, CacheHandle, CacheImageRef, ComputeDispatch,
@@ -143,6 +144,9 @@ pub struct EffectVTable {
 
     /// 音声エフェクトの処理。画像エフェクトは `None`。
     pub audio: Option<&'static audio::AudioVTable>,
+
+    /// 配置を変えるエフェクトの処理。
+    pub placement: Option<placement::PlacementFn>,
 
     pub on_property_edited: Option<unsafe extern "C" fn(params_ptr: *const f32, count: u32)>,
 
@@ -336,6 +340,7 @@ macro_rules! fragment_effect {
             calc_roi: None,
             is_need_render_frame: None,
             audio: None,
+            placement: None,
             on_property_edited: None,
             on_property_restored: None,
             poll_writeback: None,
@@ -396,6 +401,7 @@ mod tests {
             calc_roi: None,
             is_need_render_frame: None,
             audio: None,
+            placement: None,
             on_property_edited: None,
             on_property_restored: None,
             poll_writeback: None,

@@ -84,6 +84,7 @@ pub unsafe extern "C" fn zexium_effect_entry_abi2() -> *const EffectVTable {
         calc_roi: None,
         is_need_render_frame: None,
         audio: None,
+        placement: None,
         on_property_edited: None,
         on_property_restored: None,
         poll_writeback: None,

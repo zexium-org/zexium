@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use shipyard::Component;
 use std::collections::HashMap;
 
+/// オーディオスペクトラムの図形番号。画素は描画側が CPU で作る。
+pub const FIGURE_SPECTRUM: u8 = 14;
 /// 図形固有の値のキーと既定値。`ShapeParams::figure_params` の並び。
 pub const FIGURE_PARAMS: [(&str, f32); 26] = [
     ("aspect", 0.0),
@@ -34,6 +36,31 @@ pub const FIGURE_PARAMS: [(&str, f32); 26] = [
     ("cap", 0.0),
 ];
 
+/// オーディオスペクトラムの値のキーと既定値。`ShapeParams::spectrum_params` の並び。
+pub const SPECTRUM_PARAMS: [(&str, f32); 21] = [
+    ("spec_type", 0.0),
+    ("spec_layout", 0.0),
+    ("spec_direction", 0.0),
+    ("spec_width", 500.0),
+    ("spec_height", 300.0),
+    ("spec_thickness", 4.0),
+    ("spec_data", 0.0),
+    ("spec_resolution", 32.0),
+    ("spec_range", 100.0),
+    ("spec_position", 50.0),
+    ("spec_smooth", 3.0),
+    ("spec_duration", 1.0),
+    ("spec_waveform_resolution", 100.0),
+    ("spec_channel", 0.0),
+    ("spec_absolute", 0.0),
+    ("spec_volume", 100.0),
+    ("spec_blocks", 10.0),
+    ("spec_block_width", 70.0),
+    ("spec_block_height", 70.0),
+    ("spec_edge_only", 0.0),
+    ("spec_line_only", 1.0),
+];
+
 #[derive(Clone, Copy, Debug, Component, Serialize, Deserialize)]
 pub struct ShapeParams {
     pub sides: u32,
@@ -44,6 +71,7 @@ pub struct ShapeParams {
     /// 図形の種類。0 は `sides` 角の多角形。
     pub figure: u8,
     pub figure_params: [f32; FIGURE_PARAMS.len()],
+    pub spectrum_params: [f32; SPECTRUM_PARAMS.len()],
 }
 
 impl From<&ShapeParams> for zexium_schema::ShapeParams {
@@ -55,7 +83,7 @@ impl From<&ShapeParams> for zexium_schema::ShapeParams {
             stroke_width: value.stroke_width,
             extrude_depth: value.extrude_depth,
             figure: u32::from(value.figure),
-            figure_params: value.figure_params.to_vec(),
+            figure_params: [&value.figure_params[..], &value.spectrum_params[..]].concat(),
         }
     }
 }
@@ -78,12 +106,15 @@ impl TryFrom<&zexium_schema::ShapeParams> for ShapeParams {
         }
         // 図形の値を持たない保存データは既定値で補う。
         let mut figure_params = FIGURE_PARAMS.map(|(_, default)| default);
-        for (slot, value) in figure_params.iter_mut().zip(&value.figure_params) {
+        let mut spectrum_params = SPECTRUM_PARAMS.map(|(_, default)| default);
+        let slots = figure_params.iter_mut().chain(&mut spectrum_params);
+        for (slot, value) in slots.zip(&value.figure_params) {
             *slot = *value;
         }
         Ok(Self {
             figure: u8::try_from(value.figure).map_err(|_| "図形の種類が範囲外".to_string())?,
             figure_params,
+            spectrum_params,
             sides: value.sides,
             fill_color,
             stroke_color,
@@ -103,6 +134,7 @@ impl Default for ShapeParams {
             extrude_depth: 0.0,
             figure: 0,
             figure_params: FIGURE_PARAMS.map(|(_, default)| default),
+            spectrum_params: SPECTRUM_PARAMS.map(|(_, default)| default),
         }
     }
 }
@@ -119,9 +151,11 @@ impl ParamAccess for ShapeParams {
             "fill_a" => self.fill_color[3],
             "figure" => f32::from(self.figure),
             _ => {
+                let values = self.figure_params.into_iter().chain(self.spectrum_params);
                 return FIGURE_PARAMS
                     .iter()
-                    .zip(self.figure_params)
+                    .chain(&SPECTRUM_PARAMS)
+                    .zip(values)
                     .find_map(|(&(name, _), value)| (name == key).then_some(value));
             }
         })
@@ -151,9 +185,14 @@ impl ParamAccess for ShapeParams {
                     .unwrap_or(u8::MAX);
             }
             _ => {
+                let values = self
+                    .figure_params
+                    .iter_mut()
+                    .chain(&mut self.spectrum_params);
                 let slot = FIGURE_PARAMS
                     .iter()
-                    .zip(&mut self.figure_params)
+                    .chain(&SPECTRUM_PARAMS)
+                    .zip(values)
                     .find(|((name, _), _)| *name == key);
                 let Some((_, slot)) = slot else {
                     return false;

@@ -10,8 +10,8 @@ use zexium_ecs::transform::{
     compute_view_matrix, mat4_inverse, mat4_mul,
 };
 use zexium_object_api::UNIT_SIZE_PX;
-use zexium_renderer::RenderEngine;
-use zexium_session::Project;
+use zexium_renderer::{RenderEngine, Usage};
+use zexium_session::Workspace;
 
 use crate::control::Painter;
 use crate::properties;
@@ -482,6 +482,7 @@ struct Shown {
     revision: u64,
     frame: i32,
     media: u64,
+    usage: Usage,
 }
 
 #[derive(Default)]
@@ -494,13 +495,20 @@ pub(crate) struct Preview {
 
 impl Preview {
     /// 状態が変わっていれば描き直す。
-    pub(crate) fn refresh(&mut self, chrome: &mut Chrome, project: &Project) {
+    pub(crate) fn refresh(&mut self, chrome: &mut Chrome, workspace: &Workspace) {
+        let project = workspace.active();
+        let usage = if workspace.playing() {
+            Usage::Playing
+        } else {
+            Usage::Paused
+        };
         let world = project.world();
         let shown = Shown {
             project: project.id(),
             revision: world.revision(),
             frame: world.current_frame(),
             media: zexium_media_runtime::cache::global().ready_generation(),
+            usage,
         };
         if self.shown.as_ref() == Some(&shown) {
             return;
@@ -524,6 +532,7 @@ impl Preview {
             engine.resize_render_target(format.width, format.height);
         }
         let (active, captured) = get_active_objects_system(world);
+        engine.usage = usage;
         engine.render(world, &active, &captured, &format);
         chrome.set_image(Some(&engine.texture));
         self.shown = Some(shown);

@@ -1004,6 +1004,10 @@ impl Rows<'_, '_> {
                             .with(p.icon(IconName::FolderOpen, pick, [h, h], false))
                     });
                 }
+                ParamKind::Button if row.key == "analyze" => {
+                    let analyze = Command::Track { id, index };
+                    self.row(ROW, |p, w| p.button(label, analyze, [w, ROW], false));
+                }
                 _ => {}
             }
         }

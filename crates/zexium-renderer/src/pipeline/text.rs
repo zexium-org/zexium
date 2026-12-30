@@ -10,8 +10,9 @@ use ngpu::api::{TextureDataLayout, TextureDesc, TextureFlags, TextureFormat, Tex
 use zexium_ecs::components::{TextAlign, TextContent};
 use zexium_media_runtime::text::{HAlign, TextLayout, layout, rasterize};
 
-pub(super) struct TextRenderTarget {
-    content: TextContent,
+pub(super) struct RasterTarget {
+    /// 再描画を省く鍵。毎フレーム描き直す画像は `None`。
+    pub(super) content: Option<TextContent>,
     pub(super) texture: Texture,
 }
 
@@ -118,8 +119,8 @@ impl RenderEngine {
         clip_instance: u64,
         content: &TextContent,
     ) -> Option<(u32, u32)> {
-        if let Some(target) = self.text_targets.get(&clip_instance)
-            && target.content == *content
+        if let Some(target) = self.raster_targets.get(&clip_instance)
+            && target.content.as_ref() == Some(content)
         {
             return Some((target.texture.width(), target.texture.height()));
         }
@@ -135,18 +136,23 @@ impl RenderEngine {
         if content.outline_width > 0.0 {
             apply_outline_cpu(&mut pixels, width, height, content);
         }
-        let texture = self.upload_text(&pixels, width, height)?;
-        self.text_targets.insert(
+        let texture = self.upload_raster(&pixels, width, height)?;
+        self.raster_targets.insert(
             clip_instance,
-            TextRenderTarget {
-                content: content.clone(),
+            RasterTarget {
+                content: Some(content.clone()),
                 texture,
             },
         );
         Some((width, height))
     }
 
-    fn upload_text(&self, pixels: &[[f32; 4]], width: u32, height: u32) -> Option<Texture> {
+    pub(super) fn upload_raster(
+        &self,
+        pixels: &[[f32; 4]],
+        width: u32,
+        height: u32,
+    ) -> Option<Texture> {
         let bytes: Vec<u8> = pixels
             .as_flattened()
             .iter()

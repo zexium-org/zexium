@@ -17,6 +17,7 @@ use ngpu::api::{
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use zexium_ecs::systems::ClipSpan;
 use zexium_effect_api::{CacheHandle, CacheImageRef, EffectRenderContext};
 use zexium_shared_abi::Roi;
@@ -376,6 +377,11 @@ impl RenderEngine {
         let Some(source) = effects::loader::by_id(effect_id) else {
             return false;
         };
+        // 配置か外接矩形だけを変えるエフェクトは、画素を変えない。
+        if source.is_geometry_only() {
+            self.copy_texture(src, dst, self.render_width, self.render_height);
+            return true;
+        }
         let schema = source.param_schema();
         let values: Vec<f32> = schema
             .iter()
@@ -414,6 +420,16 @@ impl RenderEngine {
         if slang.trim().is_empty() {
             return false;
         }
+        // 利用者のシェーダーは、内容ごとにパイプラインを分ける。
+        let (key, slang) = match user_shader(params) {
+            Some(code) => {
+                let mut hasher = std::hash::DefaultHasher::new();
+                code.hash(&mut hasher);
+                let key = format!("user:{:x}", hasher.finish());
+                (key, format!("{EFFECT_PRELUDE}\n{code}"))
+            }
+            None => (format!("effect:{effect_id}"), slang),
+        };
         // 画像ファイルを指定するエフェクトは、その画像を `map_tex` で受け取る。
         let map = source
             .requires_texture_param_index()
@@ -423,7 +439,7 @@ impl RenderEngine {
                 _ => None,
             });
         self.run_slang_fragment(
-            &format!("effect:{effect_id}"),
+            &key,
             &slang,
             src,
             map.as_ref(),
@@ -485,6 +501,24 @@ impl RenderEngine {
     }
 }
 
+/// 描いた画像の使い道。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Usage {
+    #[default]
+    Exporting = 0,
+    Playing = 1,
+    Paused = 2,
+}
+
+/// 利用者が書いたシェーダー。`shader_source` の文字列か `shader_file` の内容。
+fn user_shader(params: &HashMap<String, Value>) -> Option<String> {
+    match (params.get("shader_source"), params.get("shader_file")) {
+        (Some(Value::Text(code)), _) if !code.trim().is_empty() => Some(code.clone()),
+        (_, Some(Value::FilePath(path))) if !path.is_empty() => std::fs::read_to_string(path).ok(),
+        _ => None,
+    }
+}
+
 /// エフェクトへ uniform の末尾で渡す実行文脈（prelude の `EffectFrame`）。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct EffectContext {
@@ -493,6 +527,7 @@ pub(super) struct EffectContext {
     pub(super) bounds: Roi,
     /// ランダム系の乱数列をオブジェクトごとに分ける種。
     pub(super) seed: u16,
+    pub(super) usage: Usage,
 }
 
 impl EffectContext {
@@ -512,6 +547,8 @@ impl EffectContext {
     fn append_to(&self, uniform: &mut Vec<u8>) {
         uniform.resize(uniform.len().next_multiple_of(16), 0);
         uniform.extend_from_slice(bytemuck::cast_slice(&self.values()));
+        let usage = [f32::from(self.usage as u8), 0.0, 0.0, 0.0];
+        uniform.extend_from_slice(bytemuck::cast_slice(&usage));
     }
 }
 

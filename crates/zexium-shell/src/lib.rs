@@ -18,6 +18,7 @@ mod shortcuts;
 mod style;
 mod surface;
 mod timeline;
+mod tracking;
 mod widgets;
 
 use contixion::platform::WindowConfig;

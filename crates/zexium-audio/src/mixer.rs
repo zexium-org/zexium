@@ -270,13 +270,23 @@ impl AudioMixer {
             .clip_last_tick
             .get(&entity.id)
             .is_some_and(|last| (now - *last).as_secs_f64() < CONTINUITY_GAP_SECONDS);
+        // 再生速度のエフェクトは、素材を読み進める速さを変える。負は素材を逆にたどる。
+        let rate = f64::from(AudioEffects::rate(&entity.effects));
         let mut phase = if continuous {
             *self.clip_phase.get(&entity.id).unwrap_or(&0.0)
         } else {
-            entity.source_frame as f64 * f64::from(buffer.sample_rate) / entity.fps
+            let trim = entity.source_frame.saturating_sub(entity.clip_frame);
+            let elapsed = if rate < 0.0 {
+                entity.clip_frames.saturating_sub(entity.clip_frame)
+            } else {
+                entity.clip_frame
+            };
+            let frames = |n| f64::from(u32::try_from(n).unwrap_or(0));
+            (frames(trim) + frames(elapsed) * rate.abs()) * f64::from(buffer.sample_rate)
+                / entity.fps
         };
 
-        let step = speed * f64::from(buffer.sample_rate) / f64::from(self.sample_rate);
+        let step = rate * speed * f64::from(buffer.sample_rate) / f64::from(self.sample_rate);
         let channels = buffer.channels.max(1) as usize;
         let volume = entity.audio.volume;
         let pan = entity.audio.pan.clamp(-1.0, 1.0);
@@ -288,7 +298,7 @@ impl AudioMixer {
 
         for frame_idx in 0..samples_per_tick {
             let idx = phase as usize;
-            if idx + 1 >= buffer.frame_count() {
+            if phase < 0.0 || idx.saturating_add(1) >= buffer.frame_count() {
                 break;
             }
             let frac = phase.fract() as f32;

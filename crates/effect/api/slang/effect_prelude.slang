@@ -12,6 +12,7 @@ struct EffectFrame
 {
     float4 time;   // x: クリップ内フレーム, y: クリップのフレーム数, z: fps, w: オブジェクト固有の種
     float4 bounds; // オブジェクトの外接矩形（画素）: x, y, 幅, 高さ
+    float4 usage;  // x: 0 書き出し, 1 再生中, 2 停止中
 };
 
 // 補間。type: Linear, Sine, Quad, Cubic, Quart, Quint, Expo, Circ, Back, Elastic, Bounce, Jump。

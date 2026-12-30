@@ -48,6 +48,21 @@ impl AudioEffects {
         self.instances.retain(|key, _| clips.contains(&key.0));
     }
 
+    /// エフェクト全体で素材を読み進める速さの倍率。
+    pub(crate) fn rate(effects: &[(String, HashMap<String, Value>)]) -> f32 {
+        effects
+            .iter()
+            .filter_map(|(id, params)| {
+                let source = loader::by_id(id)?;
+                let table = source.audio()?;
+                let values = values(&source, params);
+                let count = u32::try_from(values.len()).unwrap_or(u32::MAX);
+                // Safety: `values` は `count` 個の値を持つ。
+                Some(unsafe { (table.rate)(values.as_ptr(), count) })
+            })
+            .product()
+    }
+
     /// `left` `right`（同じ長さ）へ、エフェクトを順に適用する。
     pub(crate) fn apply(
         &mut self,
@@ -62,17 +77,7 @@ impl AudioEffects {
             let Some(instance) = self.instance((clip, index, id.clone()), span.sample_rate) else {
                 continue;
             };
-            let values: Vec<f32> = instance
-                .source
-                .param_schema()
-                .iter()
-                .map(|row| match params.get(&row.key) {
-                    Some(Value::Number(n)) => *n,
-                    Some(Value::Bool(b)) => f32::from(u8::from(*b)),
-                    Some(Value::Enum(e)) => f32::from(u16::try_from(*e).unwrap_or(u16::MAX)),
-                    _ => row.default_float,
-                })
-                .collect();
+            let values = values(&instance.source, params);
             let block = AudioBlock {
                 left: left.as_mut_ptr(),
                 right: right.as_mut_ptr(),
@@ -108,6 +113,16 @@ impl AudioEffects {
             }
         }
     }
+}
+
+/// `params` をスキーマ順の値にする。
+fn values(source: &EffectSource, params: &HashMap<String, Value>) -> Vec<f32> {
+    let params = zexium_ecs::systems::numeric_params(params);
+    source
+        .param_schema()
+        .iter()
+        .map(|row| params.get(&row.key).copied().unwrap_or(row.default_float))
+        .collect()
 }
 
 #[cfg(test)]
@@ -199,5 +214,25 @@ mod tests {
             };
             assert!(crossings(&out) * 2 > crossings(&dry) * 3);
         }
+    }
+
+    #[test]
+    fn playback_rate_effects_multiply() {
+        let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug");
+        if !built.join("effects").is_dir() {
+            return;
+        }
+        loader::load_all(&built.join("effects"), &built.join("scripts"));
+        let rate = |id: &str, value| {
+            (
+                id.to_owned(),
+                HashMap::from([("rate".to_owned(), Value::Number(value))]),
+            )
+        };
+        let chain = [
+            rate("audio_playback_rate", -200.0),
+            rate("audio_time_stretch", 50.0),
+        ];
+        assert!((AudioEffects::rate(&chain) + 1.0).abs() < 1e-6);
     }
 }

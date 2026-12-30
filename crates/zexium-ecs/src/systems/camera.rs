@@ -1,10 +1,6 @@
 use super::curtain::{ControllerKind, CurtainInfo};
-use crate::transform::{Camera, GlobalMatrix, Projection, TargetLayerMode, view_space_depth};
+use crate::transform::{Camera, GlobalMatrix, TargetLayerMode, view_space_depth};
 use std::collections::HashMap;
-
-pub fn projection_for(_kind_id: u32, fov_deg: f32) -> Projection {
-    Projection::Perspective { fov_deg }
-}
 
 #[derive(Clone, Copy, Debug)]
 pub struct ActiveCameraCandidate {

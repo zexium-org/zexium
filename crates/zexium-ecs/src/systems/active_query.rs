@@ -1,6 +1,7 @@
 use super::EcsWorld;
-use super::camera::{ActiveCameraCandidate, projection_for, resolve_camera, zbuffer_sort_key};
+use super::camera::{ActiveCameraCandidate, resolve_camera, zbuffer_sort_key};
 use super::curtain::{ControllerKind, CurtainInfo, group_only, resolve_group_chain};
+use super::placement::{Stage, place};
 use super::types::{
     ActiveObject, CapturedObjects, ClipSpan, ClipTargetInfo, ComposeSource, FrameBufferKind,
 };
@@ -12,7 +13,7 @@ use crate::effects::{EffectStack, compute_effect_params_at};
 use crate::resources::source_size_cache;
 use crate::resources::{ProjectResource, SceneResource, SystemSettingsResource, TimelineResource};
 use crate::transform::{
-    Camera, GlobalMatrix, Transform, compute_chained_matrix, compute_global_matrix, compute_mvp,
+    Camera, GlobalMatrix, Transform, compute_chained_matrix, compute_global_matrix,
     compute_relative_matrix, rescale_for_source, scale_to_pixels,
 };
 use shipyard::{Get, IntoIter, UniqueView, View};
@@ -373,13 +374,6 @@ pub fn get_active_objects_system_at(
 
                 let active_camera = resolve_camera(&active_cameras, &chain_idx, &controllers, &layer_positions);
                 let effective_camera = active_camera.map_or(global_camera, |(_, c)| c);
-                let mvp = compute_mvp(
-                    &matrix,
-                    &effective_camera,
-                    project_width,
-                    project_height,
-                    projection_for(kind.0, effective_camera.fov_deg),
-                );
                 let zbuffer_depth = match active_camera {
                     Some((camera_layer, cam)) if cam.zbuffer_enabled => {
                         Some(zbuffer_sort_key(camera_layer, &matrix, &cam))
@@ -401,7 +395,33 @@ pub fn get_active_objects_system_at(
                     effects = prefixed;
                 }
 
-                                                let clip_target = chain_idx.iter().find_map(|&i| match controllers[i].kind {
+                                                // グループ制御を含む世界行列。遅延描画は一部の成分だけで作り直す。
+                let model_with = |indices: &[usize]| {
+                    let matrices: Vec<GlobalMatrix> = indices
+                        .iter()
+                        .filter_map(|&i| controllers.get(i))
+                        .map(|controller| controller.matrix)
+                        .collect();
+                    move |t: &Transform, grouped: bool| {
+                        let matrix = compute_global_matrix(t);
+                        let matrix = source_size
+                            .map_or(matrix, |(w, h)| rescale_for_source(&matrix, w, h));
+                        let chain: &[GlobalMatrix] = if grouped { &matrices } else { &[] };
+                        compute_chained_matrix(chain, &matrix)
+                    }
+                };
+                let project_size = [project_width, project_height];
+                let placed = place(
+                    &Stage {
+                        camera: effective_camera,
+                        project: project_size,
+                        model: &model_with(&group_idx),
+                    },
+                    &transform,
+                    &effects,
+                );
+
+                let clip_target = chain_idx.iter().find_map(|&i| match controllers.get(i)?.kind {
                     ControllerKind::Clip {
                         mode,
                         chroma_hue,
@@ -428,7 +448,10 @@ pub fn get_active_objects_system_at(
                     text_content,
                     shape_params: shape,
                     media_source,
-                    mvp,
+                    mvp: placed.mvp,
+                    anchor: placed.anchor,
+                    view_projection: placed.view_projection,
+                    lazy: placed.lazy,
                     opacity,
                     effects,
                     compose_source,
@@ -460,13 +483,6 @@ pub fn get_active_objects_system_at(
                     let inner_matrix = compute_chained_matrix(&inner_matrices, &local_matrix);
                     let inner_camera = resolve_camera(&active_cameras, inner_chain, &controllers, &layer_positions);
                     let inner_effective_camera = inner_camera.map_or(global_camera, |(_, c)| c);
-                    let inner_mvp = compute_mvp(
-                        &inner_matrix,
-                        &inner_effective_camera,
-                        project_width,
-                        project_height,
-                        projection_for(kind.0, inner_effective_camera.fov_deg),
-                    );
                     let inner_zbuffer_depth = match inner_camera {
                         Some((camera_layer, cam)) if cam.zbuffer_enabled => {
                             Some(zbuffer_sort_key(camera_layer, &inner_matrix, &cam))
@@ -501,8 +517,20 @@ pub fn get_active_objects_system_at(
                         }),
                         ControllerKind::Group { .. } => None,
                     });
+                    let placed = place(
+                        &Stage {
+                            camera: inner_effective_camera,
+                            project: project_size,
+                            model: &model_with(&inner_group_idx),
+                        },
+                        &transform,
+                        &inner_effects,
+                    );
                     let captured_object = ActiveObject {
-                        mvp: inner_mvp,
+                        mvp: placed.mvp,
+                        anchor: placed.anchor,
+                        view_projection: placed.view_projection,
+                        lazy: placed.lazy,
                         opacity: inner_opacity,
                         effects: inner_effects,
                         clip_target: inner_clip_target,
@@ -532,13 +560,6 @@ pub fn get_active_objects_system_at(
                             resolve_camera(&active_cameras, &stationary_chain, &controllers, &layer_positions);
                         let stationary_effective_camera =
                             stationary_camera.map_or(global_camera, |(_, c)| c);
-                        let stationary_mvp = compute_mvp(
-                            &stationary_matrix,
-                            &stationary_effective_camera,
-                            project_width,
-                            project_height,
-                            projection_for(kind.0, stationary_effective_camera.fov_deg),
-                        );
                         let stationary_zbuffer_depth = match stationary_camera {
                             Some((camera_layer, cam)) if cam.zbuffer_enabled => Some(
                                 zbuffer_sort_key(camera_layer, &stationary_matrix, &cam),
@@ -558,8 +579,20 @@ pub fn get_active_objects_system_at(
                             prefixed.append(&mut stationary_effects);
                             stationary_effects = prefixed;
                         }
+                        let placed = place(
+                            &Stage {
+                                camera: stationary_effective_camera,
+                                project: project_size,
+                                model: &model_with(&stationary_group_idx),
+                            },
+                            &transform,
+                            &stationary_effects,
+                        );
                         active.push(ActiveObject {
-                            mvp: stationary_mvp,
+                            mvp: placed.mvp,
+                            anchor: placed.anchor,
+                            view_projection: placed.view_projection,
+                            lazy: placed.lazy,
                             opacity: stationary_opacity,
                             effects: stationary_effects,
                             zbuffer_depth: stationary_zbuffer_depth,
@@ -593,13 +626,6 @@ pub fn get_active_objects_system_at(
                 let matrix = compute_chained_matrix(&chain_matrices, &own_matrix);
                 let self_camera = resolve_camera(&active_cameras, &chain_idx, &controllers, &layer_positions);
                 let self_effective_camera = self_camera.map_or(global_camera, |(_, cam)| cam);
-                let mvp = compute_mvp(
-                    &matrix,
-                    &self_effective_camera,
-                    project_width,
-                    project_height,
-                    projection_for(kind.0, self_effective_camera.fov_deg),
-                );
                 let self_zbuffer_depth = match self_camera {
                     Some((camera_layer, cam)) if cam.zbuffer_enabled => {
                         Some(zbuffer_sort_key(camera_layer, &matrix, &cam))
@@ -617,6 +643,16 @@ pub fn get_active_objects_system_at(
                     effects = prefixed;
                 }
 
+                let placed = place(
+                    &Stage {
+                        camera: self_effective_camera,
+                        project: [project_width, project_height],
+                        model: &|_: &Transform, _: bool| GlobalMatrix(matrix.0),
+                    },
+                    &Transform::default(),
+                    &effects,
+                );
+
                 match c.kind {
                     ControllerKind::Group { .. } => {
                         if !c.render_self {
@@ -633,7 +669,10 @@ pub fn get_active_objects_system_at(
                             text_content: None,
                             shape_params: None,
                             media_source: None,
-                            mvp,
+                            mvp: placed.mvp,
+                            anchor: placed.anchor,
+                            view_projection: placed.view_projection,
+                            lazy: placed.lazy,
                             opacity,
                             effects,
                             compose_source: Some(ComposeSource::FrameBuffer {
@@ -680,7 +719,10 @@ pub fn get_active_objects_system_at(
                             text_content,
                             shape_params: shape,
                             media_source,
-                            mvp,
+                            mvp: placed.mvp,
+                            anchor: placed.anchor,
+                            view_projection: placed.view_projection,
+                            lazy: placed.lazy,
                             opacity,
                             effects,
                             compose_source: None,

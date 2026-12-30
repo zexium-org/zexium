@@ -27,6 +27,8 @@ pub struct AudioVTable {
     pub create: unsafe extern "C" fn(sample_rate: u32) -> *mut c_void,
     pub process: unsafe extern "C" fn(state: *mut c_void, block: *const AudioBlock) -> u32,
     pub destroy: unsafe extern "C" fn(state: *mut c_void),
+    /// 素材を読み進める速さの倍率。負は逆再生。
+    pub rate: unsafe extern "C" fn(params: *const f32, count: u32) -> f32,
 }
 
 /// `process` へ渡すブロックの安全な形。
@@ -69,6 +71,54 @@ impl Block<'_> {
 /// 音声エフェクトの本体。`Default` がブロック間で持ち越す状態の初期値。
 pub trait AudioProcessor: Default {
     fn process(&mut self, block: &mut Block<'_>);
+
+    /// 素材を読み進める速さの倍率。
+    #[must_use]
+    fn rate(_params: &[f32]) -> f32 {
+        1.0
+    }
+}
+
+/// # Safety
+/// `params` は `count` 個の初期化済み `f32`。
+#[doc(hidden)]
+pub unsafe extern "C" fn rate<T: AudioProcessor>(params: *const f32, count: u32) -> f32 {
+    // Safety: 呼び出し規約による。
+    T::rate(unsafe { std::slice::from_raw_parts(params, count as usize) })
+}
+
+/// 長さを変えずに音程を変える。遅延線を 2 本の窓で読み直す。
+#[derive(Default)]
+pub struct PitchShift {
+    lines: [Delay; 2],
+    /// 読み出し位置の位相。0..1。
+    phase: [f32; 2],
+}
+
+impl PitchShift {
+    /// `ratio` 倍の音程にする。
+    pub fn apply(&mut self, block: &mut Block<'_>, ratio: f32) {
+        /// 重ねて読む区間の長さ（秒）。
+        const WINDOW: f32 = 0.05;
+        let window = WINDOW * block.rate;
+        let step = (1.0 - ratio) / window;
+        if step == 0.0 {
+            return;
+        }
+        block.map(|channel, x, _| {
+            let line = &mut self.lines[channel];
+            line.write(x);
+            let phase = &mut self.phase[channel];
+            *phase = (*phase + step).rem_euclid(1.0);
+            [0.0, 0.5]
+                .iter()
+                .map(|offset| {
+                    let at = (*phase + offset).fract();
+                    line.read(1.0 + at * window) * (std::f32::consts::PI * at).sin().powi(2)
+                })
+                .sum()
+        });
+    }
 }
 
 #[doc(hidden)]
@@ -370,7 +420,7 @@ impl<const SIZE: usize, const HOP: usize> Spectral<SIZE, HOP> {
 }
 
 /// 長さが 2 の冪の複素 FFT。`inverse` は 1/N も掛ける。
-fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
+pub fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
     let n = re.len();
     let mut j = 0;
     for i in 1..n {
@@ -450,6 +500,7 @@ macro_rules! audio_effect {
             create: $crate::audio::create::<$processor>,
             process: $crate::audio::process::<$processor>,
             destroy: $crate::audio::destroy::<$processor>,
+            rate: $crate::audio::rate::<$processor>,
         };
 
         static VTABLE: $crate::EffectVTable = $crate::EffectVTable {
@@ -465,6 +516,7 @@ macro_rules! audio_effect {
             calc_roi: None,
             is_need_render_frame: None,
             audio: Some(&AUDIO),
+            placement: None,
             on_property_edited: None,
             on_property_restored: None,
             poll_writeback: None,

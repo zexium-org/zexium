@@ -51,6 +51,11 @@ pub(crate) enum Command {
         count: usize,
         plugin: bool,
     },
+    /// モーショントラッキングの解析。`index` は重ね順の位置。
+    Track {
+        id: usize,
+        index: usize,
+    },
     /// ショートカットの割当待ちを始める。
     Capture(CommandId),
     SelectAll,

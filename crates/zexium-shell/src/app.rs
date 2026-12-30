@@ -45,6 +45,7 @@ use crate::shortcuts;
 use crate::style::{ERROR, Style};
 use crate::surface::{Axis, Part, Surface};
 use crate::timeline::{Draft, MIN_DURATION, Placement, Timeline, snap};
+use crate::tracking;
 use crate::widgets;
 
 const MENU_H: f32 = 32.0;
@@ -437,6 +438,16 @@ impl ShellApp {
             Command::Submit => self.submit(),
             Command::CloseDialog => self.dialog = None,
             Command::Pick(pick) => self.pick(pick),
+            Command::Track { id, index } => {
+                if let Some(actions) = self.placement(id).and_then(|placement| {
+                    let (device, queue) = self.chrome.gpu()?;
+                    let world = self.workspace().active().world();
+                    let gpu = (device.clone(), queue.clone());
+                    Some(tracking::analyze(gpu, world, id, index, placement))
+                }) {
+                    self.group(actions);
+                }
+            }
             Command::CloseProject(index) => {
                 let dirty = self.workspace().projects().get(index).map(|p| p.dirty());
                 if dirty == Some(true) {
@@ -1668,7 +1679,7 @@ impl Shell for ShellApp {
         }
         self.sync_menu();
         self.preview
-            .refresh(&mut self.chrome, self.store.state().workspace.active());
+            .refresh(&mut self.chrome, &self.store.state().workspace);
         let content = self.screen(size);
         let style = self.style();
         Parts {

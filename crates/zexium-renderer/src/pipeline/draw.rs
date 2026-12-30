@@ -40,22 +40,10 @@ impl RenderEngine {
             self.copy_texture(src, dst, self.render_width, self.render_height);
             return;
         }
+        let mut context = context;
         let converted: Vec<(String, HashMap<String, f32>)> = chain
             .iter()
-            .map(|(id, params)| {
-                (
-                    id.clone(),
-                    params
-                        .iter()
-                        .filter_map(|(key, value)| match value {
-                            Value::Number(n) => Some((key.clone(), *n)),
-                            Value::Bool(b) => Some((key.clone(), if *b { 1.0 } else { 0.0 })),
-                            Value::Enum(idx) => Some((key.clone(), *idx as f32)),
-                            Value::Text(_) | Value::FilePath(_) | Value::TrackRef(_) => None,
-                        })
-                        .collect(),
-                )
-            })
+            .map(|(id, params)| (id.clone(), zexium_ecs::systems::numeric_params(params)))
             .collect();
         if self.run_effect_chain_ephekta(
             &converted,
@@ -75,11 +63,15 @@ impl RenderEngine {
         );
         let mut current_is_ping = true;
         for ((effect_id, params), converted_one) in chain.iter().zip(converted.iter()) {
-            let is_audio = effects::loader::by_id(effect_id).is_some_and(|source| {
-                matches!(source.kind(), zexium_effect_api::EffectKind::Audio)
-            });
-            if is_audio {
-                continue;
+            if let Some(source) = effects::loader::by_id(effect_id) {
+                if source.kind() == zexium_effect_api::EffectKind::Audio {
+                    continue;
+                }
+                // 配置は行列へ反映済み。外接矩形の変更は後続のエフェクトへ渡す。
+                if source.is_geometry_only() {
+                    context.bounds = source.bounds(&converted_one.1, context.bounds);
+                    continue;
+                }
             }
             let (step_src, step_dst) = if current_is_ping {
                 (self.effect_ping.clone(), self.effect_pong.clone())
@@ -195,7 +187,7 @@ impl RenderEngine {
         blend_mode: BlendMode,
     ) {
         let Some(texture) = self
-            .text_targets
+            .raster_targets
             .get(&clip_instance)
             .map(|target| &target.texture)
         else {
@@ -243,7 +235,7 @@ impl RenderEngine {
                 } => {
                     self.draw_media_pass(&mut pass, texture, index, blend_mode);
                 }
-                EffectObjectDrawKind::Text {
+                EffectObjectDrawKind::Raster {
                     clip_instance,
                     index,
                     blend_mode,

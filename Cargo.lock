@@ -7380,6 +7380,7 @@ dependencies = [
  "serde_json",
  "shipyard",
  "tempfile",
+ "zexium-effect-api",
  "zexium-effects",
  "zexium-expression-api",
  "zexium-foundation",
@@ -7607,7 +7608,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-audio-playback-rate"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
 name = "zexium-effect-audio-robot"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
+name = "zexium-effect-audio-time-stretch"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -7673,12 +7690,60 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-billboard"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
 name = "zexium-effect-border-blur"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
  "zexium-effect-api",
  "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-camera-fov"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
+name = "zexium-effect-camera-look-at"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
+name = "zexium-effect-camera-position"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
+name = "zexium-effect-camera-wraparound"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
+name = "zexium-effect-center-point"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
 ]
 
 [[package]]
@@ -7841,6 +7906,14 @@ dependencies = [
  "rust-i18n",
  "zexium-effect-api",
  "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-draw-lazy"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
 ]
 
 [[package]]
@@ -8167,6 +8240,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "zexium-effect-margin"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+]
+
+[[package]]
 name = "zexium-effect-mask-shape"
 version = "0.0.0"
 dependencies = [
@@ -8218,6 +8299,14 @@ dependencies = [
  "rust-i18n",
  "zexium-effect-api",
  "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-motion-tracking"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
 ]
 
 [[package]]
@@ -8303,6 +8392,15 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-posterize"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-preview-only"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",
@@ -8487,6 +8585,24 @@ dependencies = [
 
 [[package]]
 name = "zexium-effect-skew"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-slang-code"
+version = "0.0.0"
+dependencies = [
+ "rust-i18n",
+ "zexium-effect-api",
+ "zexium-effect-shader-build",
+]
+
+[[package]]
+name = "zexium-effect-slang-file"
 version = "0.0.0"
 dependencies = [
  "rust-i18n",

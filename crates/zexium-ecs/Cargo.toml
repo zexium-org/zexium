@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 zexium-foundation.workspace = true
 zexium-effects.workspace = true
+zexium-effect-api.workspace = true
 zexium-objects.workspace = true
 maolan-host-adapter.workspace = true
 neo-media-ffmpeg.workspace = true

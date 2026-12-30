@@ -6,8 +6,10 @@
 
 use super::plugin_effect::{EffectContext, screen_bounds};
 use super::shaders::EffectObjectDrawKind;
+use super::spectrum::spectrum_shape;
 use super::*;
 use zexium_ecs::components::TextContent;
+use zexium_foundation::num::real;
 
 impl RenderEngine {
     pub fn render(
@@ -177,15 +179,25 @@ impl RenderEngine {
             };
             mold_frames.push(tex);
         }
+        // 外接矩形の大きさが分かるここで、基準点を行列へ反映する。遅延描画は配置前の行列で描く。
+        let drawn: Vec<[f32; 16]> = active_objects
+            .iter()
+            .zip(&media_frames)
+            .map(|(obj, frame)| {
+                let base = obj.lazy.map_or(obj.mvp, |lazy| lazy.source);
+                anchored(obj, base, frame_size(frame.as_ref()))
+            })
+            .collect();
         let mut media_indices: Vec<Option<u32>> = Vec::with_capacity(active_objects.len());
         let mut media_next_index = 0u64;
-        for ((obj, tex), color_meta) in active_objects
+        for (((obj, tex), color_meta), mvp) in active_objects
             .iter()
             .zip(media_frames.iter())
             .zip(media_color_metas.iter())
+            .zip(&drawn)
         {
             if tex.is_some() && media_next_index < MAX_OBJECTS {
-                let index = self.write_media_uniform(media_next_index, obj, *color_meta);
+                let index = self.write_media_uniform(media_next_index, obj, mvp, *color_meta);
                 media_indices.push(Some(index));
                 media_next_index += 1;
             } else {
@@ -195,9 +207,12 @@ impl RenderEngine {
 
         let mut indices: Vec<Option<u32>> = Vec::with_capacity(active_objects.len());
         let mut next_index = 0u64;
-        for obj in active_objects {
-            if self.pipelines.contains_key(&obj.kind_id) && next_index < MAX_OBJECTS {
-                let index = self.write_standard_uniform(next_index, obj);
+        for (obj, mvp) in active_objects.iter().zip(&drawn) {
+            if self.pipelines.contains_key(&obj.kind_id)
+                && spectrum_shape(obj.shape_params.as_ref()).is_none()
+                && next_index < MAX_OBJECTS
+            {
+                let index = self.write_standard_uniform(next_index, obj, mvp);
                 indices.push(Some(index));
                 next_index += 1;
             } else {
@@ -220,54 +235,52 @@ impl RenderEngine {
             }
         }
 
-        let mut text_draws: Vec<(u64, u32, usize, [f32; 16])> = Vec::new();
+        let mut raster_draws: Vec<(usize, RasterDraw)> = Vec::new();
         {
             let mut seen: HashSet<u64> = HashSet::with_capacity(active_objects.len());
             for (obj_index, obj) in active_objects.iter().enumerate() {
-                let Some(plugin) = by_kind_id(obj.kind_id) else {
-                    continue;
-                };
-                let meta = unsafe { &*((plugin.vtable.meta)()) };
-                if unsafe { meta.stable_id.try_as_str() } != Some(zexium_object_api::TEXT_STABLE_ID)
-                {
-                    continue;
-                }
-                let Some(tc) = obj.text_content.as_ref() else {
-                    continue;
-                };
                 if media_next_index >= MAX_OBJECTS {
                     continue;
                 }
-                seen.insert(obj.clip_instance);
-                // 時刻表示は、本文をクリップ内の時刻に置き換える。
-                let elapsed = f64::from(obj.span.local_frame) / f64::from(project.fps.max(1));
-                let timed = tc
-                    .timer_text(elapsed)
-                    .map(|text| TextContent { text, ..tc.clone() });
-                let tc = timed.as_ref().unwrap_or(tc);
-                let Some((tex_w, tex_h)) = self.render_text_target(obj.clip_instance, tc) else {
+                let drawn_size = if let Some(shape) = spectrum_shape(obj.shape_params.as_ref()) {
+                    self.render_spectrum_target(world, timeline_frame, obj.clip_instance, shape)
+                } else if is_text(obj) {
+                    obj.text_content.as_ref().and_then(|tc| {
+                        // 時刻表示は、本文をクリップ内の時刻に置き換える。
+                        let elapsed =
+                            f64::from(obj.span.local_frame) / f64::from(project.fps.max(1));
+                        let timed = tc
+                            .timer_text(elapsed)
+                            .map(|text| TextContent { text, ..tc.clone() });
+                        self.render_text_target(obj.clip_instance, timed.as_ref().unwrap_or(tc))
+                    })
+                } else {
+                    None
+                };
+                let Some((tex_w, tex_h)) = drawn_size else {
                     continue;
                 };
-                let ratio_w = tex_w as f32 / UNIT_SIZE_PX;
-                let ratio_h = tex_h as f32 / UNIT_SIZE_PX;
-                let mut mvp = obj.mvp;
-                for i in 0..4 {
-                    mvp[i] *= ratio_w;
-                    mvp[4 + i] *= ratio_h;
-                }
+                seen.insert(obj.clip_instance);
+                let size =
+                    [tex_w, tex_h].map(|side| real(usize::try_from(side).unwrap_or(usize::MAX)));
+                let base = obj.lazy.map_or(obj.mvp, |lazy| lazy.source);
+                let mvp = anchored(obj, text_mvp(base, size), size);
                 let index = self.write_media_uniform_raw(media_next_index, &mvp, obj.opacity);
                 media_next_index += 1;
-                text_draws.push((obj.clip_instance, index, obj_index, mvp));
+                raster_draws.push((
+                    obj_index,
+                    RasterDraw {
+                        clip_instance: obj.clip_instance,
+                        index,
+                        mvp,
+                        size,
+                    },
+                ));
             }
-            self.text_targets.retain(|k, _| seen.contains(k));
+            self.raster_targets.retain(|k, _| seen.contains(k));
         }
 
-        let text_draw_by_index: HashMap<usize, (u64, u32, [f32; 16])> = text_draws
-            .iter()
-            .map(|(clip_instance, index, obj_index, mvp)| {
-                (*obj_index, (*clip_instance, *index, *mvp))
-            })
-            .collect();
+        let raster_draw_by_index: HashMap<usize, RasterDraw> = raster_draws.into_iter().collect();
 
         let clear_color = clear_override.unwrap_or(if depth == 0 {
             Color {
@@ -301,10 +314,10 @@ impl RenderEngine {
                         index,
                         blend_mode: obj.blend_mode,
                     }
-                } else if let Some((clip_instance, index, _)) = text_draw_by_index.get(&idx) {
-                    EffectObjectDrawKind::Text {
-                        clip_instance: *clip_instance,
-                        index: *index,
+                } else if let Some(draw) = raster_draw_by_index.get(&idx) {
+                    EffectObjectDrawKind::Raster {
+                        clip_instance: draw.clip_instance,
+                        index: draw.index,
                         blend_mode: obj.blend_mode,
                     }
                 } else {
@@ -313,21 +326,42 @@ impl RenderEngine {
                 };
 
                 let pool_tex = self.ensure_effect_object_target(pool_idx);
-                let drawn_mvp = text_draw_by_index
-                    .get(&idx)
-                    .map_or(&obj.mvp, |(_, _, mvp)| mvp);
+                let text = raster_draw_by_index.get(&idx);
+                let unplaced = drawn.get(idx).copied().unwrap_or(obj.mvp);
+                let drawn_mvp = text.map_or(unplaced, |draw| draw.mvp);
+                let size = [self.render_width, self.render_height]
+                    .map(|side| real(usize::try_from(side).unwrap_or(usize::MAX)));
                 let context = EffectContext {
                     span: obj.span,
                     fps: project.fps,
                     seed: obj.clip_instance as u16,
-                    bounds: screen_bounds(
-                        drawn_mvp,
-                        self.render_width as f32,
-                        self.render_height as f32,
-                    ),
+                    usage: self.usage,
+                    bounds: screen_bounds(&drawn_mvp, size[0], size[1]),
                 };
                 self.render_effect_object_offscreen(pool_idx, draw_kind);
-                if !obj.effects.is_empty() {
+                if let Some(lazy) = obj.lazy {
+                    let placed = |base: [f32; 16]| {
+                        if let Some(draw) = text {
+                            return anchored(obj, text_mvp(base, draw.size), draw.size);
+                        }
+                        let frame = media_frames.get(idx).and_then(Option::as_ref);
+                        anchored(obj, base, frame_size(frame))
+                    };
+                    let (baked, last) = (placed(lazy.baked), placed(obj.mvp));
+                    let (before, after) = obj.effects.split_at(lazy.at.min(obj.effects.len()));
+                    if !before.is_empty() {
+                        self.apply_effect_chain(&pool_tex, &pool_tex, before, context);
+                    }
+                    self.warp_placement(&pool_tex, &drawn_mvp, &baked);
+                    if !after.is_empty() {
+                        let context = EffectContext {
+                            bounds: screen_bounds(&baked, size[0], size[1]),
+                            ..context
+                        };
+                        self.apply_effect_chain(&pool_tex, &pool_tex, after, context);
+                    }
+                    self.warp_placement(&pool_tex, &baked, &last);
+                } else if !obj.effects.is_empty() {
                     self.apply_effect_chain(&pool_tex, &pool_tex, &obj.effects, context);
                 }
                 match obj.clip_target {
@@ -382,11 +416,11 @@ impl RenderEngine {
                             active_objects[i].blend_mode,
                         );
                     }
-                    if let Some((clip_instance, index, _)) = text_draw_by_index.get(&i) {
+                    if let Some(draw) = raster_draw_by_index.get(&i) {
                         self.draw_text_pass(
                             &mut pass,
-                            *clip_instance,
-                            *index,
+                            draw.clip_instance,
+                            draw.index,
                             active_objects[i].blend_mode,
                         );
                     }
@@ -405,4 +439,53 @@ impl RenderEngine {
         }
         self.sync_texture();
     }
+}
+
+/// テキストやスペクトラムの画像を描く情報。
+#[derive(Clone, Copy)]
+struct RasterDraw {
+    clip_instance: u64,
+    index: u32,
+    mvp: [f32; 16],
+    size: [f32; 2],
+}
+
+/// 画像の画素数。画像を持たない図形はオブジェクトの 1 単位。
+fn frame_size(frame: Option<&MediaFrame>) -> [f32; 2] {
+    let size = |texture: &Texture| {
+        [texture.width(), texture.height()]
+            .map(|side| real(usize::try_from(side).unwrap_or(usize::MAX)))
+    };
+    match frame {
+        Some(MediaFrame::Rgba(texture)) => size(texture),
+        Some(MediaFrame::Planar { y, .. }) => size(y),
+        None => [UNIT_SIZE_PX; 2],
+    }
+}
+
+/// テキストの行列は、画像の画素数に合わせて拡大する。
+fn text_mvp(mut mvp: [f32; 16], [width, height]: [f32; 2]) -> [f32; 16] {
+    let (x, rest) = mvp.split_at_mut(4);
+    let (y, _) = rest.split_at_mut(4);
+    for (column, side) in [(x, width), (y, height)] {
+        for v in column {
+            *v *= side / UNIT_SIZE_PX;
+        }
+    }
+    mvp
+}
+
+fn anchored(obj: &ActiveObject, mut mvp: [f32; 16], size: [f32; 2]) -> [f32; 16] {
+    obj.anchor.apply(&mut mvp, &obj.view_projection, size);
+    mvp
+}
+
+fn is_text(obj: &ActiveObject) -> bool {
+    by_kind_id(obj.kind_id).is_some_and(|plugin| {
+        // Safety: `meta` はプラグインの静的な記述を指す。
+        let meta = unsafe { &*((plugin.vtable.meta)()) };
+        // Safety: `stable_id` はプラグインが生きる間有効な文字列。
+        let id = unsafe { meta.stable_id.try_as_str() };
+        id == Some(zexium_object_api::TEXT_STABLE_ID)
+    })
 }

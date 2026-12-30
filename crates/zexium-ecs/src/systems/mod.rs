@@ -5,6 +5,7 @@ mod audio;
 mod camera;
 mod curtain;
 pub mod expression;
+mod placement;
 mod types;
 
 pub use active_query::{
@@ -13,7 +14,10 @@ pub use active_query::{
 pub use audio::get_active_audio_system;
 #[allow(unused_imports)]
 pub use expression::evaluate_expressions_for_world;
-pub use types::{ActiveObject, CapturedObjects, ClipSpan, ComposeSource, FrameBufferKind};
+pub use placement::numeric_params;
+pub use types::{
+    ActiveObject, Anchor, CapturedObjects, ClipSpan, ComposeSource, FrameBufferKind, LazyDraw,
+};
 
 #[cfg(test)]
 mod tests {

@@ -155,11 +155,17 @@ const FIGURE_OPTIONS: &[&str] = &[
     "集中線",
     "背景",
     "線",
+    "オーディオスペクトラム",
 ];
 
 const ROUND_TARGET_OPTIONS: &[&str] = &["外側", "内側", "両方"];
 const BAR_TYPE_OPTIONS: &[&str] = &["三角", "矩形", "両矢印"];
 const CAP_OPTIONS: &[&str] = &["丸", "平ら", "四角"];
+const SPECTRUM_TYPE_OPTIONS: &[&str] = &["棒", "ブロック", "曲線"];
+const SPECTRUM_DATA_OPTIONS: &[&str] = &["スペクトラム", "波形"];
+const SPECTRUM_LAYOUT_OPTIONS: &[&str] = &["直線", "円形"];
+const SPECTRUM_DIRECTION_OPTIONS: &[&str] = &["上向き", "下向き", "両方"];
+const SPECTRUM_CHANNEL_OPTIONS: &[&str] = &["両方", "左", "右"];
 
 pub const SHAPE_SCHEMA: &[ParamSchema] = &[
     enum_field("figure", "図形の種類", FIGURE_OPTIONS),
@@ -268,6 +274,99 @@ pub const SHAPE_SCHEMA: &[ParamSchema] = &[
         13.0,
     ),
     dep(enum_field("cap", "端の形", CAP_OPTIONS), "figure", 13.0),
+    dep(
+        enum_field("spec_type", "表示形式", SPECTRUM_TYPE_OPTIONS),
+        "figure",
+        14.0,
+    ),
+    dep(
+        enum_field("spec_data", "波形の種類", SPECTRUM_DATA_OPTIONS),
+        "figure",
+        14.0,
+    ),
+    dep(
+        enum_field("spec_layout", "並び", SPECTRUM_LAYOUT_OPTIONS),
+        "figure",
+        14.0,
+    ),
+    dep(
+        enum_field("spec_direction", "方向", SPECTRUM_DIRECTION_OPTIONS),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_width", "横幅", 1.0, 4000.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_height", "高さ", 0.0, 2000.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_thickness", "線の太さ", 0.0, 100.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_volume", "音量(%)", 0.0, 1000.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_resolution", "分割数", 1.0, 1000.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_range", "周波数の範囲(%)", 0.0, 100.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_position", "周波数の位置(%)", 0.0, 100.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_smooth", "なめらかさ", 1.0, 100.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_duration", "期間(秒)", 0.0, 10.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_waveform_resolution", "解像度(%)", 0.0, 100.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        enum_field("spec_channel", "チャンネル", SPECTRUM_CHANNEL_OPTIONS),
+        "figure",
+        14.0,
+    ),
+    dep(bool_field("spec_absolute", "絶対値"), "figure", 14.0),
+    dep(
+        float_fixed("spec_blocks", "ブロック数", 1.0, 100.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_block_width", "ブロックの幅(%)", 0.0, 100.0),
+        "figure",
+        14.0,
+    ),
+    dep(
+        float_fixed("spec_block_height", "ブロックの高さ(%)", 0.0, 100.0),
+        "figure",
+        14.0,
+    ),
+    dep(bool_field("spec_edge_only", "先端のみ"), "figure", 14.0),
+    dep(bool_field("spec_line_only", "線のみ"), "figure", 14.0),
 ];
 
 #[derive(Clone, Copy, Debug)]

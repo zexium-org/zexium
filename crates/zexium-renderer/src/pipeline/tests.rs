@@ -83,6 +83,9 @@ fn make_active_object(
         clip_target: None,
         zbuffer_depth: None,
         blend_mode: zexium_ecs::components::BlendMode::default(),
+        anchor: zexium_ecs::systems::Anchor::default(),
+        view_projection: [0.0; 16],
+        lazy: None,
     }
 }
 
@@ -204,6 +207,7 @@ fn bundled_effects_run_on_gpu() {
         span: zexium_ecs::systems::ClipSpan::default(),
         fps: 30,
         seed: 0,
+        usage: super::Usage::default(),
         bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 32.0, 32.0),
     };
     let failed: Vec<String> = zexium_effects::loader::registry()
@@ -258,6 +262,7 @@ fn effect_context_reaches_the_shader() {
             },
             fps: 30,
             seed: 0,
+            usage: super::Usage::default(),
             bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
         };
         assert!(engine.run_plugin_effect("in_out_fade", &HashMap::new(), &context, &src, &dst));
@@ -306,6 +311,7 @@ fn transform_effects_move_the_expected_pixels() {
         span: zexium_ecs::systems::ClipSpan::default(),
         fps: 30,
         seed: 0,
+        usage: super::Usage::default(),
         bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
     };
     let mut lit = |id: &str, key: &str, value: f32| {
@@ -352,6 +358,7 @@ fn blur_based_effects_keep_their_sizes() {
         span: zexium_ecs::systems::ClipSpan::default(),
         fps: 30,
         seed: 0,
+        usage: super::Usage::default(),
         bounds: super::plugin_effect::screen_bounds(&[0.0; 16], N as f32, N as f32),
     };
     let mut run = |id: &str, square: std::ops::Range<usize>, params: &[(&str, f32)]| {
@@ -442,6 +449,7 @@ fn every_plugin_effect_runs() {
         span: zexium_ecs::systems::ClipSpan::default(),
         fps: 30,
         seed: 0,
+        usage: super::Usage::default(),
         bounds: super::plugin_effect::screen_bounds(&[0.0; 16], N as f32, N as f32),
     };
     let one = half::f16::from_f32(1.0).to_le_bytes();
@@ -578,6 +586,7 @@ fn image_file_effect_samples_the_file() {
         span: zexium_ecs::systems::ClipSpan::default(),
         fps: 30,
         seed: 0,
+        usage: super::Usage::default(),
         bounds: super::plugin_effect::screen_bounds(&[0.0; 16], f32::from(N), f32::from(N)),
     };
     let params = HashMap::from([(
@@ -593,4 +602,67 @@ fn image_file_effect_samples_the_file() {
         matches!(pixel[..], [red, green] if red > 0.9 && green < 0.1),
         "{pixel:?}"
     );
+}
+
+#[test]
+fn preview_only_and_user_shader_change_the_output() {
+    use zexium_ecs::types::Value;
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let effects_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug");
+    if !effects_dir.join("effects").is_dir() {
+        return;
+    }
+    zexium_effects::loader::load_all(&effects_dir.join("effects"), &effects_dir.join("scripts"));
+    let mut engine = RenderEngine::new(device, queue, 4, 4);
+    let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
+    let white: Vec<u8> = half::f16::from_f32(1.0).to_le_bytes().repeat(4 * 4 * 4);
+    let layout = ngpu::api::TextureDataLayout {
+        mip_level: 0,
+        x: 0,
+        y: 0,
+        width: 4,
+        height: 4,
+    };
+    assert!(engine.queue.write_texture(&src, &white, &layout).is_ok());
+
+    let mut first_pixel = |id: &str, params: HashMap<String, Value>, usage| {
+        let context = super::plugin_effect::EffectContext {
+            span: zexium_ecs::systems::ClipSpan {
+                local_frame: 0,
+                duration: 60,
+            },
+            fps: 30,
+            seed: 0,
+            usage,
+            bounds: super::plugin_effect::screen_bounds(&[0.0; 16], 4.0, 4.0),
+        };
+        assert!(engine.run_plugin_effect(id, &params, &context, &src, &dst));
+        let pixels = engine.read_texture_f32(&dst, 4, 4);
+        pixels.first_chunk::<4>().copied().unwrap_or_default()
+    };
+    assert!(first_pixel("preview_only", HashMap::new(), super::Usage::Playing)[3] > 0.99);
+    assert!(first_pixel("preview_only", HashMap::new(), super::Usage::Paused)[3] < 0.01);
+    assert!(first_pixel("preview_only", HashMap::new(), super::Usage::Exporting)[3] < 0.01);
+
+    let code = r#"struct Uniforms { float4 p[2]; EffectFrame frame; };
+[[vk::binding(2, 0)]] ConstantBuffer<Uniforms> u;
+
+[shader("fragment")]
+float4 fs_main(VertexOutput in) : SV_Target
+{
+    return float4(u.p[0].x, 0.0, 0.0, 1.0);
+}
+"#;
+    let params = HashMap::from([
+        ("shader_source".to_owned(), Value::Text(code.to_owned())),
+        ("value0".to_owned(), Value::Number(0.5)),
+    ]);
+    let [red, green, ..] = first_pixel("slang_code", params, super::Usage::Exporting);
+    assert!((red - 0.5).abs() < 0.01 && green < 0.01, "{red} {green}");
+    // 既定のコードは素通し。
+    let [red, green, ..] = first_pixel("slang_code", HashMap::new(), super::Usage::Exporting);
+    assert!(red > 0.99 && green > 0.99);
 }

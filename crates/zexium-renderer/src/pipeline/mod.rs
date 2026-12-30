@@ -25,10 +25,13 @@ mod frame;
 mod hot_reload;
 mod plugin_effect;
 mod shaders;
+mod spectrum;
 #[cfg(test)]
 mod tests;
 mod text;
 mod textures;
+mod warp;
+pub use plugin_effect::Usage;
 
 use bind_layouts::{
     NGPU_CLIP_COMPOSITE_BINDINGS, NGPU_COMPOSITE_BINDINGS, NGPU_MEDIA_BINDINGS,
@@ -44,7 +47,7 @@ use shaders::{
     build_media_pipelines, build_readback_pipeline, build_reduce_mean_pipeline,
     build_standard_pipelines, build_video_pipelines,
 };
-use text::{FontSource, TextRenderTarget};
+use text::{FontSource, RasterTarget};
 use textures::{
     create_dummy_map_texture, create_effect_texture, create_render_target, create_texture,
     stable_id_of,
@@ -101,9 +104,11 @@ pub struct RenderEngine {
     media_uniform_buffer: Buffer,
     font_source: FontSource,
     fonts: HashMap<(String, bool, bool), FontArc>,
-    text_targets: HashMap<u64, TextRenderTarget>,
+    raster_targets: HashMap<u64, RasterTarget>,
     pub render_width: u32,
     pub render_height: u32,
+    /// 描く画像の使い道。
+    pub usage: Usage,
     pipelines: HashMap<u32, ([RenderPipeline; BLEND_VARIANT_COUNT], u32)>,
     sampler: Sampler,
     effect_ping: Texture,
@@ -193,9 +198,10 @@ impl RenderEngine {
             ),
             font_source: FontSource::system(),
             fonts: HashMap::new(),
-            text_targets: HashMap::new(),
+            raster_targets: HashMap::new(),
             render_width: width,
             render_height: height,
+            usage: Usage::default(),
             pipelines: build_standard_pipelines(&device),
             sampler: create_sampler(&device),
             effect_ping: create_effect_texture(&device, width, height),
@@ -256,7 +262,7 @@ impl RenderEngine {
         self.readback_pipeline = build_readback_pipeline(&new_device);
         self.dummy_map_texture = create_dummy_map_texture(&new_device, &new_queue);
         self.scene_texture_cache.clear();
-        self.text_targets.clear();
+        self.raster_targets.clear();
         self.ephekta_chain = None;
         self.plugin_pipelines.clear();
         self.plugin_compute_pipelines.clear();
@@ -510,9 +516,9 @@ impl RenderEngine {
         );
     }
 
-    fn write_standard_uniform(&self, index: u64, obj: &ActiveObject) -> u32 {
+    fn write_standard_uniform(&self, index: u64, obj: &ActiveObject, mvp: &[f32; 16]) -> u32 {
         let mut data = [0u8; STANDARD_UNIFORM_SIZE as usize];
-        data[0..64].copy_from_slice(bytemuck::cast_slice(&obj.mvp));
+        data[0..64].copy_from_slice(bytemuck::cast_slice(mvp));
         data[64..68].copy_from_slice(&obj.opacity.to_le_bytes());
         let shape = obj.shape_params.unwrap_or_default();
         data[68..72].copy_from_slice(&(shape.sides as f32).to_le_bytes());
@@ -567,11 +573,12 @@ impl RenderEngine {
         &self,
         index: u64,
         obj: &ActiveObject,
+        mvp: &[f32; 16],
         color_meta: zexium_media_api::ColorMeta,
     ) -> u32 {
         self.write_video_uniform_raw(
             index,
-            &obj.mvp,
+            mvp,
             obj.opacity,
             color_meta.color_matrix,
             color_meta.color_range,
