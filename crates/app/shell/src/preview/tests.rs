@@ -1,4 +1,4 @@
-use super::{Gizmo, Held, Hit, hit, outline, value};
+use super::{Gizmo, Held, Hit, Tool, hit, outline, value};
 use crate::style::Rect;
 
 const IMAGE: Rect = [100.0, 50.0, 960.0, 540.0];
@@ -29,6 +29,8 @@ fn drag(hit: Hit, from: [f32; 2], to: [f32; 2], held: Held) -> (zexium_session::
     (workspace, id)
 }
 
+const POSITION: [&str; 3] = ["x", "y", "z"];
+
 /// 吸着しない移動。
 const FREE: Held = Held {
     ctrl: true,
@@ -42,7 +44,7 @@ fn moved_object_follows_the_pointer() {
     let (workspace, id) = crate::fixture::with_text(&dir);
     let from = origin(&workspace, id);
     assert_eq!(
-        hit(workspace.active().world(), IMAGE, from, true),
+        hit(workspace.active().world(), IMAGE, from, Some(Tool::Frame)),
         Some(Hit::Object(id))
     );
     let to = [from[0] + 120.0, from[1] - 60.0];
@@ -72,7 +74,7 @@ fn corner_keeps_the_aspect_and_edge_changes_one_axis() {
         let from = handle(&workspace, id, direction);
         let to = [from[0] * 2.0 - pivot[0], from[1] * 2.0 - pivot[1]];
         assert_eq!(
-            hit(workspace.active().world(), IMAGE, from, true),
+            hit(workspace.active().world(), IMAGE, from, Some(Tool::Frame)),
             Some(Hit::Scale(id, direction))
         );
         let (scaled, id) = drag(Hit::Scale(id, direction), from, to, Held::default());
@@ -116,4 +118,77 @@ fn cancel_restores_the_start() {
         workspace.apply(action).unwrap();
     }
     assert!((origin(&workspace, id)[0] - from[0]).abs() < 0.5);
+}
+
+#[test]
+fn axis_arrows_move_one_parameter() {
+    let dir = tempfile::tempdir().unwrap();
+    let (workspace, id) = crate::fixture::with_text(&dir);
+    let [x, y] = origin(&workspace, id);
+    let world = workspace.active().world();
+    let before = POSITION.map(|key| value(world, id, key));
+    // 正面のカメラでは x は右、y は上、z は視線方向で斜めの位置に出る。
+    for (axis, from) in [[x + 80.0, y], [x, y - 80.0], [x - 45.0, y + 45.0]]
+        .into_iter()
+        .enumerate()
+    {
+        let found = hit(world, IMAGE, from, Some(Tool::Move));
+        assert_eq!(found, Some(Hit::Axis(id, axis)));
+        let to = [from[0] + 30.0, from[1] - 30.0];
+        let (moved, id) = drag(Hit::Axis(id, axis), from, to, Held::default());
+        for (other, key) in POSITION.into_iter().enumerate() {
+            let change = value(moved.active().world(), id, key) - before[other];
+            assert_eq!(change.abs() > 1.0, other == axis, "{axis} {key} {change}");
+        }
+    }
+}
+
+#[test]
+fn rings_rotate_one_parameter() {
+    let dir = tempfile::tempdir().unwrap();
+    let (workspace, id) = crate::fixture::with_text(&dir);
+    let [x, y] = origin(&workspace, id);
+    let world = workspace.active().world();
+    // x の輪は縦線、y の輪は横線、z の輪は円に写る。
+    for (axis, from) in [[x, y - 40.0], [x + 40.0, y], [x + 45.0, y - 45.0]]
+        .into_iter()
+        .enumerate()
+    {
+        let found = hit(world, IMAGE, from, Some(Tool::Rotate));
+        assert_eq!(found, Some(Hit::Ring(id, axis)));
+        let to = [from[0] - 20.0, from[1] - 20.0];
+        let (turned, id) = drag(Hit::Ring(id, axis), from, to, Held::default());
+        for (other, key) in ["rot_x", "rot_y", "rot_z"].into_iter().enumerate() {
+            let angle = value(turned.active().world(), id, key);
+            assert_eq!(angle.abs() > 1.0, other == axis, "{axis} {key} {angle}");
+        }
+    }
+}
+
+#[test]
+fn distant_object_follows_the_pointer() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut workspace, id) = crate::fixture::with_text(&dir);
+    let from = origin(&workspace, id);
+    let world = workspace.active().world();
+    let deeper = crate::properties::number_actions(
+        world,
+        &crate::properties::object_track(id, "z"),
+        false,
+        -600.0,
+    );
+    for action in deeper {
+        workspace.apply(action).unwrap();
+    }
+    let world = workspace.active().world();
+    let gizmo = Gizmo::grab(world, IMAGE, Hit::Object(id), from, FREE).unwrap();
+    let to = [from[0] + 100.0, from[1] + 50.0];
+    for action in gizmo.drag(world, to, FREE).actions {
+        workspace.apply(action).unwrap();
+    }
+    let at = origin(&workspace, id);
+    assert!(
+        (at[0] - to[0]).abs() < 1.0 && (at[1] - to[1]).abs() < 1.0,
+        "{at:?}"
+    );
 }

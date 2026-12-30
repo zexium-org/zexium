@@ -1,31 +1,48 @@
 //! プレビュー上の操作子。
 
-use super::outline::{Direction, Outline, Stage, outline};
+use super::manipulator::{self, Tool, plane};
+use super::outline::{Direction, Outline, outline};
+use super::pose::Basis;
 use super::snap::Targets;
+use super::space::{Stage, Vector, add, cross, dot, minus, normalize, scaled};
 use super::{HANDLE_RADIUS, PICK_RADIUS, Point, angle, length, sub};
 use crate::properties;
 use crate::style::Rect;
 use contixion::platform::Cursor;
 use zexium_actions::{AnyAction, CameraParams, PreviewAction};
 use zexium_ecs::EcsWorld;
-use zexium_ecs::systems::{ActiveObject, get_active_objects_system, parent_matrix};
+use zexium_ecs::systems::{ActiveObject, get_active_objects_system};
 use zexium_foundation::transform::Camera;
 use zexium_object_api::UNIT_SIZE_PX;
 
 /// 回転を刻む角度。
 const ROTATE_STEP: f32 = 15.0;
+/// 軸の移動を刻む長さ。
+const MOVE_STEP: f32 = 10.0;
+/// 視線と面の角度がこれより浅いときは、面の交点を使わない。
+const EDGE_ON: f32 = 0.2;
+const POSITION: [&str; 3] = ["x", "y", "z"];
+const ROTATION: [&str; 3] = ["rot_x", "rot_y", "rot_z"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Hit {
     Scale(usize, Direction),
     Rotate(usize),
     Object(usize),
+    /// 0, 1, 2 は x, y, z の移動軸。
+    Axis(usize, usize),
+    /// 0, 1, 2 は rot_x, rot_y, rot_z の輪。
+    Ring(usize, usize),
 }
 
 impl Hit {
     pub(crate) const fn id(self) -> usize {
         match self {
-            Self::Scale(id, _) | Self::Rotate(id) | Self::Object(id) => id,
+            Self::Scale(id, _)
+            | Self::Rotate(id)
+            | Self::Object(id)
+            | Self::Axis(id, _)
+            | Self::Ring(id, _) => id,
         }
     }
 }
@@ -43,28 +60,48 @@ pub(super) fn locked(world: &EcsWorld, id: usize) -> bool {
         .is_some_and(|(_, locked)| locked)
 }
 
-/// `at` にあるもの。`handles` は選択中の枠のつまみを対象にするか。
-pub(crate) fn hit(world: &EcsWorld, image: Rect, at: Point, handles: bool) -> Option<Hit> {
-    let (active, _) = get_active_objects_system(world);
+/// 選択中の操作子のうち `at` にあるもの。
+fn hit_handle(
+    world: &EcsWorld,
+    active: &[ActiveObject],
+    image: Rect,
+    at: Point,
+    tool: Tool,
+) -> Option<Hit> {
     let near = |point| length(sub(point, at)) <= HANDLE_RADIUS;
-    if handles {
-        let handle = world
-            .selected_ids()
-            .iter()
-            .filter(|&&id| !locked(world, id))
-            .find_map(|&id| {
-                let shape = outline(world, &active, id, image)?;
-                if near(shape.rotate_knob()) {
-                    return Some(Hit::Rotate(id));
-                }
-                shape
-                    .handles()
-                    .find(|&(_, point)| near(point))
-                    .map(|(direction, _)| Hit::Scale(id, direction))
-            });
-        if handle.is_some() {
-            return handle;
-        }
+    world
+        .selected_ids()
+        .iter()
+        .filter(|&&id| !locked(world, id) && world.get_transform(id).is_some())
+        .find_map(|&id| {
+            let shape = outline(world, active, id, image)?;
+            let manipulated = || {
+                let stage = Stage::of(world, id, image);
+                let basis = Basis::parent(world, id);
+                let axis = manipulator::pick(world, &stage, &shape, &basis, id, tool, at)?;
+                Some(match tool {
+                    Tool::Rotate => Hit::Ring(id, axis),
+                    _ => Hit::Axis(id, axis),
+                })
+            };
+            if tool != Tool::Frame {
+                return manipulated();
+            }
+            if near(shape.rotate_knob()) {
+                return Some(Hit::Rotate(id));
+            }
+            shape
+                .handles()
+                .find(|&(_, point)| near(point))
+                .map(|(direction, _)| Hit::Scale(id, direction))
+        })
+}
+
+/// `at` にあるもの。`tool` は選択中の枠の操作子で、なければ本体だけを対象にする。
+pub(crate) fn hit(world: &EcsWorld, image: Rect, at: Point, tool: Option<Tool>) -> Option<Hit> {
+    let (active, _) = get_active_objects_system(world);
+    if let Some(handle) = tool.and_then(|tool| hit_handle(world, &active, image, at, tool)) {
+        return Some(handle);
     }
     let mut found: Option<(usize, f32)> = None;
     for object in &active {
@@ -119,6 +156,8 @@ pub(crate) fn reset(world: &EcsWorld, hit: Hit) -> Vec<AnyAction> {
     let values: &[(&str, f32)] = match hit {
         Hit::Scale(..) => &[("scale_x", 1.0), ("scale_y", 1.0)],
         Hit::Rotate(_) => &[("rot_z", 0.0)],
+        Hit::Axis(_, axis) => return set(world, hit.id(), POSITION[axis], 0.0),
+        Hit::Ring(_, axis) => return set(world, hit.id(), ROTATION[axis], 0.0),
         Hit::Object(_) => &[],
     };
     values
@@ -136,11 +175,13 @@ enum CameraMove {
 
 #[derive(Debug, Clone)]
 enum Kind {
-    /// 開始時の x, y と、つかんだ枠の外接矩形。
+    /// 画面に平行な移動。開始時の x, y, z と、つかんだ枠の外接矩形。
     Move {
-        starts: Vec<(usize, Point)>,
+        starts: Vec<(usize, Vector)>,
         bounds: [Point; 2],
         targets: Targets,
+        /// 移動する面の中心と法線。
+        plane: (Vector, Vector),
     },
     Center(Point),
     /// 開始時の拡大率。
@@ -154,6 +195,23 @@ enum Kind {
         starts: Vec<(usize, f32)>,
         pivot: Point,
     },
+    /// 1 軸の移動。
+    Axis {
+        starts: Vec<(usize, Vector)>,
+        axis: usize,
+        origin: Vector,
+        /// パラメータ 1 あたりの場面内の移動。
+        step: Vector,
+        /// 軸が視線にほぼ平行で、縦のドラッグを使う。
+        depth: bool,
+    },
+    /// 1 軸まわりの回転。
+    Ring {
+        starts: Vec<(usize, f32)>,
+        axis: usize,
+        origin: Vector,
+        normal: Vector,
+    },
     Camera(Camera, CameraMove),
 }
 
@@ -165,6 +223,7 @@ pub(crate) struct Gizmo {
     from: Point,
     stage: Stage,
     cursor: Cursor,
+    part: Hit,
 }
 
 /// ある位置へのドラッグの結果。
@@ -216,7 +275,7 @@ fn targets(
     world: &EcsWorld,
     active: &[ActiveObject],
     image: Rect,
-    moving: &[(usize, Point)],
+    moving: &[(usize, Vector)],
 ) -> Targets {
     let mut targets = Targets::of(image);
     active
@@ -244,9 +303,20 @@ impl Gizmo {
         let id = hit.id();
         let (active, _) = get_active_objects_system(world);
         let shape = outline(world, &active, id, image)?;
+        let stage = Stage::of(world, id, image);
         let pairs = |x: &str, y: &str| -> Vec<(usize, Point)> {
             group(world, id)
                 .map(|id| (id, [value(world, id, x), value(world, id, y)]))
+                .collect()
+        };
+        let positions = || -> Vec<(usize, Vector)> {
+            group(world, id)
+                .map(|id| (id, POSITION.map(|key| value(world, id, key))))
+                .collect()
+        };
+        let angles = |axis: usize| -> Vec<(usize, f32)> {
+            group(world, id)
+                .map(|id| (id, value(world, id, ROTATION[axis])))
                 .collect()
         };
         let kind = match hit {
@@ -255,12 +325,22 @@ impl Gizmo {
                 Kind::Center([transform.center_x, transform.center_y])
             }
             Hit::Object(_) => {
-                let starts = pairs("x", "y");
+                let starts = positions();
                 let targets = targets(world, &active, image, &starts);
+                // 親の xy 面を動かす。真横から見る場合は画面に平行な面にする。
+                let basis = Basis::parent(world, id);
+                let normal = normalize(cross(basis.unit(0), basis.unit(1)));
+                let forward = stage.forward();
+                let normal = if dot(normal, forward).abs() < EDGE_ON {
+                    forward
+                } else {
+                    normal
+                };
                 Kind::Move {
                     starts,
                     bounds: shape.bounds(),
                     targets,
+                    plane: (shape.center, normal),
                 }
             }
             Hit::Scale(_, direction) => Kind::Scale {
@@ -269,10 +349,24 @@ impl Gizmo {
                 direction,
             },
             Hit::Rotate(_) => Kind::Rotate {
-                starts: group(world, id)
-                    .map(|id| (id, value(world, id, "rot_z")))
-                    .collect(),
+                starts: angles(2),
                 pivot: shape.pivot,
+            },
+            Hit::Axis(_, axis) => {
+                let basis = Basis::parent(world, id);
+                Kind::Axis {
+                    starts: positions(),
+                    axis,
+                    origin: shape.center,
+                    step: basis.0[axis],
+                    depth: manipulator::arrow(&stage, &shape, &basis, axis).depth,
+                }
+            }
+            Hit::Ring(_, axis) => Kind::Ring {
+                starts: angles(axis),
+                axis,
+                origin: shape.center,
+                normal: Basis::parent(world, id).rotation_axes(world, id)[axis],
             },
         };
         let cursor = match cursor(world, image, hit) {
@@ -283,8 +377,9 @@ impl Gizmo {
             id,
             kind,
             from,
-            stage: Stage::of(world, id, image),
+            stage,
             cursor,
+            part: hit,
         })
     }
 
@@ -312,11 +407,17 @@ impl Gizmo {
             from,
             stage: Stage::of(world, id, image),
             cursor: Cursor::Grabbing,
+            part: Hit::Object(id),
         })
     }
 
     pub(crate) const fn start(&self) -> Point {
         self.from
+    }
+
+    /// つかんでいるもの。
+    pub(crate) const fn part(&self) -> Hit {
+        self.part
     }
 
     pub(crate) const fn cursor(&self) -> Cursor {
@@ -333,6 +434,92 @@ impl Gizmo {
         self.drag(world, self.from, held).actions
     }
 
+    /// `origin` を通る面の上で、ドラッグが進んだ量。
+    fn plane_delta(&self, at: Point, origin: Vector, normal: Vector) -> Vector {
+        let on = |point| self.stage.on_plane(point, origin, normal);
+        on(at)
+            .zip(on(self.from))
+            .map_or([0.0; 3], |(to, from)| minus(to, from))
+    }
+
+    /// `normal` 軸まわりにドラッグが進んだ角度。
+    fn ring_turn(&self, at: Point, origin: Vector, normal: Vector) -> f32 {
+        let forward = self.stage.forward();
+        if dot(normal, forward).abs() > EDGE_ON {
+            let [u, v] = plane(normal);
+            let angle_at = |point| {
+                let offset = minus(self.stage.on_plane(point, origin, normal)?, origin);
+                Some(angle([dot(offset, u), dot(offset, v)]))
+            };
+            return angle_at(at)
+                .zip(angle_at(self.from))
+                .map_or(0.0, |(to, from)| wrap(to - from));
+        }
+        // 輪を真横から見るため、手前の点が進む向きへのドラッグ量を角度にする。
+        let front = normalize(minus(scaled(normal, dot(forward, normal)), forward));
+        let step = self.stage.units_per_pixel(origin) * 50.0;
+        let near = add(origin, scaled(front, step));
+        let turned = add(near, scaled(cross(normal, front), step));
+        let Some((a, b)) = self.stage.project(near).zip(self.stage.project(turned)) else {
+            return 0.0;
+        };
+        let along = sub(b, a);
+        let [dx, dy] = sub(at, self.from);
+        (dx * along[0] + dy * along[1]) / length(along).max(1e-3) * 0.5
+    }
+
+    /// `starts` の位置を、場面内で `delta` 動かす。
+    fn translate(
+        &self,
+        world: &EcsWorld,
+        starts: &[(usize, Vector)],
+        delta: Vector,
+    ) -> (Vec<AnyAction>, String) {
+        let mut readout = String::new();
+        let actions = starts
+            .iter()
+            .flat_map(|&(id, start)| {
+                let moved = Basis::parent(world, id).solve(delta).unwrap_or(delta);
+                let to = add(start, moved).map(|axis| round(axis, 1));
+                if id == self.id {
+                    readout = format!("X {}  Y {}", to[0], to[1]);
+                }
+                // 奥行きは動いたときだけ書く。
+                let axes = if moved[2].abs() < 0.05 { 2 } else { 3 };
+                (0..axes).flat_map(move |axis| set(world, id, POSITION[axis], to[axis]))
+            })
+            .collect();
+        (actions, readout)
+    }
+
+    /// `starts` の `key` の角度を `turn` 増やす。
+    fn rotate(
+        &self,
+        world: &EcsWorld,
+        starts: &[(usize, f32)],
+        key: &str,
+        turn: f32,
+        stepped: bool,
+    ) -> (Vec<AnyAction>, String) {
+        let mut readout = String::new();
+        let actions = starts
+            .iter()
+            .flat_map(|&(id, start)| {
+                let turned = start + turn;
+                let turned = if stepped {
+                    (turned / ROTATE_STEP).round() * ROTATE_STEP
+                } else {
+                    round(turned, 1)
+                };
+                if id == self.id {
+                    readout = format!("{turned}°");
+                }
+                set(world, id, key, turned)
+            })
+            .collect();
+        (actions, readout)
+    }
+
     /// ポインタが `at` にあるときの編集。何度適用しても同じ結果になる。
     pub(crate) fn drag(&self, world: &EcsWorld, at: Point, held: Held) -> Dragged {
         let mut guides = Vec::new();
@@ -341,6 +528,7 @@ impl Gizmo {
                 starts,
                 bounds,
                 targets,
+                plane: (origin, normal),
             } => {
                 let mut moved = sub(at, self.from);
                 let fixed = held
@@ -357,24 +545,52 @@ impl Gizmo {
                     }
                 }
                 let to = [self.from[0] + moved[0], self.from[1] + moved[1]];
-                let delta = self.stage.delta(self.from, to);
-                let mut readout = String::new();
-                let actions = starts
+                let delta = self.plane_delta(to, *origin, *normal);
+                self.translate(world, starts, delta)
+            }
+            Kind::Axis {
+                starts,
+                axis,
+                origin,
+                step,
+                depth,
+            } => {
+                let mut amount = if *depth {
+                    // 上へのドラッグで奥へ送る。
+                    let distance = (self.from[1] - at[1]) * self.stage.units_per_pixel(*origin);
+                    distance * dot(self.stage.forward(), *step) / dot(*step, *step).max(1e-6)
+                } else {
+                    let along = |point| self.stage.along(point, *origin, *step);
+                    along(at)
+                        .zip(along(self.from))
+                        .map_or(0.0, |(to, from)| to - from)
+                };
+                if held.shift {
+                    amount = (amount / MOVE_STEP).round() * MOVE_STEP;
+                }
+                let (actions, _) = self.translate(world, starts, scaled(*step, amount));
+                let start = starts
                     .iter()
-                    .flat_map(|&(id, [x, y])| {
-                        let [dx, dy] = in_parent_space(world, id, delta);
-                        let [x, y] = [round(x + dx, 1), round(y + dy, 1)];
-                        if id == self.id {
-                            readout = format!("X {x}  Y {y}");
-                        }
-                        [set(world, id, "x", x), set(world, id, "y", y)].concat()
-                    })
-                    .collect();
-                (actions, readout)
+                    .find(|(id, _)| *id == self.id)
+                    .map_or(0.0, |(_, start)| start[*axis]);
+                let name = POSITION[*axis].to_uppercase();
+                (actions, format!("{name} {}", round(start + amount, 1)))
+            }
+            Kind::Ring {
+                starts,
+                axis,
+                origin,
+                normal,
+            } => {
+                let turn = self.ring_turn(at, *origin, *normal);
+                self.rotate(world, starts, ROTATION[*axis], turn, held.shift)
             }
             Kind::Center([x, y]) => {
-                let delta = self.stage.delta(self.from, at);
-                let [dx, dy] = in_parent_space(world, self.id, delta);
+                let basis = Basis::parent(world, self.id);
+                let forward = self.stage.forward();
+                let origin = [0.0; 3];
+                let delta = self.plane_delta(at, origin, forward);
+                let [dx, dy, _] = basis.solve(delta).unwrap_or(delta);
                 let action = AnyAction::Preview(PreviewAction::SetCenterOffset {
                     id: self.id,
                     center_x: x + dx / UNIT_SIZE_PX,
@@ -387,7 +603,7 @@ impl Gizmo {
                 shape,
                 direction,
             } => {
-                let [rx, ry] = ratios(shape, *direction, self.from, at, held.shift);
+                let [rx, ry] = ratios(&self.stage, shape, *direction, self.from, at, held.shift);
                 let mut readout = String::new();
                 let actions = starts
                     .iter()
@@ -405,24 +621,7 @@ impl Gizmo {
             Kind::Rotate { starts, pivot } => {
                 // 画面の y は下向き、場面の角度は反時計回りが正。
                 let turn = angle(sub(self.from, *pivot)) - angle(sub(at, *pivot));
-                let turn = (turn + 180.0).rem_euclid(360.0) - 180.0;
-                let mut readout = String::new();
-                let actions = starts
-                    .iter()
-                    .flat_map(|&(id, start)| {
-                        let turned = start + turn;
-                        let turned = if held.shift {
-                            (turned / ROTATE_STEP).round() * ROTATE_STEP
-                        } else {
-                            round(turned, 1)
-                        };
-                        if id == self.id {
-                            readout = format!("{turned}°");
-                        }
-                        set(world, id, "rot_z", turned)
-                    })
-                    .collect();
-                (actions, readout)
+                self.rotate(world, starts, "rot_z", wrap(turn), held.shift)
             }
             Kind::Camera(camera, movement) => {
                 let camera = moved_camera(*camera, sub(at, self.from), *movement);
@@ -453,13 +652,20 @@ impl Gizmo {
 /// つまみを `from` から `at` へ動かしたときの、横と縦の倍率。
 ///
 /// 角は縦横比を保ち、辺は 1 軸を変える。`free` はその逆にする。
-fn ratios(shape: &Outline, direction: Direction, from: Point, at: Point, free: bool) -> Point {
-    let [start, end] = [shape.local(from), shape.local(at)];
+fn ratios(
+    stage: &Stage,
+    shape: &Outline,
+    direction: Direction,
+    from: Point,
+    at: Point,
+    free: bool,
+) -> Point {
+    // 枠の辺に沿った直線上で、中心からの距離を比べる。
     let axis = |axis: usize| {
-        if start[axis].abs() < 1e-3 {
-            1.0
-        } else {
-            (end[axis] / start[axis]).max(0.01)
+        let along = |point| stage.along(point, shape.center, shape.sides[axis]);
+        match along(from).zip(along(at)) {
+            Some((start, end)) if start.abs() > 1e-3 => (end / start).max(0.01),
+            _ => 1.0,
         }
     };
     let corner = !direction.contains(&0);
@@ -482,36 +688,15 @@ fn ratios(shape: &Outline, direction: Direction, from: Point, at: Point, free: b
     }
 }
 
+/// 角度の差を -180 から 180 にする。
+fn wrap(turn: f32) -> f32 {
+    (turn + 180.0).rem_euclid(360.0) - 180.0
+}
+
 /// 選択中の祖先と一緒に動くか。
 fn follows_selected(world: &EcsWorld, id: usize) -> bool {
     std::iter::successors(world.parent_of(id), |&parent| world.parent_of(parent))
         .any(|ancestor| world.selected_ids().contains(&ancestor))
-}
-
-/// 画面上の移動量を、親の回転と拡大を除いた量にする。
-fn in_parent_space(world: &EcsWorld, id: usize, [dx, dy]: Point) -> Point {
-    let Some(parent) = parent_matrix(world, id) else {
-        return [dx, dy];
-    };
-    let [a, b, _, _, c, d, ..] = parent.0;
-    let determinant = a * d - c * b;
-    if determinant.abs() < 1e-6 {
-        return [dx, dy];
-    }
-    [
-        (d * dx - c * dy) / determinant,
-        (a * dy - b * dx) / determinant,
-    ]
-}
-
-fn normalize(v: [f32; 3]) -> [f32; 3] {
-    let length = v
-        .iter()
-        .map(|axis| axis * axis)
-        .sum::<f32>()
-        .sqrt()
-        .max(1e-6);
-    v.map(|axis| axis / length)
 }
 
 fn moved_camera(start: Camera, delta: Point, movement: CameraMove) -> Camera {

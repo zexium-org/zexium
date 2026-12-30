@@ -156,7 +156,7 @@ enum Drag {
         bar: [f32; 2],
         frame: i32,
     },
-    Gizmo(Gizmo),
+    Gizmo(Box<Gizmo>),
 }
 
 pub struct ShellApp {

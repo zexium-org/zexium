@@ -2,26 +2,34 @@
 
 use contixion::shell::Chrome;
 use contixion::widgets::view::View;
+use zexium_ecs::EcsWorld;
 use zexium_ecs::systems::get_active_objects_system;
 use zexium_renderer::{RenderEngine, Usage};
 use zexium_session::Workspace;
 
+use crate::command::Command;
 use crate::control::Painter;
 use crate::style::Rect;
 use crate::surface::Part;
 
 mod gizmo;
+mod manipulator;
 mod marks;
 mod outline;
+mod pose;
 mod snap;
+mod space;
 #[cfg(test)]
 mod tests;
 
 #[cfg(test)]
 use gizmo::value;
 pub(crate) use gizmo::{Dragged, Gizmo, Held, Hit, cursor, hit, reset};
+pub(crate) use manipulator::Tool;
 use marks::Marks;
-use outline::outline;
+use outline::{Outline, outline};
+use pose::Basis;
+use space::Stage;
 
 const HANDLE_RADIUS: f32 = 8.0;
 const PICK_RADIUS: f32 = 24.0;
@@ -45,6 +53,7 @@ struct Feedback {
     guides: Vec<[Point; 2]>,
     readout: String,
     at: Point,
+    part: Hit,
 }
 
 /// 描いた画像が表す状態。
@@ -65,6 +74,7 @@ pub(crate) struct Preview {
     pub(crate) image: Rect,
     /// ポインタの下にある操作対象。
     pub(crate) hover: Option<Hit>,
+    pub(crate) tool: Tool,
     feedback: Option<Feedback>,
 }
 
@@ -114,8 +124,9 @@ impl Preview {
     }
 
     /// `at` へのドラッグ中の表示を更新する。
-    pub(crate) fn dragging(&mut self, dragged: &Dragged, at: Point) {
+    pub(crate) fn dragging(&mut self, dragged: &Dragged, at: Point, part: Hit) {
         self.feedback = Some(Feedback {
+            part,
             guides: dragged.guides.clone(),
             readout: dragged.readout.clone(),
             at,
@@ -149,6 +160,7 @@ impl Preview {
         let [ix, iy] = [((w - iw) / 2.0).floor(), ((h - ih) / 2.0).floor()];
         self.image = [x + ix, y + iy, iw, ih];
         let marks = self.marks(Marks::new(style, [x, y, w, h]), workspace);
+        let tools = self.tools(painter, workspace, [w, h]);
         View::clip()
             .size(w, h)
             .fill(style.base())
@@ -161,7 +173,38 @@ impl Preview {
             .with(View::image(iw, ih).at(ix, iy))
             .with_all(marks)
             .target(painter.surface.tag(Part::Preview))
+            .with_all(tools)
             .at(x, y)
+    }
+
+    /// 操作子の切り替え。動かせるものを選んでいる間だけ右上に置く。
+    fn tools(
+        &self,
+        painter: &mut Painter,
+        workspace: &Workspace,
+        [w, _]: [f32; 2],
+    ) -> Option<View> {
+        const SIZE: [f32; 2] = [52.0, 24.0];
+        let world = workspace.active().world();
+        let movable = world
+            .selected_ids()
+            .iter()
+            .any(|&id| world.get_transform(id).is_some());
+        if workspace.playing() || !movable {
+            return None;
+        }
+        let buttons = [
+            (Tool::Frame, "枠"),
+            (Tool::Move, "移動"),
+            (Tool::Rotate, "回転"),
+        ]
+        .map(|(tool, label)| painter.segment(label, Command::Tool(tool), SIZE, self.tool == tool));
+        Some(
+            View::row()
+                .gap(2.0)
+                .with_all(buttons)
+                .at(w - SIZE[0] * 3.0 - 12.0, 8.0),
+        )
     }
 
     /// 再生中は映像を隠さないよう、何も重ねない。ドラッグ中はつまみを外す。
@@ -186,9 +229,10 @@ impl Preview {
             };
             marks.frame(&shape, 1.5);
             marks.pivot(&shape);
-            if self.feedback.is_none() && !gizmo::locked(world, id) {
-                marks.handles(&shape);
+            if gizmo::locked(world, id) || world.get_transform(id).is_none() {
+                continue;
             }
+            self.manipulator(&mut marks, world, id, &shape);
         }
         if let Some(feedback) = &self.feedback {
             for &guide in &feedback.guides {
@@ -199,5 +243,36 @@ impl Preview {
             }
         }
         marks.views
+    }
+
+    /// 選んでいる操作子。ドラッグ中は、つかんでいる軸と輪だけを残す。
+    fn manipulator(&self, marks: &mut Marks, world: &EcsWorld, id: usize, shape: &Outline) {
+        let grabbed = self.feedback.as_ref().map(|feedback| feedback.part);
+        let active = grabbed.or(self.hover);
+        let stage = Stage::of(world, id, self.image);
+        let basis = Basis::parent(world, id);
+        match self.tool {
+            Tool::Frame if grabbed.is_none() => marks.handles(shape),
+            Tool::Frame => {}
+            Tool::Move => {
+                for axis in 0..3 {
+                    let part = Hit::Axis(id, axis);
+                    if grabbed.is_none_or(|grabbed| grabbed == part) {
+                        let arrow = manipulator::arrow(&stage, shape, &basis, axis);
+                        marks.arrow(arrow, axis, active == Some(part));
+                    }
+                }
+            }
+            Tool::Rotate => {
+                let normals = basis.rotation_axes(world, id);
+                for (axis, normal) in normals.into_iter().enumerate() {
+                    let part = Hit::Ring(id, axis);
+                    if grabbed.is_none_or(|grabbed| grabbed == part) {
+                        let ring = manipulator::ring(&stage, shape, normal);
+                        marks.ring(&ring, axis, active == Some(part));
+                    }
+                }
+            }
+        }
     }
 }

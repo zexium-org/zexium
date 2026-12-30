@@ -46,8 +46,7 @@ impl ShellApp {
                 None
             }
             Part::Preview => {
-                let handles = !self.workspace().playing();
-                let hit = preview::hit(world, self.preview.image, at, handles);
+                let hit = preview::hit(world, self.preview.image, at, self.handles());
                 self.press_preview(hit, at, clicks)
             }
             Part::Ruler if event.modifiers.shift => {
@@ -176,7 +175,8 @@ impl ShellApp {
                 return None;
             }
         }
-        Gizmo::grab(world, self.preview.image, hit, at, held).map(Drag::Gizmo)
+        Gizmo::grab(world, self.preview.image, hit, at, held)
+            .map(|gizmo| Drag::Gizmo(Box::new(gizmo)))
     }
 
     pub(super) fn press_secondary(&mut self, part: Part, at: [f32; 2]) {
@@ -212,11 +212,11 @@ impl ShellApp {
             Part::Preview => {
                 let grabbed = Gizmo::grab_camera(world, self.preview.image, at, self.held());
                 if let Some(gizmo) = grabbed {
-                    self.drag = Some(Drag::Gizmo(gizmo));
+                    self.drag = Some(Drag::Gizmo(Box::new(gizmo)));
                     self.begin_group();
                     return;
                 }
-                match preview::hit(world, self.preview.image, at, false) {
+                match preview::hit(world, self.preview.image, at, None) {
                     Some(preview::Hit::Object(id)) => {
                         self.select(id, false);
                         menus::preview(self.workspace().active().world(), id)
@@ -285,7 +285,7 @@ impl ShellApp {
                 if self.preview.edited() || (at[0] - x).hypot(at[1] - y) >= DRAG_START {
                     let held = self.held();
                     let dragged = gizmo.drag(self.workspace().active().world(), at, held);
-                    self.preview.dragging(&dragged, at);
+                    self.preview.dragging(&dragged, at, gizmo.part());
                     self.act_all(dragged.actions);
                 }
             }
@@ -476,6 +476,11 @@ impl ShellApp {
         true
     }
 
+    /// 押せる操作子。再生中は表示しないため、なし。
+    fn handles(&self) -> Option<preview::Tool> {
+        (!self.workspace().playing()).then_some(self.preview.tool)
+    }
+
     /// ポインタの下の操作対象を覚える。
     pub(super) fn hover(&mut self, part: Option<&Part>, at: [f32; 2]) {
         self.preview.hover = match part {
@@ -483,7 +488,7 @@ impl ShellApp {
                 self.workspace().active().world(),
                 self.preview.image,
                 at,
-                !self.workspace().playing(),
+                self.handles(),
             ),
             _ => None,
         };

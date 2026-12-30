@@ -352,6 +352,25 @@ impl Painter<'_> {
         )
     }
 
+    /// 並びから 1 つを選ぶボタン。`on` は選択中の表示。
+    pub(crate) fn segment(
+        &mut self,
+        label: &str,
+        command: Command,
+        [w, h]: [f32; 2],
+        on: bool,
+    ) -> View {
+        let style = self.style;
+        self.widgets
+            .actions
+            .place(Slot::Actions, command, ActionButtonState::new, |button| {
+                button.options.label = Some(label.to_owned());
+                button.options.is_quiet = false;
+                button.options.is_selected = on;
+                button.view(style.theme, style.scale).width(w).height(h)
+            })
+    }
+
     /// アイコンのボタン。`on` は選択中の表示。
     pub(crate) fn icon(
         &mut self,

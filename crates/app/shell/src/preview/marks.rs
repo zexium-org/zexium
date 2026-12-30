@@ -1,5 +1,6 @@
 //! 枠、つまみ、吸着線、編集中の値の描画。
 
+use super::manipulator::Arrow;
 use super::outline::Outline;
 use super::{Point, sub};
 use crate::style::{Color, Rect, Style};
@@ -11,6 +12,12 @@ const SHADE: Color = [0.0, 0.0, 0.0, 0.7];
 const HANDLE: f32 = 8.0;
 const KNOB: f32 = 10.0;
 const READOUT: [f32; 2] = [150.0, 22.0];
+/// x, y, z の軸の名前と色。
+const AXES: [(&str, Color); 3] = [
+    ("X", [0.95, 0.30, 0.30, 1.0]),
+    ("Y", [0.35, 0.80, 0.30, 1.0]),
+    ("Z", [0.35, 0.55, 1.0, 1.0]),
+];
 
 /// プレビュー領域の原点を基準にした描画の列。
 pub(super) struct Marks {
@@ -78,6 +85,27 @@ impl Marks {
         let color = self.style.accent();
         self.line([x - 4.0, y], [x + 4.0, y], 1.0, color);
         self.line([x, y - 4.0], [x, y + 4.0], 1.0, color);
+    }
+
+    pub(super) fn arrow(&mut self, arrow: Arrow, axis: usize, active: bool) {
+        let (name, color) = AXES[axis];
+        let [from, to] = arrow.line;
+        self.line(from, to, if active { 4.0 } else { 2.0 }, color);
+        let [x, y] = self.local(to);
+        self.views.push(
+            View::boxed()
+                .size(18.0, 18.0)
+                .fill(color)
+                .radius(9.0)
+                .with(self.style.cell(name, [18.0, 18.0], SHADE))
+                .at(x - 9.0, y - 9.0),
+        );
+    }
+
+    pub(super) fn ring(&mut self, segments: &[[Point; 2]], axis: usize, active: bool) {
+        for &[from, to] in segments {
+            self.line(from, to, if active { 4.0 } else { 2.0 }, AXES[axis].1);
+        }
     }
 
     pub(super) fn guide(&mut self, [from, to]: [Point; 2]) {

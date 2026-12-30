@@ -6,7 +6,7 @@ use super::{Drag, Event, ShellApp, tab_of};
 use crate::command::{Command, command_at};
 use crate::control::Setting;
 use crate::dialog::DialogKind;
-use crate::preview;
+use crate::preview::{self, Tool};
 use crate::properties::Param;
 use crate::shortcuts;
 use crate::surface::Part;
@@ -416,6 +416,9 @@ impl ShellApp {
         let layer = self.workspace().active().selected_layer();
         let scene = self.workspace().active().world().active_scene();
         match (key.ctrl, key.shift, key.alt, key.key.as_str()) {
+            (false, false, false, "q") => self.preview.tool = Tool::Frame,
+            (false, false, false, "w") => self.preview.tool = Tool::Move,
+            (false, false, false, "e") => self.preview.tool = Tool::Rotate,
             (true, false, false, "a") => self.run(window, Command::SelectAll),
             (true, false, false, "l") => {
                 self.timeline_act(TimelineAction::ToggleLayerLocked { layer });

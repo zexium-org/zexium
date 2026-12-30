@@ -116,6 +116,7 @@ impl ShellApp {
                     dialog.capture = Some(id);
                 }
             }
+            Command::Tool(tool) => self.preview.tool = tool,
             Command::SelectAll => {
                 let objects = self.workspace().active().world().get_timeline_objects();
                 let ids = objects
