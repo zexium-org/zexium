@@ -271,7 +271,7 @@ pub(crate) fn set_scene_format(world: &mut EcsWorld, width: u32, height: u32, fp
         scene.width = width.max(1);
         scene.height = height.max(1);
         scene.fps = fps.max(1);
-        world.update_scene_settings(id, scene);
+        world.update_scene_settings(id, &scene);
     }
 }
 

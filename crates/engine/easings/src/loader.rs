@@ -15,6 +15,7 @@ pub struct EasingPlugin {
 }
 
 impl EasingPlugin {
+    #[must_use]
     pub fn evaluate(&self, keyframes: &[(i32, f32, Vec<u8>)], frame: i32, fallback: f32) -> f32 {
         let mut keyframes_c = Vec::with_capacity(keyframes.len());
         for (f, v, payload) in keyframes {
@@ -110,6 +111,7 @@ pub fn registry() -> &'static [EasingPlugin] {
     REGISTRY.get().map_or(&[][..], Vec::as_slice)
 }
 
+#[must_use]
 pub fn by_id(id: &str) -> Option<&'static EasingPlugin> {
     registry()
         .iter()
@@ -117,6 +119,7 @@ pub fn by_id(id: &str) -> Option<&'static EasingPlugin> {
         .or_else(|| registry().iter().find(|p| p.id == "zexium-easing-standard"))
 }
 
+#[must_use]
 pub fn default_easings_dir() -> PathBuf {
     let Some(exe_dir) = std::env::current_exe()
         .ok()

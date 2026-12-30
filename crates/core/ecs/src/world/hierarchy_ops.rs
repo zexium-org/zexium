@@ -73,7 +73,7 @@ impl EcsWorld {
             .filter(|&id| id != object_id && self.is_placed(id))
             .filter(|&id| {
                 std::iter::successors(Some(id), |&at| next(at))
-                    .take(objects.len() + 1)
+                    .take(objects.len().saturating_add(1))
                     .all(|at| at != object_id)
             })
             .collect()

@@ -2,13 +2,24 @@
 //!
 //! エフェクトチェーンは1件ずつ実行する。ephekta のエフェクトは
 //! ephekta、それ以外はプラグイン公開Slang（フラグメント／
-//! compute_slang／custom_render／Lua compute）をngpuで実行する。
+//! `compute_slang／custom_render／Lua` compute）をngpuで実行する。
 //! ROI scissorはngpuにscissor APIが無いため適用しない。
 
 use super::plugin_effect::EffectContext;
 use super::shaders::EffectObjectDrawKind;
-use super::*;
+use super::{
+    Access, ActiveObject, Color, ColorAttachment, HashMap, HashSet, LoadOp, MediaFrame,
+    NGPU_CLIP_COMPOSITE_BINDINGS, NGPU_COMPOSITE_BINDINGS, NGPU_MEDIA_BINDINGS,
+    NGPU_STANDARD_BINDINGS, NGPU_VIDEO_BINDINGS, RenderEngine, RenderPass, RenderPassDesc,
+    ResourceAccess, ResourceUse, StoreOp, Texture, Value, by_kind_id, effects,
+};
+use zexium_ecs::systems::ClipTargetInfo;
 use zexium_foundation::components::BlendMode;
+
+/// 合成モードに対応するパイプライン。
+fn variant<T>(pipelines: &[T], mode: BlendMode) -> Option<&T> {
+    pipelines.get(usize::try_from(mode.pipeline_index()).ok()?)
+}
 
 fn log_skipped_effect_once(effect_id: &str) {
     use std::sync::{Mutex, OnceLock};
@@ -16,7 +27,7 @@ fn log_skipped_effect_once(effect_id: &str) {
     let logged = LOGGED.get_or_init(|| Mutex::new(HashSet::new()));
     let mut guard = logged
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if guard.insert(effect_id.to_owned()) {
         eprintln!(
             "{}",
@@ -102,7 +113,10 @@ impl RenderEngine {
             &self.uniform_buffer,
             Access::READ | Access::UNIFORM,
         )]);
-        pass.set_pipeline(&pipelines[obj.blend_mode.pipeline_index() as usize]);
+        let Some(pipeline) = variant(pipelines, obj.blend_mode) else {
+            return;
+        };
+        pass.set_pipeline(pipeline);
         if let Some(uniforms) = self.uniform_buffer.bindless_id(ResourceAccess::Read) {
             debug_assert_eq!(NGPU_STANDARD_BINDINGS.len(), 1);
             pass.set_bindings(&[uniforms], &[index]);
@@ -118,7 +132,7 @@ impl RenderEngine {
                 depth_enabled: true,
                 ref_layer_texture_count: 0,
             };
-            unsafe { (plugin.vtable.render)(&ctx) };
+            unsafe { (plugin.vtable.render)(&raw const ctx) };
         }
     }
 
@@ -129,7 +143,6 @@ impl RenderEngine {
         index: u32,
         blend_mode: BlendMode,
     ) {
-        let variant = blend_mode.pipeline_index() as usize;
         let Some(uniforms) = self.media_uniform_buffer.bindless_id(ResourceAccess::Read) else {
             return;
         };
@@ -143,7 +156,10 @@ impl RenderEngine {
                     ResourceUse::texture(y, Access::READ | Access::SAMPLED),
                     ResourceUse::texture(uv, Access::READ | Access::SAMPLED),
                 ]);
-                pass.set_pipeline(&self.video_pipeline[variant]);
+                let Some(pipeline) = variant(&self.video_pipeline, blend_mode) else {
+                    return;
+                };
+                pass.set_pipeline(pipeline);
                 if let (Some(y_id), Some(uv_id)) = (
                     y.bindless_id(ResourceAccess::Read, 0),
                     uv.bindless_id(ResourceAccess::Read, 0),
@@ -158,7 +174,10 @@ impl RenderEngine {
                     ResourceUse::buffer(&self.media_uniform_buffer, Access::READ | Access::UNIFORM),
                     ResourceUse::texture(texture, Access::READ | Access::SAMPLED),
                 ]);
-                pass.set_pipeline(&self.media_pipeline[variant]);
+                let Some(pipeline) = variant(&self.media_pipeline, blend_mode) else {
+                    return;
+                };
+                pass.set_pipeline(pipeline);
                 if let Some(tex_id) = texture.bindless_id(ResourceAccess::Read, 0) {
                     debug_assert_eq!(NGPU_MEDIA_BINDINGS.len(), 3);
                     pass.set_bindings(&[tex_id, sampler, uniforms], &[index]);
@@ -189,7 +208,7 @@ impl RenderEngine {
     pub(super) fn render_effect_object_offscreen(
         &self,
         pool_index: usize,
-        draw_kind: EffectObjectDrawKind<'_>,
+        draw_kind: &EffectObjectDrawKind<'_>,
     ) {
         let Some((target, texture)) = self.effect_object_pool.get(pool_index) else {
             return;
@@ -213,7 +232,7 @@ impl RenderEngine {
                 }],
                 depth_clear: Some(1.0),
             });
-            match draw_kind {
+            match *draw_kind {
                 EffectObjectDrawKind::Standard { obj, index } => {
                     self.draw_standard_pass(&mut pass, obj, index);
                 }
@@ -252,7 +271,10 @@ impl RenderEngine {
                 pool_tex,
                 Access::READ | Access::SAMPLED,
             )]);
-            pass.set_pipeline(&self.composite_pipeline[blend_mode.pipeline_index() as usize]);
+            let Some(pipeline) = variant(&self.composite_pipeline, blend_mode) else {
+                return;
+            };
+            pass.set_pipeline(pipeline);
             if let (Some(src), Some(sampler)) = (
                 pool_tex.bindless_id(ResourceAccess::Read, 0),
                 self.sampler.bindless_id(),
@@ -265,15 +287,11 @@ impl RenderEngine {
         self.submit(encoder);
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn composite_clipped_object(
         &self,
         content_pool_tex: &Texture,
         mold_pool_tex: &Texture,
-        mode: zexium_foundation::components::ClipMode,
-        chroma_hue: f32,
-        chroma_tolerance: f32,
-        blend_edge: bool,
+        clip: &ClipTargetInfo,
         clear_color: Option<Color>,
         blend_mode: BlendMode,
     ) {
@@ -286,7 +304,10 @@ impl RenderEngine {
                 ResourceUse::texture(content_pool_tex, Access::READ | Access::SAMPLED),
                 ResourceUse::texture(mold_pool_tex, Access::READ | Access::SAMPLED),
             ]);
-            pass.set_pipeline(&self.clip_composite_pipeline[blend_mode.pipeline_index() as usize]);
+            let Some(pipeline) = variant(&self.clip_composite_pipeline, blend_mode) else {
+                return;
+            };
+            pass.set_pipeline(pipeline);
             if let (Some(content), Some(mold), Some(sampler)) = (
                 content_pool_tex.bindless_id(ResourceAccess::Read, 0),
                 mold_pool_tex.bindless_id(ResourceAccess::Read, 0),
@@ -294,10 +315,10 @@ impl RenderEngine {
             ) {
                 debug_assert_eq!(NGPU_CLIP_COMPOSITE_BINDINGS.len(), 3);
                 let words = [
-                    mode as u8 as u32,
-                    chroma_hue.to_bits(),
-                    chroma_tolerance.to_bits(),
-                    u32::from(blend_edge),
+                    u32::from(clip.mode as u8),
+                    clip.chroma_hue.to_bits(),
+                    clip.chroma_tolerance.to_bits(),
+                    u32::from(clip.blend_edge),
                 ];
                 pass.set_bindings(&[content, mold, sampler], &words);
                 pass.draw(0..3, 0..1);

@@ -1,16 +1,24 @@
 use prost::Message;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// 書き出しがホスト（アプリ側セッション管理）へ要求する操作。
 /// project層がapp層を参照しないための境界で、実装はapp側が持つ。
 pub trait ExportHost: Send + Sync {
     /// 指定ディレクトリのプロジェクトセッションをアクティブにする。
+    ///
+    /// # Errors
+    ///
+    /// ディレクトリのプロジェクトを開けない場合。
     fn activate_session(&self, dir: &Path) -> Result<(), String>;
     /// アクティブプロジェクトの (width, height, fps) を返す。
     fn project_format(&self) -> (u32, u32, u32);
     /// 指定フレームを描画し、RGBA8ピクセル列を返す。
+    ///
+    /// # Errors
+    ///
+    /// フレームを描画できないか、読み戻せない場合。
     fn render_frame_rgba8(&self, frame: i32, width: u32, height: u32) -> Result<Vec<u8>, String>;
 }
 
@@ -49,6 +57,7 @@ pub struct ExportPreset {
     pub container_ext: String,
 }
 
+#[must_use]
 pub fn default_export_presets() -> Vec<ExportPreset> {
     vec![
         ExportPreset {
@@ -174,12 +183,18 @@ struct QueueInner {
     next_id: u64,
 }
 
+/// 状態の更新は各操作の中で完結するため、他スレッドの panic 後も続けて使える。
+fn lock(inner: &Mutex<QueueInner>) -> MutexGuard<'_, QueueInner> {
+    inner.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[derive(Clone)]
 pub struct RenderQueue {
     inner: Arc<Mutex<QueueInner>>,
 }
 
 impl RenderQueue {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             inner: Arc::new(Mutex::new(QueueInner {
@@ -190,12 +205,13 @@ impl RenderQueue {
             })),
         }
     }
+    #[must_use]
     pub fn enqueue(&self, mut job: ExportJob, project_dir: PathBuf) -> u64 {
         let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
         job.cancel = Some(cancel);
-        let mut q = self.inner.lock().unwrap();
+        let mut q = lock(&self.inner);
         let id = q.next_id;
-        q.next_id += 1;
+        q.next_id = q.next_id.saturating_add(1);
         q.jobs.push_back(QueuedJob {
             job,
             project_dir,
@@ -203,14 +219,16 @@ impl RenderQueue {
         });
         id
     }
+    #[must_use]
     pub fn pending_count(&self) -> usize {
-        self.inner.lock().unwrap().jobs.len()
+        lock(&self.inner).jobs.len()
     }
+    #[must_use]
     pub fn state(&self) -> QueueState {
-        self.inner.lock().unwrap().state
+        lock(&self.inner).state
     }
     pub fn cancel_current(&self) {
-        let mut q = self.inner.lock().unwrap();
+        let mut q = lock(&self.inner);
         if let Some(h) = &q.current {
             eprintln!("[Zexium][export] キャンセル要求 job_id={}", h.id);
             h.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -219,7 +237,7 @@ impl RenderQueue {
     }
     pub fn start(&self, host: Arc<dyn ExportHost>) {
         {
-            let q = self.inner.lock().unwrap();
+            let q = lock(&self.inner);
             if q.state == QueueState::Running || q.state == QueueState::CancelRequested {
                 return;
             }
@@ -228,13 +246,13 @@ impl RenderQueue {
         std::thread::spawn(move || {
             loop {
                 let next = {
-                    let mut q = inner.lock().unwrap();
-                    let Some(item) = q.jobs.pop_front() else {
+                    let mut q = lock(&inner);
+                    let Some(mut item) = q.jobs.pop_front() else {
                         q.state = QueueState::Completed;
                         q.current = None;
                         break;
                     };
-                    let cancel = item.job.cancel.clone().unwrap();
+                    let cancel = item.job.cancel.get_or_insert_default().clone();
                     q.current = Some(JobHandle {
                         id: item.id,
                         cancel,
@@ -244,12 +262,12 @@ impl RenderQueue {
                 };
                 if let Err(error) = host.activate_session(&next.project_dir) {
                     eprintln!("[Zexium][export] キュージョブをスキップ: {error}");
-                    let mut q = inner.lock().unwrap();
+                    let mut q = lock(&inner);
                     q.current = None;
                     continue;
                 }
                 let _ = run(host.as_ref(), next.job);
-                let mut q = inner.lock().unwrap();
+                let mut q = lock(&inner);
                 q.current = None;
             }
         });
@@ -262,6 +280,9 @@ impl Default for RenderQueue {
     }
 }
 
+/// # Errors
+///
+/// フレーム範囲が不正な場合、出力先を作れない場合、描画かエンコードに失敗した場合。
 pub fn run(host: &dyn ExportHost, mut job: ExportJob) -> Result<(), String> {
     if job.end_frame < job.start_frame {
         return Err(format!(

@@ -5,10 +5,12 @@ use zexium_foundation::types::{EffectInstance, EffectParam, Value};
 
 pub use zexium_shared_abi::{ParamKind, ParamRowOwned};
 
+#[must_use]
 pub fn find_effect(id: &str) -> Option<std::sync::Arc<zexium_effects::EffectPlugin>> {
     zexium_effects::loader::by_id(id)
 }
 
+#[must_use]
 pub fn param_schema(source: &zexium_effects::EffectPlugin) -> Vec<ParamRowOwned> {
     source.param_schema()
 }
@@ -125,24 +127,19 @@ impl EffectStack {
                     e.params.insert(key.to_owned(), EffectParam::new(value));
                 }
             }
-            let values: Vec<f32> = zexium_effects::loader::by_id(&effect_id)
-                .map(|source| {
+            let values: Vec<f32> =
+                zexium_effects::loader::by_id(&effect_id).map_or_default(|source| {
                     source
                         .param_schema()
                         .iter()
                         .map(|schema| {
-                            e.params.get(&schema.key).map_or(schema.default_float, |p| {
-                                match &p.static_value {
-                                    Value::Number(v) => *v,
-                                    Value::Bool(v) => u8::from(*v) as f32,
-                                    Value::Enum(v) => *v as f32,
-                                    _ => schema.default_float,
-                                }
-                            })
+                            e.params
+                                .get(&schema.key)
+                                .and_then(|p| p.static_value.as_number())
+                                .unwrap_or(schema.default_float)
                         })
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             crate::history::notify_effect_params(&effect_id, &values, false);
         }
     }
@@ -172,6 +169,7 @@ impl EffectStack {
         }
     }
 
+    #[must_use]
     pub fn split_at(&mut self, split_frame: i32) -> EffectStack {
         let second: Vec<EffectInstance> = self
             .0

@@ -22,17 +22,41 @@ pub trait Track {
     fn evaluate(&self, frame: i32, fallback: f32) -> f32;
     fn locate(&self, frame: i32) -> Option<Location>;
     fn seed_start(&mut self, start: i32, value: f32);
+    /// # Errors
+    ///
+    /// `end` が既存の点より後にないか、開始点が無い場合。
     fn add_end(&mut self, end: i32) -> Result<usize, TrackError>;
+    /// # Errors
+    ///
+    /// `frame` が区間の外か、既に点がある場合。
     fn insert_point(&mut self, frame: i32) -> Result<usize, TrackError>;
+    /// # Errors
+    ///
+    /// `index` の点が無いか、開始点の場合。
     fn remove_point(&mut self, index: usize) -> Result<Keyframe, TrackError>;
+    /// # Errors
+    ///
+    /// `index` の点が無いか、動かせない点の場合。
     fn move_point(&mut self, index: usize, frame: i32) -> Result<i32, TrackError>;
+    /// # Errors
+    ///
+    /// `index` の点が無いか、動かせない点の場合。
     fn move_key(&mut self, index: usize, frame: i32) -> Result<i32, TrackError>;
+    /// # Errors
+    ///
+    /// 範囲の指定に対応する点が無いか、動かせない場合。
     fn move_range(&mut self, first: usize, last: usize, delta: i32) -> Result<i32, TrackError>;
+    /// # Errors
+    ///
+    /// `index` の制御点が無い場合。
     fn move_control(&mut self, index: usize, time: i32) -> Result<i32, TrackError>;
     fn set_time_control(&mut self, on: bool);
     fn bind_range(&mut self, start: i32, end: i32);
     fn shift(&mut self, delta: i32);
     fn split_at_frame(&mut self, frame: i32, fallback: f32) -> Vec<Keyframe>;
+    /// # Errors
+    ///
+    /// 区間を作れる点が揃っていない場合。
     fn equalize(&mut self) -> Result<(), TrackError>;
 }
 
@@ -80,26 +104,31 @@ impl Track for Vec<Keyframe> {
 
     fn locate(&self, frame: i32) -> Option<Location> {
         let n = self.len();
-        if n < 2 {
+        let (Some(end), true) = (n.checked_sub(1), n >= 2) else {
             return None;
-        }
+        };
         if frame <= self.time_of(0) {
             return Some(Location { section: 0, u: 0.0 });
         }
-        if frame >= self.time_of(n - 1) {
+        if frame >= self.time_of(end) {
             return Some(Location {
-                section: n - 2,
+                section: end.saturating_sub(1),
                 u: 1.0,
             });
         }
-        let section = (0..n - 1)
+        let section = (0..end)
             .rev()
             .find(|&i| self.time_of(i) <= frame)
             .unwrap_or(0);
-        let span = (self.time_of(section + 1) - self.time_of(section)).max(1) as f32;
+        let start = self.time_of(section);
+        let span = frames(
+            self.time_of(section.saturating_add(1))
+                .saturating_sub(start)
+                .max(1),
+        );
         Some(Location {
             section,
-            u: (frame - self.time_of(section)) as f32 / span,
+            u: frames(frame.saturating_sub(start)) / span,
         })
     }
 
@@ -127,7 +156,10 @@ impl Track for Vec<Keyframe> {
         let mut key = last.clone();
         key.frame = end;
         key.edit_seq = next_edit_seq();
-        key.control_frame = self[0].control_frame.map(|_| end);
+        key.control_frame = self
+            .first()
+            .and_then(|first| first.control_frame)
+            .map(|_| end);
         self.push(key);
         Ok(1)
     }
@@ -147,18 +179,22 @@ impl Track for Vec<Keyframe> {
             return Err(TrackError::Occupied);
         }
         let s = self.iter().rposition(|k| k.frame < frame).unwrap_or(0);
-        let value = self.evaluate(frame, self[s].value);
+        let Some(previous) = self.get(s).cloned() else {
+            return Err(TrackError::OutOfRange);
+        };
+        let at = s.saturating_add(1);
+        let value = self.evaluate(frame, previous.value);
         let controlled = self.time_controlled();
-        if controlled && !(self.time_of(s) < frame && frame < self.time_of(s + 1)) {
+        if controlled && !(self.time_of(s) < frame && frame < self.time_of(at)) {
             return Err(TrackError::NoRoom);
         }
-        let mut key = self[s].clone();
+        let mut key = previous;
         key.frame = frame;
         key.value = value;
         key.edit_seq = next_edit_seq();
         key.control_frame = controlled.then_some(frame);
-        self.insert(s + 1, key);
-        Ok(s + 1)
+        self.insert(at, key);
+        Ok(at)
     }
 
     fn remove_point(&mut self, index: usize) -> Result<Keyframe, TrackError> {
@@ -178,13 +214,13 @@ impl Track for Vec<Keyframe> {
         let lo = if index == 0 {
             i32::MIN
         } else {
-            self.get(index - 1)
+            self.get(index.saturating_sub(1))
                 .map_or(i32::MIN, |key| key.frame.saturating_add(1))
         };
-        let hi = if index + 1 == self.len() {
+        let hi = if index.saturating_add(1) == self.len() {
             i32::MAX
         } else {
-            self.get(index + 1)
+            self.get(index.saturating_add(1))
                 .map_or(i32::MAX, |key| key.frame.saturating_sub(1))
         };
         if lo > hi {
@@ -200,7 +236,7 @@ impl Track for Vec<Keyframe> {
     }
 
     fn move_point(&mut self, index: usize, frame: i32) -> Result<i32, TrackError> {
-        if index == 0 || index + 1 >= self.len() {
+        if index == 0 || index.saturating_add(1) >= self.len() {
             return Err(TrackError::Locked);
         }
         self.move_key(index, frame)
@@ -215,7 +251,8 @@ impl Track for Vec<Keyframe> {
             return Err(TrackError::OutOfRange);
         }
         let controlled = self.time_controlled();
-        let Some(previous) = self.get(first - 1) else {
+        let (before, after) = (first.saturating_sub(1), last.saturating_add(1));
+        let Some(previous) = self.get(before) else {
             return Err(TrackError::OutOfRange);
         };
         let Some(first_key) = self.get(first) else {
@@ -224,7 +261,7 @@ impl Track for Vec<Keyframe> {
         let Some(last_key) = self.get(last) else {
             return Err(TrackError::OutOfRange);
         };
-        let Some(next) = self.get(last + 1) else {
+        let Some(next) = self.get(after) else {
             return Err(TrackError::OutOfRange);
         };
         let mut lo = previous
@@ -233,8 +270,16 @@ impl Track for Vec<Keyframe> {
             .saturating_sub(first_key.frame);
         let mut hi = next.frame.saturating_sub(1).saturating_sub(last_key.frame);
         if controlled {
-            lo = lo.max(self.time_of(first - 1) + 1 - self.time_of(first));
-            hi = hi.min(self.time_of(last + 1) - 1 - self.time_of(last));
+            lo = lo.max(
+                self.time_of(before)
+                    .saturating_add(1)
+                    .saturating_sub(self.time_of(first)),
+            );
+            hi = hi.min(
+                self.time_of(after)
+                    .saturating_sub(1)
+                    .saturating_sub(self.time_of(last)),
+            );
         }
         if lo > hi {
             return Err(TrackError::NoRoom);
@@ -244,24 +289,27 @@ impl Track for Vec<Keyframe> {
             return Err(TrackError::OutOfRange);
         };
         for k in keys {
-            k.frame += applied;
-            k.control_frame = k.control_frame.map(|c| c + applied);
+            k.frame = k.frame.saturating_add(applied);
+            k.control_frame = k.control_frame.map(|c| c.saturating_add(applied));
             k.edit_seq = next_edit_seq();
         }
         Ok(applied)
     }
 
     fn move_control(&mut self, index: usize, time: i32) -> Result<i32, TrackError> {
-        if !self.time_controlled() || index == 0 || index + 1 >= self.len() {
+        if !self.time_controlled() || index == 0 || index.saturating_add(1) >= self.len() {
             return Err(TrackError::Locked);
         }
-        let lo = self.time_of(index - 1) + 1;
-        let hi = self.time_of(index + 1) - 1;
+        let lo = self.time_of(index.saturating_sub(1)).saturating_add(1);
+        let hi = self.time_of(index.saturating_add(1)).saturating_sub(1);
         if lo > hi {
             return Err(TrackError::NoRoom);
         }
         let moved = time.clamp(lo, hi);
-        self[index].control_frame = Some(moved);
+        let Some(key) = self.get_mut(index) else {
+            return Err(TrackError::OutOfRange);
+        };
+        key.control_frame = Some(moved);
         Ok(moved)
     }
 
@@ -273,31 +321,33 @@ impl Track for Vec<Keyframe> {
 
     fn bind_range(&mut self, start: i32, end: i32) {
         let n = self.len();
-        if n == 0 {
-            return;
-        }
         let controlled = self.time_controlled();
-        self[0].frame = start;
-        if n == 1 {
-            self[0].control_frame = None;
+        let Some(first) = self.first_mut() else {
             return;
-        }
-        if end <= start {
+        };
+        first.frame = start;
+        if n == 1 || end <= start {
+            first.control_frame = None;
             self.truncate(1);
-            self[0].control_frame = None;
             return;
         }
-        self[n - 1].frame = end;
-        let mut index = 0;
+        if let Some(last) = self.last_mut() {
+            last.frame = end;
+        }
+        let mut index = 0_usize;
         self.retain(|k| {
-            index += 1;
+            index = index.saturating_add(1);
             index == 1 || index == n || (start < k.frame && k.frame < end)
         });
         if controlled {
-            let last = self.len() - 1;
-            self[0].control_frame = Some(start);
-            self[last].control_frame = Some(end);
-            let ordered = (0..self.len() - 1).all(|i| self.time_of(i) < self.time_of(i + 1));
+            if let Some(first) = self.first_mut() {
+                first.control_frame = Some(start);
+            }
+            if let Some(last) = self.last_mut() {
+                last.control_frame = Some(end);
+            }
+            let ordered =
+                (1..self.len()).all(|i| self.time_of(i.saturating_sub(1)) < self.time_of(i));
             if !ordered {
                 self.set_time_control(false);
             }
@@ -306,22 +356,23 @@ impl Track for Vec<Keyframe> {
 
     fn shift(&mut self, delta: i32) {
         for k in self.iter_mut() {
-            k.frame += delta;
-            k.control_frame = k.control_frame.map(|c| c + delta);
+            k.frame = k.frame.saturating_add(delta);
+            k.control_frame = k.control_frame.map(|c| c.saturating_add(delta));
         }
     }
 
     fn split_at_frame(&mut self, frame: i32, fallback: f32) -> Vec<Keyframe> {
         let n = self.len();
-        if n == 0 {
-            return Vec::new();
-        }
-        let value = self.evaluate(frame, fallback);
-        let source = self
+        let Some(source) = self
             .iter()
-            .rposition(|k| k.frame <= frame)
-            .map_or_else(|| self[0].clone(), |i| self[i].clone());
-        let had_end = n >= 2 && self[n - 1].frame >= frame;
+            .rfind(|k| k.frame <= frame)
+            .or_else(|| self.first())
+            .cloned()
+        else {
+            return Vec::new();
+        };
+        let value = self.evaluate(frame, fallback);
+        let had_end = n >= 2 && self.last().is_some_and(|key| key.frame >= frame);
         let mut head = source.clone();
         head.frame = frame;
         head.value = value;
@@ -354,29 +405,42 @@ impl Track for Vec<Keyframe> {
         if n < 3 {
             return Ok(());
         }
-        let steps = (n - 1) as i64;
+        let end = n.saturating_sub(1);
+        let steps = i64::try_from(end).unwrap_or(i64::MAX);
         let controlled = self.time_controlled();
-        let (first, last) = (self.time_of(0), self.time_of(n - 1));
-        let dur = (last - first) as i64;
-        if dur < steps {
+        let (first, last) = (self.time_of(0), self.time_of(end));
+        let dur = i64::from(last).saturating_sub(i64::from(first));
+        let (frame_first, frame_last) = match (self.first(), self.last()) {
+            (Some(head), Some(tail)) => (head.frame, tail.frame),
+            _ => return Err(TrackError::Empty),
+        };
+        let frame_dur = i64::from(frame_last).saturating_sub(i64::from(frame_first));
+        if dur < steps || frame_dur < steps {
             return Err(TrackError::NoRoom);
         }
-        let target =
-            |i: usize, base: i32| base + ((dur * i as i64 * 2 + steps) / (2 * steps)) as i32;
-        let (frame_first, frame_last) = (self[0].frame, self[n - 1].frame);
-        let frame_dur = (frame_last - frame_first) as i64;
-        if frame_dur < steps {
-            return Err(TrackError::NoRoom);
-        }
-        for i in 1..n - 1 {
-            self[i].frame = frame_first + ((frame_dur * i as i64 * 2 + steps) / (2 * steps)) as i32;
+        // `base` から `length` を `steps` 等分した `i` 番目。四捨五入する。
+        let at = |i: i64, base: i32, length: i64| {
+            let twice = length
+                .saturating_mul(i)
+                .saturating_mul(2)
+                .saturating_add(steps);
+            let offset = twice.checked_div(steps.saturating_mul(2)).unwrap_or(0);
+            base.saturating_add(i32::try_from(offset).unwrap_or(i32::MAX))
+        };
+        for (i, key) in (1..steps).zip(self.iter_mut().skip(1)) {
+            key.frame = at(i, frame_first, frame_dur);
             if controlled {
-                self[i].control_frame = Some(target(i, first));
+                key.control_frame = Some(at(i, first, dur));
             }
-            self[i].edit_seq = next_edit_seq();
+            key.edit_seq = next_edit_seq();
         }
         Ok(())
     }
+}
+
+/// フレーム数を補間の係数にする。
+fn frames(count: i32) -> f32 {
+    crate::num::real_signed(count)
 }
 
 #[cfg(test)]
@@ -405,7 +469,7 @@ mod tests {
         assert_eq!(t.add_end(10), Err(TrackError::NoRoom));
         assert_eq!(t.add_end(110), Ok(1));
         assert_eq!(t.add_end(120), Err(TrackError::Occupied));
-        assert_eq!(t[1].value, 5.0);
+        assert_eq!(t.get(1).expect("index").value.to_bits(), 5.0_f32.to_bits());
     }
 
     #[test]

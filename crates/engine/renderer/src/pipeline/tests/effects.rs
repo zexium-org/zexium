@@ -2,6 +2,7 @@
 
 use super::super::*;
 use super::headless_device;
+use zexium_foundation::num::{real, real_u32};
 
 /// エフェクトを描画と同じ経路で実行する。画素を変えないものは実行しない。
 fn run(
@@ -142,7 +143,9 @@ fn transform_effects_move_the_expected_pixels() {
         assert!(engine.run_plugin_effect(id, &params, &context, &src, &dst));
         engine
             .read_texture_f32(&dst, 4, 4)
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .enumerate()
             .filter(|(_, rgba)| rgba.last().is_some_and(|alpha| *alpha > 0.5))
             .map(|(index, _)| (index % 4, index / 4))
@@ -165,6 +168,8 @@ fn transform_effects_move_the_expected_pixels() {
 /// Dual Kawase のぼかし幅、縁取りの太さ、影と角丸の合成を出力画素で確認する。
 #[test]
 fn blur_based_effects_keep_their_sizes() {
+    const SIDE: u32 = 128;
+    const N: usize = SIDE as usize;
     let Some((device, queue)) = headless_device() else {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
@@ -174,15 +179,18 @@ fn blur_based_effects_keep_their_sizes() {
         return;
     }
     zexium_effects::loader::load_all(&root.join("effects"));
-    const N: usize = 128;
-    let mut engine = RenderEngine::new(device, queue, N as u32, N as u32);
+    let mut engine = RenderEngine::new(device, queue, SIDE, SIDE);
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let context = super::super::plugin_effect::EffectContext {
         span: zexium_ecs::systems::ClipSpan::default(),
         fps: 30,
         seed: 0,
         usage: super::super::Usage::default(),
-        bounds: super::super::plugin_effect::screen_bounds(&[0.0; 16], N as f32, N as f32),
+        bounds: super::super::plugin_effect::screen_bounds(
+            &[0.0; 16],
+            real_u32(SIDE),
+            real_u32(SIDE),
+        ),
     };
     let mut run = |id: &str, square: std::ops::Range<usize>, params: &[(&str, f32)]| {
         let one = half::f16::from_f32(1.0).to_le_bytes();
@@ -196,8 +204,8 @@ fn blur_based_effects_keep_their_sizes() {
             mip_level: 0,
             x: 0,
             y: 0,
-            width: N as u32,
-            height: N as u32,
+            width: SIDE,
+            height: SIDE,
         };
         assert!(engine.queue.write_texture(&src, &pixels, &layout).is_ok());
         let params = params
@@ -206,8 +214,10 @@ fn blur_based_effects_keep_their_sizes() {
             .collect();
         assert!(engine.run_plugin_effect(id, &params, &context, &src, &dst));
         engine
-            .read_texture_f32(&dst, N as u32, N as u32)
-            .chunks_exact(4)
+            .read_texture_f32(&dst, SIDE, SIDE)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|rgba| rgba.last().copied().unwrap_or_default())
             .collect::<Vec<f32>>()
     };
@@ -221,7 +231,7 @@ fn blur_based_effects_keep_their_sizes() {
             let weighted = alpha
                 .iter()
                 .enumerate()
-                .map(|(i, a)| a * ((i % N) as f32 - center).powi(power));
+                .map(|(i, a)| a * (real(i % N) - center).powi(power));
             weighted.sum::<f32>() / total
         };
         let measured = moment(2, moment(1, 0.0)).sqrt();
@@ -255,6 +265,8 @@ fn blur_based_effects_keep_their_sizes() {
 /// 全プラグインエフェクトが実機の GPU で実行でき、有限の画素を出力する。
 #[test]
 fn every_plugin_effect_runs() {
+    const SIDE: u32 = 64;
+    const N: usize = SIDE as usize;
     let Some((device, queue)) = headless_device() else {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
@@ -265,15 +277,18 @@ fn every_plugin_effect_runs() {
         return;
     }
     zexium_effects::loader::load_all(&built.join("effects"));
-    const N: usize = 64;
-    let mut engine = RenderEngine::new(device, queue, N as u32, N as u32);
+    let mut engine = RenderEngine::new(device, queue, SIDE, SIDE);
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let context = super::super::plugin_effect::EffectContext {
         span: zexium_ecs::systems::ClipSpan::default(),
         fps: 30,
         seed: 0,
         usage: super::super::Usage::default(),
-        bounds: super::super::plugin_effect::screen_bounds(&[0.0; 16], N as f32, N as f32),
+        bounds: super::super::plugin_effect::screen_bounds(
+            &[0.0; 16],
+            real_u32(SIDE),
+            real_u32(SIDE),
+        ),
     };
     let one = half::f16::from_f32(1.0).to_le_bytes();
     let pixels: Vec<u8> = (0..N * N)
@@ -286,8 +301,8 @@ fn every_plugin_effect_runs() {
         mip_level: 0,
         x: 0,
         y: 0,
-        width: N as u32,
-        height: N as u32,
+        width: SIDE,
+        height: SIDE,
     };
     let plugins = std::fs::read_dir(root.join("../../../plugins/effect")).expect("plugins");
     let failed: Vec<String> = plugins
@@ -298,7 +313,7 @@ fn every_plugin_effect_runs() {
             assert!(engine.queue.write_texture(&src, &pixels, &layout).is_ok());
             !run(&mut engine, id, &context, &src, &dst)
                 || !engine
-                    .read_texture_f32(&dst, N as u32, N as u32)
+                    .read_texture_f32(&dst, SIDE, SIDE)
                     .iter()
                     .all(|value| value.is_finite())
         })

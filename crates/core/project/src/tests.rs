@@ -65,9 +65,9 @@ fn roundtrip_create_load() {
     assert_eq!(loaded.active_scene, 0);
     assert_eq!(loaded.next_object_id, 1);
     assert_eq!(loaded.scenes.len(), 1);
-    assert_eq!(loaded.scenes[0].width, 1920);
-    assert_eq!(loaded.scenes[0].height, 1080);
-    assert_eq!(loaded.scenes[0].fps, 30);
+    assert_eq!(loaded.scenes.first().expect("index").width, 1920);
+    assert_eq!(loaded.scenes.first().expect("index").height, 1080);
+    assert_eq!(loaded.scenes.first().expect("index").fps, 30);
     assert!(loaded.objects.is_empty());
     std::fs::remove_dir_all(&meta.dir).ok();
 }
@@ -87,15 +87,48 @@ fn roundtrip_save_load_with_objects() {
     save_document(dir.path(), &doc).unwrap();
     let loaded = load_document(dir.path()).unwrap();
     assert_eq!(loaded.objects.len(), 2);
-    assert_eq!(loaded.objects[0].id, 1);
-    assert_eq!(loaded.objects[0].kind_stable_id, "zexium.object.text");
-    assert!(loaded.objects[0].payload.text.is_some());
-    assert_eq!(loaded.objects[1].id, 2);
-    assert_eq!(loaded.objects[1].kind_stable_id, "zexium.object.shape");
-    assert!(loaded.objects[1].payload.shape.is_some());
-    assert!(loaded.objects[1].payload.media.is_some());
+    assert_eq!(loaded.objects.first().expect("index").id, 1);
     assert_eq!(
-        loaded.objects[1]
+        loaded.objects.first().expect("index").kind_stable_id,
+        "zexium.object.text"
+    );
+    assert!(
+        loaded
+            .objects
+            .first()
+            .expect("index")
+            .payload
+            .text
+            .is_some()
+    );
+    assert_eq!(loaded.objects.get(1).expect("index").id, 2);
+    assert_eq!(
+        loaded.objects.get(1).expect("index").kind_stable_id,
+        "zexium.object.shape"
+    );
+    assert!(
+        loaded
+            .objects
+            .get(1)
+            .expect("index")
+            .payload
+            .shape
+            .is_some()
+    );
+    assert!(
+        loaded
+            .objects
+            .get(1)
+            .expect("index")
+            .payload
+            .media
+            .is_some()
+    );
+    assert_eq!(
+        loaded
+            .objects
+            .get(1)
+            .expect("index")
             .payload
             .media
             .as_ref()
@@ -128,7 +161,7 @@ fn roundtrip_save_load_as_protobuf() {
     assert_eq!(loaded.project_name, doc.project_name);
     assert_eq!(loaded.active_scene, doc.active_scene);
     assert_eq!(loaded.objects.len(), 1);
-    assert_eq!(loaded.objects[0].id, 1);
+    assert_eq!(loaded.objects.first().expect("index").id, 1);
 }
 
 #[test]

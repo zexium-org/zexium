@@ -37,10 +37,6 @@ impl AudioMixer {
         }
     }
 
-    fn handle_plugin_failure(&self, spec: &str, err: &HostError) {
-        handle_plugin_failure_impl(spec, err);
-    }
-
     pub(super) fn evict_inactive_plugins(&mut self, active_uids: &HashSet<u64>) {
         let stale_keys: Vec<u64> = self
             .plugin_instances
@@ -49,10 +45,10 @@ impl AudioMixer {
             .copied()
             .collect();
         for key in stale_keys {
-            if let Some(cached) = self.plugin_instances.remove(&key) {
-                if let Some(id) = cached.instance_id {
-                    let _ = self.plugin_host.remove_plugin(id);
-                }
+            if let Some(cached) = self.plugin_instances.remove(&key)
+                && let Some(id) = cached.instance_id
+            {
+                let _ = self.plugin_host.remove_plugin(id);
             }
         }
     }
@@ -80,10 +76,10 @@ impl AudioMixer {
                     || c.instance_id.is_none()
             });
             if stale {
-                if let Some(old_plugin) = self.plugin_instances.remove(&key) {
-                    if let Some(id) = old_plugin.instance_id {
-                        let _ = self.plugin_host.remove_plugin(id);
-                    }
+                if let Some(old_plugin) = self.plugin_instances.remove(&key)
+                    && let Some(id) = old_plugin.instance_id
+                {
+                    let _ = self.plugin_host.remove_plugin(id);
                 }
                 let instance_id = match plugin_spec_for(&instance_ref.path, &instance_ref.plugin_id)
                 {
@@ -91,7 +87,7 @@ impl AudioMixer {
                         Ok(id) => Some(id),
                         Err(err) => {
                             if !matches!(err, zexium_plugin_host::HostError::Blocked(_)) {
-                                self.handle_plugin_failure(&spec, &err);
+                                handle_plugin_failure_impl(&spec, &err);
                             }
                             eprintln!(
                                 "{}",
@@ -124,8 +120,11 @@ impl AudioMixer {
             };
 
             for (&param_id, &value) in &instance_ref.params {
-                self.plugin_host
-                    .set_parameter_value(instance_id, param_id, value as f32);
+                self.plugin_host.set_parameter_value(
+                    instance_id,
+                    param_id,
+                    zexium_foundation::num::narrow(value),
+                );
             }
 
             let mut out_l = vec![0.0f32; frames];
@@ -148,7 +147,7 @@ impl AudioMixer {
                     }
                     let spec = plugin_spec_for(&instance_ref.path, &instance_ref.plugin_id)
                         .unwrap_or_default();
-                    self.handle_plugin_failure(&spec, &err);
+                    handle_plugin_failure_impl(&spec, &err);
                 }
             }
         }
@@ -161,7 +160,7 @@ fn handle_plugin_failure_impl(spec: &str, err: &HostError) {
     }
     let count = zexium_plugin_host::record_crash(spec);
     if count >= zexium_plugin_host::CRASH_THRESHOLD {
-        zexium_plugin_host::block_plugin(spec, &format!("{}", err));
+        zexium_plugin_host::block_plugin(spec, &format!("{err}"));
         eprintln!(
             "{}",
             t!(

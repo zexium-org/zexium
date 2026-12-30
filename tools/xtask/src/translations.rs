@@ -129,10 +129,7 @@ fn string_literals(source: &str, rust: bool) -> Vec<String> {
             continue;
         }
         let mut value = String::new();
-        loop {
-            let Some((_, c)) = chars.next() else {
-                break;
-            };
+        while let Some((_, c)) = chars.next() {
             if c == '"' {
                 result.push(value);
                 break;

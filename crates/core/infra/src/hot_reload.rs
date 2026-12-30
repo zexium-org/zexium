@@ -13,6 +13,7 @@ pub enum ReloadEvent {
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
 
+#[must_use]
 pub fn spawn_watcher(objects_dir: PathBuf, effects_dir: PathBuf) -> mpsc::Receiver<ReloadEvent> {
     let (out_tx, out_rx) = mpsc::channel::<ReloadEvent>();
 

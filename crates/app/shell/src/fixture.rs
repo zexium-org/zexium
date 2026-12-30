@@ -37,7 +37,7 @@ pub(crate) fn with_text(dir: &TempDir) -> (Workspace, usize) {
     REGISTERED.get_or_init(|| {
         // 組み込みのイージングだけを登録する。
         zexium_easings::loader::load_all(std::path::Path::new(""));
-        zexium_objects::loader::register_static(TEXT_STABLE_ID, TEXT_STABLE_ID, &VTABLE);
+        let _ = zexium_objects::loader::register_static(TEXT_STABLE_ID, TEXT_STABLE_ID, &VTABLE);
     });
     let mut workspace = Workspace::new(dir.path().to_path_buf());
     let kind = object_kind(TEXT_STABLE_ID).unwrap();

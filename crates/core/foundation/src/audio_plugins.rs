@@ -68,14 +68,14 @@ impl TryFrom<&zexium_schema::PluginInstanceRef> for PluginInstanceRef {
 
     fn try_from(value: &zexium_schema::PluginInstanceRef) -> Result<Self, Self::Error> {
         let format = match value.format {
-            x if x == 0 => PluginFormat::Vst3,
-            x if x == 1 => PluginFormat::Clap,
-            x if x == 2 => PluginFormat::Lv2,
-            x if x == 3 => PluginFormat::Vst2,
-            x if x == 4 => PluginFormat::Au,
-            x if x == 5 => PluginFormat::Sf2,
-            x if x == 6 => PluginFormat::Sfz,
-            x if x == 7 => PluginFormat::Jsfx,
+            0 => PluginFormat::Vst3,
+            1 => PluginFormat::Clap,
+            2 => PluginFormat::Lv2,
+            3 => PluginFormat::Vst2,
+            4 => PluginFormat::Au,
+            5 => PluginFormat::Sf2,
+            6 => PluginFormat::Sfz,
+            7 => PluginFormat::Jsfx,
             _ => PluginFormat::Internal,
         };
         Ok(Self {

@@ -93,19 +93,10 @@ impl PluginProcess {
 
         #[cfg(unix)]
         let events = {
-            #[cfg(unix)]
-            {
-                let mut events = events;
-                events.close_daw_unused();
-                events
-            }
-            #[cfg(not(unix))]
-            {
-                events
-            }
+            let mut events = events;
+            events.close_daw_unused();
+            events
         };
-        #[cfg(not(unix))]
-        let events = events;
 
         let header = unsafe { protocol::header_ref(shm.as_ptr()) };
         if !protocol::wait_for_ready(header, READY_TIMEOUT) {

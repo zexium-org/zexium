@@ -124,6 +124,9 @@ fn open_image(path: &Path) -> Result<Box<dyn ImageSource>, String> {
     StaticImageDecoder::open(path).map(|d| Box::new(d) as Box<dyn ImageSource>)
 }
 
+/// # Safety
+///
+/// 呼び出しの前提条件は無い。返すポインタはライブラリを読み込んでいる間だけ有効。
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zexium_media_entry() -> *const MediaVTable {
     VTABLE.get_or_init(|| MediaVTable {

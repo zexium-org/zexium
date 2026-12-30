@@ -4,6 +4,9 @@ pub trait SchemaContract: Sized {
     type Schema;
 
     fn to_schema(&self) -> Self::Schema;
+    /// # Errors
+    ///
+    /// 値が範囲外か、必須の項目が無い場合。
     fn from_schema(schema: &Self::Schema) -> Result<Self, String>;
 }
 
@@ -14,6 +17,9 @@ where
     value.to_schema().encode_to_vec()
 }
 
+/// # Errors
+///
+/// バイト列が保存形式として読めないか、値が範囲外の場合。
 pub fn decode_schema<T: SchemaContract>(bytes: &[u8]) -> Result<T, String>
 where
     T::Schema: Message + Default,

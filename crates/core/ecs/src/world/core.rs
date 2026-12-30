@@ -7,7 +7,14 @@ use crate::resources::{
 use shipyard::{AddComponent, Get, UniqueView, UniqueViewMut, World};
 use zexium_foundation::transform::Camera;
 
+impl Default for EcsWorld {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl EcsWorld {
+    #[must_use]
     pub fn new() -> Self {
         let world = World::new();
         world.add_unique(TimelineResource::new());
@@ -25,7 +32,7 @@ impl EcsWorld {
     }
 
     pub fn touch(&mut self) {
-        self.revision += 1;
+        self.revision = self.revision.saturating_add(1);
     }
 
     pub fn revision(&self) -> u64 {
@@ -66,29 +73,25 @@ impl EcsWorld {
     pub fn can_undo(&self) -> bool {
         self.world
             .borrow::<UniqueView<HistoryStack>>()
-            .map(|s| s.can_undo())
-            .unwrap_or(false)
+            .is_ok_and(|s| s.can_undo())
     }
 
     pub fn can_redo(&self) -> bool {
         self.world
             .borrow::<UniqueView<HistoryStack>>()
-            .map(|s| s.can_redo())
-            .unwrap_or(false)
+            .is_ok_and(|s| s.can_redo())
     }
 
     pub fn history_done_len(&self) -> usize {
         self.world
             .borrow::<UniqueView<HistoryStack>>()
-            .map(|s| s.done_len())
-            .unwrap_or(0)
+            .map_or(0, |s| s.done_len())
     }
 
     pub fn history_undone_len(&self) -> usize {
         self.world
             .borrow::<UniqueView<HistoryStack>>()
-            .map(|s| s.undone_len())
-            .unwrap_or(0)
+            .map_or(0, |s| s.undone_len())
     }
 
     fn undo_internal(&mut self) -> bool {
@@ -146,7 +149,7 @@ impl EcsWorld {
                     let mut comp = zexium_foundation::components::PropertyExpressions::new();
                     let ok = comp.set_expression(prop_key, script, enabled);
                     if ok {
-                        let _ = exprs.add_component_unchecked(entity, comp);
+                        let () = exprs.add_component_unchecked(entity, comp);
                     }
                     ok
                 }

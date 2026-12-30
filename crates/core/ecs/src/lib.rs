@@ -19,20 +19,20 @@ mod world;
 
 use resources::SceneMeta;
 
+#[must_use]
 pub fn resolve_stable_id(kind_id: u32, object_id: usize) -> String {
-    match zexium_objects::loader::by_kind_id(kind_id) {
-        Some(plugin) => plugin.stable_id.clone(),
-        None => {
-            eprintln!(
-                "{}",
-                t!(
-                    "[Zexium] オブジェクト %{arg0} の kind_id=%{arg1} を stable_id へ解決不能、空値で保存",
-                    arg0 = format!("{}", object_id),
-                    arg1 = format!("{}", kind_id)
-                )
-            );
-            String::new()
-        }
+    if let Some(plugin) = zexium_objects::loader::by_kind_id(kind_id) {
+        plugin.stable_id.clone()
+    } else {
+        eprintln!(
+            "{}",
+            t!(
+                "[Zexium] オブジェクト %{arg0} の kind_id=%{arg1} を stable_id へ解決不能、空値で保存",
+                arg0 = format!("{}", object_id),
+                arg1 = format!("{}", kind_id)
+            )
+        );
+        String::new()
     }
 }
 

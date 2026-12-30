@@ -3,8 +3,9 @@
 //! 対象のオブジェクトを 1 枚ずつ画面の画像にし、行列から求めた奥行き・傾き・速度を
 //! 付けて ephekta の深度平面として合成する。
 
+use super::frame::Scope;
 use super::host_effect::request;
-use super::{ActiveObject, CapturedObjects, ComposeCacheKey, RenderEngine, create_texture};
+use super::{ActiveObject, ComposeCacheKey, RenderEngine, create_texture};
 use ngpu::api::Texture;
 use zexium_ephekta::{
     Blend, DepthOfField, Light, MAX_PLANES, MotionBlur, Plane, PlaneLighting, Request, Scene,
@@ -87,20 +88,17 @@ impl RenderEngine {
     /// `controller` がまとめた `objects` を光線追跡で合成する。
     pub(super) fn render_ray_traced(
         &mut self,
-        world: &zexium_ecs::EcsWorld,
+        scope: Scope<'_>,
         controller: &ActiveObject,
         objects: &[ActiveObject],
-        captured: &CapturedObjects,
-        depth: u32,
-        timeline_frame: i32,
     ) -> Option<Texture> {
         let settings = settings(controller);
         // 動きは 1 フレーム前の行列との差。
         let previous = settings.motion_blur.as_ref().map(|_| {
             zexium_ecs::systems::get_active_objects_system_at(
-                world,
-                world.active_scene(),
-                timeline_frame.saturating_sub(1),
+                scope.world,
+                scope.world.active_scene(),
+                scope.timeline_frame.saturating_sub(1),
             )
             .1
         });
@@ -130,17 +128,12 @@ impl RenderEngine {
                 mode = std::mem::replace(&mut only.blend_mode, BlendMode::Normal);
             }
             let image = self.render_composed_texture(
-                world,
+                scope.nested(),
                 &drawn,
-                captured,
-                width,
-                height,
+                [width, height],
                 ComposeCacheKey::Plane(obj.clip_instance),
-                depth.saturating_add(1),
-                None,
-                timeline_frame,
             )?;
-            let (center_depth, slope) = geometry::surface(&obj.mvp, screen, UNIT_SIZE_PX);
+            let (center_depth, tilt) = geometry::surface(&obj.mvp, screen, UNIT_SIZE_PX);
             let [emissive, reflectivity] = material(obj);
             emits |= emissive > 0.0;
             let before = previous
@@ -148,7 +141,7 @@ impl RenderEngine {
                 .flat_map(|captured| captured.values().flatten())
                 .find(|other| other.clip_instance == obj.clip_instance);
             planes.push(Plane {
-                slope,
+                slope: tilt,
                 blend: blend(mode),
                 velocity: before.map_or(([[0.0; 2]; 2], [0.0; 2]), |other| {
                     geometry::velocity(&other.mvp, &obj.mvp, screen, UNIT_SIZE_PX)

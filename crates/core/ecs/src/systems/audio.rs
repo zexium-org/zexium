@@ -38,7 +38,7 @@ pub fn get_active_audio_system(
                 if !matches!(media_source.kind, MediaKind::Audio) {
                     continue;
                 }
-                if !is_active_at(range, scene, active_scene, frame) {
+                if !is_active_at(*range, *scene, active_scene, frame) {
                     continue;
                 }
                 let keyframes = keyframe_tracks.get(id).ok();
@@ -51,7 +51,7 @@ pub fn get_active_audio_system(
                     .saturating_add(i64::from(frame.saturating_sub(range.start_frame)));
 
                 active.push(zexium_foundation::ActiveAudioEntity {
-                    id: object_ids.get(id).map_or(0, |o| o.0 as usize),
+                    id: object_ids.get(id).map_or(0, |o| o.0),
                     audio,
                     media_source: Some(media_source.clone()),
                     source_frame,
@@ -59,14 +59,10 @@ pub fn get_active_audio_system(
                     clip_frames: i64::from(range.end_frame.saturating_sub(range.start_frame)),
                     timeline_frame: i64::from(frame),
                     fps,
-                    plugin_chain: plugin_chains
-                        .get(id)
-                        .map(|c| c.0.clone())
-                        .unwrap_or_default(),
-                    effects: effect_stacks
-                        .get(id)
-                        .map(|stack| crate::effects::compute_effect_params_at(stack, frame, world))
-                        .unwrap_or_default(),
+                    plugin_chain: plugin_chains.get(id).map_or_default(|c| c.0.clone()),
+                    effects: effect_stacks.get(id).map_or_default(|stack| {
+                        crate::effects::compute_effect_params_at(stack, frame, world)
+                    }),
                 });
             }
             active

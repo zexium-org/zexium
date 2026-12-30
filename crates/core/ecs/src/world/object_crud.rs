@@ -71,7 +71,6 @@ impl EcsWorld {
     }
 
     #[cfg(test)]
-
     pub fn set_layer(&mut self, object_id: usize, layer: i32) {
         let Some(entity) = self.find_entity(object_id) else {
             return;

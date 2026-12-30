@@ -2,6 +2,7 @@ use crate::EcsWorld;
 use crate::effects::{self, EffectStack};
 use shipyard::{Get, View, ViewMut};
 use zexium_foundation::types::EffectInstance;
+use zexium_foundation::types::Keyframe;
 
 impl EcsWorld {
     /// 末尾に足しても次元がつながるか。
@@ -188,17 +189,21 @@ impl EcsWorld {
         object_id: usize,
         index: usize,
         key: &str,
-        frame: i32,
-        value: f32,
-        engine_id: String,
-        engine_payload: Vec<u8>,
+        keyframe: Keyframe,
     ) {
         let Some(entity) = self.find_entity(object_id) else {
             return;
         };
         self.world.run(|mut stacks: ViewMut<EffectStack>| {
             if let Ok(mut stack) = (&mut stacks).get(entity) {
-                stack.set_keyframe(index, key, frame, value, engine_id, engine_payload);
+                stack.set_keyframe(
+                    index,
+                    key,
+                    keyframe.frame,
+                    keyframe.value,
+                    keyframe.engine_id,
+                    keyframe.engine_payload,
+                );
             }
         });
         self.touch();
@@ -242,8 +247,7 @@ impl EcsWorld {
                 .ok()
                 .and_then(|s| s.0.get(index))
                 .and_then(|e| e.params.get(key))
-                .map(|p| p.keyframes.clone())
-                .unwrap_or_default()
+                .map_or_default(|p| p.keyframes.clone())
         })
     }
 
@@ -254,9 +258,8 @@ impl EcsWorld {
         let Some(entity) = self.find_entity(object_id) else {
             return Vec::new();
         };
-        self.world.run(|stacks: View<EffectStack>| {
-            stacks.get(entity).map(|s| s.0.clone()).unwrap_or_default()
-        })
+        self.world
+            .run(|stacks: View<EffectStack>| stacks.get(entity).map_or_default(|s| s.0.clone()))
     }
 
     pub fn effect_param_f32(&self, object_id: usize, index: usize, key: &str) -> Option<f32> {

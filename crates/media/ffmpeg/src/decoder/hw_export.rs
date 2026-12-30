@@ -25,7 +25,7 @@ fn video_format_of_sw(sw_format: i32) -> Option<zexium_ephekta::VideoFormat> {
 
 /// HWフレームを外部ハンドルへexportする。非対応・失敗は `None`。
 pub(crate) fn export_hw_surface(frame: &FrameCore) -> Option<HwSurface> {
-    let mut export = ffi::export_hw_surface(frame);
+    let export = ffi::export_hw_surface(frame);
     // kind: 0=なし 1=dma-buf 2=Win32 shared 3=IOSurface。
     let kind = ffi::hw_export_kind(&export);
     if kind == 0 {
@@ -43,13 +43,16 @@ pub(crate) fn export_hw_surface(frame: &FrameCore) -> Option<HwSurface> {
         color_range,
     };
 
-    let handle = match kind {
+    // fd を引き取るのは Linux だけなので、可変化はその分岐で行う。
+    let (handle, export) = match kind {
         1 => {
             #[cfg(target_os = "linux")]
             {
                 use std::os::fd::{FromRawFd, OwnedFd};
 
                 use ngpu::api::{DmaBufPlane, ExternalHandle};
+
+                let mut export = export;
 
                 let planes: Vec<DmaBufPlane> = ffi::hw_export_planes(&export)
                     .into_iter()
@@ -66,11 +69,15 @@ pub(crate) fn export_hw_surface(frame: &FrameCore) -> Option<HwSurface> {
                     .into_iter()
                     .map(|fd| unsafe { OwnedFd::from_raw_fd(fd) })
                     .collect();
-                ExternalHandle::DmaBuf {
-                    fds,
-                    modifier: ffi::hw_export_modifier(&export),
-                    planes,
-                }
+                let modifier = ffi::hw_export_modifier(&export);
+                (
+                    ExternalHandle::DmaBuf {
+                        fds,
+                        modifier,
+                        planes,
+                    },
+                    export,
+                )
             }
             #[cfg(not(target_os = "linux"))]
             {
@@ -82,9 +89,8 @@ pub(crate) fn export_hw_surface(frame: &FrameCore) -> Option<HwSurface> {
             {
                 use ngpu::api::{ExternalHandle, NativeHandle};
 
-                ExternalHandle::Win32Shared(NativeHandle::new(ffi::hw_export_native_handle(
-                    &export,
-                ))?)
+                let native = NativeHandle::new(ffi::hw_export_native_handle(&export))?;
+                (ExternalHandle::Win32Shared(native), export)
             }
             #[cfg(not(target_os = "windows"))]
             {
@@ -96,7 +102,8 @@ pub(crate) fn export_hw_surface(frame: &FrameCore) -> Option<HwSurface> {
             {
                 use ngpu::api::{ExternalHandle, NativeHandle};
 
-                ExternalHandle::IoSurface(NativeHandle::new(ffi::hw_export_native_handle(&export))?)
+                let native = NativeHandle::new(ffi::hw_export_native_handle(&export))?;
+                (ExternalHandle::IoSurface(native), export)
             }
             #[cfg(not(target_os = "macos"))]
             {

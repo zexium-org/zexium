@@ -3,7 +3,7 @@
 //! ホスト所有の ngpu `Device`/`Queue` を1組だけ生成し、
 //! プラグインへは生ポインタではなく `AcceleratorHandleV2`
 //! （backend種別＋ホスト側 import/export テーブルID）で通知する。
-//! テクスチャ受け渡しは外部ハンドル（dma-buf / Win32Shared /
+//! テクスチャ受け渡しは外部ハンドル（dma-buf / `Win32Shared` /
 //! IOSurface）と外部フェンス経由のみで、生キューへの直接submitは
 //! させない（設計は `zexium-ephekta` のモジュールdoc参照）。
 //!

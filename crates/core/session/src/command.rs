@@ -113,10 +113,10 @@ impl Workspace {
             self.settings.magnetic_snap_range,
         );
         self.active_mut().edit(|world| {
-            let id = world.add_scene(format!("Scene {}", world.scenes().len() + 1));
+            let id = world.add_scene(format!("Scene {}", world.scenes().len().saturating_add(1)));
             if let Some(mut scene) = world.get_scene(id) {
                 (scene.enable_snap, scene.magnetic_snap_range) = snap;
-                world.update_scene_settings(id, scene);
+                world.update_scene_settings(id, &scene);
             }
             enter_scene(world, id)
         })

@@ -19,6 +19,7 @@ pub struct ParamSchema {
     pub depends_eq: f32,
 }
 
+#[must_use]
 pub const fn dep(mut schema: ParamSchema, on: &'static str, eq: f32) -> ParamSchema {
     schema.depends_on = Some(on);
     schema.depends_eq = eq;
@@ -80,6 +81,17 @@ const fn text_field(key: &'static str, label: &'static str) -> ParamSchema {
     }
 }
 
+/// 列挙の最後の番号。定数式で使えるよう、数え上げる。
+const fn last_index(options: &[&str]) -> f32 {
+    let mut index = 1;
+    let mut value = 0.0;
+    while index < options.len() {
+        value += 1.0;
+        index = index.saturating_add(1);
+    }
+    value
+}
+
 const fn enum_field(
     key: &'static str,
     label: &'static str,
@@ -89,7 +101,7 @@ const fn enum_field(
         key,
         label,
         kind: ParamKind::Enum,
-        range: Range::Fixed(0.0, (options.len() - 1) as f32),
+        range: Range::Fixed(0.0, last_index(options)),
         enum_options: options,
         depends_on: None,
         depends_eq: 0.0,
@@ -501,6 +513,7 @@ pub const CLIP_TARGET_SCHEMA: &[ParamSchema] = &[
     bool_field("render_self", "オブジェクト自身を描画する"),
 ];
 
+#[must_use]
 pub fn resolve_range(range: Range, stage_width: f32, stage_height: f32) -> (f32, f32) {
     match range {
         Range::Fixed(min, max) => (min, max),

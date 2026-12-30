@@ -36,6 +36,7 @@ pub struct Camera {
 }
 
 impl Camera {
+    #[must_use]
     pub fn for_resolution(project_width: f32, project_height: f32) -> Self {
         let half_fov = (DEFAULT_FOV_DEG * 0.5).to_radians();
         let pos_z = (project_height.max(1.0) * 0.5) / half_fov.tan();
@@ -86,6 +87,7 @@ fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+#[must_use]
 pub fn compute_view_matrix(cam: &Camera) -> [f32; 16] {
     let eye = [cam.pos_x, cam.pos_y, cam.pos_z];
     let target = [cam.target_x, cam.target_y, cam.target_z];
@@ -127,6 +129,7 @@ pub fn compute_view_matrix(cam: &Camera) -> [f32; 16] {
     ]
 }
 
+#[must_use]
 pub fn compute_perspective_matrix(fov_deg: f32, aspect: f32, near: f32, far: f32) -> [f32; 16] {
     let f = 1.0 / (fov_deg.to_radians() * 0.5).tan();
     let range_inv = 1.0 / (near - far);
@@ -150,12 +153,14 @@ pub fn compute_perspective_matrix(fov_deg: f32, aspect: f32, near: f32, far: f32
     ]
 }
 
+#[must_use]
 pub fn view_space_depth(global: &GlobalMatrix, cam: &Camera) -> f32 {
     let (x, y, z) = translation_of(global);
     let view = compute_view_matrix(cam);
     -(view[2] * x + view[6] * y + view[10] * z + view[14])
 }
 
+#[must_use]
 pub fn compute_mvp(
     global: &GlobalMatrix,
     cam: &Camera,

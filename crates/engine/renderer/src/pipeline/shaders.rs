@@ -2,12 +2,12 @@
 //!
 //! wgpu版（Slangモジュール生成・BindGroupLayout前提のパイプライン）は
 //! 削除した。内蔵シェーダはngpu形式のSlangを直接埋め込み、
-//! bindlessスロットは宣言名でマージされる（bind_layouts参照）。
+//! `bindlessスロットは宣言名でマージされる（bind_layouts参照`）。
 //!
 //! ABI v2: オブジェクトプラグインが公開するSlangがあればそれを使い、
 //! 無ければ内蔵shapeシェーダで描画する。エフェクトはdraw.rs参照。
 
-use super::*;
+use super::{ActiveObject, HashMap, MediaFrame, registry};
 use ngpu::api::{
     BlendComponent, BlendFactor, BlendOp, BlendState, ColorTargetState, ColorWrites,
     CompareFunction, ComputePipeline, ComputePipelineDesc, DepthFormat, DepthStencilState,

@@ -34,16 +34,8 @@ impl EcsWorld {
                     end_frame: range.end_frame,
                     transform: views.transforms.get(entity).copied().unwrap_or_default(),
                     audio: views.audio.get(entity).copied().unwrap_or_default(),
-                    keyframes: views
-                        .keyframes
-                        .get(entity)
-                        .map(|k| k.0.clone())
-                        .unwrap_or_default(),
-                    effects: views
-                        .stacks
-                        .get(entity)
-                        .map(|s| s.0.clone())
-                        .unwrap_or_default(),
+                    keyframes: views.keyframes.get(entity).map_or_default(|k| k.0.clone()),
+                    effects: views.stacks.get(entity).map_or_default(|s| s.0.clone()),
                     payload: ObjectPayload {
                         text: views.texts.get(entity).ok().cloned(),
                         shape: views.shapes.get(entity).ok().copied(),
@@ -94,7 +86,13 @@ impl EcsWorld {
                 project.audio_channels = doc.audio_channels;
             });
         self.world.run(|mut scenes: UniqueViewMut<SceneResource>| {
-            let next_scene_id = doc.scenes.iter().map(|s| s.id).max().unwrap_or(0) + 1;
+            let next_scene_id = doc
+                .scenes
+                .iter()
+                .map(|s| s.id)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1);
             scenes.scenes.clone_from(&doc.scenes);
             scenes.active_scene = doc.active_scene;
             scenes.next_scene_id = next_scene_id;

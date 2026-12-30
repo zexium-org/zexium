@@ -27,6 +27,7 @@ pub struct ProjectMeta {
     pub modified: SystemTime,
 }
 
+#[must_use]
 pub fn projects_dir() -> PathBuf {
     std::env::current_exe()
         .ok()
@@ -81,6 +82,7 @@ fn read_file(dir: &Path) -> Option<zexium_schema::DocumentModel> {
     zexium_schema::DocumentModel::decode(bytes.as_slice()).ok()
 }
 
+#[must_use]
 pub fn load_project(dir: &Path) -> Option<ProjectMeta> {
     let file = read_file(dir)?;
     let active_scene = file.scenes.iter().find(|s| s.id == file.active_scene);
@@ -99,11 +101,13 @@ pub fn load_project(dir: &Path) -> Option<ProjectMeta> {
     })
 }
 
+#[must_use]
 pub fn load_document(dir: &Path) -> Option<DocumentModel> {
     let file = read_file(dir)?;
     zexium_foundation::schema::SchemaContract::from_schema(&file).ok()
 }
 
+#[must_use]
 pub fn list_projects() -> Vec<ProjectMeta> {
     let base = projects_dir();
     let Ok(entries) = std::fs::read_dir(&base) else {
@@ -122,18 +126,25 @@ pub fn list_projects() -> Vec<ProjectMeta> {
 }
 
 /// `base_dir`直下に、既存と衝突しないプロジェクトディレクトリを作成する。
+///
+/// # Errors
+///
+/// ディレクトリを作成できない場合。
 pub fn create_project_dir(base_dir: &Path, name: &str) -> std::io::Result<PathBuf> {
     let base_name = sanitize_dir_name(name);
     let mut dir = base_dir.join(&base_name);
-    let mut suffix = 2;
+    let mut suffix = 2_u32;
     while dir.exists() {
         dir = base_dir.join(format!("{base_name}_{suffix}"));
-        suffix += 1;
+        suffix = suffix.saturating_add(1);
     }
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
 
+/// # Errors
+///
+/// ファイルまたはディレクトリを書き込めない場合。
 pub fn create_project(
     name: &str,
     fps: u32,
@@ -172,6 +183,9 @@ pub fn create_project(
     Ok(meta)
 }
 
+/// # Errors
+///
+/// ファイルまたはディレクトリを書き込めない場合。
 pub fn save_document(dir: &Path, doc: &DocumentModel) -> std::io::Result<()> {
     let bytes = zexium_foundation::schema::encode_schema(doc);
     write_atomic_bytes(&meta_path(dir), &bytes)?;
@@ -191,6 +205,9 @@ fn write_atomic_bytes(path: &Path, content: &[u8]) -> std::io::Result<()> {
     std::fs::rename(temp, path)
 }
 
+/// # Errors
+///
+/// ファイルまたはディレクトリを書き込めない場合。
 pub fn save_autosave_from_world(world: &EcsWorld) -> std::io::Result<()> {
     let project = world.get_project();
     let Some(dir) = project.dir else {
@@ -210,6 +227,7 @@ pub fn clear_recovery(dir: &Path) {
     let _ = std::fs::remove_dir(dir.join(".recovery"));
 }
 
+#[must_use]
 pub fn runtime_marker_path() -> PathBuf {
     settings_runtime_dir().join("running.lock")
 }
@@ -221,6 +239,9 @@ fn settings_runtime_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("settings"))
 }
 
+/// # Errors
+///
+/// ファイルまたはディレクトリを書き込めない場合。
 pub fn begin_runtime_session() -> std::io::Result<bool> {
     let path = runtime_marker_path();
     let crashed = path.exists();
@@ -242,6 +263,9 @@ pub fn finish_runtime_session() {
     let _ = std::fs::remove_file(runtime_marker_path());
 }
 
+/// # Errors
+///
+/// ファイルまたはディレクトリを書き込めない場合。
 pub fn save_from_world(world: &EcsWorld) -> std::io::Result<()> {
     let project = world.get_project();
     let Some(dir) = project.dir else {

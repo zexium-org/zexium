@@ -4,12 +4,15 @@ use crate::EcsWorld;
 use crate::effects::EffectStack;
 use crate::object_query_views::ObjectQueryViews;
 use crate::resolve_stable_id;
-use crate::resources::TimelineResource;
-use shipyard::{Get, IntoIter, UniqueViewMut, ViewMut};
+use shipyard::{EntityId, Get, IntoIter, ViewMut};
 use std::collections::HashMap;
 use zexium_foundation::components::ParamAccess;
-use zexium_foundation::components::{ObjectId, ParentRef, TimeRange, TimeRemap, TrackMatte};
+use zexium_foundation::components::{
+    AudioParams, BlendMode, KeyframeTracks, KindId, Layer, MediaSource, ObjectId, ParentRef,
+    PluginParams, SceneId, ShapeParams, TextContent, TimeRange, TimeRemap, TrackMatte,
+};
 use zexium_foundation::document::{MediaSourceDoc, ObjectDoc, ObjectPayload, TimeRemapDoc};
+use zexium_foundation::transform::Transform;
 
 impl EcsWorld {
     pub fn copy_objects(&self, ids: &[usize]) -> Vec<ObjectDoc> {
@@ -37,16 +40,8 @@ impl EcsWorld {
                     end_frame: range.end_frame,
                     transform: views.transforms.get(entity).copied().unwrap_or_default(),
                     audio: views.audio.get(entity).copied().unwrap_or_default(),
-                    keyframes: views
-                        .keyframes
-                        .get(entity)
-                        .map(|k| k.0.clone())
-                        .unwrap_or_default(),
-                    effects: views
-                        .stacks
-                        .get(entity)
-                        .map(|s| s.0.clone())
-                        .unwrap_or_default(),
+                    keyframes: views.keyframes.get(entity).map_or_default(|k| k.0.clone()),
+                    effects: views.stacks.get(entity).map_or_default(|s| s.0.clone()),
                     payload: ObjectPayload {
                         text: views.texts.get(entity).ok().cloned(),
                         shape: views.shapes.get(entity).ok().copied(),
@@ -89,14 +84,18 @@ impl EcsWorld {
             .collect();
         let rename = |id: usize| renamed.get(&id).copied().unwrap_or(id);
         for (d, &new_id) in docs.iter().zip(&new_ids) {
-            let dur = d.end_frame - d.start_frame;
-            let new_start = (target_frame + (d.start_frame - anchor_start)).max(0);
-            let new_layer = (target_layer + (d.layer - anchor_layer)).max(0);
+            let dur = d.end_frame.saturating_sub(d.start_frame);
+            let new_start = target_frame
+                .saturating_add(d.start_frame.saturating_sub(anchor_start))
+                .max(0);
+            let new_layer = target_layer
+                .saturating_add(d.layer.saturating_sub(anchor_layer))
+                .max(0);
             let mut doc = d.clone();
             doc.id = new_id;
             doc.scene_id = active_scene;
             doc.start_frame = new_start;
-            doc.end_frame = new_start + dur;
+            doc.end_frame = new_start.saturating_add(dur);
             doc.layer = new_layer;
             doc.payload.parent_id = d.payload.parent_id.map(rename);
             doc.payload.track_matte = d.payload.track_matte.map(|matte| TrackMatte {
@@ -126,10 +125,9 @@ impl EcsWorld {
         docs
     }
 
-    pub fn split_object(&mut self, object_id: usize, split_frame: i32) -> Option<usize> {
-        let entity = self.find_entity(object_id)?;
-
-        let snapshot = self.world.run(|v: ObjectQueryViews| {
+    /// 分割位置がクリップの内側なら、分割に使う現在の値。
+    fn split_snapshot(&self, entity: EntityId, split_frame: i32) -> Option<Snapshot> {
+        self.world.run(|v: ObjectQueryViews| {
             let range = v.time_ranges.get(entity).ok().copied()?;
             if split_frame <= range.start_frame || split_frame >= range.end_frame {
                 return None;
@@ -149,7 +147,13 @@ impl EcsWorld {
                 v.keyframes.get(entity).ok().cloned(),
                 v.blend_modes.get(entity).ok().copied().unwrap_or_default(),
             ))
-        })?;
+        })
+    }
+
+    pub fn split_object(&mut self, object_id: usize, split_frame: i32) -> Option<usize> {
+        let entity = self.find_entity(object_id)?;
+
+        let snapshot = self.split_snapshot(entity, split_frame)?;
 
         let (
             range,
@@ -169,41 +173,25 @@ impl EcsWorld {
 
         let stack_second = stack_first.split_at(split_frame);
 
-        let (keyframes_first, keyframes_second, evaluated) = match keyframes {
-            Some(mut kt) => {
-                let fallback_for = |key: &str| -> Option<f32> {
-                    transform
-                        .get_param(key)
-                        .or_else(|| audio.get_param(key))
-                        .or_else(|| text.as_ref().and_then(|t| t.get_param(key)))
-                        .or_else(|| shape.and_then(|s| s.get_param(key)))
-                };
-                let (second, evaluated) = kt.split_at(split_frame, fallback_for);
-                (Some(kt), Some(second), evaluated)
-            }
-            None => (None, None, HashMap::new()),
+        let mut values = SplitValues {
+            transform,
+            audio,
+            text,
+            shape,
         };
-
-        let mut transform2 = transform;
-        let mut audio2 = audio;
-        let mut text2 = text;
-        let mut shape2 = shape;
-        for (key, value) in &evaluated {
-            if transform2.set_param(key, *value) {
-                continue;
+        let (keyframes_first, keyframes_second) = match keyframes {
+            Some(mut tracks) => {
+                let second = values.split(&mut tracks, split_frame);
+                (Some(tracks), Some(second))
             }
-            if audio2.set_param(key, *value) {
-                continue;
-            }
-            if let Some(t) = text2.as_mut() {
-                if t.set_param(key, *value) {
-                    continue;
-                }
-            }
-            if let Some(s) = shape2.as_mut() {
-                s.set_param(key, *value);
-            }
-        }
+            None => (None, None),
+        };
+        let SplitValues {
+            transform: first_transform,
+            audio: first_audio,
+            text: first_text,
+            shape: first_shape,
+        } = values;
 
         self.world.run(
             |mut time_ranges: ViewMut<TimeRange>, mut stacks: ViewMut<EffectStack>| {
@@ -219,13 +207,7 @@ impl EcsWorld {
             self.world.add_component(entity, kf);
         }
 
-        let new_id = self
-            .world
-            .run(|mut timeline: UniqueViewMut<TimelineResource>| {
-                let id = timeline.next_id;
-                timeline.next_id += 1;
-                id
-            });
+        let new_id = self.alloc_object_id();
 
         let new_entity = self.world.add_entity((
             ObjectId(new_id),
@@ -236,24 +218,26 @@ impl EcsWorld {
             kind,
             layer,
             scene,
-            transform2,
-            audio2,
+            first_transform,
+            first_audio,
             stack_second,
         ));
         self.world
             .add_component(new_entity, (blend_mode_source, TimeRemap::default()));
 
-        if let Some(t) = text2 {
+        if let Some(t) = first_text {
             self.world.add_component(new_entity, t);
         }
-        if let Some(s) = shape2 {
+        if let Some(s) = first_shape {
             self.world.add_component(new_entity, s);
         }
         if let Some(p) = plugins {
             self.world.add_component(new_entity, p);
         }
         if let Some(mut m) = media {
-            m.trim_in_frame += (split_frame - range.start_frame) as i64;
+            m.trim_in_frame = m
+                .trim_in_frame
+                .saturating_add(i64::from(split_frame.saturating_sub(range.start_frame)));
             self.world.add_component(new_entity, m);
         }
         if let Some(kf) = keyframes_second.filter(|kt| !kt.0.is_empty()) {
@@ -276,5 +260,57 @@ impl EcsWorld {
 
         self.update_total_frames();
         Some(new_id)
+    }
+}
+
+type Snapshot = (
+    TimeRange,
+    KindId,
+    Layer,
+    SceneId,
+    Transform,
+    AudioParams,
+    EffectStack,
+    Option<TextContent>,
+    Option<ShapeParams>,
+    Option<PluginParams>,
+    Option<MediaSource>,
+    Option<KeyframeTracks>,
+    BlendMode,
+);
+
+/// 分割した後半が始まる時点の値。
+struct SplitValues {
+    transform: Transform,
+    audio: AudioParams,
+    text: Option<TextContent>,
+    shape: Option<ShapeParams>,
+}
+
+impl SplitValues {
+    /// `tracks` を `frame` で分け、後半のトラックを返す。値は `frame` の時点へ進める。
+    fn split(&mut self, tracks: &mut KeyframeTracks, frame: i32) -> KeyframeTracks {
+        let fallback = |key: &str| -> Option<f32> {
+            self.transform
+                .get_param(key)
+                .or_else(|| self.audio.get_param(key))
+                .or_else(|| self.text.as_ref().and_then(|t| t.get_param(key)))
+                .or_else(|| self.shape.and_then(|s| s.get_param(key)))
+        };
+        let (second, evaluated) = tracks.split_at(frame, fallback);
+        for (key, value) in &evaluated {
+            if self.transform.set_param(key, *value) || self.audio.set_param(key, *value) {
+                continue;
+            }
+            if let Some(t) = self.text.as_mut()
+                && t.set_param(key, *value)
+            {
+                continue;
+            }
+            if let Some(s) = self.shape.as_mut() {
+                s.set_param(key, *value);
+            }
+        }
+        second
     }
 }

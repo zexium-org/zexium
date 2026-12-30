@@ -16,6 +16,7 @@ pub struct CurveRegistry {
 }
 
 impl CurveRegistry {
+    #[must_use]
     pub fn load(path: &Path) -> Self {
         let entries = std::fs::read(path)
             .ok()
@@ -27,28 +28,29 @@ impl CurveRegistry {
         }
     }
 
+    #[must_use]
     pub fn entries(&self) -> &[PresetEntry] {
         &self.entries
     }
 
     pub fn push_unique(&mut self, kind: CurveKind) -> usize {
-        let mut n = self.entries.len() + 1;
+        let mut n = self.entries.len().saturating_add(1);
         while self
             .entries
             .iter()
             .any(|e| e.name == format!("カスタム {n}"))
         {
-            n += 1;
+            n = n.saturating_add(1);
         }
         self.entries.push(PresetEntry {
             name: format!("カスタム {n}"),
             kind,
         });
         self.flush();
-        self.entries.len() - 1
+        self.entries.len().saturating_sub(1)
     }
 
-    pub fn rename(&mut self, index: usize, name: String) {
+    pub fn rename(&mut self, index: usize, name: &str) {
         let name = name.trim().to_owned();
         let taken = self
             .entries
@@ -99,6 +101,7 @@ impl CurveRegistry {
     }
 }
 
+#[must_use]
 pub fn default_presets_path(easings_dir: &Path) -> PathBuf {
     easings_dir.join("curve_presets.json")
 }

@@ -2,6 +2,7 @@
 
 use super::super::{RenderEngine, Texture, create_effect_texture};
 use super::EffectContext;
+use crate::pipeline::to_byte;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use zexium_effect_api::{CacheHandle, CacheImageRef};
@@ -107,11 +108,10 @@ pub(super) unsafe extern "C" fn custom_exec_pixelshader(
         let mut constant = constant.clone();
         state.context.append_to(&mut constant);
         let key = source_key("custom-pixel", &source);
-        let size = resource_size(engine, target);
-        engine.run_slang_fragment(&key, &source, &src, aux.as_ref(), &dst, size, &constant)
+        engine.run_slang_fragment(&key, &source, &src, aux.as_ref(), &dst, &constant)
     })
     .unwrap_or(false);
-    if ok { 0 } else { 1 }
+    u32::from(!ok)
 }
 
 pub(super) unsafe extern "C" fn custom_exec_computeshader(
@@ -153,7 +153,7 @@ pub(super) unsafe extern "C" fn custom_exec_computeshader(
         engine.run_slang_compute(&key, &source, &src, &dst, &constant, Some(dispatch))
     })
     .unwrap_or(false);
-    if ok { 0 } else { 1 }
+    u32::from(!ok)
 }
 
 pub(super) unsafe extern "C" fn custom_get_resource_size(
@@ -169,7 +169,7 @@ pub(super) unsafe extern "C" fn custom_get_resource_size(
         true
     })
     .unwrap_or(false);
-    if ok { 0 } else { 1 }
+    u32::from(!ok)
 }
 
 pub(super) unsafe extern "C" fn custom_get_resource_data(
@@ -184,20 +184,21 @@ pub(super) unsafe extern "C" fn custom_get_resource_data(
             return false;
         };
         let flat = engine.read_texture_f32(&tex, width, height);
-        for y in 0..height as usize {
-            for x in 0..width as usize {
-                let i = (y * width as usize + x) * 4;
-                let out = unsafe { buffer.add(y * pitch as usize + x * 4) };
-                for c in 0..4 {
-                    let v = (flat[i + c].clamp(0.0, 1.0) * 255.0).round() as u8;
-                    unsafe { *out.add(c) = v };
-                }
+        let row = (width as usize).saturating_mul(4).max(1);
+        for (y, texels) in flat.chunks_exact(row).take(height as usize).enumerate() {
+            // Safety: ABI の契約により、`buffer` は `height` 行あり、各行は `pitch` バイト離れた
+            // `width * 4` バイトの書き込み領域。借用はこの繰り返しの中で終わる。
+            let out = unsafe {
+                std::slice::from_raw_parts_mut(buffer.add(y.saturating_mul(pitch as usize)), row)
+            };
+            for (byte, &value) in out.iter_mut().zip(texels) {
+                *byte = to_byte(value);
             }
         }
         true
     })
     .unwrap_or(false);
-    if ok { 0 } else { 1 }
+    u32::from(!ok)
 }
 
 pub(super) unsafe extern "C" fn custom_set_resource_data(
@@ -211,16 +212,19 @@ pub(super) unsafe extern "C" fn custom_set_resource_data(
         let Some(tex) = resolve_resource(state, engine, resource) else {
             return false;
         };
-        let mut bytes = Vec::with_capacity((width * height * 8) as usize);
-        for y in 0..height as usize {
-            for x in 0..width as usize {
-                let inp = unsafe { buffer.add(y * pitch as usize + x * 4) };
-                for c in 0..4 {
-                    let v = f32::from(unsafe { *inp.add(c) }) / 255.0;
-                    bytes.extend_from_slice(&half::f16::from_f32(v).to_le_bytes());
-                }
-            }
-        }
+        let row = (width as usize).saturating_mul(4);
+        let bytes: Vec<u8> = (0..height as usize)
+            .flat_map(|y| {
+                // Safety: ABI の契約により、`buffer` は `height` 行あり、各行は `pitch` バイト
+                // 離れた `width * 4` バイトの読み取り領域。呼び出しの間は変更されない。
+                let texels = unsafe {
+                    std::slice::from_raw_parts(buffer.add(y.saturating_mul(pitch as usize)), row)
+                };
+                texels
+                    .iter()
+                    .flat_map(|&c| half::f16::from_f32(f32::from(c) / 255.0).to_le_bytes())
+            })
+            .collect();
         engine
             .queue
             .write_texture(
@@ -237,7 +241,7 @@ pub(super) unsafe extern "C" fn custom_set_resource_data(
             .is_ok()
     })
     .unwrap_or(false);
-    if ok { 0 } else { 1 }
+    u32::from(!ok)
 }
 
 pub(super) unsafe extern "C" fn custom_release_resource(resource: ResourceRef) -> u32 {

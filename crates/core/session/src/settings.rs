@@ -105,12 +105,12 @@ impl Workspace {
                 self.active_mut().edit(|world| {
                     if let Some(id) = scene_id {
                         return world
-                            .update_scene_settings(id, settings)
+                            .update_scene_settings(id, &settings)
                             .then_some(())
                             .ok_or_else(|| format!("存在しないシーンです: {id}"));
                     }
                     let id = world.add_scene(settings.name.clone());
-                    world.update_scene_settings(id, settings);
+                    world.update_scene_settings(id, &settings);
                     enter_scene(world, id)
                 })
             }
@@ -217,8 +217,8 @@ fn assign(
         ("decode_backend", Int(v)) => s.decode_backend = v,
         ("default_snap", Bool(v)) => s.default_snap = v,
         ("magnetic_snap_range", Int(v)) => s.magnetic_snap_range = v,
-        ("check_update_on_startup", Bool(v)) => s.check_update_on_startup = v,
-        ("crash_reporting_enabled", Bool(v)) => s.crash_reporting_enabled = v,
+        ("check_update_on_startup", Bool(v)) => s.network.check_update_on_startup = v,
+        ("crash_reporting_enabled", Bool(v)) => s.network.crash_reporting_enabled = v,
         ("max_group_chain_depth", Int(v)) => s.max_group_chain_depth = v,
         ("hw_decode_extra_frames", Int(v)) => s.hw_decode_extra_frames = v,
         ("hw_device_type_priority", TextList(v)) => s.hw_device_type_priority = v,

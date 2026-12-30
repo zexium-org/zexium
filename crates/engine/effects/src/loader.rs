@@ -57,15 +57,18 @@ impl EffectPlugin {
         }
     }
 
+    #[must_use]
     pub fn kind(&self) -> zexium_effect_api::EffectKind {
         self.meta().kind
     }
 
+    #[must_use]
     pub fn slang_bytes(&self) -> &[u8] {
         // Safety: 返る断片は `vtable` を持つライブラリが生存する間有効。
         unsafe { (self.vtable.slang)().as_slice() }
     }
 
+    #[must_use]
     pub fn param_schema(&self) -> Vec<ParamRowOwned> {
         // Safety: スキーマは静的な配列で、各行の文字列も静的。
         unsafe { self.meta().param_schema.as_slice() }
@@ -74,11 +77,13 @@ impl EffectPlugin {
             .collect()
     }
 
+    #[must_use]
     pub fn requires_texture_param_index(&self) -> Option<u32> {
         // Safety: 引数を取らず、値を返すだけの関数。
         self.vtable.requires_texture_param.map(|f| unsafe { f() })
     }
 
+    #[must_use]
     pub fn uniform_size(&self) -> u32 {
         // Safety: 引数を取らず、値を返すだけの関数。
         unsafe { (self.vtable.uniform_size)() }
@@ -135,6 +140,7 @@ impl EffectPlugin {
             .collect()
     }
 
+    #[must_use]
     pub fn custom_render(
         &self,
     ) -> Option<
@@ -143,6 +149,7 @@ impl EffectPlugin {
         self.vtable.custom_render
     }
 
+    #[must_use]
     pub fn compute_slang(&self) -> Option<&str> {
         self.vtable.compute_slang.map(|f| {
             // Safety: 返る断片は `vtable` を持つライブラリが生存する間有効。
@@ -150,6 +157,7 @@ impl EffectPlugin {
         })
     }
 
+    #[must_use]
     pub fn compute_dispatch(
         &self,
         values: &[f32],
@@ -163,6 +171,9 @@ impl EffectPlugin {
             .map(|f| unsafe { f(values.as_ptr(), count, width, height) })
     }
 
+    /// # Errors
+    ///
+    /// プラグインが返した 0 以外の終了コード。
     pub fn setup_accelerator(
         &self,
         handle: &zexium_effect_api::AcceleratorHandleV2,
@@ -222,43 +233,35 @@ pub fn load_all(effects_dir: &Path) {
     registry_swap().store(Arc::new(plugins));
 }
 
+#[must_use]
 pub fn registry() -> Arc<Vec<Arc<EffectPlugin>>> {
     registry_swap().load_full()
 }
 
+#[must_use]
 pub fn by_id(id: &str) -> Option<Arc<EffectPlugin>> {
     registry().iter().find(|p| p.id == id).cloned()
 }
 
+/// # Errors
+///
+/// ライブラリを読み込めないか、同じ ID の登録が無い場合。
 pub fn reload_one(path: &Path) -> Result<(), PluginError> {
     let new_plugin = load_one(path)?;
-    let current = registry_swap().load_full();
-    let Some(pos) = current.iter().position(|s| s.id == new_plugin.id) else {
+    let mut next = registry_swap().load_full().as_ref().clone();
+    let id = new_plugin.id.clone();
+    let Some(slot) = next.iter_mut().find(|s| s.id == id) else {
         return Err(PluginError::Load(format!(
-            "既存エフェクト未検出、新規追加は対象外: {}",
-            new_plugin.id
+            "既存エフェクト未検出、新規追加は対象外: {id}"
         )));
     };
-
-    let id = new_plugin.id.clone();
-    let mut new_plugin = Some(new_plugin);
-    let next: Vec<Arc<EffectPlugin>> = current
-        .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            if i == pos {
-                Arc::new(new_plugin.take().expect("posは一度のみ一致"))
-            } else {
-                Arc::clone(s)
-            }
-        })
-        .collect();
+    *slot = Arc::new(new_plugin);
     registry_swap().store(Arc::new(next));
     eprintln!(
         "{}",
         t!(
             "[Zexium] エフェクト再ロード完了: %{arg0}",
-            arg0 = format!("{}", id)
+            arg0 = id.clone()
         )
     );
     Ok(())
@@ -302,6 +305,7 @@ fn load_native(effects_dir: &Path) -> Vec<EffectPlugin> {
         .collect()
 }
 
+#[must_use]
 pub fn default_effects_dir() -> PathBuf {
     let Some(exe_dir) = std::env::current_exe()
         .ok()

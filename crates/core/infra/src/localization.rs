@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{OnceLock, RwLock};
+use std::sync::{OnceLock, PoisonError, RwLock};
 
 static PLUGIN_TRANSLATIONS: OnceLock<RwLock<HashMap<String, String>>> = OnceLock::new();
 static CURRENT_LOCALE: OnceLock<RwLock<String>> = OnceLock::new();
@@ -17,22 +17,27 @@ pub fn initialize() {
     let locale = std::env::var("ZEXIUM_LOCALE")
         .or_else(|_| std::env::var("LC_ALL"))
         .or_else(|_| std::env::var("LANG"))
-        .map(|value| {
-            if value.to_ascii_lowercase().starts_with("en") {
-                "en".to_owned()
-            } else {
-                "ja".to_owned()
-            }
-        })
-        .unwrap_or_else(|_| "ja".to_owned());
+        .map_or_else(
+            |_| "ja".to_owned(),
+            |value| {
+                if value.to_ascii_lowercase().starts_with("en") {
+                    "en".to_owned()
+                } else {
+                    "ja".to_owned()
+                }
+            },
+        );
     rust_i18n::set_locale(&locale);
-    *current_locale().write().expect("locale lock poisoned") = locale;
+    *current_locale()
+        .write()
+        .unwrap_or_else(PoisonError::into_inner) = locale;
 }
 
+#[must_use]
 pub fn tr(source: &str) -> String {
     if let Some(value) = plugin_translations()
         .read()
-        .expect("translation lock poisoned")
+        .unwrap_or_else(PoisonError::into_inner)
         .get(source)
     {
         return value.clone();
@@ -46,7 +51,7 @@ pub fn load_plugin_catalog(plugin_path: &Path) {
     };
     let locale = current_locale()
         .read()
-        .expect("locale lock poisoned")
+        .unwrap_or_else(PoisonError::into_inner)
         .clone();
     let direct = parent.join("i18n").join(format!("{locale}.yml"));
     let stem = plugin_path
@@ -68,22 +73,26 @@ pub fn load_plugin_catalog(plugin_path: &Path) {
     };
     plugin_translations()
         .write()
-        .expect("translation lock poisoned")
+        .unwrap_or_else(PoisonError::into_inner)
         .extend(entries);
 }
 
+#[must_use]
 pub fn effect_name(source: &str) -> String {
     tr(source)
 }
 
+#[must_use]
 pub fn effect_category(source: &str) -> String {
     tr(source)
 }
 
+#[must_use]
 pub fn effect_param_label(source: &str) -> String {
     tr(source)
 }
 
+#[must_use]
 pub fn object_name(source: &str) -> String {
     tr(source)
 }

@@ -24,7 +24,7 @@ fn watched_device() -> &'static Mutex<Option<Device>> {
 pub fn install_device_lost_watcher(device: &Device) {
     *watched_device()
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(device.clone());
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(device.clone());
     DEVICE_LOST.store(device.runtime().is_device_lost(), Ordering::Relaxed);
 }
 
@@ -40,6 +40,7 @@ pub fn poll_device_lost(device: &Device) -> bool {
 
 /// submit/wait 等のエラーから喪失を観測する。
 /// `DeviceLost` だった場合のみラッチして `true` を返す。
+#[must_use]
 pub fn observe_ngpu_error(error: &NgpuError) -> bool {
     if matches!(error, NgpuError::DeviceLost(_)) {
         mark_device_lost(&error.to_string());
@@ -58,7 +59,7 @@ pub fn is_device_lost() -> bool {
     }
     let device = watched_device()
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone();
     device.is_some_and(|device| poll_device_lost(&device))
 }

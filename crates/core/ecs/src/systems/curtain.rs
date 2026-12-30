@@ -52,11 +52,9 @@ impl CurtainInfo {
 pub fn curtain_covers_layer(curtain_layer: i32, span: (u32, u32), target_layer: i32) -> bool {
     let (down, up) = span;
     if target_layer > curtain_layer {
-        target_layer <= curtain_layer + down as i32
-    } else if target_layer < curtain_layer {
-        target_layer >= curtain_layer - up as i32
+        target_layer <= curtain_layer.saturating_add_unsigned(down)
     } else {
-        false
+        target_layer < curtain_layer && target_layer >= curtain_layer.saturating_sub_unsigned(up)
     }
 }
 
@@ -64,7 +62,11 @@ pub fn group_only(chain: &[usize], controllers: &[CurtainInfo]) -> Vec<usize> {
     chain
         .iter()
         .copied()
-        .filter(|&i| matches!(controllers[i].kind, ControllerKind::Group { .. }))
+        .filter(|&i| {
+            controllers
+                .get(i)
+                .is_some_and(|c| matches!(c.kind, ControllerKind::Group { .. }))
+        })
         .collect()
 }
 
@@ -75,28 +77,20 @@ pub fn resolve_group_chain(
 ) -> Vec<usize> {
     let mut chain = Vec::new();
     let mut cursor_layer = obj_layer;
-    loop {
-        if chain.len() as i32 >= max_depth.max(0) {
-            break;
-        }
-        let mut nearest: Option<(usize, i32)> = None;
-        for (idx, c) in controllers.iter().enumerate() {
-            if chain.contains(&idx) {
-                continue;
-            }
-            if !curtain_covers_layer(c.layer, c.span, cursor_layer) {
-                continue;
-            }
-            let dist = (cursor_layer - c.layer).abs();
-            if nearest.is_none_or(|(_, d)| dist < d) {
-                nearest = Some((idx, dist));
-            }
-        }
-        let Some((idx, _)) = nearest else {
+    let limit = usize::try_from(max_depth).unwrap_or(0);
+    while chain.len() < limit {
+        let nearest = controllers
+            .iter()
+            .enumerate()
+            .filter(|(idx, c)| {
+                !chain.contains(idx) && curtain_covers_layer(c.layer, c.span, cursor_layer)
+            })
+            .min_by_key(|(_, c)| cursor_layer.abs_diff(c.layer));
+        let Some((idx, controller)) = nearest else {
             break;
         };
         chain.push(idx);
-        cursor_layer = controllers[idx].layer;
+        cursor_layer = controller.layer;
     }
     chain
 }

@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use zexium_plugin_host::{PluginCatalogEntry, PluginFormat};
 
 static REGISTRY: OnceLock<Mutex<Vec<PluginCatalogEntry>>> = OnceLock::new();
@@ -30,7 +30,7 @@ fn log_entries(entries: &[PluginCatalogEntry]) {
             "{}",
             t!(
                 "[Zexium] audioプラグイン登録: %{arg0} (%{arg1}, %{arg2})",
-                arg0 = entry.name.to_string(),
+                arg0 = entry.name.clone(),
                 arg1 = format!("{:?}", entry.format),
                 arg2 = format!("{}", entry.path.display())
             )
@@ -41,10 +41,15 @@ fn log_entries(entries: &[PluginCatalogEntry]) {
 pub fn init_from_cache(entries: Vec<PluginCatalogEntry>, disabled_ids: &[String]) {
     let entries = dedup_sorted(entries);
     log_entries(&entries);
-    *registry_lock().lock().unwrap() = entries;
-    *disabled_lock().lock().unwrap() = disabled_ids.iter().cloned().collect();
+    *registry_lock()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = entries;
+    *disabled_lock()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = disabled_ids.iter().cloned().collect();
 }
 
+#[must_use]
 pub fn rescan(paths: &[PathBuf], auto_detect_system: bool) -> Vec<PluginCatalogEntry> {
     let mut entries = Vec::new();
     entries.extend(zexium_plugin_host::scan_directories(
@@ -70,27 +75,35 @@ pub fn rescan(paths: &[PathBuf], auto_detect_system: bool) -> Vec<PluginCatalogE
 
     let entries = dedup_sorted(entries);
     log_entries(&entries);
-    *registry_lock().lock().unwrap() = entries.clone();
+    (*registry_lock()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner))
+    .clone_from(&entries);
     entries
 }
 
+#[must_use]
 pub fn get_all() -> Vec<PluginCatalogEntry> {
-    let disabled = disabled_lock().lock().unwrap();
+    let disabled = disabled_lock()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
     registry_lock()
         .lock()
-        .unwrap()
+        .unwrap_or_else(PoisonError::into_inner)
         .iter()
         .filter(|e| !disabled.contains(&e.plugin_id))
         .cloned()
         .collect()
 }
 
+#[must_use]
 pub fn find_by_id_or_path(id_or_path: &str) -> Option<PluginCatalogEntry> {
     get_all()
         .into_iter()
         .find(|e| e.plugin_id == id_or_path || e.path.to_string_lossy() == id_or_path)
 }
 
+#[must_use]
 pub fn default_plugins_dir() -> PathBuf {
     let Some(exe_dir) = std::env::current_exe()
         .ok()

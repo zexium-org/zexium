@@ -117,6 +117,9 @@ unsafe extern "C" fn setup_accelerator(
     0
 }
 
+/// # Safety
+///
+/// 呼び出しの前提条件は無い。返すポインタはライブラリを読み込んでいる間だけ有効。
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zexium_object_entry_abi2() -> *const ObjectVTable {
     VTABLE.get_or_init(|| ObjectVTable {

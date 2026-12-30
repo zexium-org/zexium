@@ -16,6 +16,7 @@ pub struct PropertyExpressions {
 }
 
 impl PropertyExpressions {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             bindings: HashMap::new(),
@@ -42,11 +43,11 @@ impl PropertyExpressions {
             return false;
         }
 
-        if let Some(old) = self.bindings.get(prop_key) {
-            if old.compiled_handle != 0 {
-                unsafe {
-                    (STANDARD_EXPRESSION_ENGINE_VTABLE.release)(old.compiled_handle);
-                }
+        if let Some(old) = self.bindings.get(prop_key)
+            && old.compiled_handle != 0
+        {
+            unsafe {
+                (STANDARD_EXPRESSION_ENGINE_VTABLE.release)(old.compiled_handle);
             }
         }
 
@@ -62,6 +63,7 @@ impl PropertyExpressions {
         true
     }
 
+    #[must_use]
     pub fn get_expression(&self, prop_key: &str) -> Option<(&str, bool)> {
         self.bindings
             .get(prop_key)

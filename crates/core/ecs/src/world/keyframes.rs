@@ -80,8 +80,7 @@ impl EcsWorld {
         let moved = self.world.run(|mut tracks: ViewMut<KeyframeTracks>| {
             (&mut tracks)
                 .get(entity)
-                .ok()
-                .is_some_and(|mut t| t.move_keyframe(key, old_frame, new_frame))
+                .is_ok_and(|mut t| t.move_keyframe(key, old_frame, new_frame))
         });
         if moved {
             self.touch();

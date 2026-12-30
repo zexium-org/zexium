@@ -10,7 +10,7 @@ impl EcsWorld {
         let project = self.get_project();
         let id = self.world.run(|mut scenes: UniqueViewMut<SceneResource>| {
             let id = scenes.next_scene_id;
-            scenes.next_scene_id += 1;
+            scenes.next_scene_id = id.saturating_add(1);
             let mut meta = SceneMeta::new(id, name);
             meta.width = project.width;
             meta.height = project.height;
@@ -62,10 +62,10 @@ impl EcsWorld {
             |scene_ids: View<SceneId>, scene_objects: View<SceneObject>| {
                 let mut referrers = Vec::new();
                 for (entity, obj) in scene_objects.iter().with_id() {
-                    if obj.target_scene == scene_id {
-                        if let Ok(scene) = scene_ids.get(entity) {
-                            referrers.push(scene.0);
-                        }
+                    if obj.target_scene == scene_id
+                        && let Ok(scene) = scene_ids.get(entity)
+                    {
+                        referrers.push(scene.0);
                     }
                 }
                 referrers
@@ -102,41 +102,32 @@ impl EcsWorld {
 
     pub fn switch_scene(&mut self, scene_id: i32) -> bool {
         let current_states = self.layer_states();
-        let switched = self
-            .world
-            .run(|mut scenes: UniqueViewMut<SceneResource>| -> bool {
-                if scenes.find(scene_id).is_none() {
-                    return false;
-                }
-                let active = scenes.active_scene;
-                if let Some(prev) = scenes.find_mut(active) {
-                    prev.layer_states.clone_from(&current_states);
-                }
-                scenes.active_scene = scene_id;
-                true
-            });
-        if switched {
-            let (total_frames, target_states, width, height, fps) = self.world.run(
-                |scenes: UniqueView<SceneResource>| -> (i32, Vec<(bool, bool)>, u32, u32, u32) {
-                    let scene = scenes.find(scene_id).expect("checked above");
-                    (
-                        scene.total_frames,
-                        scene.layer_states.clone(),
-                        scene.width,
-                        scene.height,
-                        scene.fps,
-                    )
-                },
+        let target = self.world.run(|mut scenes: UniqueViewMut<SceneResource>| {
+            let scene = scenes.find(scene_id)?;
+            let target = (
+                scene.total_frames,
+                scene.layer_states.clone(),
+                [scene.width, scene.height],
+                scene.fps,
             );
-            self.world
-                .run(|mut states: UniqueViewMut<LayerStates>| states.0 = target_states);
-            self.world
-                .run(|mut timeline: UniqueViewMut<TimelineResource>| {
-                    timeline.total_frames = total_frames;
-                });
-            self.apply_scene_resolution(width, height, fps);
-        }
-        switched
+            let active = scenes.active_scene;
+            if let Some(prev) = scenes.find_mut(active) {
+                prev.layer_states.clone_from(&current_states);
+            }
+            scenes.active_scene = scene_id;
+            Some(target)
+        });
+        let Some((total_frames, target_states, [width, height], fps)) = target else {
+            return false;
+        };
+        self.world
+            .run(|mut states: UniqueViewMut<LayerStates>| states.0 = target_states);
+        self.world
+            .run(|mut timeline: UniqueViewMut<TimelineResource>| {
+                timeline.total_frames = total_frames;
+            });
+        self.apply_scene_resolution(width, height, fps);
+        true
     }
 
     pub fn active_scene(&self) -> i32 {
@@ -154,7 +145,7 @@ impl EcsWorld {
             .run(|scenes: UniqueView<SceneResource>| scenes.find(scene_id).map(SceneSettings::from))
     }
 
-    pub fn update_scene_settings(&mut self, scene_id: i32, s: SceneSettings) -> bool {
+    pub fn update_scene_settings(&mut self, scene_id: i32, s: &SceneSettings) -> bool {
         let updated = self
             .world
             .run(|mut scenes: UniqueViewMut<SceneResource>| -> bool {

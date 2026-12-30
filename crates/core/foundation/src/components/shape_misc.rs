@@ -265,7 +265,7 @@ impl KeyframeTracks {
     pub fn sync_constants(&mut self, params: &impl ParamAccess) {
         for (key, track) in &mut self.0 {
             if let ([point], Some(value)) = (track.as_mut_slice(), params.get_param(key))
-                && point.value != value
+                && point.value.to_bits() != value.to_bits()
             {
                 point.value = value;
                 point.edit_seq = crate::types::next_edit_seq();

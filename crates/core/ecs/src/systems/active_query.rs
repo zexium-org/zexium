@@ -1,23 +1,25 @@
 use super::EcsWorld;
 use super::camera::{resolve_camera, zbuffer_sort_key};
-use super::curtain::{ControllerKind, group_only, resolve_group_chain};
-use super::placement::{Stage, place};
+use super::curtain::{ControllerKind, CurtainInfo, group_only, resolve_group_chain};
+use super::placement::{Placed, Stage, place};
 use super::types::{
     ActiveObject, CapturedObjects, ClipSpan, ClipTargetInfo, ComposeSource, FrameBufferKind,
 };
 use crate::effects::{EffectStack, compute_effect_params_at};
 use crate::resources::source_size_cache;
 use crate::resources::{ProjectResource, SceneResource, SystemSettingsResource, TimelineResource};
-use shipyard::{Get, IntoIter, UniqueView, View};
+use shipyard::{EntityId, Get, IntoIter, UniqueView, View};
 use std::collections::HashMap;
 use zexium_foundation::components::{
     AudioParams, BlendMode, ClipTarget, GroupControl, KeyframeTracks, KindId, Layer, MediaSource,
     ObjectId, SceneId, SceneObject, ShapeParams, TextContent, TimeRange, TimeRemap,
 };
+use zexium_foundation::num::{nearest, real_signed, real_u32};
 use zexium_foundation::transform::{
     Camera, GlobalMatrix, Transform, compute_chained_matrix, compute_global_matrix,
     rescale_for_source, scale_to_pixels,
 };
+use zexium_foundation::types::Value;
 use zexium_media_runtime::MediaKind;
 use zexium_object_api::UNIT_SIZE_PX;
 
@@ -65,7 +67,7 @@ fn clip_span(range: Option<&TimeRange>, frame: i32) -> ClipSpan {
     })
 }
 
-pub fn is_active_at(range: &TimeRange, scene: &SceneId, active_scene: i32, frame: i32) -> bool {
+pub fn is_active_at(range: TimeRange, scene: SceneId, active_scene: i32, frame: i32) -> bool {
     scene.0 == active_scene && frame >= range.start_frame && frame < range.end_frame
 }
 
@@ -80,510 +82,464 @@ pub fn get_active_objects_system_at(
     active_scene: i32,
     current: i32,
 ) -> (Vec<ActiveObject>, CapturedObjects) {
-    let scene_context = build_scene_context(world, active_scene, current);
+    let context = build_scene_context(world, active_scene, current);
     world.world.run(
-        move |(_timeline, scenes, project, _camera, _system_settings): UniqueGroupViews,
-         (
-            time_ranges,
-            kind_ids,
-            scene_ids,
-            layers,
-            text_contents,
-            shape_params,
-            media_sources,
-            object_ids,
-            scene_objects,
-            clip_targets,
-        ): SelectorGroupViews,
-         (
-            transforms,
-            keyframe_tracks,
-            _audio_params,
-            effect_stacks,
-            group_controls,
-        ): PayloadGroupViews,
+        |(_timeline, scenes, project, _camera, _system_settings): UniqueGroupViews,
+         selectors: SelectorGroupViews,
+         (transforms, keyframe_tracks, _audio_params, effect_stacks, group_controls): PayloadGroupViews,
          (time_remaps, blend_modes, _cameras_view): TimingGroupViews| {
-            let SceneContext {
-                controllers,
-                layer_positions,
-                parents,
-                active_cameras,
-                max_depth,
-                global_camera,
-            } = scene_context;
-            let project_width = project.width.max(1) as f32;
-            let project_height = project.height.max(1) as f32;
-
-            let mut active = Vec::new();
-            let mut captured: CapturedObjects = HashMap::new();
-
-            for (id, (range, kind, scene)) in (&time_ranges, &kind_ids, &scene_ids).iter().with_id()
-            {
-                if !is_active_at(range, scene, active_scene, current) {
+            let resolver = Resolver {
+                world,
+                context: &context,
+                current,
+                project_size: [project.width, project.height].map(|side| real_u32(side.max(1))),
+                fps: f64::from(project.fps.max(1)),
+                scenes: &scenes,
+                selectors,
+                transforms,
+                keyframe_tracks,
+                effect_stacks,
+                time_remaps,
+                blend_modes,
+            };
+            let mut frame = Resolved::default();
+            let (time_ranges, kind_ids, scene_ids, .., clip_targets) = &resolver.selectors;
+            for (id, (range, kind, scene)) in (time_ranges, kind_ids, scene_ids).iter().with_id() {
+                let controls = group_controls.get(id).is_ok()
+                    || clip_targets.get(id).is_ok_and(|t| t.enabled);
+                if controls
+                    || !is_active_at(*range, *scene, active_scene, current)
+                    || is_camera_kind(kind.0)
+                    || is_light_kind(kind.0)
+                {
                     continue;
                 }
-                if group_controls.get(id).is_ok() {
-                    continue;
-                }
-                if clip_targets.get(id).is_ok_and(|t| t.enabled) {
-                    continue;
-                }
-                if is_camera_kind(kind.0) || is_light_kind(kind.0) {
-                    continue;
-                }
-                let keyframes = keyframe_tracks.get(id).ok();
-
-                let mut transform = transforms.get(id).copied().unwrap_or_default();
-                if let Some(kt) = keyframes {
-                    kt.apply(&mut transform, current);
-                }
-
-                let mut text_content = text_contents.get(id).ok().cloned();
-                if let (Some(tc), Some(kt)) = (text_content.as_mut(), keyframes) {
-                    kt.apply(tc, current);
-                }
-
-                let mut shape = shape_params.get(id).ok().copied();
-                if let (Some(sp), Some(kt)) = (shape.as_mut(), keyframes) {
-                    kt.apply(sp, current);
-                }
-
-                let media_source = media_sources.get(id).ok().cloned();
-                let layer_frame = current - range.start_frame;
-                let remapped_layer_frame = time_remaps
-                    .get(id)
-                    .map_or(layer_frame, |r| r.resolve(layer_frame, layer_frame));
-                let source_frame = media_source.as_ref().map_or(0, |m| {
-                    let base = f64::from(remapped_layer_frame);
-                    let ratio = if matches!(m.kind, MediaKind::Video) {
-                        let src_fps = zexium_media_runtime::cache::global()
-                            .source_fps(&m.path)
-                            .unwrap_or(f64::from(project.fps.max(1)));
-                        src_fps / f64::from(project.fps.max(1))
-                    } else {
-                        1.0
-                    };
-                    m.trim_in_frame + (base * ratio).round() as i64
-                });
-                let compose_source =
-                    scene_objects
-                        .get(id)
-                        .ok()
-                        .map(|s| ComposeSource::NestedScene {
-                            target_scene: s.target_scene,
-                            local_frame: current - range.start_frame,
-                        });
-
-                let matrix = compute_global_matrix(&transform);
-                                                let source_size: Option<(f32, f32)> = match &media_source {
-                    Some(src) if matches!(src.kind, MediaKind::Video | MediaKind::Image) => {
-                        zexium_media_runtime::cache::global()
-                            .dimensions(&src.path)
-                            .ok()
-                            .map(|(w, h)| (w as f32, h as f32))
-                    }
-                    _ => match compose_source {
-                        Some(ComposeSource::NestedScene { target_scene, .. }) => scenes
-                            .find(target_scene)
-                            .map(|scene| (scene.width as f32, scene.height as f32)),
-                        _ => None,
-                    },
-                };
-                let local_matrix = match source_size {
-                    Some((w, h)) => rescale_for_source(&matrix, w, h),
-                    None => matrix,
-                };
-                if let Some((w, h)) = source_size {
-                    let object_id = object_ids.get(id).map_or(0, |o| o.0);
-                    source_size_cache::global().insert(object_id, w, h);
-                }
-
-                let obj_layer = layers.get(id).map_or(0, |l| l.0);
-                let chain_idx = resolve_group_chain(obj_layer, &controllers, max_depth);
-                let group_idx = group_only(&chain_idx, &controllers);
-                let own_parents = parents.get(&id).map_or(&[][..], Vec::as_slice);
-                // グループ制御の内側に、親の行列を並べる。
-                let chain_of = |indices: &[usize]| -> Vec<GlobalMatrix> {
-                    indices
-                        .iter()
-                        .filter_map(|&i| controllers.get(i))
-                        .map(|controller| controller.matrix)
-                        .chain(own_parents.iter().copied())
-                        .collect()
-                };
-                let matrix = compute_chained_matrix(&chain_of(&group_idx), &local_matrix);
-
-                let active_camera = resolve_camera(&active_cameras, &chain_idx, &controllers, &layer_positions);
-                let effective_camera = active_camera.map_or(global_camera, |(_, c)| c);
-                let zbuffer_depth = match active_camera {
-                    Some((camera_layer, cam)) if cam.zbuffer_enabled => {
-                        Some(zbuffer_sort_key(camera_layer, &matrix, &cam))
-                    }
-                    _ => None,
-                };
-                let mut opacity = transform.opacity;
-                for &i in &group_idx {
-                    opacity *= controllers[i].opacity;
-                }
-                let blend_mode = blend_modes.get(id).copied().unwrap_or_default();
-                let mut effects = effect_stacks
-                    .get(id)
-                    .map(|stack| compute_effect_params_at(stack, current, world))
-                    .unwrap_or_default();
-                for &i in group_idx.iter().rev() {
-                    let mut prefixed = controllers[i].effects.clone();
-                    prefixed.append(&mut effects);
-                    effects = prefixed;
-                }
-
-                                                // グループ制御を含む世界行列。遅延描画は一部の成分だけで作り直す。
-                let model_with = |indices: &[usize]| {
-                    let matrices = chain_of(indices);
-                    let parented = own_parents.to_vec();
-                    move |t: &Transform, grouped: bool| {
-                        let matrix = compute_global_matrix(t);
-                        let matrix = source_size
-                            .map_or(matrix, |(w, h)| rescale_for_source(&matrix, w, h));
-                        // グループ制御を外す場合も、親は残す。
-                        let chain: &[GlobalMatrix] = if grouped { &matrices } else { &parented };
-                        compute_chained_matrix(chain, &matrix)
-                    }
-                };
-                let project_size = [project_width, project_height];
-                let placed = place(
-                    &Stage {
-                        camera: effective_camera,
-                        project: project_size,
-                        model: &model_with(&group_idx),
-                    },
-                    &transform,
-                    &effects,
-                );
-
-                let clip_target = chain_idx.iter().find_map(|&i| match controllers.get(i)?.kind {
-                    ControllerKind::Clip {
-                        mode,
-                        chroma_hue,
-                        chroma_tolerance,
-                        blend_edge,
-                    } => Some(ClipTargetInfo {
-                        controller: controllers[i].entity,
-                        mode,
-                        chroma_hue,
-                        chroma_tolerance,
-                        blend_edge,
-                    }),
-                    ControllerKind::Group { .. } => None,
-                });
-
-                let active_object = ActiveObject {
-                    kind_id: kind.0,
-                    clip_instance: object_ids.get(id).map_or(0, |o| o.0 as u64),
-                    source_frame,
-                    span: ClipSpan {
-                        local_frame: layer_frame,
-                        duration: range.end_frame.saturating_sub(range.start_frame),
-                    },
-                    text_content,
-                    shape_params: shape,
-                    media_source,
-                    mvp: placed.mvp,
-                    anchor: placed.anchor,
-                    view_projection: placed.view_projection,
-                    lazy: placed.lazy,
-                    opacity,
-                    effects,
-                    compose_source,
-                    layer: obj_layer,
-                    clip_target,
-                    zbuffer_depth,
-                    blend_mode,
-                };
-
-                let fb_pos = chain_idx.iter().position(|&i| {
-                    matches!(
-                        controllers[i].kind,
-                        ControllerKind::Group {
-                            generate_framebuffer: true,
-                            ..
-                        }
-                    )
-                });
-
-                if let Some(pos) = fb_pos {
-                    let controller = controllers[chain_idx[pos]].entity;
-                    let hide_captured = controllers[chain_idx[pos]].hide_captured();
-                    let inner_chain = &chain_idx[..pos];
-                    let inner_group_idx = group_only(inner_chain, &controllers);
-                    let inner_matrix =
-                        compute_chained_matrix(&chain_of(&inner_group_idx), &local_matrix);
-                    let inner_camera = resolve_camera(&active_cameras, inner_chain, &controllers, &layer_positions);
-                    let inner_effective_camera = inner_camera.map_or(global_camera, |(_, c)| c);
-                    let inner_zbuffer_depth = match inner_camera {
-                        Some((camera_layer, cam)) if cam.zbuffer_enabled => {
-                            Some(zbuffer_sort_key(camera_layer, &inner_matrix, &cam))
-                        }
-                        _ => None,
-                    };
-                    let mut inner_opacity = transform.opacity;
-                    for &i in &inner_group_idx {
-                        inner_opacity *= controllers[i].opacity;
-                    }
-                    let mut inner_effects = effect_stacks
-                        .get(id)
-                        .map(|stack| compute_effect_params_at(stack, current, world))
-                        .unwrap_or_default();
-                    for &i in inner_group_idx.iter().rev() {
-                        let mut prefixed = controllers[i].effects.clone();
-                        prefixed.append(&mut inner_effects);
-                        inner_effects = prefixed;
-                    }
-                    let inner_clip_target = inner_chain.iter().find_map(|&i| match controllers[i].kind {
-                        ControllerKind::Clip {
-                            mode,
-                            chroma_hue,
-                            chroma_tolerance,
-                            blend_edge,
-                        } => Some(ClipTargetInfo {
-                            controller: controllers[i].entity,
-                            mode,
-                            chroma_hue,
-                            chroma_tolerance,
-                            blend_edge,
-                        }),
-                        ControllerKind::Group { .. } => None,
-                    });
-                    let placed = place(
-                        &Stage {
-                            camera: inner_effective_camera,
-                            project: project_size,
-                            model: &model_with(&inner_group_idx),
-                        },
-                        &transform,
-                        &inner_effects,
-                    );
-                    let captured_object = ActiveObject {
-                        mvp: placed.mvp,
-                        anchor: placed.anchor,
-                        view_projection: placed.view_projection,
-                        lazy: placed.lazy,
-                        opacity: inner_opacity,
-                        effects: inner_effects,
-                        clip_target: inner_clip_target,
-                        zbuffer_depth: inner_zbuffer_depth,
-                        ..active_object.clone()
-                    };
-                    captured
-                        .entry(controller)
-                        .or_default()
-                        .push(captured_object);
-                    if !hide_captured {
-                        let stationary_chain: Vec<usize> = chain_idx
-                            .iter()
-                            .copied()
-                            .enumerate()
-                            .filter(|&(i, _)| i != pos)
-                            .map(|(_, v)| v)
-                            .collect();
-                        let stationary_group_idx = group_only(&stationary_chain, &controllers);
-                        let stationary_matrix = compute_chained_matrix(
-                            &chain_of(&stationary_group_idx),
-                            &local_matrix,
-                        );
-                        let stationary_camera =
-                            resolve_camera(&active_cameras, &stationary_chain, &controllers, &layer_positions);
-                        let stationary_effective_camera =
-                            stationary_camera.map_or(global_camera, |(_, c)| c);
-                        let stationary_zbuffer_depth = match stationary_camera {
-                            Some((camera_layer, cam)) if cam.zbuffer_enabled => Some(
-                                zbuffer_sort_key(camera_layer, &stationary_matrix, &cam),
-                            ),
-                            _ => None,
-                        };
-                        let mut stationary_opacity = transform.opacity;
-                        for &i in &stationary_group_idx {
-                            stationary_opacity *= controllers[i].opacity;
-                        }
-                        let mut stationary_effects = effect_stacks
-                            .get(id)
-                            .map(|stack| compute_effect_params_at(stack, current, world))
-                            .unwrap_or_default();
-                        for &i in stationary_group_idx.iter().rev() {
-                            let mut prefixed = controllers[i].effects.clone();
-                            prefixed.append(&mut stationary_effects);
-                            stationary_effects = prefixed;
-                        }
-                        let placed = place(
-                            &Stage {
-                                camera: stationary_effective_camera,
-                                project: project_size,
-                                model: &model_with(&stationary_group_idx),
-                            },
-                            &transform,
-                            &stationary_effects,
-                        );
-                        active.push(ActiveObject {
-                            mvp: placed.mvp,
-                            anchor: placed.anchor,
-                            view_projection: placed.view_projection,
-                            lazy: placed.lazy,
-                            opacity: stationary_opacity,
-                            effects: stationary_effects,
-                            zbuffer_depth: stationary_zbuffer_depth,
-                            ..active_object
-                        });
-                    }
-                } else {
-                    active.push(active_object);
-                }
+                resolver.object(id, *range, *kind, &mut frame);
+            }
+            for controller in context.controllers.iter().filter(|c| c.requires_fb()) {
+                resolver.controller(controller, &mut frame);
             }
 
-            for c in controllers.iter() {
-                if !c.requires_fb() {
-                    continue;
-                }
-                let Ok(kind) = kind_ids.get(c.entity) else {
-                    continue;
-                };
-                let chain_idx = resolve_group_chain(c.layer, &controllers, max_depth);
-                let group_idx = group_only(&chain_idx, &controllers);
-                let chain_matrices: Vec<GlobalMatrix> =
-                    group_idx.iter().map(|&i| controllers[i].matrix).collect();
-                let own_matrix = match c.kind {
-                    ControllerKind::Group { .. } => {
-                        scale_to_pixels(&c.matrix, project_width, project_height)
-                    }
-                    ControllerKind::Clip { .. } => {
-                        scale_to_pixels(&c.matrix, UNIT_SIZE_PX, UNIT_SIZE_PX)
-                    }
-                };
-                let matrix = compute_chained_matrix(&chain_matrices, &own_matrix);
-                let self_camera = resolve_camera(&active_cameras, &chain_idx, &controllers, &layer_positions);
-                let self_effective_camera = self_camera.map_or(global_camera, |(_, cam)| cam);
-                let self_zbuffer_depth = match self_camera {
-                    Some((camera_layer, cam)) if cam.zbuffer_enabled => {
-                        Some(zbuffer_sort_key(camera_layer, &matrix, &cam))
-                    }
-                    _ => None,
-                };
-                let mut opacity = c.opacity;
-                for &i in &group_idx {
-                    opacity *= controllers[i].opacity;
-                }
-                let mut effects = c.effects.clone();
-                for &i in group_idx.iter().rev() {
-                    let mut prefixed = controllers[i].effects.clone();
-                    prefixed.append(&mut effects);
-                    effects = prefixed;
-                }
-
-                let placed = place(
-                    &Stage {
-                        camera: self_effective_camera,
-                        project: [project_width, project_height],
-                        model: &|_: &Transform, _: bool| GlobalMatrix(matrix.0),
-                    },
-                    &Transform::default(),
-                    &effects,
-                );
-
-                match c.kind {
-                    ControllerKind::Group { .. } => {
-                        if !c.render_self {
-                            continue;
-                        }
-                        let object_id = object_ids.get(c.entity).map_or(0, |o| o.0);
-                        source_size_cache::global()
-                            .insert(object_id, project_width, project_height);
-                        active.push(ActiveObject {
-                            kind_id: kind.0,
-                            clip_instance: object_ids.get(c.entity).map_or(0, |o| o.0 as u64),
-                            source_frame: 0,
-                            span: clip_span(time_ranges.get(c.entity).ok(), current),
-                            text_content: None,
-                            shape_params: None,
-                            media_source: None,
-                            mvp: placed.mvp,
-                            anchor: placed.anchor,
-                            view_projection: placed.view_projection,
-                            lazy: placed.lazy,
-                            opacity,
-                            effects,
-                            compose_source: Some(ComposeSource::FrameBuffer {
-                                controller: c.entity,
-                                kind: FrameBufferKind::Group,
-                            }),
-                            layer: c.layer,
-                            clip_target: None,
-                            zbuffer_depth: self_zbuffer_depth,
-                            blend_mode: BlendMode::default(),
-                        });
-                    }
-                    ControllerKind::Clip { .. } => {
-                        let keyframes = keyframe_tracks.get(c.entity).ok();
-
-                        let mut text_content = text_contents.get(c.entity).ok().cloned();
-                        if let (Some(tc), Some(kt)) = (text_content.as_mut(), keyframes) {
-                            kt.apply(tc, current);
-                        }
-                        let mut shape = shape_params.get(c.entity).ok().copied();
-                        if let (Some(sp), Some(kt)) = (shape.as_mut(), keyframes) {
-                            kt.apply(sp, current);
-                        }
-                        let media_source = media_sources.get(c.entity).ok().cloned();
-                        let source_frame = media_source.as_ref().map_or(0, |m| {
-                            let base = time_ranges
-                                .get(c.entity)
-                                .map_or(0.0, |r| f64::from(current - r.start_frame));
-                            let ratio = if matches!(m.kind, MediaKind::Video) {
-                                zexium_media_runtime::cache::global()
-                                    .source_fps(&m.path)
-                                    .map_or(1.0, |src_fps| src_fps / f64::from(project.fps.max(1)))
-                            } else {
-                                1.0
-                            };
-                            m.trim_in_frame + (base * ratio).round() as i64
-                        });
-
-                        let mold_object = ActiveObject {
-                            kind_id: kind.0,
-                            clip_instance: object_ids.get(c.entity).map_or(0, |o| o.0 as u64),
-                            source_frame,
-                            span: clip_span(time_ranges.get(c.entity).ok(), current),
-                            text_content,
-                            shape_params: shape,
-                            media_source,
-                            mvp: placed.mvp,
-                            anchor: placed.anchor,
-                            view_projection: placed.view_projection,
-                            lazy: placed.lazy,
-                            opacity,
-                            effects,
-                            compose_source: None,
-                            layer: c.layer,
-                            clip_target: None,
-                            zbuffer_depth: self_zbuffer_depth,
-                            blend_mode: BlendMode::default(),
-                        };
-                        captured
-                            .entry(c.entity)
-                            .or_default()
-                            .push(mold_object.clone());
-                        if c.render_self {
-                            active.push(mold_object);
-                        }
-                    }
-                }
-            }
-
+            let Resolved {
+                mut active,
+                mut captured,
+            } = frame;
             links::apply_track_mattes(world, active_scene, current, &mut active, &mut captured);
+            let depth = |o: &ActiveObject| o.zbuffer_depth.unwrap_or_else(|| real_signed(o.layer));
             active.sort_by(|a, b| {
-                let ka = a.zbuffer_depth.unwrap_or(a.layer as f32);
-                let kb = b.zbuffer_depth.unwrap_or(b.layer as f32);
-                ka.partial_cmp(&kb).unwrap_or(std::cmp::Ordering::Equal)
+                depth(a)
+                    .partial_cmp(&depth(b))
+                    .unwrap_or(std::cmp::Ordering::Equal)
             });
-
             (active, captured)
         },
     )
 }
+
+type Effects = Vec<(String, HashMap<String, Value>)>;
+
+#[derive(Default)]
+struct Resolved {
+    active: Vec<ActiveObject>,
+    captured: CapturedObjects,
+}
+
+/// 制御の連なり `chain` の下での、オブジェクトの置き方。
+struct Arrangement {
+    placed: Placed,
+    opacity: f32,
+    effects: Effects,
+    zbuffer_depth: Option<f32>,
+}
+
+impl Arrangement {
+    fn apply(self, object: &mut ActiveObject) {
+        object.mvp = self.placed.mvp;
+        object.anchor = self.placed.anchor;
+        object.view_projection = self.placed.view_projection;
+        object.lazy = self.placed.lazy;
+        object.opacity = self.opacity;
+        object.effects = self.effects;
+        object.zbuffer_depth = self.zbuffer_depth;
+    }
+}
+
+/// 配置の元になる、オブジェクト固有の値。
+struct Own<'a> {
+    transform: Transform,
+    matrix: GlobalMatrix,
+    source_size: Option<(f32, f32)>,
+    parents: &'a [GlobalMatrix],
+}
+
+struct Resolver<'a, 'v> {
+    world: &'a EcsWorld,
+    context: &'a SceneContext,
+    current: i32,
+    project_size: [f32; 2],
+    fps: f64,
+    scenes: &'a SceneResource,
+    selectors: SelectorGroupViews<'v>,
+    transforms: View<'v, Transform>,
+    keyframe_tracks: View<'v, KeyframeTracks>,
+    effect_stacks: View<'v, EffectStack>,
+    time_remaps: View<'v, TimeRemap>,
+    blend_modes: View<'v, BlendMode>,
+}
+
+impl Resolver<'_, '_> {
+    fn members<'c>(
+        &'c self,
+        chain: &'c [usize],
+    ) -> impl DoubleEndedIterator<Item = &'c CurtainInfo> {
+        chain
+            .iter()
+            .filter_map(|&i| self.context.controllers.get(i))
+    }
+
+    fn keyframed<T: Clone + Keyframed>(&self, entity: EntityId, value: Option<&T>) -> Option<T> {
+        let mut value = value?.clone();
+        if let Ok(tracks) = self.keyframe_tracks.get(entity) {
+            value.apply_tracks(tracks, self.current);
+        }
+        Some(value)
+    }
+
+    /// 本文、図形、素材。キーフレームは現在の値へ反映する。
+    fn content(
+        &self,
+        entity: EntityId,
+    ) -> (
+        Option<TextContent>,
+        Option<ShapeParams>,
+        Option<MediaSource>,
+    ) {
+        let (_, _, _, _, texts, shapes, media, ..) = &self.selectors;
+        (
+            self.keyframed(entity, texts.get(entity).ok()),
+            self.keyframed(entity, shapes.get(entity).ok()),
+            media.get(entity).ok().cloned(),
+        )
+    }
+
+    /// クリップの先頭から `frames` 進んだときの、素材のフレーム。
+    fn source_frame(&self, media: Option<&MediaSource>, frames: i32) -> i64 {
+        media.map_or(0, |m| {
+            let source_fps = matches!(m.kind, MediaKind::Video)
+                .then(|| {
+                    zexium_media_runtime::cache::global()
+                        .source_fps(&m.path)
+                        .ok()
+                })
+                .flatten();
+            let ratio = source_fps.map_or(1.0, |fps| fps / self.fps);
+            m.trim_in_frame
+                .saturating_add(nearest(f64::from(frames) * ratio))
+        })
+    }
+
+    fn effects_of(&self, entity: EntityId) -> Effects {
+        self.effect_stacks
+            .get(entity)
+            .map_or_default(|stack| compute_effect_params_at(stack, self.current, self.world))
+    }
+
+    /// 外側の制御の不透明度とエフェクトを引き継ぐ。
+    fn inherit(&self, groups: &[usize], opacity: f32, own: Effects) -> (f32, Effects) {
+        let opacity = self.members(groups).fold(opacity, |sum, c| sum * c.opacity);
+        let effects = self
+            .members(groups)
+            .flat_map(|c| c.effects.iter().cloned())
+            .chain(own)
+            .collect();
+        (opacity, effects)
+    }
+
+    /// `chain` に効くカメラと、深度順の鍵。
+    fn view(&self, chain: &[usize], matrix: &GlobalMatrix) -> (Camera, Option<f32>) {
+        let context = self.context;
+        match resolve_camera(
+            &context.active_cameras,
+            chain,
+            &context.controllers,
+            &context.layer_positions,
+        ) {
+            Some((layer, camera)) => (
+                camera,
+                camera
+                    .zbuffer_enabled
+                    .then(|| zbuffer_sort_key(layer, matrix, &camera)),
+            ),
+            None => (context.global_camera, None),
+        }
+    }
+
+    fn clip_target(&self, chain: &[usize]) -> Option<ClipTargetInfo> {
+        self.members(chain).find_map(|c| match c.kind {
+            ControllerKind::Clip {
+                mode,
+                chroma_hue,
+                chroma_tolerance,
+                blend_edge,
+            } => Some(ClipTargetInfo {
+                controller: c.entity,
+                mode,
+                chroma_hue,
+                chroma_tolerance,
+                blend_edge,
+            }),
+            ControllerKind::Group { .. } => None,
+        })
+    }
+
+    fn arrange(&self, entity: EntityId, own: &Own<'_>, chain: &[usize]) -> Arrangement {
+        let groups = group_only(chain, &self.context.controllers);
+        // グループ制御の内側に、親の行列を並べる。
+        let matrices: Vec<GlobalMatrix> = self
+            .members(&groups)
+            .map(|c| c.matrix)
+            .chain(own.parents.iter().copied())
+            .collect();
+        let matrix = compute_chained_matrix(&matrices, &own.matrix);
+        let (camera, zbuffer_depth) = self.view(chain, &matrix);
+        let (opacity, effects) =
+            self.inherit(&groups, own.transform.opacity, self.effects_of(entity));
+        // グループ制御を含む世界行列。遅延描画は一部の成分だけで作り直す。
+        let model = |t: &Transform, grouped: bool| {
+            let matrix = compute_global_matrix(t);
+            let matrix = own
+                .source_size
+                .map_or(matrix, |(w, h)| rescale_for_source(&matrix, w, h));
+            // グループ制御を外す場合も、親は残す。
+            let outer = if grouped { &matrices } else { own.parents };
+            compute_chained_matrix(outer, &matrix)
+        };
+        let placed = place(
+            &Stage {
+                camera,
+                project: self.project_size,
+                model: &model,
+            },
+            &own.transform,
+            &effects,
+        );
+        Arrangement {
+            placed,
+            opacity,
+            effects,
+            zbuffer_depth,
+        }
+    }
+
+    fn source_size(
+        &self,
+        media: Option<&MediaSource>,
+        compose: Option<ComposeSource>,
+    ) -> Option<(f32, f32)> {
+        let size = match media {
+            Some(src) if matches!(src.kind, MediaKind::Video | MediaKind::Image) => {
+                zexium_media_runtime::cache::global()
+                    .dimensions(&src.path)
+                    .ok()
+            }
+            _ => match compose {
+                Some(ComposeSource::NestedScene { target_scene, .. }) => self
+                    .scenes
+                    .find(target_scene)
+                    .map(|scene| (scene.width, scene.height)),
+                _ => None,
+            },
+        };
+        size.map(|(w, h)| (real_u32(w), real_u32(h)))
+    }
+
+    /// 制御でないオブジェクトを解決する。
+    fn object(&self, id: EntityId, range: TimeRange, kind: KindId, out: &mut Resolved) {
+        let (_, _, _, layers, _, _, _, object_ids, scene_objects, _) = &self.selectors;
+        let transform = self
+            .keyframed(id, self.transforms.get(id).ok())
+            .unwrap_or_default();
+        let (text_content, shape_params, media_source) = self.content(id);
+        let layer_frame = self.current.saturating_sub(range.start_frame);
+        let remapped = self
+            .time_remaps
+            .get(id)
+            .map_or(layer_frame, |r| r.resolve(layer_frame, layer_frame));
+        let compose_source = scene_objects
+            .get(id)
+            .ok()
+            .map(|s| ComposeSource::NestedScene {
+                target_scene: s.target_scene,
+                local_frame: layer_frame,
+            });
+        let object_id = object_ids.get(id).map_or(0, |o| o.0);
+        let source_size = self.source_size(media_source.as_ref(), compose_source);
+        let matrix = compute_global_matrix(&transform);
+        let matrix = source_size.map_or(matrix, |(w, h)| {
+            source_size_cache::global().insert(object_id, w, h);
+            rescale_for_source(&matrix, w, h)
+        });
+        let own = Own {
+            transform,
+            matrix,
+            source_size,
+            parents: self.context.parents.get(&id).map_or(&[][..], Vec::as_slice),
+        };
+
+        let controllers = &self.context.controllers;
+        let layer = layers.get(id).map_or(0, |l| l.0);
+        let chain = resolve_group_chain(layer, controllers, self.context.max_depth);
+        let full = self.arrange(id, &own, &chain);
+        let object = ActiveObject {
+            kind_id: kind.0,
+            clip_instance: u64::try_from(object_id).unwrap_or(u64::MAX),
+            source_frame: self.source_frame(media_source.as_ref(), remapped),
+            span: clip_span(Some(&range), self.current),
+            text_content,
+            shape_params,
+            media_source,
+            mvp: full.placed.mvp,
+            anchor: full.placed.anchor,
+            view_projection: full.placed.view_projection,
+            lazy: full.placed.lazy,
+            opacity: full.opacity,
+            effects: full.effects,
+            compose_source,
+            layer,
+            clip_target: self.clip_target(&chain),
+            zbuffer_depth: full.zbuffer_depth,
+            blend_mode: self.blend_modes.get(id).copied().unwrap_or_default(),
+        };
+
+        // フレームバッファを作る制御があれば、その内側で描いた像を制御へ渡す。
+        let buffered = chain.iter().enumerate().find_map(|(position, &i)| {
+            let controller = controllers.get(i)?;
+            match controller.kind {
+                ControllerKind::Group {
+                    generate_framebuffer: true,
+                    ..
+                } => Some((position, controller)),
+                _ => None,
+            }
+        });
+        let Some((position, controller)) = buffered else {
+            out.active.push(object);
+            return;
+        };
+        let inner = chain.get(..position).unwrap_or_default();
+        let mut captured = object.clone();
+        self.arrange(id, &own, inner).apply(&mut captured);
+        captured.clip_target = self.clip_target(inner);
+        out.captured
+            .entry(controller.entity)
+            .or_default()
+            .push(captured);
+        if !controller.hide_captured() {
+            let stationary: Vec<usize> = chain
+                .iter()
+                .enumerate()
+                .filter(|&(i, _)| i != position)
+                .map(|(_, &v)| v)
+                .collect();
+            let mut shown = object;
+            self.arrange(id, &own, &stationary).apply(&mut shown);
+            out.active.push(shown);
+        }
+    }
+
+    /// フレームバッファを持つ制御を解決する。
+    fn controller(&self, c: &CurtainInfo, out: &mut Resolved) {
+        let (time_ranges, kind_ids, .., object_ids, _, _) = &self.selectors;
+        let Ok(kind) = kind_ids.get(c.entity) else {
+            return;
+        };
+        let controllers = &self.context.controllers;
+        let chain = resolve_group_chain(c.layer, controllers, self.context.max_depth);
+        let groups = group_only(&chain, controllers);
+        let matrices: Vec<GlobalMatrix> = self.members(&groups).map(|m| m.matrix).collect();
+        let [width, height] = self.project_size;
+        let own = match c.kind {
+            ControllerKind::Group { .. } => scale_to_pixels(&c.matrix, width, height),
+            ControllerKind::Clip { .. } => scale_to_pixels(&c.matrix, UNIT_SIZE_PX, UNIT_SIZE_PX),
+        };
+        let matrix = compute_chained_matrix(&matrices, &own);
+        let (camera, zbuffer_depth) = self.view(&chain, &matrix);
+        let (opacity, effects) = self.inherit(&groups, c.opacity, c.effects.clone());
+        let placed = place(
+            &Stage {
+                camera,
+                project: self.project_size,
+                model: &|_: &Transform, _: bool| GlobalMatrix(matrix.0),
+            },
+            &Transform::default(),
+            &effects,
+        );
+        let range = time_ranges.get(c.entity).ok();
+        let object_id = object_ids.get(c.entity).map_or(0, |o| o.0);
+        let mut object = ActiveObject {
+            kind_id: kind.0,
+            clip_instance: u64::try_from(object_id).unwrap_or(u64::MAX),
+            source_frame: 0,
+            span: clip_span(range, self.current),
+            text_content: None,
+            shape_params: None,
+            media_source: None,
+            mvp: placed.mvp,
+            anchor: placed.anchor,
+            view_projection: placed.view_projection,
+            lazy: placed.lazy,
+            opacity,
+            effects,
+            compose_source: None,
+            layer: c.layer,
+            clip_target: None,
+            zbuffer_depth,
+            blend_mode: BlendMode::default(),
+        };
+        match c.kind {
+            ControllerKind::Group { .. } => {
+                if c.render_self {
+                    source_size_cache::global().insert(object_id, width, height);
+                    object.compose_source = Some(ComposeSource::FrameBuffer {
+                        controller: c.entity,
+                        kind: FrameBufferKind::Group,
+                    });
+                    out.active.push(object);
+                }
+            }
+            ControllerKind::Clip { .. } => {
+                (
+                    object.text_content,
+                    object.shape_params,
+                    object.media_source,
+                ) = self.content(c.entity);
+                let elapsed = range.map_or(0, |r| self.current.saturating_sub(r.start_frame));
+                object.source_frame = self.source_frame(object.media_source.as_ref(), elapsed);
+                out.captured
+                    .entry(c.entity)
+                    .or_default()
+                    .push(object.clone());
+                if c.render_self {
+                    out.active.push(object);
+                }
+            }
+        }
+    }
+}
+
+/// キーフレームを持てる値。
+trait Keyframed {
+    fn apply_tracks(&mut self, tracks: &KeyframeTracks, frame: i32);
+}
+
+macro_rules! keyframed {
+    ($($type:ty),+) => {
+        $(impl Keyframed for $type {
+            fn apply_tracks(&mut self, tracks: &KeyframeTracks, frame: i32) {
+                tracks.apply(self, frame);
+            }
+        })+
+    };
+}
+
+keyframed!(Transform, TextContent, ShapeParams);

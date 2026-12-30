@@ -50,7 +50,7 @@ impl Fixture {
         static REGISTERED: OnceLock<()> = OnceLock::new();
         REGISTERED.get_or_init(|| {
             for id in [AUDIO_STABLE_ID, CAMERA_STABLE_ID, TEXT_STABLE_ID] {
-                zexium_objects::loader::register_static(id, id, &VTABLE);
+                let _ = zexium_objects::loader::register_static(id, id, &VTABLE);
             }
         });
         let dir = tempfile::tempdir().unwrap();

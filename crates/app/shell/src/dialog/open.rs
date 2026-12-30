@@ -83,11 +83,11 @@ pub(super) fn system_fields(s: &SystemSettingsResource) -> Vec<(&'static str, Fi
         ),
         (
             "check_update_on_startup",
-            toggle("起動時に更新を確認", s.check_update_on_startup),
+            toggle("起動時に更新を確認", s.network.check_update_on_startup),
         ),
         (
             "crash_reporting_enabled",
-            toggle("クラッシュ報告を送信", s.crash_reporting_enabled),
+            toggle("クラッシュ報告を送信", s.network.crash_reporting_enabled),
         ),
     ]
 }

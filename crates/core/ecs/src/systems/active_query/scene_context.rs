@@ -8,12 +8,12 @@ use super::{
     PayloadGroupViews, SelectorGroupViews, TimingGroupViews, UniqueGroupViews, is_active_at,
 };
 use crate::effects::compute_effect_params_at;
-use shipyard::{Get, IntoIter, View};
+use shipyard::{EntityId, Get, IntoIter, View};
 use std::collections::HashMap;
-use zexium_foundation::components::{Layer, ObjectId};
-use zexium_foundation::transform::{
-    Camera, Transform, compute_chained_matrix, compute_relative_matrix,
-};
+use zexium_foundation::components::{Layer, ObjectId, SceneId, TimeRange};
+use zexium_foundation::num::real_u32;
+use zexium_foundation::transform::Transform;
+use zexium_foundation::transform::{Camera, compute_chained_matrix, compute_relative_matrix};
 
 pub fn is_camera_kind(kind_id: u32) -> bool {
     zexium_objects::loader::by_kind_id(kind_id)
@@ -34,138 +34,113 @@ pub struct SceneContext {
     pub parents: ParentChains,
 }
 
+/// カメラの位置へ、オブジェクトの移動を加える。
+fn moved(mut camera: Camera, transform: &Transform) -> Camera {
+    camera.pos_x += transform.x;
+    camera.pos_y += transform.y;
+    camera.pos_z += transform.z;
+    camera
+}
+
 pub fn build_scene_context(world: &EcsWorld, active_scene: i32, current: i32) -> SceneContext {
     let parents = parent_chains(world, current);
-    let placed = |id, transform: &Transform| {
-        let own = compute_relative_matrix(transform);
-        compute_chained_matrix(parents.get(&id).map_or(&[][..], Vec::as_slice), &own)
-    };
     world.world.run(
         |(_timeline, _scenes, project, camera, system_settings): UniqueGroupViews,
-         (
-            time_ranges,
-            kind_ids,
-            scene_ids,
-            layers,
-            _text_contents,
-            _shape_params,
-            _media_sources,
-            _object_ids,
-            _scene_objects,
-            clip_targets,
-        ): SelectorGroupViews,
+         (time_ranges, kind_ids, scene_ids, layers, .., clip_targets): SelectorGroupViews,
          (transforms, keyframe_tracks, _audio_params, effect_stacks, group_controls): PayloadGroupViews,
          (_time_remaps, _blend_modes, cameras_view): TimingGroupViews| {
-            let project_width = project.width.max(1) as f32;
-            let project_height = project.height.max(1) as f32;
-            let max_depth = system_settings.max_group_chain_depth;
-            let mut controllers = Vec::new();
-
-            for (id, (range, scene, layer, gc)) in
-                (&time_ranges, &scene_ids, &layers, &group_controls).iter().with_id()
-            {
-                if !is_active_at(range, scene, active_scene, current) {
-                    continue;
-                }
+            let live = |range: &TimeRange, scene: &SceneId| {
+                is_active_at(*range, *scene, active_scene, current)
+            };
+            let animated = |id: EntityId| {
                 let mut transform = transforms.get(id).copied().unwrap_or_default();
                 if let Ok(kt) = keyframe_tracks.get(id) {
                     kt.apply(&mut transform, current);
                 }
-                let effects = effect_stacks
-                    .get(id)
-                    .map(|stack| compute_effect_params_at(stack, current, world))
-                    .unwrap_or_default();
-                controllers.push(CurtainInfo {
+                transform
+            };
+            let controller = |id: EntityId, layer: i32, span, kind, render_self| {
+                let transform = animated(id);
+                let own = compute_relative_matrix(&transform);
+                let outer = parents.get(&id).map_or(&[][..], Vec::as_slice);
+                CurtainInfo {
                     entity: id,
-                    layer: layer.0,
-                    span: (gc.layer_count_down, gc.layer_count_up),
-                    matrix: placed(id, &transform),
-                    effects,
+                    layer,
+                    span,
+                    matrix: compute_chained_matrix(outer, &own),
+                    effects: effect_stacks.get(id).map_or_default(|stack| {
+                        compute_effect_params_at(stack, current, world)
+                    }),
                     opacity: transform.opacity,
-                    kind: ControllerKind::Group {
+                    kind,
+                    render_self,
+                }
+            };
+
+            let groups = (&time_ranges, &scene_ids, &layers, &group_controls)
+                .iter()
+                .with_id()
+                .filter(|(_, (range, scene, ..))| live(range, scene))
+                .map(|(id, (_, _, layer, gc))| {
+                    let kind = ControllerKind::Group {
                         generate_framebuffer: gc.generate_framebuffer,
                         hide_captured: gc.hide_captured,
                         camera: gc.camera,
-                    },
-                    render_self: true,
+                    };
+                    let span = (gc.layer_count_down, gc.layer_count_up);
+                    controller(id, layer.0, span, kind, true)
                 });
-            }
-
-            for (id, (range, scene, layer, ct)) in
-                (&time_ranges, &scene_ids, &layers, &clip_targets).iter().with_id()
-            {
-                if !ct.enabled || !is_active_at(range, scene, active_scene, current) {
-                    continue;
-                }
-                let mut transform = transforms.get(id).copied().unwrap_or_default();
-                if let Ok(kt) = keyframe_tracks.get(id) {
-                    kt.apply(&mut transform, current);
-                }
-                let effects = effect_stacks
-                    .get(id)
-                    .map(|stack| compute_effect_params_at(stack, current, world))
-                    .unwrap_or_default();
-                controllers.push(CurtainInfo {
-                    entity: id,
-                    layer: layer.0,
-                    span: (ct.layer_count_down, ct.layer_count_up),
-                    matrix: placed(id, &transform),
-                    effects,
-                    opacity: transform.opacity,
-                    kind: ControllerKind::Clip {
+            let clips = (&time_ranges, &scene_ids, &layers, &clip_targets)
+                .iter()
+                .with_id()
+                .filter(|(_, (range, scene, _, ct))| ct.enabled && live(range, scene))
+                .map(|(id, (_, _, layer, ct))| {
+                    let kind = ControllerKind::Clip {
                         mode: ct.mode,
                         chroma_hue: ct.chroma_hue,
                         chroma_tolerance: ct.chroma_tolerance,
                         blend_edge: ct.blend_edge,
-                    },
-                    render_self: ct.render_self,
+                    };
+                    let span = (ct.layer_count_down, ct.layer_count_up);
+                    controller(id, layer.0, span, kind, ct.render_self)
                 });
-            }
+            let controllers = groups.chain(clips).collect();
 
-            let mut layer_positions = HashMap::new();
-            for (id, (range, scene, layer)) in
-                (&time_ranges, &scene_ids, &layers).iter().with_id()
-            {
-                if !is_active_at(range, scene, active_scene, current) {
-                    continue;
-                }
-                let mut transform = transforms.get(id).copied().unwrap_or_default();
-                if let Ok(kt) = keyframe_tracks.get(id) {
-                    kt.apply(&mut transform, current);
-                }
-                layer_positions.insert(layer.0, (transform.x, transform.y, transform.z));
-            }
+            let layer_positions = (&time_ranges, &scene_ids, &layers)
+                .iter()
+                .with_id()
+                .filter(|(_, (range, scene, _))| live(range, scene))
+                .map(|(id, (_, _, layer))| {
+                    let transform = animated(id);
+                    (layer.0, (transform.x, transform.y, transform.z))
+                })
+                .collect();
 
-            let mut active_cameras = Vec::new();
-            for (id, (range, kind, scene, layer)) in
-                (&time_ranges, &kind_ids, &scene_ids, &layers).iter().with_id()
-            {
-                if !is_active_at(range, scene, active_scene, current) || !is_camera_kind(kind.0) {
-                    continue;
-                }
-                let mut cam = cameras_view
-                    .get(id)
-                    .ok()
-                    .copied()
-                    .unwrap_or_else(|| Camera::for_resolution(project_width, project_height));
-                if let Ok(transform) = transforms.get(id) {
-                    let mut t = *transform;
-                    if let Ok(kt) = keyframe_tracks.get(id) {
-                        kt.apply(&mut t, current);
-                    }
-                    cam.pos_x += t.x;
-                    cam.pos_y += t.y;
-                    cam.pos_z += t.z;
-                }
-                active_cameras.push(ActiveCameraCandidate { layer: layer.0, camera: cam });
-            }
+            let [width, height] = [project.width, project.height].map(|side| real_u32(side.max(1)));
+            let default_camera = Camera::for_resolution(width, height);
+            let mut active_cameras: Vec<ActiveCameraCandidate> =
+                (&time_ranges, &kind_ids, &scene_ids, &layers)
+                    .iter()
+                    .with_id()
+                    .filter(|(_, (range, kind, scene, _))| {
+                        live(range, scene) && is_camera_kind(kind.0)
+                    })
+                    .map(|(id, (_, _, _, layer))| {
+                        let own = cameras_view.get(id).ok().copied().unwrap_or(default_camera);
+                        let offset = transforms.get(id).is_ok().then(|| animated(id));
+                        ActiveCameraCandidate {
+                            layer: layer.0,
+                            camera: offset.map_or(own, |t| moved(own, &t)),
+                        }
+                    })
+                    .collect();
             active_cameras.sort_by_key(|candidate| candidate.layer);
 
             SceneContext {
                 controllers,
                 layer_positions,
                 active_cameras,
-                max_depth,
+                max_depth: system_settings.max_group_chain_depth,
                 global_camera: *camera,
                 parents: parents.clone(),
             }

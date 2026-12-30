@@ -2,10 +2,12 @@ use super::config;
 
 pub const GRID_MODE_AUTO: i32 = 0;
 
+#[must_use]
 pub fn default_total_frames() -> i32 {
     config::DEFAULT_TOTAL_FRAMES
 }
 
+#[must_use]
 pub fn default_layer_states() -> Vec<(bool, bool)> {
     vec![(true, false); config::DEFAULT_LAYER_COUNT]
 }
@@ -49,6 +51,7 @@ impl SceneMeta {
         }
     }
 
+    #[must_use]
     pub fn effective_grid_interval(&self) -> i32 {
         let fps = u32_to_f32(self.fps.max(1));
         let interval = match self.grid_mode {
@@ -64,6 +67,7 @@ impl SceneMeta {
         interval.max(1)
     }
 
+    #[must_use]
     pub fn snap_frame(&self, frame: i32) -> i32 {
         if !self.enable_snap {
             return frame;
@@ -85,14 +89,17 @@ impl SceneMeta {
     }
 }
 
+#[must_use]
 pub fn usize_to_i32(value: usize) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }
 
+#[must_use]
 pub fn u32_to_f32(value: u32) -> f32 {
     value.to_string().parse().unwrap_or(f32::MAX)
 }
 
+#[must_use]
 pub fn i32_to_f32(value: i32) -> f32 {
     value.to_string().parse().unwrap_or_else(|_| {
         if value.is_negative() {
@@ -103,6 +110,7 @@ pub fn i32_to_f32(value: i32) -> f32 {
     })
 }
 
+#[must_use]
 pub fn f32_to_i32(value: f32) -> i32 {
     if !value.is_finite() {
         return if value.is_sign_negative() {

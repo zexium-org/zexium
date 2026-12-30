@@ -40,7 +40,10 @@ impl EcsWorld {
                 project.height = height;
                 project.fps = fps;
             });
-        self.set_camera(Camera::for_resolution(width as f32, height as f32));
+        self.set_camera(Camera::for_resolution(
+            zexium_foundation::num::real_u32(width),
+            zexium_foundation::num::real_u32(height),
+        ));
         self.touch();
     }
 

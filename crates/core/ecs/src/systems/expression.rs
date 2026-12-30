@@ -77,12 +77,8 @@ pub fn ensure_expression_host_bound() {
     });
 }
 
-pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -> usize {
-    ensure_expression_host_bound();
-
-    let fps = if fps <= 0.0 { 30.0 } else { fps };
-    let time_seconds = frame as f64 / fps as f64;
-
+/// 式から参照できる、現在の値の一覧。
+fn host_context(world: &mut World, frame: i32, fps: f32, time_seconds: f64) -> HostContextData {
     let mut ctx_data = HostContextData {
         frame,
         fps,
@@ -131,8 +127,16 @@ pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -
             }
         },
     );
+    ctx_data
+}
 
-    let mut evaluated_count = 0;
+pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -> usize {
+    ensure_expression_host_bound();
+
+    let fps = if fps <= 0.0 { 30.0 } else { fps };
+    let time_seconds = f64::from(frame) / f64::from(fps);
+
+    let ctx_data = host_context(world, frame, fps, time_seconds);
 
     CURRENT_CONTEXT.with(|ctx| {
         *ctx.borrow_mut() = Some(ctx_data);
@@ -167,7 +171,7 @@ pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -
                         let new_val = unsafe {
                             (STANDARD_EXPRESSION_ENGINE_VTABLE.evaluate)(
                                 binding.compiled_handle,
-                                &eval_ctx,
+                                &raw const eval_ctx,
                             )
                         };
 
@@ -182,8 +186,8 @@ pub fn evaluate_expressions_for_world(world: &mut World, frame: i32, fps: f32) -
         *ctx.borrow_mut() = None;
     });
 
+    let evaluated_count = updates.len();
     for (obj_id, prop_key, new_val) in updates {
-        evaluated_count += 1;
         world.run(
             |ids: View<ObjectId>,
              mut transforms: ViewMut<Transform>,
@@ -226,11 +230,12 @@ mod tests {
     use crate::EcsWorld;
     use shipyard::AddComponent;
     use zexium_foundation::components::PropertyExpressions;
+    use zexium_foundation::components::ShapeParams;
 
     #[test]
     fn test_expression_system_evaluates_and_updates_transform() {
         let mut ecs_world = EcsWorld::new();
-        let obj_id = ecs_world.add_shape_object(0, 0, 100, 0, Default::default());
+        let obj_id = ecs_world.add_shape_object(0, 0, 100, 0, ShapeParams::default());
 
         ecs_world.set_transform(
             obj_id,
@@ -247,7 +252,7 @@ mod tests {
                 let entity = ecs_world.find_entity(obj_id).unwrap();
                 let mut prop_expr = PropertyExpressions::new();
                 prop_expr.set_expression("Y", "prop('X') * 2.5 + time * 10", true);
-                let _ = exprs.add_component_unchecked(entity, prop_expr);
+                let () = exprs.add_component_unchecked(entity, prop_expr);
             });
 
         let count = evaluate_expressions_for_world(&mut ecs_world.world, 60, 30.0);
@@ -261,7 +266,7 @@ mod tests {
     #[test]
     fn test_expression_system_evaluates_and_updates_effect_params() {
         let mut ecs_world = EcsWorld::new();
-        let obj_id = ecs_world.add_shape_object(0, 0, 100, 0, Default::default());
+        let obj_id = ecs_world.add_shape_object(0, 0, 100, 0, ShapeParams::default());
 
         ecs_world.world.run(|mut stacks: ViewMut<EffectStack>| {
             let entity = ecs_world.find_entity(obj_id).unwrap();
@@ -283,7 +288,7 @@ mod tests {
                 let entity = ecs_world.find_entity(obj_id).unwrap();
                 let mut prop_expr = PropertyExpressions::new();
                 prop_expr.set_expression("Radius", "sin(time) * 20 + 25", true);
-                let _ = exprs.add_component_unchecked(entity, prop_expr);
+                let () = exprs.add_component_unchecked(entity, prop_expr);
             });
 
         let count = evaluate_expressions_for_world(&mut ecs_world.world, 0, 30.0);

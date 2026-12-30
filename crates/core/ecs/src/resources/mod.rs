@@ -18,10 +18,17 @@ pub struct ProjectResource {
     pub audio_channels: u32,
 }
 
+impl Default for ProjectResource {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ProjectResource {
     pub const DEFAULT_WIDTH: u32 = config::PROJECT_DEFAULT_WIDTH;
     pub const DEFAULT_HEIGHT: u32 = config::PROJECT_DEFAULT_HEIGHT;
 
+    #[must_use]
     pub fn new() -> Self {
         Self {
             name: String::new(),
@@ -46,7 +53,14 @@ pub struct TimelineResource {
     pub layer_count: i32,
 }
 
+impl Default for TimelineResource {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TimelineResource {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             current_frame: 0,
@@ -62,6 +76,7 @@ impl TimelineResource {
 pub struct LayerStates(pub Vec<(bool, bool)>);
 
 impl LayerStates {
+    #[must_use]
     pub fn new(count: usize) -> Self {
         Self(vec![(true, false); count])
     }
@@ -86,7 +101,14 @@ pub struct SceneResource {
     pub next_scene_id: i32,
 }
 
+impl Default for SceneResource {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl SceneResource {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             scenes: vec![SceneMeta::new(0, "Scene 1")],
@@ -95,6 +117,7 @@ impl SceneResource {
         }
     }
 
+    #[must_use]
     pub fn find(&self, id: i32) -> Option<&SceneMeta> {
         self.scenes.iter().find(|s| s.id == id)
     }
@@ -102,6 +125,13 @@ impl SceneResource {
     pub fn find_mut(&mut self, id: i32) -> Option<&mut SceneMeta> {
         self.scenes.iter_mut().find(|s| s.id == id)
     }
+}
+
+/// 起動時の通信への同意。
+#[derive(Clone, Copy, Debug)]
+pub struct NetworkConsent {
+    pub check_update_on_startup: bool,
+    pub crash_reporting_enabled: bool,
 }
 
 #[derive(Clone, Debug, Unique)]
@@ -117,8 +147,7 @@ pub struct SystemSettingsResource {
     pub decode_backend: i32,
     pub default_snap: bool,
     pub magnetic_snap_range: i32,
-    pub check_update_on_startup: bool,
-    pub crash_reporting_enabled: bool,
+    pub network: NetworkConsent,
     pub max_group_chain_depth: i32,
     pub hw_decode_extra_frames: i32,
     pub hw_device_type_priority: Vec<String>,
@@ -169,8 +198,8 @@ impl From<&SystemSettingsResource> for zexium_schema::SystemSettings {
             decode_backend: value.decode_backend,
             default_snap: value.default_snap,
             magnetic_snap_range: value.magnetic_snap_range,
-            check_update_on_startup: value.check_update_on_startup,
-            crash_reporting_enabled: value.crash_reporting_enabled,
+            check_update_on_startup: value.network.check_update_on_startup,
+            crash_reporting_enabled: value.network.crash_reporting_enabled,
             max_group_chain_depth: value.max_group_chain_depth,
             hw_decode_extra_frames: value.hw_decode_extra_frames,
             hw_device_type_priority: value.hw_device_type_priority.clone(),
@@ -199,8 +228,10 @@ impl TryFrom<&zexium_schema::SystemSettings> for SystemSettingsResource {
             decode_backend: value.decode_backend,
             default_snap: value.default_snap,
             magnetic_snap_range: value.magnetic_snap_range,
-            check_update_on_startup: value.check_update_on_startup,
-            crash_reporting_enabled: value.crash_reporting_enabled,
+            network: NetworkConsent {
+                check_update_on_startup: value.check_update_on_startup,
+                crash_reporting_enabled: value.crash_reporting_enabled,
+            },
             max_group_chain_depth: value.max_group_chain_depth,
             hw_decode_extra_frames: if value.hw_decode_extra_frames
                 >= config::HW_DECODE_EXTRA_FRAMES_MIN
@@ -247,39 +278,6 @@ impl zexium_foundation::schema::SchemaContract for crate::resources::AudioPlugin
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bpm_grid_uses_subdivision_frames() {
-        let mut meta = SceneMeta::new(0, "Scene 1");
-        meta.fps = 30;
-        meta.grid_mode = 1;
-        meta.grid_bpm = 120.0;
-        meta.grid_subdivision = 2;
-        meta.enable_snap = true;
-        meta.magnetic_snap_range = 10;
-
-        assert_eq!(meta.effective_grid_interval(), 8);
-        assert_eq!(meta.snap_frame(7), 8);
-        assert_eq!(meta.snap_frame(15), 16);
-    }
-
-    #[test]
-    fn fixed_frame_grid_uses_configured_interval() {
-        let mut meta = SceneMeta::new(0, "Scene 1");
-        meta.grid_mode = 2;
-        meta.grid_interval = 24;
-        meta.enable_snap = true;
-        meta.magnetic_snap_range = 10;
-
-        assert_eq!(meta.effective_grid_interval(), 24);
-        assert_eq!(meta.snap_frame(23), 24);
-        assert_eq!(meta.snap_frame(25), 24);
-    }
-}
-
 impl Default for SystemSettingsResource {
     fn default() -> Self {
         Self::new()
@@ -287,6 +285,7 @@ impl Default for SystemSettingsResource {
 }
 
 impl SystemSettingsResource {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             autosave_enabled: config::SYSTEM_DEFAULT_AUTOSAVE_ENABLED,
@@ -300,8 +299,10 @@ impl SystemSettingsResource {
             decode_backend: config::SYSTEM_DEFAULT_DECODE_BACKEND,
             default_snap: config::SYSTEM_DEFAULT_DEFAULT_SNAP,
             magnetic_snap_range: config::SYSTEM_DEFAULT_MAGNETIC_SNAP_RANGE,
-            check_update_on_startup: config::SYSTEM_DEFAULT_CHECK_UPDATE_ON_STARTUP,
-            crash_reporting_enabled: config::SYSTEM_DEFAULT_CRASH_REPORTING_ENABLED,
+            network: NetworkConsent {
+                check_update_on_startup: config::SYSTEM_DEFAULT_CHECK_UPDATE_ON_STARTUP,
+                crash_reporting_enabled: config::SYSTEM_DEFAULT_CRASH_REPORTING_ENABLED,
+            },
             max_group_chain_depth: config::SYSTEM_DEFAULT_MAX_GROUP_CHAIN_DEPTH,
             hw_decode_extra_frames: config::SYSTEM_DEFAULT_HW_DECODE_EXTRA_FRAMES,
             hw_device_type_priority: default_hw_device_type_priority(),
@@ -358,6 +359,7 @@ impl Default for AudioPluginSettingsResource {
 }
 
 impl AudioPluginSettingsResource {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -416,5 +418,38 @@ impl TryFrom<&zexium_schema::AudioPluginSettings> for AudioPluginSettingsResourc
                 .collect(),
             auto_detect_system: value.auto_detect_system,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bpm_grid_uses_subdivision_frames() {
+        let mut meta = SceneMeta::new(0, "Scene 1");
+        meta.fps = 30;
+        meta.grid_mode = 1;
+        meta.grid_bpm = 120.0;
+        meta.grid_subdivision = 2;
+        meta.enable_snap = true;
+        meta.magnetic_snap_range = 10;
+
+        assert_eq!(meta.effective_grid_interval(), 8);
+        assert_eq!(meta.snap_frame(7), 8);
+        assert_eq!(meta.snap_frame(15), 16);
+    }
+
+    #[test]
+    fn fixed_frame_grid_uses_configured_interval() {
+        let mut meta = SceneMeta::new(0, "Scene 1");
+        meta.grid_mode = 2;
+        meta.grid_interval = 24;
+        meta.enable_snap = true;
+        meta.magnetic_snap_range = 10;
+
+        assert_eq!(meta.effective_grid_interval(), 24);
+        assert_eq!(meta.snap_frame(23), 24);
+        assert_eq!(meta.snap_frame(25), 24);
     }
 }

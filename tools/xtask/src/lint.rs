@@ -23,18 +23,18 @@ fn discover_manifests(root: &Path) -> Vec<Manifest> {
     for dir in ["crates", "plugins", "tools"] {
         collect_manifests(&root.join(dir), &mut result);
     }
-    if let Ok(text) = fs::read_to_string(root.join("Cargo.toml")) {
-        if let Ok(doc) = text.parse::<toml::Table>() {
-            result.push(Manifest {
-                path: root.join("Cargo.toml"),
-                package_name: doc
-                    .get("package")
-                    .and_then(|p| p.get("name"))
-                    .and_then(|n| n.as_str())
-                    .map(str::to_owned),
-                doc,
-            });
-        }
+    if let Ok(text) = fs::read_to_string(root.join("Cargo.toml"))
+        && let Ok(doc) = text.parse::<toml::Table>()
+    {
+        result.push(Manifest {
+            path: root.join("Cargo.toml"),
+            package_name: doc
+                .get("package")
+                .and_then(|p| p.get("name"))
+                .and_then(|n| n.as_str())
+                .map(str::to_owned),
+            doc,
+        });
     }
     result
 }
@@ -78,7 +78,7 @@ fn is_workspace_true(value: &toml::Value) -> bool {
         .unwrap_or(false)
 }
 
-fn dep_tables_in<'a>(doc: &'a toml::Table) -> Vec<(&'a str, &'a toml::Table)> {
+fn dep_tables_in(doc: &toml::Table) -> Vec<(&str, &toml::Table)> {
     let mut out = Vec::new();
     for name in DEP_TABLES {
         if let Some(toml::Value::Table(t)) = doc.get(*name) {

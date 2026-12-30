@@ -3,15 +3,16 @@
 //! プラグイン／Luaエフェクトが公開するSlangフラグメント
 //! （prelude＋`fs_main(VertexOutput)`、`u` uniform、`input_tex`、
 //! 任意で `map_tex`）をngpu bindless形式へ変換してコンパイルし、
-//! フルスクリーンパスで実行する。compute_slang／Lua computeは
+//! `フルスクリーンパスで実行する。compute_slang／Lua` computeは
 //! `cs_main(DirectSpatial<float4> target, Interpolated<float4> input_tex,
 //! Filter input_sampler, BufRO<Uniforms> uniforms, uint index, ThreadId id)`
 //! （Lua computeはuniforms/index無し）規約で実行する。
-//! custom_renderは `EffectRenderContext` 経由で同じ実行系へ接続する。
+//! `custom_renderは` `EffectRenderContext` 経由で同じ実行系へ接続する。
 
-use super::*;
+use super::Value;
 use std::collections::HashMap;
 use zexium_ecs::systems::ClipSpan;
+use zexium_foundation::num::{real_signed, real_u32};
 use zexium_shared_abi::Roi;
 
 mod custom;
@@ -60,9 +61,9 @@ pub(super) struct EffectContext {
 impl EffectContext {
     fn values(&self) -> [f32; 8] {
         [
-            self.span.local_frame as f32,
-            self.span.duration as f32,
-            self.fps as f32,
+            real_signed(self.span.local_frame),
+            real_signed(self.span.duration),
+            real_u32(self.fps),
             f32::from(self.seed),
             self.bounds.x,
             self.bounds.y,
@@ -88,27 +89,32 @@ pub(super) fn screen_bounds(mvp: &[f32; 16], width: f32, height: f32) -> Roi {
         w: width,
         h: height,
     };
+    let [x_axis, y_axis, _, origin]: [[f32; 4]; 4] = bytemuck::cast(*mvp);
     let mut min = [f32::INFINITY; 2];
     let mut max = [f32::NEG_INFINITY; 2];
     for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
-        let clip = |row: usize| mvp[row] * x + mvp[4 + row] * y + mvp[12 + row];
-        let w = clip(3);
+        let mut clip = origin;
+        for ((out, a), b) in clip.iter_mut().zip(x_axis).zip(y_axis) {
+            *out += a * x + b * y;
+        }
+        let [clip_x, clip_y, _, w] = clip;
         if w <= f32::EPSILON {
             return full;
         }
         let pixel = [
-            (clip(0) / w + 1.0) * 0.5 * width,
-            (1.0 - clip(1) / w) * 0.5 * height,
+            f32::midpoint(clip_x / w, 1.0) * width,
+            (1.0 - clip_y / w) * 0.5 * height,
         ];
-        for axis in 0..2 {
-            min[axis] = min[axis].min(pixel[axis]);
-            max[axis] = max[axis].max(pixel[axis]);
+        for ((low, high), at) in min.iter_mut().zip(&mut max).zip(pixel) {
+            *low = low.min(at);
+            *high = high.max(at);
         }
     }
+    let ([left, top], [right, bottom]) = (min, max);
     Roi {
-        x: min[0],
-        y: min[1],
-        w: max[0] - min[0],
-        h: max[1] - min[1],
+        x: left,
+        y: top,
+        w: right - left,
+        h: bottom - top,
     }
 }

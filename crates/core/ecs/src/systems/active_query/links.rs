@@ -75,7 +75,9 @@ pub(super) fn apply_track_mattes(
                 ids.iter().with_id().map(|(e, id)| (id.0, e)).collect();
             (&ids, &mattes, &ranges, &scenes)
                 .iter()
-                .filter(|(_, _, range, scene)| is_active_at(range, scene, active_scene, current))
+                .filter(|(_, _, range, scene)| {
+                    is_active_at(**range, **scene, active_scene, current)
+                })
                 .filter_map(|(id, matte, _, _)| {
                     let entity = *entities.get(&matte.source)?;
                     Some((id.0 as u64, (matte.source as u64, entity, *matte)))

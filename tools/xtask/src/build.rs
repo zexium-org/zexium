@@ -102,12 +102,12 @@ pub(super) fn exe_filename(bin_name: &str) -> String {
     }
 }
 
-pub(super) fn build_all<'a>(
+pub(super) fn build_all(
     workspace_root: &Path,
     profile: &str,
     target: Option<&str>,
     offline: bool,
-    groups: &[(&str, &'a [DiscoveredCrate])],
+    groups: &[(&str, &[DiscoveredCrate])],
     extra_packages: &[&str],
 ) {
     let mut cmd = Command::new("cargo");

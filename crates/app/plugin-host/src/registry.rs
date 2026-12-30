@@ -2,55 +2,36 @@ use crate::binary_path::default_binary_path;
 use crate::types::{PluginCatalogEntry, PluginFormat};
 use maolan_plugin_host::blocklist::{Blocklist, BlocklistEntry};
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 const SCAN_TIMEOUT: Duration = Duration::from_secs(20);
 const VST3_CRASH_RETRY_LIMIT: u32 = 32;
 
-struct ScanCache {
-    clap: Option<Vec<PluginCatalogEntry>>,
-    vst3: Option<Vec<PluginCatalogEntry>>,
-    lv2: Option<Vec<PluginCatalogEntry>>,
+/// 走査は時間が掛かるため、形式ごとの結果を保持する。
+fn cache() -> &'static Mutex<HashMap<&'static str, Vec<PluginCatalogEntry>>> {
+    static CACHE: OnceLock<Mutex<HashMap<&'static str, Vec<PluginCatalogEntry>>>> = OnceLock::new();
+    CACHE.get_or_init(Mutex::default)
 }
 
-fn cache() -> &'static Mutex<ScanCache> {
-    static CACHE: OnceLock<Mutex<ScanCache>> = OnceLock::new();
-    CACHE.get_or_init(|| {
-        Mutex::new(ScanCache {
-            clap: None,
-            vst3: None,
-            lv2: None,
-        })
-    })
-}
-
+#[must_use]
 pub fn catalog(format: PluginFormat) -> Vec<PluginCatalogEntry> {
-    let mut c = cache().lock().unwrap();
-    match format {
-        PluginFormat::Clap => {
-            if c.clap.is_none() {
-                c.clap = Some(scan_system("clap"));
-            }
-            c.clap.clone().unwrap_or_default()
-        }
-        PluginFormat::Vst3 => {
-            if c.vst3.is_none() {
-                c.vst3 = Some(scan_system("vst3"));
-            }
-            c.vst3.clone().unwrap_or_default()
-        }
+    let tag = match format {
+        PluginFormat::Clap => "clap",
+        PluginFormat::Vst3 => "vst3",
         #[cfg(unix)]
-        PluginFormat::Lv2 => {
-            if c.lv2.is_none() {
-                c.lv2 = Some(scan_system("lv2"));
-            }
-            c.lv2.clone().unwrap_or_default()
-        }
-        _ => Vec::new(),
-    }
+        PluginFormat::Lv2 => "lv2",
+        _ => return Vec::new(),
+    };
+    cache()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .entry(tag)
+        .or_insert_with(|| scan_system(tag))
+        .clone()
 }
 
 #[derive(Deserialize)]

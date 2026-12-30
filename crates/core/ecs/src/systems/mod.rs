@@ -16,7 +16,8 @@ pub use audio::get_active_audio_system;
 pub use expression::evaluate_expressions_for_world;
 pub use placement::numeric_params;
 pub use types::{
-    ActiveObject, Anchor, CapturedObjects, ClipSpan, ComposeSource, FrameBufferKind, LazyDraw,
+    ActiveObject, Anchor, CapturedObjects, ClipSpan, ClipTargetInfo, ComposeSource,
+    FrameBufferKind, LazyDraw,
 };
 
 #[cfg(test)]

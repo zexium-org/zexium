@@ -1,13 +1,14 @@
 //! テクスチャの複写・読み戻し・合成。
 
 use super::bind_layouts::NGPU_READBACK_BINDINGS;
+use super::frame::Scope;
 use super::textures::{create_effect_texture, create_render_target, create_texture};
 use super::{ComposeCacheKey, RenderEngine};
 use ngpu::api::{
-    Access, BufferDesc, BufferFlags, BufferKind, Color, ResourceAccess, ResourceUse, Texture,
+    Access, BufferDesc, BufferFlags, BufferKind, ResourceAccess, ResourceUse, Texture,
     TextureCopyRegion,
 };
-use zexium_ecs::systems::{ActiveObject, CapturedObjects};
+use zexium_ecs::systems::ActiveObject;
 use zexium_foundation::config;
 
 impl RenderEngine {
@@ -40,16 +41,16 @@ impl RenderEngine {
 
     /// テクスチャをf32 RGBA（フラット）で読み戻す。
     pub(crate) fn read_texture_f32(&self, texture: &Texture, width: u32, height: u32) -> Vec<f32> {
-        let count = (width * height) as usize;
-        let buffer = match self.device.create_buffer(&BufferDesc {
+        let count =
+            usize::try_from(u64::from(width).saturating_mul(u64::from(height))).unwrap_or(0);
+        let Ok(buffer) = self.device.create_buffer(&BufferDesc {
             label: Some("Texture Readback"),
-            size: (count * 16) as u64,
+            size: u64::try_from(count.saturating_mul(16)).unwrap_or(u64::MAX),
             kind: BufferKind::Scattered,
             element_stride: Some(16),
             flags: BufferFlags::COPY_DST,
-        }) {
-            Ok(buffer) => buffer,
-            Err(_) => return vec![0.0; count * 4],
+        }) else {
+            return vec![0.0; count.saturating_mul(4)];
         };
         let mut encoder = self.device.create_command_encoder(Some("Readback Encoder"));
         {
@@ -70,29 +71,26 @@ impl RenderEngine {
             }
         }
         self.submit(encoder);
-        let mut bytes = vec![0u8; count * 16];
+        let mut bytes = vec![0u8; count.saturating_mul(16)];
         if self.queue.read_buffer(&buffer, 0, &mut bytes).is_err() {
-            return vec![0.0; count * 4];
+            return vec![0.0; count.saturating_mul(4)];
         }
         bytes
-            .chunks_exact(4)
-            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&c| f32::from_le_bytes(c))
             .collect()
     }
 
     pub(super) fn render_composed_texture(
         &mut self,
-        world: &zexium_ecs::EcsWorld,
+        scope: Scope<'_>,
         objects: &[ActiveObject],
-        captured: &CapturedObjects,
-        width: u32,
-        height: u32,
+        [width, height]: [u32; 2],
         cache_key: ComposeCacheKey,
-        depth: u32,
-        clear_override: Option<Color>,
-        timeline_frame: i32,
     ) -> Option<Texture> {
-        if depth >= config::MAX_SCENE_NESTING_DEPTH {
+        if scope.depth >= config::MAX_SCENE_NESTING_DEPTH {
             eprintln!(
                 "{}",
                 t!(
@@ -105,40 +103,26 @@ impl RenderEngine {
         if let Some(cached) = self.scene_texture_cache.get(&cache_key) {
             return Some(cached.clone());
         }
-        let saved_width = self.render_width;
-        let saved_height = self.render_height;
+        let saved_size = [self.render_width, self.render_height];
         let saved_target = self.target.clone();
         let saved_texture = self.texture.clone();
-        let saved_effect_ping = self.effect_ping.clone();
-        let saved_effect_pong = self.effect_pong.clone();
+        let saved_effects = [self.effect_ping.clone(), self.effect_pong.clone()];
         let saved_pool = std::mem::take(&mut self.effect_object_pool);
 
-        self.render_width = width;
-        self.render_height = height;
+        [self.render_width, self.render_height] = [width, height];
         self.target = create_render_target(&self.device, width, height);
         self.texture = create_texture(&self.device, "Composed Texture", width, height);
         self.effect_ping = create_effect_texture(&self.device, width, height);
         self.effect_pong = create_effect_texture(&self.device, width, height);
-        self.effect_object_pool.clear();
 
-        let project = world.get_project();
-        self.render_at(
-            world,
-            objects,
-            captured,
-            &project,
-            depth,
-            clear_override,
-            timeline_frame,
-        );
+        let project = scope.world.get_project();
+        self.render_at(scope, objects, &project);
         let texture = self.texture.clone();
 
-        self.render_width = saved_width;
-        self.render_height = saved_height;
+        [self.render_width, self.render_height] = saved_size;
         self.target = saved_target;
         self.texture = saved_texture;
-        self.effect_ping = saved_effect_ping;
-        self.effect_pong = saved_effect_pong;
+        [self.effect_ping, self.effect_pong] = saved_effects;
         self.effect_object_pool = saved_pool;
 
         self.scene_texture_cache.insert(cache_key, texture.clone());

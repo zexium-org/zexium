@@ -28,6 +28,7 @@ pub struct Keyframe {
 }
 
 impl Keyframe {
+    #[must_use]
     pub fn new(frame: i32, value: f32, engine_id: String, engine_payload: Vec<u8>) -> Self {
         Self {
             frame,
@@ -76,6 +77,19 @@ pub enum Value {
     FilePath(String),
     Enum(u32),
     TrackRef(i32),
+}
+
+impl Value {
+    /// 数値として扱える値。真偽は 0 と 1、列挙は番号。
+    #[must_use]
+    pub fn as_number(&self) -> Option<f32> {
+        match self {
+            Self::Number(number) => Some(*number),
+            Self::Bool(flag) => Some(f32::from(u8::from(*flag))),
+            Self::Enum(index) => Some(crate::num::real_u32(*index)),
+            Self::Text(_) | Self::FilePath(_) | Self::TrackRef(_) => None,
+        }
+    }
 }
 
 impl From<&Value> for zexium_schema::Value {
@@ -148,6 +162,7 @@ impl TryFrom<&zexium_schema::EffectParam> for EffectParam {
 }
 
 impl EffectParam {
+    #[must_use]
     pub fn new(static_value: Value) -> Self {
         Self {
             static_value,
@@ -155,6 +170,7 @@ impl EffectParam {
         }
     }
 
+    #[must_use]
     pub fn evaluate(&self, frame: i32) -> Value {
         match &self.static_value {
             Value::Number(base) if !self.keyframes.is_empty() => {
@@ -179,18 +195,15 @@ impl EffectParam {
         engine_payload: Vec<u8>,
     ) {
         let edit_seq = next_edit_seq();
-        match self.keyframes.iter_mut().find(|k| k.frame == frame) {
-            Some(existing) => {
-                existing.value = value;
-                existing.engine_id = engine_id;
-                existing.engine_payload = engine_payload;
-                existing.edit_seq = edit_seq;
-            }
-            None => {
-                self.keyframes
-                    .push(Keyframe::new(frame, value, engine_id, engine_payload));
-                self.keyframes.sort_by_key(|k| k.frame);
-            }
+        if let Some(existing) = self.keyframes.iter_mut().find(|k| k.frame == frame) {
+            existing.value = value;
+            existing.engine_id = engine_id;
+            existing.engine_payload = engine_payload;
+            existing.edit_seq = edit_seq;
+        } else {
+            self.keyframes
+                .push(Keyframe::new(frame, value, engine_id, engine_payload));
+            self.keyframes.sort_by_key(|k| k.frame);
         }
     }
 
@@ -210,6 +223,7 @@ impl EffectParam {
         }
     }
 
+    #[must_use]
     pub fn split_at(&mut self, split_frame: i32) -> EffectParam {
         let fallback = match self.static_value {
             Value::Number(base) => base,

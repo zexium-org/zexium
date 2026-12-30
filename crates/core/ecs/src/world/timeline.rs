@@ -84,7 +84,7 @@ impl EcsWorld {
              clip_targets: View<ClipTarget>| {
                 let active = scenes.active_scene;
                 let mut objs = Vec::new();
-                for (_entity, (id, range, kind, layer, scene)) in
+                for (entity, (id, range, kind, layer, scene)) in
                     (&object_ids, &time_ranges, &kind_ids, &layers, &scene_ids)
                         .iter()
                         .with_id()
@@ -92,25 +92,25 @@ impl EcsWorld {
                     if scene.0 != active {
                         continue;
                     }
-                    let (curtain_down, curtain_up) = group_controls
-                        .get(_entity)
-                        .ok()
-                        .map(|gc| (gc.layer_count_down as i32, gc.layer_count_up as i32))
-                        .unwrap_or((0, 0));
+                    let (curtain_down, curtain_up) =
+                        group_controls.get(entity).ok().map_or((0, 0), |gc| {
+                            (signed(gc.layer_count_down), signed(gc.layer_count_up))
+                        });
                     let (clip_down, clip_up) = clip_targets
-                        .get(_entity)
+                        .get(entity)
                         .ok()
                         .filter(|ct| ct.enabled)
-                        .map(|ct| (ct.layer_count_down as i32, ct.layer_count_up as i32))
-                        .unwrap_or((0, 0));
+                        .map_or((0, 0), |ct| {
+                            (signed(ct.layer_count_down), signed(ct.layer_count_up))
+                        });
                     objs.push(TimelineData {
-                        id: id.0 as i32,
+                        id: i32::try_from(id.0).unwrap_or(i32::MAX),
                         start_frame: range.start_frame,
                         end_frame: range.end_frame,
-                        kind: kind.0 as i32,
+                        kind: signed(kind.0),
                         layer: layer.0,
-                        media_path: media.get(_entity).ok().map(|m| m.path.clone()),
-                        media_trim_in_frame: media.get(_entity).ok().map_or(0, |m| m.trim_in_frame),
+                        media_path: media.get(entity).ok().map(|m| m.path.clone()),
+                        media_trim_in_frame: media.get(entity).ok().map_or(0, |m| m.trim_in_frame),
                         group_layer_count_down: curtain_down,
                         group_layer_count_up: curtain_up,
                         clip_layer_count_down: clip_down,
@@ -161,8 +161,8 @@ impl EcsWorld {
         );
         candidates
             .into_iter()
-            .map(|c| (c, (c - frame).abs()))
-            .filter(|&(_, d)| d <= range)
+            .map(|c| (c, c.abs_diff(frame)))
+            .filter(|&(_, d)| u32::try_from(range).is_ok_and(|range| d <= range))
             .min_by_key(|&(_, d)| d)
             .map_or(frame, |(c, _)| c)
     }
@@ -193,10 +193,10 @@ impl EcsWorld {
                 for (entity, id) in object_ids.iter().with_id() {
                     if id.0 == object_id {
                         let delta = if let Ok(mut range) = (&mut time_ranges).get(entity) {
-                            let dur = range.end_frame - range.start_frame;
-                            let delta = new_start - range.start_frame;
+                            let dur = range.end_frame.saturating_sub(range.start_frame);
+                            let delta = new_start.saturating_sub(range.start_frame);
                             range.start_frame = new_start;
-                            range.end_frame = new_start + dur;
+                            range.end_frame = new_start.saturating_add(dur);
                             delta
                         } else {
                             break;
@@ -206,7 +206,7 @@ impl EcsWorld {
                                 tracks.shift(delta);
                             }
                             if let Ok(mut stack) = (&mut effect_stacks).get(entity) {
-                                for instance in stack.0.iter_mut() {
+                                for instance in &mut stack.0 {
                                     for param in instance.params.values_mut() {
                                         param.shift_keyframes(delta);
                                     }
@@ -243,7 +243,7 @@ impl EcsWorld {
                     if id.0 == object_id {
                         let (start, end) = if let Ok(mut range) = (&mut time_ranges).get(entity) {
                             range.start_frame = new_start.max(0);
-                            range.end_frame = new_end.max(range.start_frame + 1);
+                            range.end_frame = new_end.max(range.start_frame.saturating_add(1));
                             (range.start_frame, range.end_frame)
                         } else {
                             break;
@@ -252,7 +252,7 @@ impl EcsWorld {
                             tracks.bind_range(start, end);
                         }
                         if let Ok(mut stack) = (&mut effect_stacks).get(entity) {
-                            for instance in stack.0.iter_mut() {
+                            for instance in &mut stack.0 {
                                 for param in instance.params.values_mut() {
                                     param.bind_range(start, end);
                                 }
@@ -279,9 +279,11 @@ impl EcsWorld {
 
     fn shift_followers(&mut self, object_id: usize, layer: i32, from: i32, delta: i32) {
         for follower in self.get_timeline_objects() {
-            let id = follower.id as usize;
+            let Ok(id) = usize::try_from(follower.id) else {
+                continue;
+            };
             if id != object_id && follower.layer == layer && follower.start_frame >= from {
-                self.place_object(id, follower.start_frame + delta, layer);
+                self.place_object(id, follower.start_frame.saturating_add(delta), layer);
             }
         }
     }
@@ -297,7 +299,7 @@ impl EcsWorld {
             return;
         };
         let snapped_start = self.snap_magnetic(new_start, layer, object_id);
-        let delta = snapped_start - old_start;
+        let delta = snapped_start.saturating_sub(old_start);
         self.place_object(object_id, snapped_start, layer);
         if delta == 0 {
             return;
@@ -321,8 +323,8 @@ impl EcsWorld {
         };
         let snapped_end = self
             .snap_magnetic(new_end, layer, object_id)
-            .max(old_start + 1);
-        let delta = snapped_end - old_end;
+            .max(old_start.saturating_add(1));
+        let delta = snapped_end.saturating_sub(old_end);
         self.resize_object(object_id, old_start, snapped_end);
         if delta == 0 {
             return;
@@ -331,14 +333,20 @@ impl EcsWorld {
     }
 }
 
+/// 層数と種類番号を画面側の符号付き整数にする。
+fn signed(value: u32) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
+}
+
 #[cfg(test)]
 mod tests {
     use crate::EcsWorld;
+    use zexium_foundation::components::ShapeParams;
 
     #[test]
     fn resizing_advances_the_revision() {
         let mut world = EcsWorld::new();
-        let id = world.add_shape_object(0, 0, 100, 0, Default::default());
+        let id = world.add_shape_object(0, 0, 100, 0, ShapeParams::default());
         let before = world.revision();
         world.set_object_span(id, 10, 50);
         assert!(world.revision() > before);

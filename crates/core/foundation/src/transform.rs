@@ -130,6 +130,7 @@ impl TryFrom<&zexium_schema::Transform> for Transform {
     }
 }
 
+#[must_use]
 pub fn rescale_for_source(global: &GlobalMatrix, source_w: f32, source_h: f32) -> GlobalMatrix {
     let mut m = global.0;
     let ratio_w = source_w / UNIT_SIZE_PX;
@@ -143,6 +144,7 @@ pub fn rescale_for_source(global: &GlobalMatrix, source_w: f32, source_h: f32) -
     GlobalMatrix(m)
 }
 
+#[must_use]
 pub fn scale_to_pixels(global: &GlobalMatrix, width_px: f32, height_px: f32) -> GlobalMatrix {
     let mut m = global.0;
     for value in m.iter_mut().take(4) {

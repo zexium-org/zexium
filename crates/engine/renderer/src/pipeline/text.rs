@@ -1,6 +1,6 @@
 //! テキスト描画。CPUでラスタライズし、ngpuテクスチャへアップロードする。
 
-use super::*;
+use super::{Font, FontArc, RenderEngine, Texture};
 use ab_glyph::{FontVec, VariableFont};
 use fontique::{
     Attributes, Collection, CollectionOptions, FontStyle, FontWeight, FontWidth, GenericFamily,

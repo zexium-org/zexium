@@ -63,7 +63,8 @@ fn render_empty_scene_clears_target() {
     let pixels = read_texture_rgba16f(&engine);
     assert_eq!(pixels.len(), (32 * 32 * 4) as usize);
     let alpha_values: Vec<f32> = pixels.iter().skip(3).step_by(4).copied().collect();
-    assert!(alpha_values.iter().all(|&a| a == alpha_values[0]));
+    let first = alpha_values.first().expect("pixel").to_bits();
+    assert!(alpha_values.iter().all(|a| a.to_bits() == first));
 }
 
 fn make_active_object(
@@ -74,7 +75,7 @@ fn make_active_object(
         kind_id,
         source_frame: 0,
         span: zexium_ecs::systems::ClipSpan::default(),
-        clip_instance: kind_id as u64,
+        clip_instance: u64::from(kind_id),
         text_content: None,
         shape_params: None,
         media_source: None,
@@ -203,6 +204,7 @@ fn screen_bounds_maps_the_unit_quad_to_pixels() {
 /// 図形の各種類が描画され、線幅の指定で中心が空く。
 #[test]
 fn shape_figures_draw() {
+    const N: u32 = 200;
     let Some((device, queue)) = headless_device() else {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
@@ -217,7 +219,6 @@ fn shape_figures_draw() {
     else {
         return;
     };
-    const N: u32 = 200;
     let mut engine = RenderEngine::new(device, queue, N, N);
     let mut draw = |figure: u8, stroke_width: f32| {
         let mut object = make_active_object(shape.kind_id, Vec::new());
@@ -241,10 +242,16 @@ fn shape_figures_draw() {
     };
     let clear = draw(0, 0.0);
     // 背景色と異なる画素数。
-    let outside: Vec<f32> = clear.chunks_exact(4).next().unwrap_or_default().to_vec();
+    let outside: Vec<f32> = clear
+        .as_chunks::<4>()
+        .0
+        .first()
+        .map_or_else(Vec::new, |pixel| pixel.to_vec());
     let lit = |pixels: &[f32]| {
         pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|rgba| rgba.first() > outside.first())
             .count()
     };

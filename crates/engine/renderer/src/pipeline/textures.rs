@@ -3,7 +3,7 @@
 //! wgpu版は削除した。描画先は `RenderTarget`（色＋深度）、
 //! サンプル／コピー対象は `Texture` として保持する。
 
-use super::*;
+use super::by_kind_id;
 use ngpu::api::{
     DepthFormat, RenderTarget, RenderTargetDesc, SampleCount, Texture, TextureDesc, TextureFlags,
     TextureFormat, TextureKind,

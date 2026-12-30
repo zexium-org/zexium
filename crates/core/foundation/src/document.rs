@@ -10,6 +10,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use zexium_media_runtime::MediaKind;
 
+/// 保存形式の番号をオブジェクト番号にする。
+fn object_id(value: u64) -> Result<usize, String> {
+    usize::try_from(value).map_err(|_| format!("範囲外のオブジェクトIDです: {value}"))
+}
+
 #[derive(Clone, Debug)]
 pub struct MediaSourceDoc {
     pub path: PathBuf,
@@ -58,10 +63,11 @@ impl TryFrom<&zexium_schema::MediaSourceDoc> for MediaSourceDoc {
         Ok(Self {
             path: PathBuf::from(&m.path),
             kind: match m.kind() {
-                zexium_schema::MediaKind::Video => MediaKind::Video,
                 zexium_schema::MediaKind::Image => MediaKind::Image,
                 zexium_schema::MediaKind::Audio => MediaKind::Audio,
-                _ => MediaKind::Video,
+                zexium_schema::MediaKind::Video | zexium_schema::MediaKind::Unspecified => {
+                    MediaKind::Video
+                }
             },
             trim_in_frame: m.trim_in_frame,
         })
@@ -121,11 +127,11 @@ impl TryFrom<&zexium_schema::TimeRemapDoc> for TimeRemapDoc {
 }
 
 fn blend_mode_to_i32(mode: BlendMode) -> i32 {
-    mode.pipeline_index() as i32
+    i32::try_from(mode.pipeline_index()).unwrap_or(0)
 }
 
 fn blend_mode_from_i32(value: i32) -> BlendMode {
-    BlendMode::from_pipeline_index(value.max(0) as u32)
+    BlendMode::from_pipeline_index(u32::try_from(value).unwrap_or(0))
 }
 
 #[derive(Clone, Debug, Default)]
@@ -148,16 +154,10 @@ pub struct ObjectPayload {
 impl From<&ObjectPayload> for zexium_schema::ObjectPayload {
     fn from(p: &ObjectPayload) -> Self {
         Self {
-            text: p.text.as_ref().map(|v| zexium_schema::TextContent::from(v)),
-            shape: p
-                .shape
-                .as_ref()
-                .map(|v| zexium_schema::ShapeParams::from(v)),
+            text: p.text.as_ref().map(zexium_schema::TextContent::from),
+            shape: p.shape.as_ref().map(zexium_schema::ShapeParams::from),
             plugin_params: p.plugin_params.clone().unwrap_or_default(),
-            media: p
-                .media
-                .as_ref()
-                .map(|v| zexium_schema::MediaSourceDoc::from(v)),
+            media: p.media.as_ref().map(zexium_schema::MediaSourceDoc::from),
             plugin_chain: p
                 .plugin_chain
                 .clone()
@@ -211,7 +211,7 @@ impl TryFrom<&zexium_schema::ObjectPayload> for ObjectPayload {
                 .as_ref()
                 .map(ClipTarget::try_from)
                 .transpose()?,
-            parent_id: p.parent_id.map(|v| v as usize),
+            parent_id: p.parent_id.map(object_id).transpose()?,
             track_matte: p
                 .track_matte
                 .as_ref()
@@ -279,7 +279,7 @@ impl TryFrom<&zexium_schema::ObjectDoc> for ObjectDoc {
 
     fn try_from(value: &zexium_schema::ObjectDoc) -> Result<Self, Self::Error> {
         Ok(Self {
-            id: value.id as usize,
+            id: object_id(value.id)?,
             scene_id: value.scene_id,
             kind_stable_id: value.kind_stable_id.clone(),
             layer: value.layer,
@@ -368,7 +368,7 @@ impl TryFrom<&zexium_schema::DocumentModel> for DocumentModel {
             audio_sample_rate: value.audio_sample_rate,
             audio_channels: value.audio_channels,
             active_scene: value.active_scene,
-            next_object_id: value.next_object_id as usize,
+            next_object_id: object_id(value.next_object_id)?,
             scenes: value
                 .scenes
                 .iter()

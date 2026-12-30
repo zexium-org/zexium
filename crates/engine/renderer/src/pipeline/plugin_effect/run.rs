@@ -65,25 +65,24 @@ impl RenderEngine {
     }
 
     fn uniform_buffer_for(&self, bytes: &[u8]) -> Option<Buffer> {
-        let stride = (bytes.len().max(16)).div_ceil(16) * 16;
+        let stride = bytes.len().max(16).next_multiple_of(16);
         let buffer = self
             .device
             .create_buffer(&BufferDesc {
                 label: Some("Plugin Effect Uniform"),
-                size: stride as u64,
+                size: u64::try_from(stride).ok()?,
                 kind: BufferKind::Scattered,
-                element_stride: Some(stride as u32),
+                element_stride: Some(u32::try_from(stride).ok()?),
                 flags: BufferFlags::COPY_DST,
             })
             .ok()?;
-        let mut padded = vec![0u8; stride];
-        padded[..bytes.len()].copy_from_slice(bytes);
+        let mut padded = bytes.to_vec();
+        padded.resize(stride, 0);
         self.queue.write_buffer(&buffer, 0, &padded).ok()?;
         Some(buffer)
     }
 
     /// Slangフラグメントを src→dst へ実行する。
-    #[allow(clippy::too_many_arguments)]
     pub(in crate::pipeline) fn run_slang_fragment(
         &mut self,
         key: &str,
@@ -91,7 +90,6 @@ impl RenderEngine {
         src: &Texture,
         aux: Option<&Texture>,
         dst: &Texture,
-        size: (u32, u32),
         uniform_bytes: &[u8],
     ) -> bool {
         let Some(pipeline) = self.plugin_pipeline(key, source) else {
@@ -100,7 +98,7 @@ impl RenderEngine {
         let Some(uniforms) = self.uniform_buffer_for(uniform_bytes) else {
             return false;
         };
-        let target = create_render_target(&self.device, size.0, size.1);
+        let target = create_render_target(&self.device, dst.width(), dst.height());
         let mut encoder = self
             .device
             .create_command_encoder(Some("Plugin Effect Encoder"));
@@ -136,16 +134,12 @@ impl RenderEngine {
             ) {
                 ids.push(input);
                 ids.push(sampler);
-                if has_map {
-                    if let Some(map) = aux_tex.bindless_id(ResourceAccess::Read, 0) {
-                        ids.push(map);
-                        ids.push(sampler);
-                    }
+                if has_map && let Some(map) = aux_tex.bindless_id(ResourceAccess::Read, 0) {
+                    ids.push(map);
+                    ids.push(sampler);
                 }
-                if has_uniforms {
-                    if let Some(u) = uniforms.bindless_id(ResourceAccess::Read) {
-                        ids.push(u);
-                    }
+                if has_uniforms && let Some(u) = uniforms.bindless_id(ResourceAccess::Read) {
+                    ids.push(u);
                 }
                 pass.set_bindings(&ids, &[0]);
                 pass.draw(0..3, 0..1);
@@ -251,17 +245,11 @@ impl RenderEngine {
         let schema = source.param_schema();
         let values: Vec<f32> = schema
             .iter()
-            .map(|row| match params.get(&row.key) {
-                Some(Value::Number(n)) => *n as f32,
-                Some(Value::Bool(b)) => {
-                    if *b {
-                        1.0
-                    } else {
-                        0.0
-                    }
-                }
-                Some(Value::Enum(i)) => *i as f32,
-                _ => row.default_float,
+            .map(|row| {
+                params
+                    .get(&row.key)
+                    .and_then(Value::as_number)
+                    .unwrap_or(row.default_float)
             })
             .collect();
         if let Some(custom) = source.custom_render() {
@@ -304,15 +292,7 @@ impl RenderEngine {
                 Some(Value::FilePath(path)) if !path.is_empty() => self.image_texture(path),
                 _ => None,
             });
-        self.run_slang_fragment(
-            &key,
-            &slang,
-            src,
-            map.as_ref(),
-            dst,
-            (self.render_width, self.render_height),
-            &uniform_bytes,
-        )
+        self.run_slang_fragment(&key, &slang, src, map.as_ref(), dst, &uniform_bytes)
     }
 
     /// 画像ファイルのテクスチャ。読めないファイルは `None`。
@@ -340,7 +320,7 @@ impl RenderEngine {
         dst: &Texture,
     ) -> bool {
         let state = CustomState {
-            engine: self as *mut RenderEngine,
+            engine: std::ptr::from_mut::<RenderEngine>(self),
             src: src.clone(),
             dst: dst.clone(),
             resources: HashMap::new(),
@@ -349,7 +329,7 @@ impl RenderEngine {
         CUSTOM_STATE.with(|cell| *cell.borrow_mut() = Some(Box::new(state)));
         let ctx = EffectRenderContext {
             frame: context.values(),
-            cache: &CACHE_HANDLE,
+            cache: &raw const CACHE_HANDLE,
             cache_identifier: std::ptr::null(),
             exec_pixelshader: custom_exec_pixelshader,
             exec_computeshader: custom_exec_computeshader,
@@ -358,7 +338,8 @@ impl RenderEngine {
             set_resource_data: custom_set_resource_data,
             release_resource: custom_release_resource,
         };
-        let result = unsafe { custom(&ctx, values.as_ptr(), values.len() as u32) };
+        let count = u32::try_from(values.len()).expect("パラメータ数は u32 に収まる");
+        let result = unsafe { custom(&raw const ctx, values.as_ptr(), count) };
         CUSTOM_STATE.with(|cell| *cell.borrow_mut() = None);
         if result != 0 {
             eprintln!("[Zexium] custom_render失敗 {effect_id}: code={result}");

@@ -50,10 +50,10 @@ impl EcsWorld {
             return;
         };
         self.world.run(|mut chains: ViewMut<PluginChain>| {
-            if let Ok(mut chain) = (&mut chains).get(entity) {
-                if index < chain.0.len() {
-                    chain.0.remove(index);
-                }
+            if let Ok(mut chain) = (&mut chains).get(entity)
+                && index < chain.0.len()
+            {
+                chain.0.remove(index);
             }
         });
         self.touch();
@@ -64,10 +64,10 @@ impl EcsWorld {
             return;
         };
         self.world.run(|mut chains: ViewMut<PluginChain>| {
-            if let Ok(mut chain) = (&mut chains).get(entity) {
-                if let Some(inst) = chain.0.get_mut(index) {
-                    inst.bypass = bypass;
-                }
+            if let Ok(mut chain) = (&mut chains).get(entity)
+                && let Some(inst) = chain.0.get_mut(index)
+            {
+                inst.bypass = bypass;
             }
         });
         self.touch();
@@ -78,11 +78,12 @@ impl EcsWorld {
             return;
         };
         self.world.run(|mut chains: ViewMut<PluginChain>| {
-            if let Ok(mut chain) = (&mut chains).get(entity) {
-                if from < chain.0.len() && to < chain.0.len() {
-                    let item = chain.0.remove(from);
-                    chain.0.insert(to, item);
-                }
+            if let Ok(mut chain) = (&mut chains).get(entity)
+                && from < chain.0.len()
+                && to < chain.0.len()
+            {
+                let item = chain.0.remove(from);
+                chain.0.insert(to, item);
             }
         });
         self.touch();
@@ -99,10 +100,10 @@ impl EcsWorld {
             return;
         };
         self.world.run(|mut chains: ViewMut<PluginChain>| {
-            if let Ok(mut chain) = (&mut chains).get(entity) {
-                if let Some(inst) = chain.0.get_mut(index) {
-                    inst.params.insert(param_id, value);
-                }
+            if let Ok(mut chain) = (&mut chains).get(entity)
+                && let Some(inst) = chain.0.get_mut(index)
+            {
+                inst.params.insert(param_id, value);
             }
         });
         self.touch();

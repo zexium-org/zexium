@@ -3,6 +3,7 @@
 use super::{GlobalMatrix, Transform};
 use zexium_object_api::UNIT_SIZE_PX;
 
+#[must_use]
 pub fn translation_of(m: &GlobalMatrix) -> (f32, f32, f32) {
     let mut translation = m.0.iter().skip(12).take(3).copied();
     (
@@ -12,6 +13,7 @@ pub fn translation_of(m: &GlobalMatrix) -> (f32, f32, f32) {
     )
 }
 
+#[must_use]
 pub fn mat4_mul(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
     let mut r = [0.0f32; 16];
     for (b_column, output_column) in b
@@ -33,6 +35,7 @@ pub fn mat4_mul(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
     r
 }
 
+#[must_use]
 pub fn compute_global_matrix(t: &Transform) -> GlobalMatrix {
     let translation: [f32; 16] = [
         1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, t.x, t.y, t.z, 1.0,
@@ -99,6 +102,7 @@ pub fn compute_global_matrix(t: &Transform) -> GlobalMatrix {
     ))
 }
 
+#[must_use]
 pub fn compute_relative_matrix(t: &Transform) -> GlobalMatrix {
     let translation: [f32; 16] = [
         1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, t.x, t.y, t.z, 1.0,
@@ -154,6 +158,7 @@ pub fn compute_relative_matrix(t: &Transform) -> GlobalMatrix {
 /// 添字は `mat4_mul` と同じ列優先 (`col * 4 + row`)。
 /// 行列式が0に近い場合 (特異行列: 非可逆な射影設定等) は None を返す。
 /// 呼び出し側は None を「逆投影不能」として扱い、既定カメラ前提の近似へフォールバックする。
+#[must_use]
 pub fn mat4_inverse(m: &[f32; 16]) -> Option<[f32; 16]> {
     let mut inv = [0.0f32; 16];
 
@@ -237,6 +242,7 @@ pub fn mat4_inverse(m: &[f32; 16]) -> Option<[f32; 16]> {
     Some(out)
 }
 
+#[must_use]
 pub fn compute_chained_matrix(curtains: &[GlobalMatrix], leaf: &GlobalMatrix) -> GlobalMatrix {
     curtains.iter().rev().fold(*leaf, |acc, curtain| {
         GlobalMatrix(mat4_mul(&curtain.0, &acc.0))

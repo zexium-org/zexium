@@ -19,7 +19,7 @@ fn world_with_object(start: i32, end: i32) -> (EcsWorld, usize) {
     let mut world = EcsWorld::new();
     let id = world.add_object(
         start,
-        end - start,
+        end.saturating_sub(start),
         KIND_TEXT,
         0,
         Some(TextContent::default()),
@@ -57,13 +57,13 @@ fn scene_filter() {
     world.set_current_frame(0);
     let (active_a, _captured) = get_active_objects_system(&world);
     assert_eq!(active_a.len(), 1);
-    assert_eq!(active_a[0].clip_instance, id_a as u64);
+    assert_eq!(active_a.first().expect("index").clip_instance, id_a as u64);
 
     world.switch_scene(scene_b);
     world.set_current_frame(0);
     let (active_b, _captured) = get_active_objects_system(&world);
     assert_eq!(active_b.len(), 1);
-    assert_eq!(active_b[0].clip_instance, id_b as u64);
+    assert_eq!(active_b.first().expect("index").clip_instance, id_b as u64);
 }
 
 #[test]
@@ -72,7 +72,7 @@ fn all_kinds_use_perspective_projection() {
     world.set_current_frame(0);
     let (active, _captured) = get_active_objects_system(&world);
     assert_eq!(active.len(), 1);
-    assert_ne!(active[0].mvp[15], 0.0);
+    assert_ne!(active.first().expect("index").mvp[15], 0.0);
 }
 
 #[test]
@@ -86,9 +86,12 @@ fn shape_object_carries_shape_params() {
     world.set_current_frame(0);
     let (active, _captured) = get_active_objects_system(&world);
     assert_eq!(active.len(), 1);
-    assert_eq!(active[0].clip_instance, id as u64);
-    assert_eq!(active[0].shape_params.map(|s| s.sides), Some(6));
-    assert!(active[0].text_content.is_none());
+    assert_eq!(active.first().expect("index").clip_instance, id as u64);
+    assert_eq!(
+        active.first().expect("index").shape_params.map(|s| s.sides),
+        Some(6)
+    );
+    assert!(active.first().expect("index").text_content.is_none());
 }
 
 #[test]
@@ -105,7 +108,10 @@ fn clip_instance_uniqueness_across_same_source() {
     let (active, _captured) = get_active_objects_system(&world);
     assert_eq!(active.len(), 2);
     let instances: Vec<u64> = active.iter().map(|a| a.clip_instance).collect();
-    assert_ne!(instances[0], instances[1]);
+    assert_ne!(
+        instances.first().expect("index"),
+        instances.get(1).expect("index")
+    );
     assert!(instances.contains(&(id1 as u64)));
     assert!(instances.contains(&(id2 as u64)));
 }
@@ -126,10 +132,26 @@ fn effect_stack_propagation() {
     world.set_current_frame(0);
     let (active, _captured) = get_active_objects_system(&world);
     assert_eq!(active.len(), 1);
-    assert_eq!(active[0].effects.len(), 1);
-    assert_eq!(active[0].effects[0].0, "test_effect");
+    assert_eq!(active.first().expect("index").effects.len(), 1);
     assert_eq!(
-        active[0].effects[0].1.get("amount"),
+        active
+            .first()
+            .expect("index")
+            .effects
+            .first()
+            .expect("index")
+            .0,
+        "test_effect"
+    );
+    assert_eq!(
+        active
+            .first()
+            .expect("index")
+            .effects
+            .first()
+            .expect("index")
+            .1
+            .get("amount"),
         Some(&Value::Number(0.5))
     );
 }
@@ -236,7 +258,10 @@ fn framebuffer_capture_respects_span_and_keeps_visible_by_default() {
     let entity = world.find_entity(gc_id).expect("entity存在前提");
     let captured_list = captured.get(&entity).expect("捕捉対象存在前提");
     assert_eq!(captured_list.len(), 1);
-    assert_eq!(captured_list[0].clip_instance, captured_child as u64);
+    assert_eq!(
+        captured_list.first().expect("index").clip_instance,
+        captured_child as u64
+    );
 
     assert!(
         active
@@ -320,7 +345,7 @@ fn clip_layer_span_excludes_out_of_range_layer() {
     let (active, captured) = get_active_objects_system(&world);
 
     let entity = world.find_entity(cc_id).expect("entity存在前提");
-    let captured_list = captured.get(&entity).map(Vec::len).unwrap_or(0);
+    let captured_list = captured.get(&entity).map_or(0, Vec::len);
     assert_eq!(captured_list, 1, "span範囲内のみ捕捉されmoldを構成");
 
     let in_obj = active

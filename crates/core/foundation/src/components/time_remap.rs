@@ -9,6 +9,7 @@ pub struct TimeRemap {
 }
 
 impl TimeRemap {
+    #[must_use]
     pub fn resolve(&self, layer_frame: i32, fallback: i32) -> i32 {
         if let Some(frame) = self.freeze_frame {
             return frame;

@@ -3,11 +3,12 @@ use rodio::Source;
 use rodio::stream::{DeviceSinkBuilder, MixerDeviceSink};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZero;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::systems::get_active_audio_system;
+use zexium_foundation::num::{narrow, nearest};
 use zexium_media_api::AudioBuffer;
 use zexium_media_runtime as media;
 use zexium_plugin_host::{PluginHost, default_binary_path};
@@ -46,15 +47,20 @@ struct CachedPlugin {
 }
 
 impl AudioMixer {
+    /// # Errors
+    ///
+    /// 出力デバイスを開けないか、サンプルレートが 0 の場合。
     pub fn new(sample_rate: u32) -> Result<Self, String> {
         let channels: u16 = 2;
         let ring = Arc::new(Mutex::new(VecDeque::with_capacity(
-            sample_rate as usize * channels as usize * RING_CAPACITY_SECONDS,
+            count(sample_rate)
+                .saturating_mul(usize::from(channels))
+                .saturating_mul(RING_CAPACITY_SECONDS),
         )));
         let output = build_output(sample_rate, channels, ring.clone())?;
         let plugin_host = PluginHost::new(
             default_binary_path(),
-            sample_rate as f64,
+            f64::from(sample_rate),
             DEFAULT_PLUGIN_BLOCK_SIZE,
         );
 
@@ -73,6 +79,7 @@ impl AudioMixer {
         })
     }
 
+    #[must_use]
     pub fn silent() -> Self {
         Self {
             output: None,
@@ -98,13 +105,16 @@ impl AudioMixer {
             return;
         }
         self.sample_rate = sample_rate;
-        self.plugin_host.set_sample_rate(sample_rate as f64);
+        self.plugin_host.set_sample_rate(f64::from(sample_rate));
         for (_, cached) in self.plugin_instances.drain() {
             if let Some(id) = cached.instance_id {
                 let _ = self.plugin_host.remove_plugin(id);
             }
         }
-        self.ring.lock().unwrap().clear();
+        self.ring
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
         match build_output(sample_rate, self.channels, self.ring.clone()) {
             Ok(output) => self.output = Some(output),
             Err(err) => {
@@ -112,7 +122,7 @@ impl AudioMixer {
                     "{}",
                     t!(
                         "[Zexium] audio_mixer: 出力再構築失敗: %{arg0}",
-                        arg0 = err.to_string()
+                        arg0 = err.clone()
                     )
                 );
                 self.output = None;
@@ -125,7 +135,10 @@ impl AudioMixer {
         self.clip_position.clear();
         self.audio_effects = AudioEffects::default();
         self.clip_last_tick.clear();
-        self.ring.lock().unwrap().clear();
+        self.ring
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     pub fn play(&self) {}
@@ -139,15 +152,20 @@ impl AudioMixer {
         }
         let now = Instant::now();
 
+        let channels = usize::from(self.channels);
         let target_len =
-            (TARGET_BUFFER_SECONDS * f64::from(self.sample_rate)) as usize * self.channels as usize;
-        let current_len = self.ring.lock().unwrap().len();
+            whole(TARGET_BUFFER_SECONDS * f64::from(self.sample_rate)).saturating_mul(channels);
+        let current_len = self
+            .ring
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len();
         let needed_len = target_len.saturating_sub(current_len);
-        let samples_per_tick = needed_len / self.channels as usize;
+        let samples_per_tick = needed_len.checked_div(channels).unwrap_or(0);
         if samples_per_tick == 0 {
             return;
         }
-        let mut master = vec![0.0f32; samples_per_tick * self.channels as usize];
+        let mut master = vec![0.0f32; samples_per_tick.saturating_mul(channels)];
 
         let active_uids: HashSet<u64> = get_active_audio_system(world, current_frame)
             .iter()
@@ -168,7 +186,7 @@ impl AudioMixer {
             self.mix_entity(&entity, now, speed, &mut master, samples_per_tick);
         }
 
-        let mut ring = self.ring.lock().unwrap();
+        let mut ring = self.ring.lock().unwrap_or_else(PoisonError::into_inner);
         let cap = ring.capacity();
         for sample in master {
             if ring.len() >= cap {
@@ -176,6 +194,28 @@ impl AudioMixer {
             }
             ring.push_back(sample);
         }
+    }
+
+    /// 素材の PCM。一度読んだものは保持する。
+    fn decoded(&mut self, path: &Path) -> Option<Arc<AudioBuffer>> {
+        if let Some(buffer) = self.decode_cache.get(path) {
+            return Some(buffer.clone());
+        }
+        let buffer = media::loader::decode_audio(path)
+            .inspect_err(|err| {
+                eprintln!(
+                    "{}",
+                    t!(
+                        "[Zexium] audio_mixer: デコード失敗 %{arg0}: %{arg1}",
+                        arg0 = format!("{}", path.display()),
+                        arg1 = err.clone()
+                    )
+                );
+            })
+            .ok()?;
+        let buffer = Arc::new(buffer);
+        self.decode_cache.insert(path.to_path_buf(), buffer.clone());
+        Some(buffer)
     }
 
     fn mix_entity(
@@ -189,32 +229,13 @@ impl AudioMixer {
         let Some(source) = &entity.media_source else {
             return;
         };
-        let buffer = match self.decode_cache.get(&source.path) {
-            Some(buf) => buf.clone(),
-            None => match media::loader::decode_audio(&source.path) {
-                Ok(buf) => {
-                    let buf = Arc::new(buf);
-                    self.decode_cache.insert(source.path.clone(), buf.clone());
-                    buf
-                }
-                Err(err) => {
-                    eprintln!(
-                        "{}",
-                        t!(
-                            "[Zexium] audio_mixer: デコード失敗 %{arg0}: %{arg1}",
-                            arg0 = format!("{}", source.path.display()),
-                            arg1 = err.to_string()
-                        )
-                    );
-                    return;
-                }
-            },
+        let Some(buffer) = self.decoded(&source.path) else {
+            return;
         };
 
-        let continuous = self
-            .clip_last_tick
-            .get(&entity.id)
-            .is_some_and(|last| (now - *last).as_secs_f64() < CONTINUITY_GAP_SECONDS);
+        let continuous = self.clip_last_tick.get(&entity.id).is_some_and(|last| {
+            now.saturating_duration_since(*last).as_secs_f64() < CONTINUITY_GAP_SECONDS
+        });
         // 再生速度のエフェクトは、素材を読み進める速さを変える。負は素材を逆にたどる。
         let rate = f64::from(AudioEffects::rate(&entity.effects));
         let mut phase = if continuous {
@@ -232,7 +253,6 @@ impl AudioMixer {
         };
 
         let step = rate * speed * f64::from(buffer.sample_rate) / f64::from(self.sample_rate);
-        let channels = buffer.channels.max(1) as usize;
         let volume = entity.audio.volume;
         let pan = entity.audio.pan.clamp(-1.0, 1.0);
         let gain_l = volume * (1.0 - pan.max(0.0));
@@ -240,23 +260,13 @@ impl AudioMixer {
 
         let mut chan_l = vec![0.0f32; samples_per_tick];
         let mut chan_r = vec![0.0f32; samples_per_tick];
-
-        for frame_idx in 0..samples_per_tick {
-            let idx = phase as usize;
-            if phase < 0.0 || idx.saturating_add(1) >= buffer.frame_count() {
-                break;
-            }
-            let frac = phase.fract() as f32;
-            let sample_l = lerp_sample(&buffer.samples, idx, channels, 0, frac);
-            let sample_r = if channels > 1 {
-                lerp_sample(&buffer.samples, idx, channels, 1, frac)
-            } else {
-                sample_l
-            };
-            chan_l[frame_idx] = sample_l * gain_l;
-            chan_r[frame_idx] = sample_r * gain_r;
-            phase += step;
-        }
+        read_source(
+            &buffer,
+            &mut phase,
+            step,
+            [gain_l, gain_r],
+            (&mut chan_l, &mut chan_r),
+        );
 
         self.apply_plugin_chain(entity.id, &entity.plugin_chain, &mut chan_l, &mut chan_r);
         let samples = |frames: i64| {
@@ -285,9 +295,15 @@ impl AudioMixer {
         self.audio_effects
             .apply(entity.id, &entity.effects, span, &mut chan_l, &mut chan_r);
 
-        for frame_idx in 0..samples_per_tick {
-            master[frame_idx * 2] += chan_l[frame_idx];
-            master[frame_idx * 2 + 1] += chan_r[frame_idx];
+        for (([left, right], l), r) in master
+            .as_chunks_mut::<2>()
+            .0
+            .iter_mut()
+            .zip(&chan_l)
+            .zip(&chan_r)
+        {
+            *left += l;
+            *right += r;
         }
 
         self.clip_phase.insert(entity.id, phase);
@@ -295,13 +311,47 @@ impl AudioMixer {
     }
 }
 
+fn count(value: u32) -> usize {
+    usize::try_from(value).unwrap_or(usize::MAX)
+}
+
+/// 小数部を切り捨てた非負の整数。
+fn whole(value: f64) -> usize {
+    usize::try_from(nearest(value.max(0.0).floor())).unwrap_or(usize::MAX)
+}
+
+/// `phase` のサンプル位置から `step` ずつ読み、左右の音量を掛けて書く。素材の外は無音のまま。
+fn read_source(
+    buffer: &AudioBuffer,
+    phase: &mut f64,
+    step: f64,
+    [gain_l, gain_r]: [f32; 2],
+    (chan_l, chan_r): (&mut [f32], &mut [f32]),
+) {
+    let channels = usize::from(buffer.channels.max(1));
+    for (out_l, out_r) in chan_l.iter_mut().zip(chan_r.iter_mut()) {
+        let idx = whole(*phase);
+        if *phase < 0.0 || idx.saturating_add(1) >= buffer.frame_count() {
+            break;
+        }
+        let frac = narrow(phase.fract());
+        let sample_l = lerp_sample(&buffer.samples, idx, channels, 0, frac);
+        let sample_r = if channels > 1 {
+            lerp_sample(&buffer.samples, idx, channels, 1, frac)
+        } else {
+            sample_l
+        };
+        *out_l = sample_l * gain_l;
+        *out_r = sample_r * gain_r;
+        *phase += step;
+    }
+}
+
 fn lerp_sample(samples: &[f32], frame_idx: usize, channels: usize, ch: usize, frac: f32) -> f32 {
-    let a = samples
-        .get(frame_idx * channels + ch)
-        .copied()
-        .unwrap_or(0.0);
+    let at = |frame: usize| frame.saturating_mul(channels).saturating_add(ch);
+    let a = samples.get(at(frame_idx)).copied().unwrap_or(0.0);
     let b = samples
-        .get((frame_idx + 1) * channels + ch)
+        .get(at(frame_idx.saturating_add(1)))
         .copied()
         .unwrap_or(a);
     a + (b - a) * frac
@@ -338,7 +388,13 @@ impl Iterator for RingSource {
     type Item = f32;
 
     fn next(&mut self) -> Option<f32> {
-        Some(self.ring.lock().unwrap().pop_front().unwrap_or(0.0))
+        Some(
+            self.ring
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .pop_front()
+                .unwrap_or(0.0),
+        )
     }
 }
 

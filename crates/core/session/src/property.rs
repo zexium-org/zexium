@@ -100,7 +100,8 @@ fn set_keyframe(
             world.set_keyframe(id, &key, frame, value, engine_id, engine_payload);
         }
         TrackRef::Effect { id, index, key } => {
-            world.set_effect_keyframe(id, index, &key, frame, value, engine_id, engine_payload)
+            let keyframe = Keyframe::new(frame, value, engine_id, engine_payload);
+            world.set_effect_keyframe(id, index, &key, keyframe);
         }
     }
 }

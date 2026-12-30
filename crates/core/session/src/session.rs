@@ -77,7 +77,7 @@ impl Workspace {
                     progress: Some(self.export_progress.reporter()),
                     cancel: None,
                 };
-                self.exports.enqueue(job, dir);
+                let _ = self.exports.enqueue(job, dir);
             }
             SessionAction::BeginEditGroup => self.active_mut().begin_group(),
             SessionAction::EndEditGroup => {

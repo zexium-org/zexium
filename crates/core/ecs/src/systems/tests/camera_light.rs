@@ -92,7 +92,10 @@ fn camera_independent_object_resolves_view_and_is_not_rendered() {
     let (active, _captured) = get_active_objects_system(&world);
 
     assert_eq!(active.len(), 1);
-    assert_eq!(active[0].clip_instance, child_id as u64);
+    assert_eq!(
+        active.first().expect("index").clip_instance,
+        child_id as u64
+    );
 
     let default_cam = zexium_foundation::transform::Camera::for_resolution(1920.0, 1080.0);
     let default_mvp = zexium_foundation::transform::compute_mvp(
@@ -106,7 +109,7 @@ fn camera_independent_object_resolves_view_and_is_not_rendered() {
             fov_deg: default_cam.fov_deg,
         },
     );
-    assert_ne!(active[0].mvp, default_mvp);
+    assert_ne!(active.first().expect("index").mvp, default_mvp);
 }
 
 #[test]
@@ -130,12 +133,12 @@ fn multi_camera_scene_switching_across_timeline() {
     world.set_current_frame(10);
     let (active_at_10, _) = get_active_objects_system(&world);
     assert_eq!(active_at_10.len(), 1);
-    let mvp_10 = active_at_10[0].mvp;
+    let mvp_10 = active_at_10.first().expect("index").mvp;
 
     world.set_current_frame(45);
     let (active_at_45, _) = get_active_objects_system(&world);
     assert_eq!(active_at_45.len(), 1);
-    let mvp_45 = active_at_45[0].mvp;
+    let mvp_45 = active_at_45.first().expect("index").mvp;
 
     assert_ne!(mvp_10, mvp_45);
 }
@@ -173,7 +176,7 @@ fn multi_camera_layer_priority_selects_top_layer() {
             fov_deg: cam_top.fov_deg,
         },
     );
-    assert_eq!(active[0].mvp, top_mvp);
+    assert_eq!(active.first().expect("index").mvp, top_mvp);
 }
 
 #[test]
@@ -191,7 +194,10 @@ fn light_independent_object_is_excluded_from_active() {
     let (active, _) = get_active_objects_system(&world);
 
     assert_eq!(active.len(), 1);
-    assert_eq!(active[0].clip_instance, child_id as u64);
+    assert_eq!(
+        active.first().expect("index").clip_instance,
+        child_id as u64
+    );
 }
 
 #[test]

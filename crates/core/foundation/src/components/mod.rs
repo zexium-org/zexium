@@ -18,8 +18,9 @@ pub use shape_misc::{FIGURE_SPECTRUM, KeyframeTracks, MediaSource, PluginParams,
 pub use text::{TextAlign, TextContent};
 pub use time_remap::TimeRemap;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, shipyard::Component)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, shipyard::Component, Default)]
 pub enum BlendMode {
+    #[default]
     Normal,
     Add,
     Multiply,
@@ -31,13 +32,8 @@ pub enum BlendMode {
     Exclusion,
 }
 
-impl Default for BlendMode {
-    fn default() -> Self {
-        Self::Normal
-    }
-}
-
 impl BlendMode {
+    #[must_use]
     pub fn pipeline_index(self) -> u32 {
         match self {
             BlendMode::Normal => 0,
@@ -52,6 +48,7 @@ impl BlendMode {
         }
     }
 
+    #[must_use]
     pub fn from_pipeline_index(index: u32) -> Self {
         match index {
             1 => BlendMode::Add,

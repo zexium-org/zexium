@@ -177,7 +177,7 @@ mod tests {
         let ids: Vec<String> = loader::registry()
             .iter()
             .filter(|source| source.audio().is_some())
-            .map(|source| source.id.to_owned())
+            .map(|source| source.id.clone())
             .collect();
         for id in &ids {
             let out = run(&mut effects, id, &[]).unwrap_or_default();

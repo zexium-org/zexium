@@ -3,8 +3,8 @@
 use super::TRANSFORM_KEYS;
 use crate::EcsWorld;
 use crate::effects::EffectStack;
-use crate::resources::{SceneResource, TimelineResource};
-use shipyard::{UniqueView, UniqueViewMut};
+use crate::resources::TimelineResource;
+use shipyard::UniqueViewMut;
 use zexium_foundation::audio_plugins::PluginChain;
 use zexium_foundation::components::ParamAccess;
 use zexium_foundation::components::{
@@ -23,19 +23,14 @@ impl EcsWorld {
         layer: i32,
         text: Option<TextContent>,
     ) -> usize {
-        let (id, scene_id) = self.world.run(
-            |mut timeline: UniqueViewMut<TimelineResource>, scenes: UniqueView<SceneResource>| {
-                let id = timeline.next_id;
-                timeline.next_id += 1;
-                (id, scenes.active_scene)
-            },
-        );
+        let id = self.alloc_object_id();
+        let scene_id = self.active_scene();
 
         let entity = self.world.add_entity((
             ObjectId(id),
             TimeRange {
                 start_frame: start,
-                end_frame: start + duration,
+                end_frame: start.saturating_add(duration),
             },
             KindId(kind_id),
             Layer(layer),
@@ -163,20 +158,20 @@ impl EcsWorld {
     }
 
     pub fn spawn_object_from_doc(&mut self, o: &ObjectDoc) -> shipyard::EntityId {
-        let kind_id = match zexium_objects::loader::by_stable_id(&o.kind_stable_id) {
-            Some(plugin) => plugin.kind_id,
-            None => {
+        let kind_id = zexium_objects::loader::by_stable_id(&o.kind_stable_id).map_or_else(
+            || {
                 eprintln!(
                     "{}",
                     t!(
                         "[Zexium] オブジェクト %{arg0} のプラグイン未検出、無描画で保持: stable_id=%{arg1}",
                         arg0 = format!("{}", o.id),
-                        arg1 = format!("{}", o.kind_stable_id)
+                        arg1 = o.kind_stable_id.clone()
                     )
                 );
                 zexium_objects::loader::UNRESOLVED_KIND_ID
-            }
-        };
+            },
+            |plugin| plugin.kind_id,
+        );
         let is_audio_kind = o.kind_stable_id == zexium_object_api::AUDIO_STABLE_ID;
         let entity = self.world.add_entity((
             ObjectId(o.id),
@@ -247,7 +242,7 @@ impl EcsWorld {
         self.world
             .run(|mut timeline: UniqueViewMut<TimelineResource>| {
                 let id = timeline.next_id;
-                timeline.next_id += 1;
+                timeline.next_id = id.saturating_add(1);
                 id
             })
     }
