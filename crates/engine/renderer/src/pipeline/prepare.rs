@@ -3,18 +3,17 @@
 use super::frame::{Scope, anchored, frame_size, is_text, text_mvp};
 use super::spectrum::spectrum_shape;
 use super::{
-    ActiveObject, ComposeCacheKey, HashSet, IMAGE_STABLE_ID, MAX_OBJECTS, MediaFrame,
-    ProjectResource, RenderEngine, Texture, VIDEO_STABLE_ID, config, stable_id_of,
+    ActiveObject, ComposeCacheKey, HashSet, IMAGE_STABLE_ID, MAX_OBJECTS, ProjectResource,
+    RenderEngine, Texture, VIDEO_STABLE_ID, config, stable_id_of,
 };
 use zexium_foundation::components::TextContent;
 use zexium_foundation::num::real_u32;
-use zexium_media_api::ColorMeta;
 
 /// 描画に使う値を揃えたオブジェクト。
 pub(super) struct Prepared<'a> {
     pub obj: &'a ActiveObject,
     /// 動画・画像・合成結果。
-    pub frame: Option<MediaFrame>,
+    pub frame: Option<Texture>,
     /// 型抜きに使う画像。
     pub mold: Option<Texture>,
     /// 基準点を反映した行列。
@@ -59,7 +58,7 @@ impl RenderEngine {
         objects: &'a [ActiveObject],
         project: &ProjectResource,
     ) -> Vec<Prepared<'a>> {
-        let frames: Vec<(Option<MediaFrame>, ColorMeta)> = objects
+        let frames: Vec<Option<Texture>> = objects
             .iter()
             .map(|obj| self.source_frame(scope, obj))
             .collect();
@@ -75,14 +74,14 @@ impl RenderEngine {
             .iter()
             .zip(frames)
             .zip(molds)
-            .map(|((obj, (frame, color_meta)), mold)| {
+            .map(|((obj, frame), mold)| {
                 // 外接矩形の大きさが分かるここで、基準点を行列へ反映する。遅延描画は配置前の行列で描く。
                 let base = obj.lazy.map_or(obj.mvp, |lazy| lazy.source);
                 let mvp = anchored(obj, base, frame_size(frame.as_ref()));
                 let media = frame
                     .as_ref()
                     .and_then(|_| media_slots.take())
-                    .inspect(|&index| self.write_media_uniform(index, obj, &mvp, color_meta));
+                    .inspect(|&index| self.write_media_uniform_raw(index, &mvp, obj.opacity));
                 let standard = (self.pipelines.contains_key(&obj.kind_id)
                     && spectrum_shape(obj.shape_params.as_ref()).is_none())
                 .then(|| standard_slots.take())
@@ -160,16 +159,12 @@ impl RenderEngine {
     }
 
     /// オブジェクトが画像として持つ内容。
-    fn source_frame(
-        &mut self,
-        scope: Scope<'_>,
-        obj: &ActiveObject,
-    ) -> (Option<MediaFrame>, ColorMeta) {
+    fn source_frame(&mut self, scope: Scope<'_>, obj: &ActiveObject) -> Option<Texture> {
         let stable_id = stable_id_of(obj.kind_id);
         if matches!(stable_id, Some(VIDEO_STABLE_ID | IMAGE_STABLE_ID)) {
             return self.media_frame(obj);
         }
-        let composed = match obj.compose_source {
+        match obj.compose_source {
             Some(zexium_ecs::systems::ComposeSource::NestedScene {
                 target_scene,
                 local_frame,
@@ -210,24 +205,21 @@ impl RenderEngine {
                 }
             }
             None => None,
-        };
-        (composed.map(MediaFrame::Rgba), ColorMeta::default())
+        }
     }
 
-    fn media_frame(&self, obj: &ActiveObject) -> (Option<MediaFrame>, ColorMeta) {
-        let Some(src) = &obj.media_source else {
-            return (None, ColorMeta::default());
-        };
+    fn media_frame(&self, obj: &ActiveObject) -> Option<Texture> {
+        let src = obj.media_source.as_ref()?;
         let cache = zexium_media_runtime::cache::global();
-        let color_meta = cache.color_meta_at(&src.path, obj.clip_instance, obj.source_frame);
-        let frame = cache
-            .frame_at(
-                &src.path,
-                obj.clip_instance,
-                obj.source_frame,
-                &self.device,
-                &self.queue,
-            )
+        let (path, key, index) = (&src.path, obj.clip_instance, obj.source_frame);
+        let frame = if self.wait_for_media {
+            cache
+                .wait_frame_at(path, key, index, &self.device, &self.queue)
+                .map(Some)
+        } else {
+            cache.frame_at(path, key, index, &self.device, &self.queue)
+        };
+        frame
             .inspect_err(|err| {
                 eprintln!(
                     "{}",
@@ -241,8 +233,8 @@ impl RenderEngine {
                     )
                 );
             })
-            .ok();
-        (frame, color_meta)
+            .ok()
+            .flatten()
     }
 
     fn mold_frame(&mut self, scope: Scope<'_>, obj: &ActiveObject) -> Option<Texture> {

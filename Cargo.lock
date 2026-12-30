@@ -1580,7 +1580,7 @@ dependencies = [
 [[package]]
 name = "ephekta"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/ephekta#6b846aeffc1b5ed6ed4bcc0a4f73ff644beb3821"
+source = "git+https://github.com/zexium-org/ephekta#3b9df3db751686d904d4997b6305b7b629d2b6a5"
 dependencies = [
  "ngpu",
 ]
@@ -8712,13 +8712,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "zexium-media-cache"
-version = "0.0.0"
-dependencies = [
- "ngpu",
-]
-
-[[package]]
 name = "zexium-media-ffmpeg"
 version = "0.0.0"
 dependencies = [
@@ -8728,7 +8721,6 @@ dependencies = [
  "pkg-config",
  "zexium-ephekta",
  "zexium-media-api",
- "zexium-media-cache",
 ]
 
 [[package]]

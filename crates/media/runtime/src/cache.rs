@@ -4,7 +4,7 @@ use super::{MediaKind, detect_kind};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
-use zexium_media_api::{AudioBuffer, ImageSource, MediaFrame, VideoSource};
+use zexium_media_api::{AudioBuffer, ImageSource, Texture, VideoSource};
 
 mod open;
 mod video;
@@ -12,7 +12,7 @@ mod video;
 use open::{decode_audio, open_image, open_video, open_video_excluding};
 
 struct TextureLru {
-    map: HashMap<i64, MediaFrame>,
+    map: HashMap<i64, Texture>,
     order: VecDeque<i64>,
     capacity: usize,
 }
@@ -26,11 +26,11 @@ impl TextureLru {
         }
     }
 
-    fn get(&self, index: i64) -> Option<MediaFrame> {
+    fn get(&self, index: i64) -> Option<Texture> {
         self.map.get(&index).cloned()
     }
 
-    fn put(&mut self, index: i64, texture: MediaFrame) {
+    fn put(&mut self, index: i64, texture: Texture) {
         if self.map.contains_key(&index) {
             return;
         }
@@ -78,7 +78,7 @@ struct VideoEntry {
 
 struct ImageEntry {
     decoder: Box<dyn ImageSource>,
-    texture: Option<MediaFrame>,
+    texture: Option<Texture>,
 }
 
 enum PathEntry {

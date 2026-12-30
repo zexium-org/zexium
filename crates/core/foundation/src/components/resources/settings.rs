@@ -2,7 +2,6 @@
 
 use crate::config;
 use zexium_plugin_host::{PluginCatalogEntry, PluginFormat};
-use zexium_media_ffmpeg::default_hw_device_type_priority;
 use shipyard::Unique;
 
 #[derive(Clone, Debug, Unique)]
@@ -15,14 +14,11 @@ pub struct SystemSettingsResource {
     pub ui_scale_percent: i32,
     pub worker_threads: i32,
     pub audio_max_block_size: i32,
-    pub decode_backend: i32,
     pub default_snap: bool,
     pub magnetic_snap_range: i32,
     pub check_update_on_startup: bool,
     pub crash_reporting_enabled: bool,
     pub max_group_chain_depth: i32,
-    pub hw_decode_extra_frames: i32,
-    pub hw_device_type_priority: Vec<String>,
 }
 
 impl From<&SystemSettingsResource> for zexium_schema::SystemSettings {
@@ -36,14 +32,11 @@ impl From<&SystemSettingsResource> for zexium_schema::SystemSettings {
             ui_scale_percent: value.ui_scale_percent,
             worker_threads: value.worker_threads,
             audio_max_block_size: value.audio_max_block_size,
-            decode_backend: value.decode_backend,
             default_snap: value.default_snap,
             magnetic_snap_range: value.magnetic_snap_range,
             check_update_on_startup: value.check_update_on_startup,
             crash_reporting_enabled: value.crash_reporting_enabled,
             max_group_chain_depth: value.max_group_chain_depth,
-            hw_decode_extra_frames: value.hw_decode_extra_frames,
-            hw_device_type_priority: value.hw_device_type_priority.clone(),
         }
     }
 }
@@ -61,24 +54,11 @@ impl TryFrom<&zexium_schema::SystemSettings> for SystemSettingsResource {
             ui_scale_percent: value.ui_scale_percent,
             worker_threads: value.worker_threads,
             audio_max_block_size: value.audio_max_block_size,
-            decode_backend: value.decode_backend,
             default_snap: value.default_snap,
             magnetic_snap_range: value.magnetic_snap_range,
             check_update_on_startup: value.check_update_on_startup,
             crash_reporting_enabled: value.crash_reporting_enabled,
             max_group_chain_depth: value.max_group_chain_depth,
-            hw_decode_extra_frames: if value.hw_decode_extra_frames
-                >= config::HW_DECODE_EXTRA_FRAMES_MIN
-            {
-                value.hw_decode_extra_frames
-            } else {
-                config::SYSTEM_DEFAULT_HW_DECODE_EXTRA_FRAMES
-            },
-            hw_device_type_priority: if value.hw_device_type_priority.is_empty() {
-                default_hw_device_type_priority()
-            } else {
-                value.hw_device_type_priority.clone()
-            },
         })
     }
 }
@@ -100,14 +80,11 @@ impl SystemSettingsResource {
             ui_scale_percent: config::SYSTEM_DEFAULT_UI_SCALE_PERCENT,
             worker_threads: config::SYSTEM_DEFAULT_WORKER_THREADS,
             audio_max_block_size: config::SYSTEM_DEFAULT_AUDIO_MAX_BLOCK_SIZE,
-            decode_backend: config::SYSTEM_DEFAULT_DECODE_BACKEND,
             default_snap: config::SYSTEM_DEFAULT_DEFAULT_SNAP,
             magnetic_snap_range: config::SYSTEM_DEFAULT_MAGNETIC_SNAP_RANGE,
             check_update_on_startup: config::SYSTEM_DEFAULT_CHECK_UPDATE_ON_STARTUP,
             crash_reporting_enabled: config::SYSTEM_DEFAULT_CRASH_REPORTING_ENABLED,
             max_group_chain_depth: config::SYSTEM_DEFAULT_MAX_GROUP_CHAIN_DEPTH,
-            hw_decode_extra_frames: config::SYSTEM_DEFAULT_HW_DECODE_EXTRA_FRAMES,
-            hw_device_type_priority: default_hw_device_type_priority(),
         }
     }
 }

@@ -304,33 +304,24 @@ fn text_object_is_drawn_over_the_background() {
     assert!(!background.is_empty() && !glyphs.is_empty());
 }
 
-/// 画像と動画の描画命令が、引数の順の不一致なく記録できる。
+/// 画像の描画命令が、引数の順の不一致なく記録できる。
 #[test]
-fn media_and_video_bindings_match_their_shaders() {
+fn media_bindings_match_the_shader() {
     let Some((device, queue)) = headless_device() else {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
     };
     let engine = RenderEngine::new(device, queue, 4, 4);
     let texture = engine.effect_ping.clone();
-    let frames = [
-        super::MediaFrame::Rgba(texture.clone()),
-        super::MediaFrame::Planar {
-            y: texture.clone(),
-            uv: texture,
-        },
-    ];
-    for frame in &frames {
-        let mut encoder = engine.device.create_command_encoder(Some("Binding Test"));
-        {
-            let mut pass = engine.begin_main_pass(&mut encoder, "Binding Test", None);
-            engine.draw_media_pass(
-                &mut pass,
-                frame,
-                0,
-                zexium_foundation::components::BlendMode::default(),
-            );
-        }
-        assert!(encoder.finish().is_ok());
+    let mut encoder = engine.device.create_command_encoder(Some("Binding Test"));
+    {
+        let mut pass = engine.begin_main_pass(&mut encoder, "Binding Test", None);
+        engine.draw_media_pass(
+            &mut pass,
+            &texture,
+            0,
+            zexium_foundation::components::BlendMode::default(),
+        );
     }
+    assert!(encoder.finish().is_ok());
 }

@@ -37,7 +37,7 @@ pub use plugin_effect::Usage;
 
 use bind_layouts::{
     NGPU_CLIP_COMPOSITE_BINDINGS, NGPU_COMPOSITE_BINDINGS, NGPU_MEDIA_BINDINGS,
-    NGPU_STANDARD_BINDINGS, NGPU_VIDEO_BINDINGS,
+    NGPU_STANDARD_BINDINGS,
 };
 use ngpu::api::{
     Access, AddressMode, Buffer, BufferDesc, BufferFlags, BufferKind, Color, ColorAttachment,
@@ -47,7 +47,6 @@ use ngpu::api::{
 use shaders::{
     BLEND_VARIANT_COUNT, build_clip_composite_pipelines, build_composite_pipelines,
     build_media_pipelines, build_readback_pipeline, build_standard_pipelines,
-    build_video_pipelines,
 };
 use text::{FontSource, RasterTarget};
 use textures::{
@@ -58,7 +57,6 @@ use zexium_foundation::num::nearest;
 pub use zexium_infra::device_lost::{
     install_device_lost_watcher, is_device_lost, reset_device_lost,
 };
-use zexium_media_api::MediaFrame;
 
 mod compose;
 mod prepare;
@@ -131,11 +129,12 @@ pub struct RenderEngine {
     composite_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
     clip_composite_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
     media_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
-    video_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
     readback_pipeline: ComputePipeline,
     scene_texture_cache: HashMap<ComposeCacheKey, Texture>,
     dummy_map_texture: Texture,
     hot_reload_rx: Option<std::sync::mpsc::Receiver<ReloadEvent>>,
+    /// 映像は指定フレームの復号を待って描く。書き出しと解析で使う。
+    pub wait_for_media: bool,
     compositor: Option<zexium_ephekta::Compositor>,
     extrude_pipeline: Option<RenderPipeline>,
     /// 押し出した立体。クリップごと。
@@ -153,7 +152,6 @@ impl RenderEngine {
         height: u32,
     ) -> Self {
         install_device_lost_watcher(&device);
-        zexium_media_runtime::set_shared_ngpu_device(device.clone(), queue.clone());
         let hot_reload_rx = if config::SYSTEM_DEFAULT_HOT_RELOAD_ENABLED {
             Some(hot_reload_crate::spawn_watcher(
                 zexium_objects::default_objects_dir(),
@@ -189,12 +187,12 @@ impl RenderEngine {
             composite_pipeline: build_composite_pipelines(&device),
             clip_composite_pipeline: build_clip_composite_pipelines(&device),
             media_pipeline: build_media_pipelines(&device),
-            video_pipeline: build_video_pipelines(&device),
             readback_pipeline: build_readback_pipeline(&device),
             scene_texture_cache: HashMap::new(),
             dummy_map_texture: create_dummy_map_texture(&device, &queue),
             hot_reload_rx,
             compositor: None,
+            wait_for_media: false,
             extrude_pipeline: None,
             solids: HashMap::new(),
             plugin_pipelines: HashMap::new(),
@@ -214,7 +212,6 @@ impl RenderEngine {
     ) {
         install_device_lost_watcher(&new_device);
         reset_device_lost();
-        zexium_media_runtime::set_shared_ngpu_device(new_device.clone(), new_queue.clone());
         let (width, height) = (self.render_width, self.render_height);
         self.target = create_render_target(&new_device, width, height);
         self.texture = create_texture(&new_device, "Main Texture", width, height);
@@ -233,7 +230,6 @@ impl RenderEngine {
         self.composite_pipeline = build_composite_pipelines(&new_device);
         self.clip_composite_pipeline = build_clip_composite_pipelines(&new_device);
         self.media_pipeline = build_media_pipelines(&new_device);
-        self.video_pipeline = build_video_pipelines(&new_device);
         self.readback_pipeline = build_readback_pipeline(&new_device);
         self.dummy_map_texture = create_dummy_map_texture(&new_device, &new_queue);
         self.scene_texture_cache.clear();

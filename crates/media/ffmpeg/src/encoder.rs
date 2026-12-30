@@ -1,11 +1,10 @@
-//! 動画エンコーダ。FFmpeg 直叩きは C++23 側 `cpp/ffmpeg_core.cc` が担い、
-//! ここでは候補選択（HW→SW 縮退）と公開 API のみを持つ。
+//! 動画エンコーダ。候補の選択と FFmpeg の呼び出しは C++ 側（`cpp/encoder.cc`）にある。
 
 use std::path::Path;
 
 use cxx::UniquePtr;
 
-use crate::bridge::ffi::{self, EncoderCore, EncoderOpenConfig};
+use crate::bridge::ffi;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EncoderCodec {
@@ -13,10 +12,11 @@ pub enum EncoderCodec {
     H265,
 }
 
+/// `Auto` は HW を試し、使えなければ SW。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EncoderBackend {
     Auto,
-    GpuVideo,
+    Hardware,
     Software,
 }
 
@@ -31,109 +31,50 @@ pub struct EncoderConfig {
     pub backend: EncoderBackend,
 }
 
-fn hw_candidates(codec: EncoderCodec) -> &'static [&'static str] {
-    match codec {
-        EncoderCodec::H264 => &["h264_nvenc", "h264_qsv", "h264_amf", "h264_vaapi"],
-        EncoderCodec::H265 => &["hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_vaapi"],
-    }
-}
+pub struct VideoEncoder(UniquePtr<ffi::VideoEncoder>);
 
-fn software_encoder(codec: EncoderCodec) -> &'static str {
-    match codec {
-        EncoderCodec::H264 => "libx264",
-        EncoderCodec::H265 => "libx265",
-    }
-}
-
-pub fn is_hw_encoder_name(name: &str) -> bool {
-    name.ends_with("_nvenc")
-        || name.ends_with("_qsv")
-        || name.ends_with("_amf")
-        || name.ends_with("_vaapi")
-}
-
-pub struct VideoEncoder {
-    core: UniquePtr<EncoderCore>,
-    width: u32,
-    height: u32,
-    pub encoder_name: String,
-}
-
-// SAFETY: EncoderCore はスレッド間で移動のみし、同時アクセスしない。
+// SAFETY: C++ の `VideoEncoder` はスレッド固有の状態を持たない。単独所有し、
+// 変更は `&mut self` 経由なので、同時アクセスは発生しない。
 unsafe impl Send for VideoEncoder {}
 
 impl VideoEncoder {
-    pub fn open(output_path: &Path, config: EncoderConfig) -> Result<Self, String> {
-        let mut candidates: Vec<&str> = match config.backend {
-            EncoderBackend::Auto | EncoderBackend::GpuVideo => hw_candidates(config.codec).to_vec(),
-            EncoderBackend::Software => Vec::new(),
-        };
-        if matches!(
-            config.backend,
-            EncoderBackend::Auto | EncoderBackend::Software
-        ) {
-            candidates.push(software_encoder(config.codec));
-        }
-
-        let mut last_error = String::from("エンコーダ候補が空です");
-        for name in candidates {
-            match Self::open_with_encoder(output_path, config, name) {
-                Ok(encoder) => return Ok(encoder),
-                Err(err) => {
-                    eprintln!(
-                        "[zexium-media-ffmpeg][encoder] {name} 初期化失敗: {err}、次候補へ縮退"
-                    );
-                    last_error = err;
-                }
-            }
-        }
-        Err(format!("全エンコーダ候補が失敗: {last_error}"))
-    }
-
-    fn open_with_encoder(
-        output_path: &Path,
-        config: EncoderConfig,
-        encoder_name: &str,
-    ) -> Result<Self, String> {
-        let path_str = output_path.to_string_lossy().into_owned();
-        let core = ffi::open_encoder(
-            &path_str,
-            encoder_name,
-            &EncoderOpenConfig {
-                width: config.width,
-                height: config.height,
-                fps: config.fps,
-                average_bitrate: config.average_bitrate,
-                max_bitrate: config.max_bitrate,
-                hw_encoder: is_hw_encoder_name(encoder_name),
-            },
-        );
-        let error = ffi::encoder_error(&core);
-        if !error.is_empty() {
-            return Err(error);
-        }
-        Ok(Self {
-            core,
+    /// # Errors
+    /// 使えるエンコーダがない、または出力を作れない場合。
+    pub fn open(path: &Path, config: EncoderConfig) -> Result<Self, String> {
+        let settings = ffi::EncoderSettings {
             width: config.width,
             height: config.height,
-            encoder_name: encoder_name.to_owned(),
-        })
+            fps: config.fps,
+            average_bitrate: config.average_bitrate,
+            max_bitrate: config.max_bitrate,
+            hevc: config.codec == EncoderCodec::H265,
+            hardware: config.backend != EncoderBackend::Software,
+            software: config.backend != EncoderBackend::Hardware,
+        };
+        ffi::open_encoder(&path.to_string_lossy(), &settings)
+            .map(Self)
+            .map_err(|e| e.to_string())
     }
 
+    #[must_use]
+    pub fn name(&self) -> String {
+        self.0.name()
+    }
+
+    #[must_use]
+    pub fn is_hardware(&self) -> bool {
+        self.0.is_hardware()
+    }
+
+    /// # Errors
+    /// 寸法の不一致、エンコードや書き込みの失敗。
     pub fn encode_rgba8(&mut self, rgba: &[u8]) -> Result<(), String> {
-        let expected = self.width as usize * self.height as usize * 4;
-        if rgba.len() != expected {
-            return Err(format!(
-                "フレームサイズ不一致: 期待{expected}バイト、実際{}バイト",
-                rgba.len()
-            ));
-        }
-        let error = ffi::encoder_encode_rgba8(self.core.pin_mut(), rgba);
-        if error.is_empty() { Ok(()) } else { Err(error) }
+        self.0.pin_mut().encode(rgba).map_err(|e| e.to_string())
     }
 
+    /// # Errors
+    /// 残りのフレームや終端を書けない場合。
     pub fn finish(mut self) -> Result<(), String> {
-        let error = ffi::encoder_finish(self.core.pin_mut());
-        if error.is_empty() { Ok(()) } else { Err(error) }
+        self.0.pin_mut().finish().map_err(|e| e.to_string())
     }
 }

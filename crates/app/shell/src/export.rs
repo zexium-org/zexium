@@ -33,7 +33,8 @@ impl ExportHost for Exporter {
         let world = zexium_session::load_world(dir)?;
         let format = world.get_project();
         let (device, queue) = self.gpu.clone();
-        let engine = RenderEngine::new(device, queue, format.width, format.height);
+        let mut engine = RenderEngine::new(device, queue, format.width, format.height);
+        engine.wait_for_media = true;
         *self.session.lock().unwrap_or_else(PoisonError::into_inner) =
             Some(Session { world, engine });
         Ok(())

@@ -5,9 +5,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
-use zexium_media_api::{
-    ColorMeta, DECODE_WATCHDOG_TIMEOUT, Device, MediaFrame, Queue, VideoSource,
-};
+use zexium_media_api::{DECODE_WATCHDOG_TIMEOUT, Device, Queue, Texture, VideoSource};
 
 static NEXT_WORKER_TOKEN: AtomicU64 = AtomicU64::new(1);
 
@@ -48,7 +46,7 @@ const STOP_SENTINEL: i64 = i64::MIN + 1;
 const NONE_SENTINEL: i64 = i64::MIN;
 
 struct TextureStore {
-    map: HashMap<i64, (MediaFrame, ColorMeta)>,
+    map: HashMap<i64, Texture>,
     order: VecDeque<i64>,
 }
 
@@ -69,7 +67,7 @@ impl TextureStore {
         self.order.push_back(index);
     }
 
-    fn get(&mut self, index: i64) -> Option<(MediaFrame, ColorMeta)> {
+    fn get(&mut self, index: i64) -> Option<Texture> {
         let tex = self.map.get(&index).cloned();
         if tex.is_some() {
             self.touch(index);
@@ -77,12 +75,12 @@ impl TextureStore {
         tex
     }
 
-    fn put(&mut self, index: i64, texture: MediaFrame, color_meta: ColorMeta) {
+    fn put(&mut self, index: i64, texture: Texture) {
         if self.map.contains_key(&index) {
             self.touch(index);
             return;
         }
-        self.map.insert(index, (texture, color_meta));
+        self.map.insert(index, texture);
         self.order.push_back(index);
         while self.order.len() > SAFE_RING_CAPACITY {
             if let Some(evicted) = self.order.pop_front() {
@@ -92,56 +90,27 @@ impl TextureStore {
     }
 }
 
-enum DecodeRequest {
-    PrefetchOnly(i64),
-    Full(i64),
-}
-
-enum DecodeResponse {
-    PrefetchDone(i64, Result<(), String>),
-    FrameDone(i64, Result<(MediaFrame, ColorMeta), String>),
-}
-
 struct DecodeThreadHandle {
-    req_tx: Option<mpsc::Sender<DecodeRequest>>,
-    resp_rx: mpsc::Receiver<DecodeResponse>,
+    req_tx: Option<mpsc::Sender<i64>>,
+    resp_rx: mpsc::Receiver<(i64, Result<Texture, String>)>,
     join: Option<thread::JoinHandle<()>>,
     hung: bool,
 }
 
 impl DecodeThreadHandle {
     fn spawn(mut decoder: Box<dyn VideoSource>, device: Device, queue: Queue) -> Self {
-        let (req_tx, req_rx) = mpsc::channel::<DecodeRequest>();
-        let (resp_tx, resp_rx) = mpsc::channel::<DecodeResponse>();
+        let (req_tx, req_rx) = mpsc::channel::<i64>();
+        let (resp_tx, resp_rx) = mpsc::channel();
 
         let join = thread::spawn(move || {
-            while let Ok(req) = req_rx.recv() {
-                match req {
-                    DecodeRequest::PrefetchOnly(index) => {
-                        let result = decoder.prefetch(index);
-                        if resp_tx
-                            .send(DecodeResponse::PrefetchDone(index, result))
-                            .is_err()
-                        {
-                            break;
-                        }
-                    }
-                    DecodeRequest::Full(index) => {
-                        let result = decoder
-                            .prefetch(index)
-                            .and_then(|()| decoder.frame_gpu(index, &device, &queue))
-                            .map(|texture| (texture, decoder.last_color_meta()));
-                        if resp_tx
-                            .send(DecodeResponse::FrameDone(index, result))
-                            .is_err()
-                        {
-                            eprintln!(
-                                "[decode-worker] frame={} decode完了もwatchdogは既に諦めていた(遅延完了) thread={:?}",
-                                index,
-                                thread::current().id()
-                            );
-                        }
-                    }
+            while let Ok(index) = req_rx.recv() {
+                let result = decoder.frame(index, &device, &queue);
+                if resp_tx.send((index, result)).is_err() {
+                    eprintln!(
+                        "[decode-worker] frame={} decode完了もwatchdogは既に諦めていた(遅延完了) thread={:?}",
+                        index,
+                        thread::current().id()
+                    );
                 }
             }
             eprintln!(
@@ -158,43 +127,7 @@ impl DecodeThreadHandle {
         }
     }
 
-    fn prefetch_only(&mut self, frame_index: i64) -> Result<(), String> {
-        if self.hung {
-            return Err(format!(
-                "decoderはhung状態のためprefetch不可 (frame={frame_index})"
-            ));
-        }
-        let Some(req_tx) = self.req_tx.as_ref() else {
-            self.hung = true;
-            return Err(format!("decode thread終了済み (frame={frame_index})"));
-        };
-        if req_tx
-            .send(DecodeRequest::PrefetchOnly(frame_index))
-            .is_err()
-        {
-            self.hung = true;
-            return Err(format!("decode thread消失 (frame={frame_index})"));
-        }
-        match self.resp_rx.recv_timeout(DECODE_WATCHDOG_TIMEOUT) {
-            Ok(DecodeResponse::PrefetchDone(got, result)) if got == frame_index => result,
-            Ok(_) => {
-                self.hung = true;
-                Err(format!("decode thread応答不一致 (frame={frame_index})"))
-            }
-            Err(RecvTimeoutError::Timeout) => {
-                self.hung = true;
-                Err(format!(
-                    "prefetch watchdog timeout (frame={frame_index}, timeout={DECODE_WATCHDOG_TIMEOUT:?})"
-                ))
-            }
-            Err(RecvTimeoutError::Disconnected) => {
-                self.hung = true;
-                Err(format!("decode threadとの接続が切断 (frame={frame_index})"))
-            }
-        }
-    }
-
-    fn frame_gpu_watched(&mut self, frame_index: i64) -> Result<(MediaFrame, ColorMeta), String> {
+    fn frame_watched(&mut self, frame_index: i64) -> Result<Texture, String> {
         if self.hung {
             return Err(format!(
                 "decoderは既にwatchdogタイムアウトでhung状態 (frame={frame_index})"
@@ -204,12 +137,12 @@ impl DecodeThreadHandle {
             self.hung = true;
             return Err(format!("decode thread終了済み (frame={frame_index})"));
         };
-        if req_tx.send(DecodeRequest::Full(frame_index)).is_err() {
+        if req_tx.send(frame_index).is_err() {
             self.hung = true;
             return Err(format!("decode thread消失 (frame={frame_index})"));
         }
         match self.resp_rx.recv_timeout(DECODE_WATCHDOG_TIMEOUT) {
-            Ok(DecodeResponse::FrameDone(got, result)) if got == frame_index => result,
+            Ok((got, result)) if got == frame_index => result,
             Ok(_) => {
                 self.hung = true;
                 Err(format!(
@@ -291,14 +224,12 @@ impl DecodeWorker {
         let store = Arc::new(Mutex::new(TextureStore::new()));
         let last_error = Arc::new(Mutex::new(None));
         let worker_token = NEXT_WORKER_TOKEN.fetch_add(1, Ordering::Relaxed);
-        let exact_queue = Arc::new(Mutex::new(VecDeque::new()));
 
         let requested_t = requested.clone();
         let signal_t = signal.clone();
         let store_t = store.clone();
         let last_error_t = last_error.clone();
         let on_fail_t = on_fail.clone();
-        let exact_queue_t = exact_queue.clone();
 
         let task = super::runtime::handle().spawn_blocking(move || {
             let _token_guard = ActiveWorkerTokenGuard::enter(worker_token);
@@ -314,11 +245,11 @@ impl DecodeWorker {
                 ($index:expr, $critical:expr) => {{
                     let index = $index;
                     let critical: bool = $critical;
-                    let result = decode_thread.frame_gpu_watched(index);
+                    let result = decode_thread.frame_watched(index);
                     let mut ok = true;
                     match result {
-                        Ok((tex, color_meta)) => {
-                            store_t.lock().unwrap().put(index, tex, color_meta);
+                        Ok(tex) => {
+                            store_t.lock().unwrap().put(index, tex);
                             *last_error_t.lock().unwrap() = None;
                             if critical {
                                 consecutive_target_fails = 0;
@@ -357,28 +288,10 @@ impl DecodeWorker {
                     requested_t.load(Ordering::Acquire)
                 };
 
-                loop {
-                    let next_exact = exact_queue_t.lock().unwrap().pop_front();
-                    let Some(index) = next_exact else {
-                        break;
-                    };
-                    if store_t.lock().unwrap().contains(index) {
-                        on_ready();
-                        continue;
-                    }
-                    if produce!(index, false) {
-                        on_ready();
-                    }
-                }
-
                 if target == STOP_SENTINEL {
                     return;
                 }
-                if target == served {
-                    continue;
-                }
-
-                if served != NONE_SENTINEL {
+                if served != NONE_SENTINEL && target != served {
                     direction = if target > served { 1 } else { -1 };
                 }
 
@@ -391,35 +304,12 @@ impl DecodeWorker {
                     on_ready();
                 }
 
-                let mut farthest_ahead: Option<i64> = None;
-                for offset in 1..=PREFETCH_RADIUS {
-                    let ahead = target + offset * direction;
-                    if ahead < 0 || ahead >= total_frames_t {
-                        break;
-                    }
-                    if !store_t.lock().unwrap().contains(ahead) {
-                        farthest_ahead = Some(ahead);
-                    }
+                // 逆方向は遠い側から読むと、シーク 1 回と前進だけで済む。
+                let mut offsets: Vec<i64> = (1..=PREFETCH_RADIUS).collect();
+                if direction < 0 {
+                    offsets.reverse();
                 }
-                if let Some(far) = farthest_ahead
-                    && requested_t.load(Ordering::Acquire) == target
-                    && let Err(e) = decode_thread.prefetch_only(far)
-                {
-                    eprintln!(
-                        "{}",
-                        t!(
-                            "[decode-worker] speculative prefetch(frame=%{arg0}) failed: %{arg1}",
-                            arg0 = format!("{}", far),
-                            arg1 = e.to_string()
-                        )
-                    );
-                    if decode_thread.hung {
-                        on_fail_t(e);
-                        return;
-                    }
-                }
-
-                for offset in 1..=PREFETCH_RADIUS {
+                for offset in offsets {
                     if requested_t.load(Ordering::Acquire) != target {
                         break;
                     }
@@ -455,12 +345,8 @@ impl DecodeWorker {
         cvar.notify_one();
     }
 
-    pub fn poll_frame(&self, frame_index: i64) -> Option<MediaFrame> {
-        self.store.lock().unwrap().get(frame_index).map(|(t, _)| t)
-    }
-
-    pub fn poll_color_meta(&self, frame_index: i64) -> Option<ColorMeta> {
-        self.store.lock().unwrap().get(frame_index).map(|(_, m)| m)
+    pub fn poll_frame(&self, frame_index: i64) -> Option<Texture> {
+        self.store.lock().unwrap().get(frame_index)
     }
 
     pub fn generation(&self) -> u64 {

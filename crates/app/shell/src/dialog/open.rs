@@ -43,23 +43,6 @@ pub(super) fn system_fields(s: &SystemSettingsResource) -> Vec<(&'static str, Fi
             ),
         ),
         (
-            "decode_backend",
-            choice(
-                "映像デコードバックエンド",
-                &["自動", "GPU固定", "CPU固定"],
-                s.decode_backend,
-            ),
-        ),
-        (
-            "hw_decode_extra_frames",
-            number(
-                "HWデコードサーフェス予備数",
-                s.hw_decode_extra_frames,
-                [0.0, 64.0],
-                0,
-            ),
-        ),
-        (
             "max_group_chain_depth",
             number(
                 "グループの最大の深さ",

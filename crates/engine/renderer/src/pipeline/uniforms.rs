@@ -44,52 +44,14 @@ impl RenderEngine {
         );
     }
 
-    const COLOR_MATRIX_BT709: u32 = 1;
-    const COLOR_RANGE_LIMITED: u32 = 0;
-
     pub(super) fn write_media_uniform_raw(&self, index: u32, mvp: &[f32; 16], opacity: f32) {
-        self.write_video_uniform_raw(
-            index,
-            mvp,
-            opacity,
-            Self::COLOR_MATRIX_BT709,
-            Self::COLOR_RANGE_LIMITED,
-        );
-    }
-
-    fn write_video_uniform_raw(
-        &self,
-        index: u32,
-        mvp: &[f32; 16],
-        opacity: f32,
-        color_matrix: u32,
-        color_range: u32,
-    ) {
         let mut data = [0u8; MEDIA_UNIFORM_BYTES];
         put(&mut data, 0, bytemuck::cast_slice(mvp));
         put(&mut data, 64, &opacity.to_le_bytes());
-        put(&mut data, 68, &color_matrix.to_le_bytes());
-        put(&mut data, 72, &color_range.to_le_bytes());
         let _ = self.queue.write_buffer(
             &self.media_uniform_buffer,
             offset(index, MEDIA_UNIFORM_SIZE),
             &data,
-        );
-    }
-
-    pub(super) fn write_media_uniform(
-        &self,
-        index: u32,
-        obj: &ActiveObject,
-        mvp: &[f32; 16],
-        color_meta: zexium_media_api::ColorMeta,
-    ) {
-        self.write_video_uniform_raw(
-            index,
-            mvp,
-            obj.opacity,
-            color_meta.color_matrix,
-            color_meta.color_range,
         );
     }
 }

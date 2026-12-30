@@ -31,7 +31,6 @@ pub enum SystemSettingValue {
     Bool(bool),
     Int(i32),
     Text(String),
-    TextList(Vec<String>),
 }
 
 /// 設定操作。

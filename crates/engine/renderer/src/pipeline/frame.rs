@@ -9,8 +9,8 @@ use super::plugin_effect::{EffectContext, screen_bounds};
 use super::prepare::Prepared;
 use super::shaders::EffectObjectDrawKind;
 use super::{
-    ActiveObject, CapturedObjects, Color, MediaFrame, ProjectResource, RenderEngine, Texture,
-    UNIT_SIZE_PX, by_kind_id, is_device_lost,
+    ActiveObject, CapturedObjects, Color, ProjectResource, RenderEngine, Texture, UNIT_SIZE_PX,
+    by_kind_id, is_device_lost,
 };
 use zexium_foundation::num::real_u32;
 
@@ -217,13 +217,10 @@ impl RenderEngine {
 }
 
 /// 画像の画素数。画像を持たない図形はオブジェクトの 1 単位。
-pub(super) fn frame_size(frame: Option<&MediaFrame>) -> [f32; 2] {
-    let size = |texture: &Texture| [texture.width(), texture.height()].map(real_u32);
-    match frame {
-        Some(MediaFrame::Rgba(texture)) => size(texture),
-        Some(MediaFrame::Planar { y, .. }) => size(y),
-        None => [UNIT_SIZE_PX; 2],
-    }
+pub(super) fn frame_size(frame: Option<&Texture>) -> [f32; 2] {
+    frame.map_or([UNIT_SIZE_PX; 2], |texture| {
+        [texture.width(), texture.height()].map(real_u32)
+    })
 }
 
 /// テキストの行列は、画像の画素数に合わせて拡大する。

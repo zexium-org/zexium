@@ -36,14 +36,6 @@ pub(super) const NGPU_MEDIA_BINDINGS: &[NgpuBinding] = &[
     binding(2, "uniforms", NgpuBindingKind::UniformBuffer),
 ];
 
-/// 動画（NV12平面）: `plane_y`, `plane_uv`, `media_sampler`, uniforms。
-pub(super) const NGPU_VIDEO_BINDINGS: &[NgpuBinding] = &[
-    binding(0, "plane_y", NgpuBindingKind::SampledTexture),
-    binding(1, "plane_uv", NgpuBindingKind::SampledTexture),
-    binding(2, "media_sampler", NgpuBindingKind::Sampler),
-    binding(3, "uniforms", NgpuBindingKind::UniformBuffer),
-];
-
 /// 合成: `src_tex`, `src_sampler`。
 /// 旧wgpu版にあった深度テクスチャ入力は、ngpuのRenderTargetが
 /// 深度をテクスチャとして公開しないため削除した（合成時の

@@ -2,7 +2,6 @@
 
 use crate::config;
 use zexium_plugin_host::{PluginCatalogEntry, PluginFormat};
-use zexium_media_ffmpeg::default_hw_device_type_priority;
 use shipyard::Unique;
 use super::{LayerState, ProjectResource, default_layer_states, default_total_frames};
 

@@ -4,7 +4,8 @@ use super::super::worker::DecodeWorker;
 use super::{MediaCache, PathEntry, TextureLru, VideoInstance, global, open_video_excluding};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use zexium_media_api::{ColorMeta, Device, MediaFrame, Queue};
+use std::time::{Duration, Instant};
+use zexium_media_api::{DECODE_WATCHDOG_TIMEOUT, Device, Queue, Texture};
 
 impl MediaCache {
     pub fn release_instance(&self, path: &Path, instance_key: u64) {
@@ -122,20 +123,34 @@ impl MediaCache {
         (self.redraw_handle())();
     }
 
-    pub fn color_meta_at(&self, path: &Path, instance_key: u64, frame_index: i64) -> ColorMeta {
-        let entry = self.entry(path);
-        let guard = entry.lock().unwrap();
-        match &*guard {
-            PathEntry::Video(video) => video
-                .instances
-                .get(&instance_key)
-                .and_then(|instance| instance.worker.as_ref())
-                .and_then(|worker| worker.poll_color_meta(frame_index))
-                .unwrap_or_default(),
-            _ => ColorMeta::default(),
+    /// `frame_index` そのもののフレームを待つ。書き出しと解析に使う。
+    ///
+    /// # Errors
+    /// デコードの失敗、または `DECODE_WATCHDOG_TIMEOUT` 内に届かない場合。
+    pub fn wait_frame_at(
+        &self,
+        path: &Path,
+        instance_key: u64,
+        frame_index: i64,
+        device: &Device,
+        queue: &Queue,
+    ) -> Result<Texture, String> {
+        let deadline = Instant::now() + DECODE_WATCHDOG_TIMEOUT;
+        while Instant::now() < deadline {
+            if let Some(texture) =
+                self.lookup(path, instance_key, frame_index, device, queue, true)?
+            {
+                return Ok(texture);
+            }
+            std::thread::sleep(Duration::from_millis(1));
         }
+        Err(format!("デコードが時間内に終わらない: frame={frame_index}"))
     }
 
+    /// 表示用。復号中は直前のフレームを返し、それもなければ `None`。
+    ///
+    /// # Errors
+    /// デコードの失敗。
     pub fn frame_at(
         &self,
         path: &Path,
@@ -143,7 +158,19 @@ impl MediaCache {
         frame_index: i64,
         device: &Device,
         queue: &Queue,
-    ) -> Result<MediaFrame, String> {
+    ) -> Result<Option<Texture>, String> {
+        self.lookup(path, instance_key, frame_index, device, queue, false)
+    }
+
+    fn lookup(
+        &self,
+        path: &Path,
+        instance_key: u64,
+        frame_index: i64,
+        device: &Device,
+        queue: &Queue,
+        exact: bool,
+    ) -> Result<Option<Texture>, String> {
         let entry = self.entry(path);
         let mut guard = entry.lock().unwrap();
         match &mut *guard {
@@ -209,22 +236,22 @@ impl MediaCache {
                 worker.request(frame_index);
 
                 if let Some(frame) = instance.texture_cache.get(frame_index) {
-                    return Ok(frame);
+                    return Ok(Some(frame));
                 }
 
                 if let Some(frame) = worker.poll_frame(frame_index) {
                     instance.texture_cache.put(frame_index, frame.clone());
                     instance.last_index = Some(frame_index);
-                    return Ok(frame);
+                    return Ok(Some(frame));
                 }
 
-                if let Some(last) = instance.last_index {
+                if !exact && let Some(last) = instance.last_index {
                     if let Some(frame) = instance.texture_cache.get(last) {
-                        return Ok(frame);
+                        return Ok(Some(frame));
                     }
                     if let Some(frame) = worker.poll_frame(last) {
                         instance.texture_cache.put(last, frame.clone());
-                        return Ok(frame);
+                        return Ok(Some(frame));
                     }
                 }
 
@@ -233,13 +260,13 @@ impl MediaCache {
                     return Err(format!("{err} / plugin={plugin_id}"));
                 }
 
-                Err("デコード中".to_string())
+                Ok(None)
             }
             PathEntry::Image(image) => {
                 if image.texture.is_none() {
-                    image.texture = Some(MediaFrame::Rgba(image.decoder.texture(device, queue)));
+                    image.texture = Some(image.decoder.texture(device, queue));
                 }
-                Ok(image.texture.clone().unwrap())
+                Ok(image.texture.clone())
             }
             PathEntry::Audio(_) => Err(t!(
                 "音声ファイルに映像フレームは存在しません: %{arg0}",

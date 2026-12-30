@@ -2,7 +2,6 @@ use shipyard::Unique;
 use zexium_foundation::config;
 use zexium_foundation::scene::usize_to_i32;
 pub use zexium_foundation::scene::{GRID_MODE_AUTO, SceneMeta};
-use zexium_media_ffmpeg::default_hw_device_type_priority;
 use zexium_plugin_host::{PluginCatalogEntry, PluginFormat};
 
 pub mod source_size_cache;
@@ -144,44 +143,10 @@ pub struct SystemSettingsResource {
     pub ui_scale_percent: i32,
     pub worker_threads: i32,
     pub audio_max_block_size: i32,
-    pub decode_backend: i32,
     pub default_snap: bool,
     pub magnetic_snap_range: i32,
     pub network: NetworkConsent,
     pub max_group_chain_depth: i32,
-    pub hw_decode_extra_frames: i32,
-    pub hw_device_type_priority: Vec<String>,
-    pub codec_decode_overrides: Vec<CodecDecodeOverride>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct CodecDecodeOverride {
-    pub codec_kind: String,
-    pub force_sw_decode: bool,
-    pub custom_priority_enabled: bool,
-    pub hw_device_type_priority: Vec<String>,
-}
-
-fn codec_decode_override_to_schema(
-    value: &CodecDecodeOverride,
-) -> zexium_schema::CodecDecodeOverride {
-    zexium_schema::CodecDecodeOverride {
-        codec_kind: value.codec_kind.clone(),
-        force_sw_decode: value.force_sw_decode,
-        custom_priority_enabled: value.custom_priority_enabled,
-        hw_device_type_priority: value.hw_device_type_priority.clone(),
-    }
-}
-
-fn codec_decode_override_from_schema(
-    value: &zexium_schema::CodecDecodeOverride,
-) -> CodecDecodeOverride {
-    CodecDecodeOverride {
-        codec_kind: value.codec_kind.clone(),
-        force_sw_decode: value.force_sw_decode,
-        custom_priority_enabled: value.custom_priority_enabled,
-        hw_device_type_priority: value.hw_device_type_priority.clone(),
-    }
 }
 
 impl From<&SystemSettingsResource> for zexium_schema::SystemSettings {
@@ -195,19 +160,11 @@ impl From<&SystemSettingsResource> for zexium_schema::SystemSettings {
             ui_scale_percent: value.ui_scale_percent,
             worker_threads: value.worker_threads,
             audio_max_block_size: value.audio_max_block_size,
-            decode_backend: value.decode_backend,
             default_snap: value.default_snap,
             magnetic_snap_range: value.magnetic_snap_range,
             check_update_on_startup: value.network.check_update_on_startup,
             crash_reporting_enabled: value.network.crash_reporting_enabled,
             max_group_chain_depth: value.max_group_chain_depth,
-            hw_decode_extra_frames: value.hw_decode_extra_frames,
-            hw_device_type_priority: value.hw_device_type_priority.clone(),
-            codec_decode_overrides: value
-                .codec_decode_overrides
-                .iter()
-                .map(codec_decode_override_to_schema)
-                .collect(),
         }
     }
 }
@@ -225,7 +182,6 @@ impl TryFrom<&zexium_schema::SystemSettings> for SystemSettingsResource {
             ui_scale_percent: value.ui_scale_percent,
             worker_threads: value.worker_threads,
             audio_max_block_size: value.audio_max_block_size,
-            decode_backend: value.decode_backend,
             default_snap: value.default_snap,
             magnetic_snap_range: value.magnetic_snap_range,
             network: NetworkConsent {
@@ -233,23 +189,6 @@ impl TryFrom<&zexium_schema::SystemSettings> for SystemSettingsResource {
                 crash_reporting_enabled: value.crash_reporting_enabled,
             },
             max_group_chain_depth: value.max_group_chain_depth,
-            hw_decode_extra_frames: if value.hw_decode_extra_frames
-                >= config::HW_DECODE_EXTRA_FRAMES_MIN
-            {
-                value.hw_decode_extra_frames
-            } else {
-                config::SYSTEM_DEFAULT_HW_DECODE_EXTRA_FRAMES
-            },
-            hw_device_type_priority: if value.hw_device_type_priority.is_empty() {
-                default_hw_device_type_priority()
-            } else {
-                value.hw_device_type_priority.clone()
-            },
-            codec_decode_overrides: value
-                .codec_decode_overrides
-                .iter()
-                .map(codec_decode_override_from_schema)
-                .collect(),
         })
     }
 }
@@ -296,7 +235,6 @@ impl SystemSettingsResource {
             ui_scale_percent: config::SYSTEM_DEFAULT_UI_SCALE_PERCENT,
             worker_threads: config::SYSTEM_DEFAULT_WORKER_THREADS,
             audio_max_block_size: config::SYSTEM_DEFAULT_AUDIO_MAX_BLOCK_SIZE,
-            decode_backend: config::SYSTEM_DEFAULT_DECODE_BACKEND,
             default_snap: config::SYSTEM_DEFAULT_DEFAULT_SNAP,
             magnetic_snap_range: config::SYSTEM_DEFAULT_MAGNETIC_SNAP_RANGE,
             network: NetworkConsent {
@@ -304,9 +242,6 @@ impl SystemSettingsResource {
                 crash_reporting_enabled: config::SYSTEM_DEFAULT_CRASH_REPORTING_ENABLED,
             },
             max_group_chain_depth: config::SYSTEM_DEFAULT_MAX_GROUP_CHAIN_DEPTH,
-            hw_decode_extra_frames: config::SYSTEM_DEFAULT_HW_DECODE_EXTRA_FRAMES,
-            hw_device_type_priority: default_hw_device_type_priority(),
-            codec_decode_overrides: Vec::new(),
         }
     }
 }

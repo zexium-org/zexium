@@ -47,6 +47,8 @@ pub struct Compositor {
     luts: HashMap<PathBuf, cube::Lut>,
 }
 
+const DECODE_GPU_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// 値を変換せずに合成する。
 fn passthrough(size: [u32; 2]) -> FrameDesc {
     FrameDesc::new(size)
@@ -200,15 +202,18 @@ impl Compositor {
                 1.0,
             )
             .map_err(|e| format!("{e}"))?;
-        fx_frame.finish_to(&target).map_err(|e| format!("{e}"))?;
+        // 取り込んだ面は呼び出し後に再利用されるため、GPU の完了を待つ。
+        fx_frame
+            .finish_to_and_wait(&target, DECODE_GPU_TIMEOUT)
+            .map_err(|e| format!("{e}"))?;
         Ok(target)
     }
 }
 
 /// media側の色メタ（行列ID: 0=BT601, 1=BT709, 2=BT2020、
-/// レンジ: 0=limited, 1=full）をephekta `ColorMeta` へ写像する。
+/// ）をephekta `ColorMeta` へ写像する。
 #[must_use]
-pub fn video_color_meta(color_matrix: u32, color_range: u32) -> ColorMeta {
+pub fn video_color_meta(color_matrix: u32, full_range: bool) -> ColorMeta {
     use ephekta::{Matrix, Primaries, Range, Transfer};
     let (primaries, matrix) = match color_matrix {
         0 => (Primaries::Bt601, Matrix::Bt601),
@@ -218,7 +223,7 @@ pub fn video_color_meta(color_matrix: u32, color_range: u32) -> ColorMeta {
     ColorMeta::bt709_limited()
         .with_primaries(primaries)
         .with_transfer(Transfer::Bt709)
-        .with_range(if color_range == 1 {
+        .with_range(if full_range {
             Range::Full
         } else {
             Range::Limited

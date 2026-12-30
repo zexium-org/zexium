@@ -51,9 +51,6 @@ pub(crate) fn load_keymap(data_dir: &Path) -> KeymapResource {
 
 fn apply_to_runtime(settings: &SystemSettingsResource) {
     zexium_media_runtime::runtime::set_worker_threads(settings.worker_threads);
-    zexium_media_ffmpeg::set_decode_thread_cap(settings.worker_threads);
-    zexium_media_ffmpeg::set_hw_decode_extra_frames(settings.hw_decode_extra_frames);
-    zexium_media_ffmpeg::set_hw_device_type_priority(settings.hw_device_type_priority.clone());
 }
 
 impl Workspace {
@@ -204,7 +201,7 @@ fn assign(
     key: &str,
     value: SystemSettingValue,
 ) -> Result<(), String> {
-    use SystemSettingValue::{Bool, Int, Text, TextList};
+    use SystemSettingValue::{Bool, Int, Text};
     match (key, value) {
         ("autosave_enabled", Bool(v)) => s.autosave_enabled = v,
         ("autosave_interval_sec", Int(v)) => s.autosave_interval_sec = v,
@@ -214,14 +211,11 @@ fn assign(
         ("ui_scale_percent", Int(v)) => s.ui_scale_percent = v,
         ("worker_threads", Int(v)) => s.worker_threads = v,
         ("audio_max_block_size", Int(v)) => s.audio_max_block_size = v,
-        ("decode_backend", Int(v)) => s.decode_backend = v,
         ("default_snap", Bool(v)) => s.default_snap = v,
         ("magnetic_snap_range", Int(v)) => s.magnetic_snap_range = v,
         ("check_update_on_startup", Bool(v)) => s.network.check_update_on_startup = v,
         ("crash_reporting_enabled", Bool(v)) => s.network.crash_reporting_enabled = v,
         ("max_group_chain_depth", Int(v)) => s.max_group_chain_depth = v,
-        ("hw_decode_extra_frames", Int(v)) => s.hw_decode_extra_frames = v,
-        ("hw_device_type_priority", TextList(v)) => s.hw_device_type_priority = v,
         (key, value) => return Err(format!("設定項目または型が不正です: {key} = {value:?}")),
     }
     Ok(())

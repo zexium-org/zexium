@@ -8,10 +8,10 @@
 use super::plugin_effect::EffectContext;
 use super::shaders::EffectObjectDrawKind;
 use super::{
-    Access, ActiveObject, Color, ColorAttachment, HashMap, HashSet, LoadOp, MediaFrame,
+    Access, ActiveObject, Color, ColorAttachment, HashMap, HashSet, LoadOp,
     NGPU_CLIP_COMPOSITE_BINDINGS, NGPU_COMPOSITE_BINDINGS, NGPU_MEDIA_BINDINGS,
-    NGPU_STANDARD_BINDINGS, NGPU_VIDEO_BINDINGS, RenderEngine, RenderPass, RenderPassDesc,
-    ResourceAccess, ResourceUse, StoreOp, Texture, Value, by_kind_id, effects,
+    NGPU_STANDARD_BINDINGS, RenderEngine, RenderPass, RenderPassDesc, ResourceAccess, ResourceUse,
+    StoreOp, Texture, Value, by_kind_id, effects,
 };
 use zexium_ecs::systems::ClipTargetInfo;
 use zexium_foundation::components::BlendMode;
@@ -139,7 +139,7 @@ impl RenderEngine {
     pub(super) fn draw_media_pass(
         &self,
         pass: &mut RenderPass<'_>,
-        texture: &MediaFrame,
+        texture: &Texture,
         index: u32,
         blend_mode: BlendMode,
     ) {
@@ -149,41 +149,18 @@ impl RenderEngine {
         let Some(sampler) = self.sampler.bindless_id() else {
             return;
         };
-        match texture {
-            MediaFrame::Planar { y, uv } => {
-                pass.declare_uses(&[
-                    ResourceUse::buffer(&self.media_uniform_buffer, Access::READ | Access::UNIFORM),
-                    ResourceUse::texture(y, Access::READ | Access::SAMPLED),
-                    ResourceUse::texture(uv, Access::READ | Access::SAMPLED),
-                ]);
-                let Some(pipeline) = variant(&self.video_pipeline, blend_mode) else {
-                    return;
-                };
-                pass.set_pipeline(pipeline);
-                if let (Some(y_id), Some(uv_id)) = (
-                    y.bindless_id(ResourceAccess::Read, 0),
-                    uv.bindless_id(ResourceAccess::Read, 0),
-                ) {
-                    debug_assert_eq!(NGPU_VIDEO_BINDINGS.len(), 4);
-                    pass.set_bindings(&[y_id, uv_id, sampler, uniforms], &[index]);
-                    pass.draw(0..6, 0..1);
-                }
-            }
-            MediaFrame::Rgba(texture) => {
-                pass.declare_uses(&[
-                    ResourceUse::buffer(&self.media_uniform_buffer, Access::READ | Access::UNIFORM),
-                    ResourceUse::texture(texture, Access::READ | Access::SAMPLED),
-                ]);
-                let Some(pipeline) = variant(&self.media_pipeline, blend_mode) else {
-                    return;
-                };
-                pass.set_pipeline(pipeline);
-                if let Some(tex_id) = texture.bindless_id(ResourceAccess::Read, 0) {
-                    debug_assert_eq!(NGPU_MEDIA_BINDINGS.len(), 3);
-                    pass.set_bindings(&[tex_id, sampler, uniforms], &[index]);
-                    pass.draw(0..6, 0..1);
-                }
-            }
+        pass.declare_uses(&[
+            ResourceUse::buffer(&self.media_uniform_buffer, Access::READ | Access::UNIFORM),
+            ResourceUse::texture(texture, Access::READ | Access::SAMPLED),
+        ]);
+        let Some(pipeline) = variant(&self.media_pipeline, blend_mode) else {
+            return;
+        };
+        pass.set_pipeline(pipeline);
+        if let Some(tex_id) = texture.bindless_id(ResourceAccess::Read, 0) {
+            debug_assert_eq!(NGPU_MEDIA_BINDINGS.len(), 3);
+            pass.set_bindings(&[tex_id, sampler, uniforms], &[index]);
+            pass.draw(0..6, 0..1);
         }
     }
 
@@ -201,8 +178,7 @@ impl RenderEngine {
         else {
             return;
         };
-        let media = MediaFrame::Rgba(texture.clone());
-        self.draw_media_pass(pass, &media, index, blend_mode);
+        self.draw_media_pass(pass, texture, index, blend_mode);
     }
 
     pub(super) fn render_effect_object_offscreen(

@@ -1,35 +1,6 @@
-//! media境界（段6: wgpu→ngpu）。フレームはngpuテクスチャ／
-//! 平面テクスチャ対で受け渡し、HWデコード面は外部ハンドルimport
-//! （ephekta `ImportedFrame`）でゼロコピー合成される。
+//! media境界。フレームは ngpu の RGBA テクスチャで受け渡す。
 
-pub use ngpu::api::{Device, ExternalFence, ExternalHandle, Queue, Texture};
-
-/// デコード済みフレーム。`Planar` はNV12相当（Y=R8、UV=Rg8）の
-/// 平面対で、rendererのvideoパイプラインが直接サンプルする。
-/// HW面・10bit超はephekta合成済み `Rgba` で届く。
-#[derive(Clone)]
-pub enum MediaFrame {
-    Rgba(Texture),
-    Planar { y: Texture, uv: Texture },
-}
-
-impl MediaFrame {
-    #[must_use]
-    pub fn width(&self) -> u32 {
-        match self {
-            Self::Rgba(t) => t.width(),
-            Self::Planar { y, .. } => y.width(),
-        }
-    }
-
-    #[must_use]
-    pub fn height(&self) -> u32 {
-        match self {
-            Self::Rgba(t) => t.height(),
-            Self::Planar { y, .. } => y.height(),
-        }
-    }
-}
+pub use ngpu::api::{Device, Queue, Texture};
 
 pub const DEFAULT_DECODE_CACHE_BYTES: i64 = 512 * 1024 * 1024;
 
@@ -39,37 +10,13 @@ pub const VIDEO_TEXTURE_POOL_CAPACITY: usize = 32;
 /// この1定数のみを参照する。値の重複定義は禁止。
 pub const DECODE_WATCHDOG_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(5_000);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ColorMeta {
-    pub color_matrix: u32,
-    pub color_range: u32,
-}
-
-impl Default for ColorMeta {
-    fn default() -> Self {
-        Self {
-            color_matrix: 1,
-            color_range: 0,
-        }
-    }
-}
-
 pub trait VideoSource: Send {
     fn width(&self) -> u32;
     fn height(&self) -> u32;
     fn fps(&self) -> f64;
     fn total_frames(&self) -> i64;
-    fn prefetch(&mut self, frame_index: i64) -> Result<(), String>;
-    fn frame_gpu(
-        &mut self,
-        frame_index: i64,
-        device: &Device,
-        queue: &Queue,
-    ) -> Result<MediaFrame, String>;
-    fn last_color_meta(&self) -> ColorMeta {
-        ColorMeta::default()
-    }
-    fn set_output_size(&mut self, _width: u32, _height: u32) {}
+    /// `index` 番目のフレームを RGBA テクスチャにする。
+    fn frame(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String>;
 }
 
 pub trait ImageSource: Send {

@@ -304,10 +304,7 @@ impl RenderEngine {
             &self.device,
             &self.queue,
         );
-        match frame {
-            Ok(zexium_media_api::MediaFrame::Rgba(texture)) => Some(texture),
-            _ => None,
-        }
+        frame.ok().flatten()
     }
 
     fn run_custom_render(

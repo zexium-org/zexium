@@ -1,127 +1,158 @@
-use std::cell::Cell;
+//! `VideoSource` の実装。C++ の復号フレームを ephekta で RGBA テクスチャにする。
+//! HW 面は共有ハンドルでゼロコピー、それ以外は NV12 / P010 をアップロードする。
+
 use std::path::Path;
-use std::sync::Arc;
-use std::sync::mpsc;
-use std::time::Duration;
 
-use zexium_media_api::{
-    ColorMeta, DECODE_WATCHDOG_TIMEOUT, Device, MediaFrame, MediaKind, MediaMeta, MediaVTable,
-    Queue, VideoSource,
-};
+use cxx::UniquePtr;
+use ngpu::api::video::{PlanarVideoFrame, VideoFormat};
+use ngpu::api::{Device, Queue, Texture};
+use zexium_ephekta::{Compositor, ExternalHandle};
+use zexium_media_api::{MediaKind, MediaMeta, MediaVTable, VideoSource};
 
-use crate::decoder::{VideoDecoder, VideoMeta};
-use crate::frame::VideoFrameStore;
+use crate::bridge::ffi;
 
-const FRAME_RENDER_BUDGET: Duration = Duration::from_millis(10);
-/// 実質無期限待ち。実際の上限は呼び出し元(runtime層)のDECODE_WATCHDOG_TIMEOUTが
-/// 一箇所で強制するため、ここでは`Instant + Duration`のオーバーフローを避けつつ
-/// 十分大きい値を置くのみで判定ロジックは持たない。
-const UNBOUNDED_WAIT: Duration = Duration::from_secs(3600);
-const CLIP_KEY: &str = "ffmpeg_decoder_source";
-
-pub struct FfmpegVideoSource {
-    decoder: VideoDecoder,
-    store: Arc<VideoFrameStore>,
-    width: u32,
-    height: u32,
-    fps: f64,
-    total_frames: i64,
-    last_color_meta: Cell<ColorMeta>,
+struct FfmpegVideoSource {
+    decoder: UniquePtr<ffi::VideoDecoder>,
+    compositor: Option<Compositor>,
+    last: Option<(i64, Texture)>,
+    /// import に失敗した後は CPU 経由にする。
+    zero_copy: bool,
+    pixels: Vec<u8>,
 }
+
+// SAFETY: `VideoDecoder` はスレッド固有の状態を持たない。`UniquePtr` が単独所有し、
+// 全ての操作は `&mut self` 経由なので、同時アクセスは発生しない。
+unsafe impl Send for FfmpegVideoSource {}
 
 impl FfmpegVideoSource {
     fn open(path: &Path) -> Result<Self, String> {
-        if let Err(failure) = crate::probe::probe(path) {
-            return Err(format!(
-                "動画を開けません: {} ({failure:?})",
-                failure.message()
-            ));
-        }
-
-        let store = VideoFrameStore::new();
-        let (tx, rx) = mpsc::channel::<VideoMeta>();
-        let store_thread = store.clone();
-        let decoder = VideoDecoder::open(
-            path,
-            CLIP_KEY.to_owned(),
-            store_thread,
-            crate::decoder::shared_ngpu_device(),
-            crate::decoder::shared_ngpu_queue(),
-            move |meta| {
-                let _ = tx.send(meta);
-            },
-        );
-        let meta = rx
-            .recv_timeout(DECODE_WATCHDOG_TIMEOUT)
-            .map_err(|e| format!("動画メタ情報取得タイムアウト: {e}"))?;
+        let decoder = ffi::open_decoder(&path.to_string_lossy()).map_err(|e| e.to_string())?;
         Ok(Self {
             decoder,
-            store,
-            width: meta.width,
-            height: meta.height,
-            fps: meta.fps,
-            total_frames: meta.total_frames,
-            last_color_meta: Cell::new(ColorMeta::default()),
+            compositor: None,
+            last: None,
+            zero_copy: true,
+            pixels: Vec::new(),
         })
+    }
+
+    #[cfg(target_os = "linux")]
+    fn surface_handle(&self) -> Result<ExternalHandle, String> {
+        use std::os::fd::{FromRawFd, OwnedFd};
+
+        let buffer = self.decoder.dma_buf().map_err(|e| e.to_string())?;
+        Ok(ExternalHandle::DmaBuf {
+            fds: buffer
+                .fds
+                .into_iter()
+                // SAFETY: C++ が複製した fd で、所有者はここで作る `OwnedFd` だけ。
+                .map(|fd| unsafe { OwnedFd::from_raw_fd(fd) })
+                .collect(),
+            modifier: buffer.modifier,
+            planes: buffer
+                .planes
+                .into_iter()
+                .map(|p| ngpu::api::DmaBufPlane {
+                    fd_index: p.fd_index,
+                    offset: p.offset,
+                    row_pitch: p.row_pitch,
+                })
+                .collect(),
+        })
+    }
+
+    #[cfg(target_os = "macos")]
+    fn surface_handle(&self) -> Result<ExternalHandle, String> {
+        let surface = self.decoder.io_surface().map_err(|e| e.to_string())?;
+        ngpu::api::NativeHandle::new(surface)
+            .map(ExternalHandle::IoSurface)
+            .ok_or_else(|| "IOSurface が null".to_owned())
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    fn surface_handle(&self) -> Result<ExternalHandle, String> {
+        Err("この OS はゼロコピー非対応".to_owned())
+    }
+
+    fn compositor(&mut self, device: &Device, queue: &Queue) -> Result<&mut Compositor, String> {
+        Ok(match &mut self.compositor {
+            Some(compositor) => compositor,
+            empty => empty.insert(Compositor::new(device.clone(), queue.clone())?),
+        })
+    }
+
+    fn render(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String> {
+        let info = self
+            .decoder
+            .pin_mut()
+            .decode(index)
+            .map_err(|e| e.to_string())?;
+        let format = if info.ten_bit {
+            VideoFormat::P010
+        } else {
+            VideoFormat::Nv12
+        };
+        let size = [info.width, info.height];
+        let meta = zexium_ephekta::video_color_meta(info.color_matrix, info.full_range);
+
+        if info.shareable && self.zero_copy {
+            // 面は次の decode まで C++ が保持する。合成は GPU の完了を待って返る。
+            let imported = self.surface_handle().and_then(|handle| {
+                self.compositor(device, queue)?
+                    .composite_imported(format, size, meta, &handle)
+            });
+            match imported {
+                Ok(texture) => return Ok(texture),
+                Err(err) => {
+                    eprintln!("[ffmpeg] ゼロコピー不可、CPU 経由に切り替える: {err}");
+                    self.zero_copy = false;
+                    return self.render(index, device, queue);
+                }
+            }
+        }
+
+        let row = info.width as usize * if info.ten_bit { 2 } else { 1 };
+        let luma = row * info.height as usize;
+        self.pixels.resize(luma * 3 / 2, 0);
+        self.decoder
+            .pin_mut()
+            .copy_pixels(&mut self.pixels)
+            .map_err(|e| e.to_string())?;
+        let frame = PlanarVideoFrame::new(device, format, info.width, info.height)
+            .map_err(|e| e.to_string())?;
+        let (y, uv) = self.pixels.split_at(luma);
+        frame.upload(queue, &[y, uv]).map_err(|e| e.to_string())?;
+        self.compositor(device, queue)?
+            .composite_planar(&frame, meta)
     }
 }
 
 impl VideoSource for FfmpegVideoSource {
     fn width(&self) -> u32 {
-        self.width
+        self.decoder.width()
     }
+
     fn height(&self) -> u32 {
-        self.height
+        self.decoder.height()
     }
+
     fn fps(&self) -> f64 {
-        self.fps
+        self.decoder.fps()
     }
+
     fn total_frames(&self) -> i64 {
-        self.total_frames
+        self.decoder.frame_count()
     }
 
-    fn prefetch(&mut self, frame_index: i64) -> Result<(), String> {
-        self.decoder.seek_to_frame(frame_index);
-        Ok(())
-    }
-
-    fn frame_gpu(
-        &mut self,
-        frame_index: i64,
-        _device: &Device,
-        _queue: &Queue,
-    ) -> Result<MediaFrame, String> {
-        if let Some(frame) = self.store.frame(CLIP_KEY, frame_index) {
-            self.last_color_meta.set(frame.0.color_meta);
-            return Ok(frame.0.frame.clone());
-        }
-
-        self.decoder.seek_to_frame(frame_index);
-
-        if let Some(frame) = self
-            .store
-            .wait_for_frame(CLIP_KEY, frame_index, FRAME_RENDER_BUDGET)
+    fn frame(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String> {
+        if let Some((last, texture)) = &self.last
+            && *last == index
         {
-            self.last_color_meta.set(frame.0.color_meta);
-            return Ok(frame.0.frame.clone());
+            return Ok(texture.clone());
         }
-
-        if let Some(frame) = self.store.any_frame(CLIP_KEY) {
-            self.last_color_meta.set(frame.0.color_meta);
-            return Ok(frame.0.frame.clone());
-        }
-
-        self.store
-            .wait_for_frame(CLIP_KEY, frame_index, UNBOUNDED_WAIT)
-            .map(|frame| {
-                self.last_color_meta.set(frame.0.color_meta);
-                frame.0.frame.clone()
-            })
-            .ok_or_else(|| format!("フレーム取得失敗: frame_index={frame_index}"))
-    }
-
-    fn last_color_meta(&self) -> ColorMeta {
-        self.last_color_meta.get()
+        let texture = self.render(index, device, queue)?;
+        self.last = Some((index, texture.clone()));
+        Ok(texture)
     }
 }
 
@@ -135,19 +166,60 @@ static META: MediaMeta = MediaMeta {
     extensions_len: EXTENSIONS.len(),
 };
 
-fn meta() -> &'static MediaMeta {
-    &META
-}
-
 fn open_video(path: &Path) -> Result<Box<dyn VideoSource>, String> {
     FfmpegVideoSource::open(path).map(|s| Box::new(s) as Box<dyn VideoSource>)
 }
 
+#[must_use]
 pub fn native_vtable() -> MediaVTable {
     MediaVTable {
-        meta,
+        meta: || &META,
         open_video: Some(open_video),
         open_image: None,
         decode_audio: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{EncoderBackend, EncoderCodec, EncoderConfig, VideoEncoder};
+
+    #[test]
+    #[ignore = "HW デコーダと dma-buf を取り込める GPU を持つ実機が必要"]
+    fn hardware_frames_are_imported_without_copy() {
+        let path = std::env::temp_dir().join(format!("zexium-zerocopy-{}.mp4", std::process::id()));
+        for (width, height) in [(640, 360), (1920, 1080)] {
+            let config = EncoderConfig {
+                width,
+                height,
+                fps: 30,
+                average_bitrate: 4_000_000,
+                max_bitrate: 8_000_000,
+                codec: EncoderCodec::H264,
+                backend: EncoderBackend::Hardware,
+            };
+            let mut encoder = VideoEncoder::open(&path, config).expect("encoder");
+            for _ in 0..8 {
+                let frame = [200, 80, 40, 255].repeat((width * height) as usize);
+                encoder.encode_rgba8(&frame).expect("encode");
+            }
+            encoder.finish().expect("finish");
+
+            let instance = ngpu::api::Instance::new().expect("instance");
+            let runtime = instance
+                .request_adapter(&ngpu::api::RequestAdapterOptions::default())
+                .expect("adapter")
+                .request_runtime(&ngpu::api::RuntimeDescriptor::default())
+                .expect("runtime");
+            let (device, queue) = Device::new(runtime).expect("device");
+            let mut source = FfmpegVideoSource::open(&path).expect("open");
+            for index in [0, 5, 2] {
+                let texture = source.frame(index, &device, &queue).expect("frame");
+                assert_eq!((texture.width(), texture.height()), (width, height));
+            }
+            assert!(source.zero_copy, "CPU 経由に落ちた: {width}x{height}");
+        }
+        std::fs::remove_file(path).expect("remove");
     }
 }

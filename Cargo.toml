@@ -20,7 +20,6 @@ zexium-media-runtime = { path = "crates/media/runtime" }
 zexium-easing-standard = { path = "crates/engine/easing-standard" }
 zexium-effect-shader-build = { path = "tools/effect-shader-build" }
 zexium-object-shader-build = { path = "tools/object-shader-build" }
-zexium-media-cache = { path = "crates/media/cache" }
 zexium-media-ffmpeg = { path = "crates/media/ffmpeg" }
 zexium-schema = { path = "crates/api/schema" }
 zexium-sdk = { path = "sdk/zexium/0.8.11/rust" }

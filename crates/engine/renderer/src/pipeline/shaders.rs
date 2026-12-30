@@ -7,7 +7,7 @@
 //! ABI v2: オブジェクトプラグインが公開するSlangがあればそれを使い、
 //! 無ければ内蔵shapeシェーダで描画する。エフェクトはdraw.rs参照。
 
-use super::{ActiveObject, HashMap, MediaFrame, registry};
+use super::{ActiveObject, HashMap, Texture, registry};
 use ngpu::api::{
     BlendComponent, BlendFactor, BlendOp, BlendState, ColorTargetState, ColorWrites,
     CompareFunction, ComputePipeline, ComputePipelineDesc, DepthFormat, DepthStencilState,
@@ -18,9 +18,7 @@ use zexium_foundation::components::BlendMode;
 
 mod sources;
 
-use sources::{
-    CLIP_COMPOSITE_SLANG, COMPOSITE_SLANG, MEDIA_SLANG, READBACK_SLANG, STANDARD_SLANG, VIDEO_SLANG,
-};
+use sources::{CLIP_COMPOSITE_SLANG, COMPOSITE_SLANG, MEDIA_SLANG, READBACK_SLANG, STANDARD_SLANG};
 
 pub(super) const BLEND_VARIANT_COUNT: usize = 9;
 
@@ -187,12 +185,6 @@ pub(super) fn build_media_pipelines(
     build_blend_pipelines(device, "Media Object", MEDIA_SLANG, false)
 }
 
-pub(super) fn build_video_pipelines(
-    device: &ngpu::api::Device,
-) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
-    build_blend_pipelines(device, "Video Object", VIDEO_SLANG, false)
-}
-
 pub(super) fn build_composite_pipelines(
     device: &ngpu::api::Device,
 ) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
@@ -221,7 +213,7 @@ pub(super) enum EffectObjectDrawKind<'a> {
         index: u32,
     },
     Media {
-        texture: &'a MediaFrame,
+        texture: &'a Texture,
         index: u32,
         blend_mode: BlendMode,
     },

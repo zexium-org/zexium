@@ -313,7 +313,7 @@ pub fn run(host: &dyn ExportHost, mut job: ExportJob) -> Result<(), String> {
     };
     let encoder_backend = match job.backend {
         EncoderBackend::Auto => zexium_media_ffmpeg::EncoderBackend::Auto,
-        EncoderBackend::GpuVideo => zexium_media_ffmpeg::EncoderBackend::GpuVideo,
+        EncoderBackend::GpuVideo => zexium_media_ffmpeg::EncoderBackend::Hardware,
         EncoderBackend::Gstreamer => zexium_media_ffmpeg::EncoderBackend::Software,
     };
     let mut encoder = zexium_media_ffmpeg::VideoEncoder::open(
@@ -330,8 +330,8 @@ pub fn run(host: &dyn ExportHost, mut job: ExportJob) -> Result<(), String> {
     )?;
     eprintln!(
         "[Zexium][export] エンコーダ選択: {} (HW={})",
-        encoder.encoder_name,
-        zexium_media_ffmpeg::is_hw_encoder_name(&encoder.encoder_name)
+        encoder.name(),
+        encoder.is_hardware()
     );
 
     for frame in job.start_frame..=job.end_frame {

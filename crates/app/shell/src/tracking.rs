@@ -42,6 +42,7 @@ pub(crate) fn analyze(
     };
     let own = get("target", 0.0) > 0.5;
     let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    engine.wait_for_media = true;
     let scene = world.active_scene();
     let mut tracker: Option<Tracker> = None;
     let mut tracks: [Vec<f32>; 3] = Default::default();
