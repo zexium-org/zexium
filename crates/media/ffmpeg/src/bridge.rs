@@ -161,9 +161,12 @@ pub(crate) mod ffi {
         fn hw_export_color_range(surface: &HwExport) -> i32;
         fn hw_export_width(surface: &HwExport) -> u32;
         fn hw_export_height(surface: &HwExport) -> u32;
+        #[cfg(target_os = "linux")]
         fn hw_export_modifier(surface: &HwExport) -> u64;
         /// dup 済み fd 群。所有権は呼び出し側へ移る（1 回のみ呼ぶこと）。
+        #[cfg(target_os = "linux")]
         fn hw_export_take_fds(surface: Pin<&mut HwExport>) -> Vec<i32>;
+        #[cfg(target_os = "linux")]
         fn hw_export_planes(surface: &HwExport) -> Vec<PlaneDesc>;
         #[cfg(any(target_os = "windows", target_os = "macos"))]
         fn hw_export_native_handle(surface: &HwExport) -> usize;

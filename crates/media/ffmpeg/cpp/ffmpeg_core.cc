@@ -1265,6 +1265,7 @@ HwExport::~HwExport() {
 
 namespace {
 
+#if defined(__linux__) || defined(_WIN32)
 std::optional<std::int32_t> sw_format_of(const AVFrame* frame) {
     if (frame->hw_frames_ctx == nullptr ||
         frame->hw_frames_ctx->data == nullptr) {
@@ -1274,6 +1275,7 @@ std::optional<std::int32_t> sw_format_of(const AVFrame* frame) {
         reinterpret_cast<const AVHWFramesContext*>(frame->hw_frames_ctx->data);
     return static_cast<std::int32_t>(ctx->sw_format);
 }
+#endif
 
 std::unique_ptr<FrameCore> clone_frame(const AVFrame* frame) {
     auto cloned = std::make_unique<FrameCore>();

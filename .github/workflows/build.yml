@@ -27,7 +27,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build mold pkg-config \
-            libwayland-dev libxkbcommon-dev libasound2-dev libfontconfig1-dev \
+            libwayland-dev libxkbcommon-dev libx11-dev libasound2-dev libfontconfig1-dev \
             libfreetype-dev libexpat1-dev libavcodec-dev libavformat-dev \
             libavutil-dev libswscale-dev libswresample-dev libva-dev just
 
