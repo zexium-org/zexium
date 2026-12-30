@@ -17,7 +17,6 @@ type Surface = (ExternalHandle, [u32; 2]);
 struct FfmpegVideoSource {
     decoder: UniquePtr<ffi::VideoDecoder>,
     compositor: Option<Compositor>,
-    last: Option<(i64, Texture)>,
     /// import に失敗した後は CPU 経由にする。
     zero_copy: bool,
     pixels: Vec<u8>,
@@ -33,7 +32,6 @@ impl FfmpegVideoSource {
         Ok(Self {
             decoder,
             compositor: None,
-            last: None,
             zero_copy: true,
             pixels: Vec::new(),
         })
@@ -163,15 +161,12 @@ impl VideoSource for FfmpegVideoSource {
         self.decoder.frame_count()
     }
 
+    fn keyframes(&self) -> Vec<i64> {
+        self.decoder.keyframes()
+    }
+
     fn frame(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String> {
-        if let Some((last, texture)) = &self.last
-            && *last == index
-        {
-            return Ok(texture.clone());
-        }
-        let texture = self.render(index, device, queue)?;
-        self.last = Some((index, texture.clone()));
-        Ok(texture)
+        self.render(index, device, queue)
     }
 }
 

@@ -33,6 +33,8 @@ public:
     std::uint32_t height() const;
     double fps() const;
     std::int64_t frame_count() const;
+    // キーフレームのフレーム番号。昇順。
+    rust::Vec<std::int64_t> keyframes() const;
 
     // `index` 番目のフレームを現在フレームにする。HW で失敗した場合は SW で開き直す。
     FrameInfo decode(std::int64_t index);
@@ -53,7 +55,7 @@ private:
     void scan();
     void open_codec(bool hardware);
     void seek_to(std::int64_t target);
-    bool receive();
+    bool receive(std::int64_t target);
 
     std::unique_ptr<AVFormatContext, FormatDeleter> format_;
     Av<AVCodecContext> codec_;

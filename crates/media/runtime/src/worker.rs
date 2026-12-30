@@ -1,4 +1,7 @@
-use std::collections::{HashMap, VecDeque};
+mod plan;
+
+use plan::Want;
+use std::collections::BTreeMap;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -28,65 +31,42 @@ impl Drop for ActiveWorkerTokenGuard {
     }
 }
 
-const PREFETCH_RADIUS: i64 = 8;
-pub(crate) const RING_CAPACITY: usize = zexium_media_api::VIDEO_TEXTURE_POOL_CAPACITY;
-const _: () = assert!(RING_CAPACITY as i64 > PREFETCH_RADIUS * 2);
-const DECODE_PREFETCH_FAIL_THRESHOLD: i64 = 30;
-
-const SAFE_RING_CAPACITY: usize = {
-    let radius_window = (PREFETCH_RADIUS as usize) * 2 + 2;
-    if RING_CAPACITY < radius_window {
-        RING_CAPACITY
-    } else {
-        radius_window
-    }
-};
+const DECODE_FAIL_THRESHOLD: i64 = 30;
 
 const STOP_SENTINEL: i64 = i64::MIN + 1;
 const NONE_SENTINEL: i64 = i64::MIN;
 
-struct TextureStore {
-    map: HashMap<i64, Texture>,
-    order: VecDeque<i64>,
-}
+/// 復号済みのコマ。あふれたら、要求位置から遠いものを捨てる。
+#[derive(Default)]
+struct FrameCache(BTreeMap<i64, Texture>);
 
-impl TextureStore {
-    fn new() -> Self {
-        Self {
-            map: HashMap::new(),
-            order: VecDeque::new(),
+impl FrameCache {
+    fn put(&mut self, index: i64, texture: Texture, target: i64) {
+        self.0.insert(index, texture);
+        while self.0.len() > zexium_media_api::VIDEO_TEXTURE_POOL_CAPACITY {
+            let (Some((&first, _)), Some((&last, _))) =
+                (self.0.first_key_value(), self.0.last_key_value())
+            else {
+                return;
+            };
+            let far = if target.abs_diff(first) > target.abs_diff(last) {
+                first
+            } else {
+                last
+            };
+            self.0.remove(&far);
         }
     }
 
-    fn contains(&self, index: i64) -> bool {
-        self.map.contains_key(&index)
-    }
-
-    fn touch(&mut self, index: i64) {
-        self.order.retain(|&i| i != index);
-        self.order.push_back(index);
-    }
-
-    fn get(&mut self, index: i64) -> Option<Texture> {
-        let tex = self.map.get(&index).cloned();
-        if tex.is_some() {
-            self.touch(index);
-        }
-        tex
-    }
-
-    fn put(&mut self, index: i64, texture: Texture) {
-        if self.map.contains_key(&index) {
-            self.touch(index);
-            return;
-        }
-        self.map.insert(index, texture);
-        self.order.push_back(index);
-        while self.order.len() > SAFE_RING_CAPACITY {
-            if let Some(evicted) = self.order.pop_front() {
-                self.map.remove(&evicted);
-            }
-        }
+    /// `index` に最も近いコマ。
+    fn nearest(&self, index: i64) -> Option<Texture> {
+        let before = self.0.range(..=index).next_back();
+        let after = self.0.range(index..).next();
+        before
+            .into_iter()
+            .chain(after)
+            .min_by_key(|(key, _)| index.abs_diff(**key))
+            .map(|(_, texture)| texture.clone())
     }
 }
 
@@ -201,9 +181,10 @@ impl Drop for DecodeThreadHandle {
 
 pub struct DecodeWorker {
     generation: u64,
+    total_frames: i64,
     requested: Arc<AtomicI64>,
     signal: Arc<(Mutex<bool>, Condvar)>,
-    store: Arc<Mutex<TextureStore>>,
+    cache: Arc<Mutex<FrameCache>>,
     last_error: Arc<Mutex<Option<String>>>,
 
     task: Option<tokio::task::JoinHandle<()>>,
@@ -221,107 +202,77 @@ impl DecodeWorker {
     ) -> Self {
         let requested = Arc::new(AtomicI64::new(NONE_SENTINEL));
         let signal = Arc::new((Mutex::new(false), Condvar::new()));
-        let store = Arc::new(Mutex::new(TextureStore::new()));
+        let cache = Arc::new(Mutex::new(FrameCache::default()));
         let last_error = Arc::new(Mutex::new(None));
         let worker_token = NEXT_WORKER_TOKEN.fetch_add(1, Ordering::Relaxed);
+        let total_frames = decoder.total_frames();
 
         let requested_t = requested.clone();
         let signal_t = signal.clone();
-        let store_t = store.clone();
+        let cache_t = cache.clone();
         let last_error_t = last_error.clone();
-        let on_fail_t = on_fail.clone();
 
         let task = super::runtime::handle().spawn_blocking(move || {
             let _token_guard = ActiveWorkerTokenGuard::enter(worker_token);
 
-            let total_frames_t = decoder.total_frames();
+            let keyframes = decoder.keyframes();
             let mut decode_thread = DecodeThreadHandle::spawn(decoder, device, queue);
-
-            let mut served = NONE_SENTINEL;
-            let mut direction: i64 = 1;
-            let mut consecutive_target_fails: i64 = 0;
-
-            macro_rules! produce {
-                ($index:expr, $critical:expr) => {{
-                    let index = $index;
-                    let critical: bool = $critical;
-                    let result = decode_thread.frame_watched(index);
-                    let mut ok = true;
-                    match result {
-                        Ok(tex) => {
-                            store_t.lock().unwrap().put(index, tex);
-                            *last_error_t.lock().unwrap() = None;
-                            if critical {
-                                consecutive_target_fails = 0;
-                            }
-                        }
-                        Err(e) => {
-                            let msg = format!("decode(frame={index}) failed: {e}");
-                            eprintln!("[decode-worker] {msg}");
-                            *last_error_t.lock().unwrap() = Some(msg.clone());
-                            if decode_thread.hung {
-                                on_fail_t(msg);
-                                return;
-                            }
-                            if critical {
-                                consecutive_target_fails += 1;
-                                if consecutive_target_fails > DECODE_PREFETCH_FAIL_THRESHOLD {
-                                    on_fail_t(msg);
-                                    return;
-                                }
-                            }
-                            ok = false;
-                        }
-                    }
-                    ok
-                }};
-            }
+            let mut want: Option<Want> = None;
+            let mut position = None;
+            let mut failures: i64 = 0;
+            // 失敗した後は、次の要求まで待つ。
+            let mut failed = false;
 
             loop {
-                let target = {
+                let target = requested_t.load(Ordering::Acquire);
+                if target == STOP_SENTINEL {
+                    return;
+                }
+                if target != NONE_SENTINEL {
+                    want = Some(want.map_or(Want::new(target), |w| w.moved_to(target)));
+                }
+                let goal = want.filter(|_| !failed).and_then(|want| {
+                    let cache = cache_t.lock().unwrap();
+                    want.goal(total_frames, |index| cache.0.contains_key(&index))
+                        .map(|goal| (want, goal))
+                });
+                let Some((want, goal)) = goal else {
                     let (lock, cvar) = &*signal_t;
                     let mut pending = lock.lock().unwrap();
                     while !*pending {
                         pending = cvar.wait(pending).unwrap();
                     }
                     *pending = false;
-                    requested_t.load(Ordering::Acquire)
+                    failed = false;
+                    continue;
                 };
 
-                if target == STOP_SENTINEL {
-                    return;
-                }
-                if served != NONE_SENTINEL && target != served {
-                    direction = if target > served { 1 } else { -1 };
-                }
-
-                let already_ready = store_t.lock().unwrap().contains(target);
-                if already_ready {
-                    served = target;
-                    consecutive_target_fails = 0;
-                } else if produce!(target, true) {
-                    served = target;
-                    on_ready();
-                }
-
-                // 逆方向は遠い側から読むと、シーク 1 回と前進だけで済む。
-                let mut offsets: Vec<i64> = (1..=PREFETCH_RADIUS).collect();
-                if direction < 0 {
-                    offsets.reverse();
-                }
-                for offset in offsets {
-                    if requested_t.load(Ordering::Acquire) != target {
-                        break;
-                    }
-                    let ahead = target + offset * direction;
-                    if ahead < 0 || ahead >= total_frames_t {
-                        break;
-                    }
-                    if store_t.lock().unwrap().contains(ahead) {
-                        continue;
-                    }
-                    if produce!(ahead, false) {
+                // 1 コマごとに要求を読み直し、行き先の変更にすぐ従う。
+                let key = keyframes
+                    .partition_point(|&k| k <= goal.index)
+                    .checked_sub(1)
+                    .and_then(|i| keyframes.get(i).copied())
+                    .unwrap_or(0);
+                let index = goal.step(position, key);
+                match decode_thread.frame_watched(index) {
+                    Ok(texture) => {
+                        position = Some(index);
+                        failures = 0;
+                        cache_t.lock().unwrap().put(index, texture, want.target);
+                        *last_error_t.lock().unwrap() = None;
                         on_ready();
+                    }
+                    Err(e) => {
+                        position = None;
+                        failed = true;
+                        failures += 1;
+                        let msg = format!("decode(frame={index}) failed: {e}");
+                        eprintln!("[decode-worker] {msg}");
+                        *last_error_t.lock().unwrap() = Some(msg.clone());
+                        if decode_thread.hung || failures > DECODE_FAIL_THRESHOLD {
+                            on_fail(msg);
+                            return;
+                        }
                     }
                 }
             }
@@ -329,24 +280,37 @@ impl DecodeWorker {
 
         Self {
             generation,
+            total_frames,
             requested,
             signal,
-            store,
+            cache,
             last_error,
             task: Some(task),
             worker_token,
         }
     }
 
+    fn clamp(&self, frame_index: i64) -> i64 {
+        frame_index.clamp(0, (self.total_frames - 1).max(0))
+    }
+
     pub fn request(&self, frame_index: i64) {
-        self.requested.store(frame_index, Ordering::Release);
+        self.requested
+            .store(self.clamp(frame_index), Ordering::Release);
         let (lock, cvar) = &*self.signal;
         *lock.lock().unwrap() = true;
         cvar.notify_one();
     }
 
-    pub fn poll_frame(&self, frame_index: i64) -> Option<Texture> {
-        self.store.lock().unwrap().get(frame_index)
+    /// `frame_index` そのもののコマ。
+    pub fn exact_frame(&self, frame_index: i64) -> Option<Texture> {
+        let index = self.clamp(frame_index);
+        self.cache.lock().unwrap().0.get(&index).cloned()
+    }
+
+    /// 用意できた中で `frame_index` に最も近いコマ。
+    pub fn nearest_frame(&self, frame_index: i64) -> Option<Texture> {
+        self.cache.lock().unwrap().nearest(self.clamp(frame_index))
     }
 
     pub fn generation(&self) -> u64 {

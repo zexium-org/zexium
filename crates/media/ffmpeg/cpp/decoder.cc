@@ -214,8 +214,17 @@ double VideoDecoder::fps() const {
 
 std::int64_t VideoDecoder::frame_count() const { return static_cast<std::int64_t>(pts_.size()); }
 
+rust::Vec<std::int64_t> VideoDecoder::keyframes() const {
+    rust::Vec<std::int64_t> out;
+    for (const std::int64_t key : keys_) {
+        out.push_back(std::ranges::lower_bound(pts_, key) - pts_.begin());
+    }
+    return out;
+}
+
 // 次のフレームを current_ にする。終端は false で、current_ は最後のフレームのまま。
-bool VideoDecoder::receive() {
+// `target` より前の非参照フレームは、表示も参照もされないため復号しない。
+bool VideoDecoder::receive(std::int64_t target) {
     for (;;) {
         const int received = avcodec_receive_frame(codec_.get(), next_.get());
         if (received >= 0) {
@@ -233,6 +242,9 @@ bool VideoDecoder::receive() {
             check(avcodec_send_packet(codec_.get(), nullptr), "デコーダの排出");
             continue;
         }
+        codec_->skip_frame = packet_->pts != AV_NOPTS_VALUE && packet_->pts < target
+                                 ? AVDISCARD_NONREF
+                                 : AVDISCARD_DEFAULT;
         const int sent = packet_->stream_index == stream_
                              ? avcodec_send_packet(codec_.get(), packet_.get())
                              : 0;
@@ -260,7 +272,7 @@ void VideoDecoder::seek_to(std::int64_t target) {
         has_frame_ = false;
     }
     while (!has_frame_ || current_->best_effort_timestamp < target) {
-        if (!receive()) {
+        if (!receive(target)) {
             break;
         }
     }

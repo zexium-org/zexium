@@ -15,6 +15,8 @@ pub trait VideoSource: Send {
     fn height(&self) -> u32;
     fn fps(&self) -> f64;
     fn total_frames(&self) -> i64;
+    /// 単独で復号できるフレームの番号。昇順。
+    fn keyframes(&self) -> Vec<i64>;
     /// `index` 番目のフレームを RGBA テクスチャにする。
     fn frame(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String>;
 }

@@ -1,7 +1,7 @@
 //! 動画のフレーム取得と、失敗時の切り替え。
 
 use super::super::worker::DecodeWorker;
-use super::{MediaCache, PathEntry, TextureLru, VideoInstance, global, open_video_excluding};
+use super::{MediaCache, PathEntry, VideoInstance, global, open_video_excluding};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -74,8 +74,6 @@ impl MediaCache {
             video.pending_decoder = None;
             for inst in video.instances.values_mut() {
                 inst.pending_decoder = None;
-                inst.texture_cache = TextureLru::new(super::super::worker::RING_CAPACITY);
-                inst.last_index = None;
             }
 
             let failed_plugins = video.failed_plugins.clone();
@@ -147,7 +145,7 @@ impl MediaCache {
         Err(format!("デコードが時間内に終わらない: frame={frame_index}"))
     }
 
-    /// 表示用。復号中は直前のフレームを返し、それもなければ `None`。
+    /// 表示用。復号中は用意できた中で最も近いフレームを返し、それもなければ `None`。
     ///
     /// # Errors
     /// デコードの失敗。
@@ -227,7 +225,6 @@ impl MediaCache {
                         redraw,
                         on_fail,
                     ));
-                    instance.last_index = None;
                 } else if let Some(d) = spare_decoder {
                     video.pending_decoder = Some(d);
                 }
@@ -235,24 +232,13 @@ impl MediaCache {
                 let worker = instance.worker.as_ref().unwrap();
                 worker.request(frame_index);
 
-                if let Some(frame) = instance.texture_cache.get(frame_index) {
-                    return Ok(Some(frame));
-                }
-
-                if let Some(frame) = worker.poll_frame(frame_index) {
-                    instance.texture_cache.put(frame_index, frame.clone());
-                    instance.last_index = Some(frame_index);
-                    return Ok(Some(frame));
-                }
-
-                if !exact && let Some(last) = instance.last_index {
-                    if let Some(frame) = instance.texture_cache.get(last) {
-                        return Ok(Some(frame));
-                    }
-                    if let Some(frame) = worker.poll_frame(last) {
-                        instance.texture_cache.put(last, frame.clone());
-                        return Ok(Some(frame));
-                    }
+                let frame = if exact {
+                    worker.exact_frame(frame_index)
+                } else {
+                    worker.nearest_frame(frame_index)
+                };
+                if frame.is_some() {
+                    return Ok(frame);
                 }
 
                 if let Some(err) = worker.take_last_error() {

@@ -58,6 +58,7 @@ pub(crate) mod ffi {
         fn height(self: &VideoDecoder) -> u32;
         fn fps(self: &VideoDecoder) -> f64;
         fn frame_count(self: &VideoDecoder) -> i64;
+        fn keyframes(self: &VideoDecoder) -> Vec<i64>;
         fn decode(self: Pin<&mut VideoDecoder>, index: i64) -> Result<FrameInfo>;
         fn copy_pixels(self: Pin<&mut VideoDecoder>, out: &mut [u8]) -> Result<()>;
         #[cfg(target_os = "linux")]

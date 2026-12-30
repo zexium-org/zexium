@@ -32,10 +32,6 @@ pub const SYSTEM_DEFAULT_HOT_RELOAD_ENABLED: bool = cfg!(debug_assertions);
 
 pub const UNDO_HISTORY_LIMIT: usize = 100;
 
-pub const DECODE_RING_CAPACITY: usize = zexium_media_api::VIDEO_TEXTURE_POOL_CAPACITY;
-pub const DECODE_PREFETCH_RADIUS: i64 = 8;
-const _: () = assert!(DECODE_RING_CAPACITY as u64 > 2 * DECODE_PREFETCH_RADIUS.unsigned_abs());
-
 pub const MAX_SCENE_OBJECTS: u64 = 512;
 
 pub const MAX_SCENE_NESTING_DEPTH: u32 = 8;

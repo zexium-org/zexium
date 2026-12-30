@@ -1,7 +1,7 @@
 use super::worker::DecodeWorker;
 use super::{MediaKind, detect_kind};
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use zexium_media_api::{AudioBuffer, ImageSource, Texture, VideoSource};
@@ -11,44 +11,9 @@ mod video;
 
 use open::{decode_audio, open_image, open_video, open_video_excluding};
 
-struct TextureLru {
-    map: HashMap<i64, Texture>,
-    order: VecDeque<i64>,
-    capacity: usize,
-}
-
-impl TextureLru {
-    fn new(capacity: usize) -> Self {
-        Self {
-            map: HashMap::new(),
-            order: VecDeque::new(),
-            capacity,
-        }
-    }
-
-    fn get(&self, index: i64) -> Option<Texture> {
-        self.map.get(&index).cloned()
-    }
-
-    fn put(&mut self, index: i64, texture: Texture) {
-        if self.map.contains_key(&index) {
-            return;
-        }
-        self.map.insert(index, texture);
-        self.order.push_back(index);
-        while self.order.len() > self.capacity
-            && let Some(evicted) = self.order.pop_front()
-        {
-            self.map.remove(&evicted);
-        }
-    }
-}
-
 struct VideoInstance {
     pending_decoder: Option<Box<dyn VideoSource>>,
     worker: Option<DecodeWorker>,
-    texture_cache: TextureLru,
-    last_index: Option<i64>,
     last_worker_error: Option<String>,
 }
 
@@ -57,8 +22,6 @@ impl VideoInstance {
         Self {
             pending_decoder: None,
             worker: None,
-            texture_cache: TextureLru::new(super::worker::RING_CAPACITY),
-            last_index: None,
             last_worker_error: None,
         }
     }
