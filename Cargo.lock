@@ -1580,7 +1580,7 @@ dependencies = [
 [[package]]
 name = "ephekta"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/ephekta#3b9df3db751686d904d4997b6305b7b629d2b6a5"
+source = "git+https://github.com/zexium-org/ephekta#bd9f7e5ac3c0410484f8022a903e000ef80b1dc3"
 dependencies = [
  "ngpu",
 ]
@@ -2919,7 +2919,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 [[package]]
 name = "ngpu"
 version = "0.3.0"
-source = "git+https://github.com/zexium-org/ngpu#d3b1f950179f753ecfde509a4360e00d23858257"
+source = "git+https://github.com/zexium-org/ngpu#88d69eb25400a54839d70d111aa7276a1526900f"
 dependencies = [
  "anyhow",
  "bitflags 2.13.3",

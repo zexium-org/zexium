@@ -139,6 +139,8 @@ pub struct RenderEngine {
     extrude_pipeline: Option<RenderPipeline>,
     /// 押し出した立体。クリップごと。
     solids: HashMap<u64, extrude::Solid>,
+    /// 立体を描く間だけ使う、色と深度テストの描き先。
+    extrude_target: Option<ngpu::api::RenderTarget>,
     plugin_pipelines: HashMap<String, RenderPipeline>,
     plugin_compute_pipelines: HashMap<String, ngpu::api::ComputePipeline>,
 }
@@ -195,6 +197,7 @@ impl RenderEngine {
             wait_for_media: false,
             extrude_pipeline: None,
             solids: HashMap::new(),
+            extrude_target: None,
             plugin_pipelines: HashMap::new(),
             plugin_compute_pipelines: HashMap::new(),
             device,
@@ -235,6 +238,7 @@ impl RenderEngine {
         self.scene_texture_cache.clear();
         self.raster_targets.clear();
         self.solids.clear();
+        self.extrude_target = None;
         self.compositor = None;
         self.plugin_pipelines.clear();
         self.plugin_compute_pipelines.clear();

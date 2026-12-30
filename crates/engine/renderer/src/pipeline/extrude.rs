@@ -9,7 +9,7 @@ use super::{
 };
 use ngpu::api::{
     BufferDesc, BufferFlags, BufferKind, DepthFormat, RenderTarget, RenderTargetDesc, SampleCount,
-    TextureFormat,
+    TextureDesc, TextureFlags, TextureFormat, TextureKind,
 };
 use zexium_ephekta::{Extrusion as Spec, Mesh, Surface};
 use zexium_foundation::num::real;
@@ -27,11 +27,12 @@ pub(super) struct Extrusion {
 }
 
 /// クリップごとの立体。毎フレーム作り直し、バッファは使い回す。
+/// 描く間しか使わない色と深度テストは、`RenderEngine::extrude_target` を共有する。
 pub(super) struct Solid {
     /// 押し出す前の画像。
     source: Texture,
-    /// 色と、見えている面の奥行き。
-    target: RenderTarget,
+    /// 見えている面の奥行き。
+    depth: Texture,
     mesh: Option<Mesh>,
     /// このフレームで描いたか。
     pub(super) drawn: bool,
@@ -52,7 +53,7 @@ impl RenderEngine {
             .filter(|solid| solid.drawn)?;
         Some(Surface {
             mesh: solid.mesh.clone()?,
-            depth: solid.target.texture(1).ok()?,
+            depth: solid.depth.clone(),
         })
     }
 
@@ -86,14 +87,16 @@ impl RenderEngine {
             }
             _ => Solid {
                 source: create_texture(&self.device, "Extrude Source", width, height),
-                target: self
+                depth: self
                     .device
-                    .create_render_target(&RenderTargetDesc {
+                    .create_texture(&TextureDesc {
+                        label: Some("Extrude Depth"),
                         width: width.max(1),
                         height: height.max(1),
-                        color_formats: vec![TextureFormat::Rgba16Float, TextureFormat::Rgba32Float],
-                        depth: Some(DepthFormat::Depth32Float),
-                        sample_count: SampleCount::X1,
+                        format: TextureFormat::R32Float,
+                        kind: TextureKind::DirectInterpolated,
+                        flags: TextureFlags::COPY_DST,
+                        mip_levels: 1,
                     })
                     .map_err(|e| e.to_string())?,
                 mesh: None,
@@ -114,20 +117,40 @@ impl RenderEngine {
             opacity,
         };
         let mesh = self.compositor()?.extrude(&spec, solid.mesh.take())?;
-        self.draw_mesh(&mesh, &solid.target, texture)?;
+        self.draw_mesh(&mesh, texture, &solid.depth)?;
         solid.mesh = Some(mesh);
         solid.drawn = true;
         self.solids.insert(clip_instance, solid);
         Ok(())
     }
 
-    /// `mesh` を `target` へ描き、色を `color` へ写す。
-    fn draw_mesh(
-        &mut self,
-        mesh: &Mesh,
-        target: &RenderTarget,
-        color: &Texture,
-    ) -> Result<(), String> {
+    /// 描き先。寸法が同じ間は使い回す。
+    fn extrude_target(&mut self, width: u32, height: u32) -> Result<RenderTarget, String> {
+        let size = [width, height].map(|side| side.max(1));
+        if let Some(target) = self
+            .extrude_target
+            .as_ref()
+            .filter(|target| [target.width(), target.height()] == size)
+        {
+            return Ok(target.clone());
+        }
+        let target = self
+            .device
+            .create_render_target(&RenderTargetDesc {
+                width: size[0],
+                height: size[1],
+                color_formats: vec![TextureFormat::Rgba16Float, TextureFormat::R32Float],
+                depth: Some(DepthFormat::Depth32Float),
+                sample_count: SampleCount::X1,
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(self.extrude_target.insert(target).clone())
+    }
+
+    /// `mesh` を描き、色を `color` へ、奥行きを `depth` へ写す。
+    fn draw_mesh(&mut self, mesh: &Mesh, color: &Texture, depth: &Texture) -> Result<(), String> {
+        let target = self.extrude_target(color.width(), color.height())?;
+        let drawn_depth = target.texture(1).map_err(|e| e.to_string())?;
         let size = [color.width(), color.height()]
             .map(|side| real(usize::try_from(side).unwrap_or(usize::MAX)));
         let uniforms: Vec<u8> = [size[0], size[1], 0.0, 0.0]
@@ -153,7 +176,7 @@ impl RenderEngine {
             mesh.image()
                 .bindless_id(ResourceAccess::Read, 0)
                 .ok_or_else(missing)?,
-            mesh.vertices()
+            mesh.geometry()
                 .bindless_id(ResourceAccess::Read)
                 .ok_or_else(missing)?,
             buffer
@@ -161,7 +184,7 @@ impl RenderEngine {
                 .ok_or_else(missing)?,
         ];
         let clear = |index| ColorAttachment {
-            target,
+            target: &target,
             index,
             load: LoadOp::Clear(Color {
                 r: 0.0,
@@ -180,14 +203,15 @@ impl RenderEngine {
             });
             pass.declare_uses(&[
                 ResourceUse::texture(mesh.image(), Access::READ | Access::SAMPLED),
-                ResourceUse::buffer(mesh.vertices(), Access::READ),
+                ResourceUse::buffer(mesh.geometry(), Access::READ),
             ]);
             pass.set_pipeline(&pipeline);
             pass.set_bindings(&ids, &[0]);
             pass.draw(0..Mesh::VERTEX_COUNT, 0..1);
         }
-        encoder.copy_render_target_to_texture(target, color);
+        encoder.copy_render_target_to_texture(&target, color);
         self.submit(encoder);
+        self.copy_texture(&drawn_depth, depth, color.width(), color.height());
         Ok(())
     }
 }

@@ -251,7 +251,7 @@ pub(super) fn build_extrude_pipeline(device: &ngpu::api::Device, source: &str) -
                         alpha: over,
                     }),
                 ),
-                target(TextureFormat::Rgba32Float, None),
+                target(TextureFormat::R32Float, None),
             ],
             depth_stencil: Some(DepthStencilState {
                 format: DepthFormat::Depth32Float,

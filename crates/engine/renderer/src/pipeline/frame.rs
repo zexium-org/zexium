@@ -55,6 +55,9 @@ impl RenderEngine {
         // 前のフレームで描かなかった立体は捨てる。
         self.solids
             .retain(|_, solid| std::mem::take(&mut solid.drawn));
+        if self.solids.is_empty() {
+            self.extrude_target = None;
+        }
         self.drain_hot_reload_events();
         let scope = Scope {
             world,
