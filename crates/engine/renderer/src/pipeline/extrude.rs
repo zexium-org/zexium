@@ -1,20 +1,19 @@
-//! 押し出し。画像の不透明な輪郭から三角形メッシュを作り、深度テストで描く。
+//! 押し出し。ephekta が画像の輪郭から作るメッシュを、深度テストで描く。
 //!
-//! 頂点は頂点シェーダが画像を読んで作る。側面、両面の順に並ぶ。
+//! 同じメッシュと深度を、レイトレーシングの影と反射が使う。
 
 use super::warp::homography;
 use super::{
     Access, Color, ColorAttachment, LoadOp, RenderEngine, RenderPassDesc, RenderPipeline,
-    ResourceAccess, ResourceUse, StoreOp, Texture, create_render_target, shaders,
+    ResourceAccess, ResourceUse, StoreOp, Texture, create_texture, shaders,
 };
-use ngpu::api::{BufferDesc, BufferFlags, BufferKind};
+use ngpu::api::{
+    BufferDesc, BufferFlags, BufferKind, DepthFormat, RenderTarget, RenderTargetDesc, SampleCount,
+    TextureFormat,
+};
+use zexium_ephekta::{Extrusion as Spec, Mesh, Surface};
 use zexium_foundation::num::real;
 use zexium_object_api::UNIT_SIZE_PX;
-
-/// 輪郭を調べる升目の 1 辺の画素数。
-const CELL: u32 = 2;
-/// 升目 1 つの頂点数。側面の四角形が最大 2 枚。
-const CELL_VERTICES: u32 = 12;
 
 const SHADER: &str = include_str!("extrude.slang");
 
@@ -27,6 +26,17 @@ pub(super) struct Extrusion {
     pub(super) opacity: f32,
 }
 
+/// クリップごとの立体。毎フレーム作り直し、バッファは使い回す。
+pub(super) struct Solid {
+    /// 押し出す前の画像。
+    source: Texture,
+    /// 色と、見えている面の奥行き。
+    target: RenderTarget,
+    mesh: Option<Mesh>,
+    /// このフレームで描いたか。
+    pub(super) drawn: bool,
+}
+
 impl RenderEngine {
     fn extrude_pipeline(&mut self) -> RenderPipeline {
         self.extrude_pipeline
@@ -34,88 +44,150 @@ impl RenderEngine {
             .clone()
     }
 
+    /// このフレームで描いた `clip_instance` の立体。
+    pub(super) fn surface(&self, clip_instance: u64) -> Option<Surface> {
+        let solid = self
+            .solids
+            .get(&clip_instance)
+            .filter(|solid| solid.drawn)?;
+        Some(Surface {
+            mesh: solid.mesh.clone()?,
+            depth: solid.target.texture(1).ok()?,
+        })
+    }
+
     /// `from` の配置で描いた `texture` を、`to` の配置の立体にする。
     pub(super) fn extrude(
         &mut self,
+        clip_instance: u64,
         texture: &Texture,
         from: &[f32; 16],
         to: &[f32; 16],
         extrusion: &Extrusion,
     ) {
+        if let Err(err) = self.try_extrude(clip_instance, texture, from, to, extrusion) {
+            eprintln!("{}", t!("[Zexium] ephekta実行失敗: %{arg0}", arg0 = err));
+        }
+    }
+
+    fn try_extrude(
+        &mut self,
+        clip_instance: u64,
+        texture: &Texture,
+        from: &[f32; 16],
+        to: &[f32; 16],
+        extrusion: &Extrusion,
+    ) -> Result<(), String> {
         const IDENTITY: [f32; 16] = zexium_effect_api::placement::IDENTITY;
-        // 面が潰れる配置は何も見えない。
-        let rows = homography(&IDENTITY, from).unwrap_or_default();
         let [width, height] = [self.render_width, self.render_height];
-        let pixels = |side: u32| real(usize::try_from(side).unwrap_or(usize::MAX));
-        let columns = width.div_ceil(CELL).saturating_add(1);
-        let cells = columns.saturating_mul(height.div_ceil(CELL).saturating_add(1));
+        let mut solid = match self.solids.remove(&clip_instance) {
+            Some(solid) if [solid.source.width(), solid.source.height()] == [width, height] => {
+                solid
+            }
+            _ => Solid {
+                source: create_texture(&self.device, "Extrude Source", width, height),
+                target: self
+                    .device
+                    .create_render_target(&RenderTargetDesc {
+                        width: width.max(1),
+                        height: height.max(1),
+                        color_formats: vec![TextureFormat::Rgba16Float, TextureFormat::Rgba32Float],
+                        depth: Some(DepthFormat::Depth32Float),
+                        sample_count: SampleCount::X1,
+                    })
+                    .map_err(|e| e.to_string())?,
+                mesh: None,
+                drawn: false,
+            },
+        };
+        self.copy_texture(texture, &solid.source, width, height);
         let opacity = extrusion.opacity.clamp(0.0, 1.0);
-        let uniforms: Vec<u8> = to
+        let spec = Spec {
+            image: solid.source.clone(),
+            // 面が潰れる配置は何も見えない。
+            rows: homography(&IDENTITY, from).unwrap_or_default(),
+            mvp: *to,
+            // 行列の z の 1 単位は `UNIT_SIZE_PX` 画素。
+            half_depth: extrusion.depth.max(0.0) * 0.5 / UNIT_SIZE_PX,
+            threshold: (opacity * 0.5).max(1.0 / 255.0),
+            shade: extrusion.shade,
+            opacity,
+        };
+        let mesh = self.compositor()?.extrude(&spec, solid.mesh.take())?;
+        self.draw_mesh(&mesh, &solid.target, texture)?;
+        solid.mesh = Some(mesh);
+        solid.drawn = true;
+        self.solids.insert(clip_instance, solid);
+        Ok(())
+    }
+
+    /// `mesh` を `target` へ描き、色を `color` へ写す。
+    fn draw_mesh(
+        &mut self,
+        mesh: &Mesh,
+        target: &RenderTarget,
+        color: &Texture,
+    ) -> Result<(), String> {
+        let size = [color.width(), color.height()]
+            .map(|side| real(usize::try_from(side).unwrap_or(usize::MAX)));
+        let uniforms: Vec<u8> = [size[0], size[1], 0.0, 0.0]
             .iter()
-            .copied()
-            .chain(rows.iter().flat_map(|&[x, y, z]| [x, y, z, 0.0]))
-            .chain([
-                pixels(width),
-                pixels(height),
-                // 行列の z の 1 単位は `UNIT_SIZE_PX` 画素。
-                extrusion.depth.max(0.0) / UNIT_SIZE_PX,
-                extrusion.shade,
-            ])
-            .chain([
-                (opacity * 0.5).max(1.0 / 255.0),
-                pixels(CELL),
-                pixels(columns),
-                opacity,
-            ])
-            .flat_map(f32::to_le_bytes)
+            .flat_map(|v| v.to_le_bytes())
             .collect();
         let pipeline = self.extrude_pipeline();
-        let Ok(buffer) = self.device.create_buffer(&BufferDesc {
-            label: Some("Extrude Uniforms"),
-            size: uniforms.len() as u64,
-            kind: BufferKind::Scattered,
-            element_stride: u32::try_from(uniforms.len()).ok(),
-            flags: BufferFlags::COPY_DST,
-        }) else {
-            return;
+        let buffer = self
+            .device
+            .create_buffer(&BufferDesc {
+                label: Some("Extrude Uniforms"),
+                size: 16,
+                kind: BufferKind::Scattered,
+                element_stride: Some(16),
+                flags: BufferFlags::COPY_DST,
+            })
+            .map_err(|e| e.to_string())?;
+        self.queue
+            .write_buffer(&buffer, 0, &uniforms)
+            .map_err(|e| e.to_string())?;
+        let missing = || "bindless ID がありません".to_owned();
+        let ids = [
+            mesh.image()
+                .bindless_id(ResourceAccess::Read, 0)
+                .ok_or_else(missing)?,
+            mesh.vertices()
+                .bindless_id(ResourceAccess::Read)
+                .ok_or_else(missing)?,
+            buffer
+                .bindless_id(ResourceAccess::Read)
+                .ok_or_else(missing)?,
+        ];
+        let clear = |index| ColorAttachment {
+            target,
+            index,
+            load: LoadOp::Clear(Color {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: 0.0,
+            }),
+            store: StoreOp::Store,
         };
-        if self.queue.write_buffer(&buffer, 0, &uniforms).is_err() {
-            return;
-        }
-        let (Some(image), Some(slot)) = (
-            texture.bindless_id(ResourceAccess::Read, 0),
-            buffer.bindless_id(ResourceAccess::Read),
-        ) else {
-            return;
-        };
-        let target = create_render_target(&self.device, width, height);
         let mut encoder = self.device.create_command_encoder(Some("Extrude Encoder"));
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDesc {
                 label: Some("Extrude Pass"),
-                colors: &[ColorAttachment {
-                    target: &target,
-                    index: 0,
-                    load: LoadOp::Clear(Color {
-                        r: 0.0,
-                        g: 0.0,
-                        b: 0.0,
-                        a: 0.0,
-                    }),
-                    store: StoreOp::Store,
-                }],
+                colors: &[clear(0), clear(1)],
                 depth_clear: Some(1.0),
             });
             pass.declare_uses(&[
-                ResourceUse::texture(texture, Access::READ | Access::SAMPLED),
-                ResourceUse::buffer(&buffer, Access::READ),
+                ResourceUse::texture(mesh.image(), Access::READ | Access::SAMPLED),
+                ResourceUse::buffer(mesh.vertices(), Access::READ),
             ]);
             pass.set_pipeline(&pipeline);
-            pass.set_bindings(&[image, slot], &[0]);
-            let vertices = cells.saturating_mul(CELL_VERTICES).saturating_add(12);
-            pass.draw(0..vertices, 0..1);
+            pass.set_bindings(&ids, &[0]);
+            pass.draw(0..Mesh::VERTEX_COUNT, 0..1);
         }
-        encoder.copy_render_target_to_texture(&target, texture);
+        encoder.copy_render_target_to_texture(target, color);
         self.submit(encoder);
+        Ok(())
     }
 }

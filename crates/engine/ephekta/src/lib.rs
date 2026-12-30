@@ -11,7 +11,9 @@ use ephekta::{ColorMeta, Ephekta, FrameDesc, LayerSource, Output, ToneMap, Trans
 
 pub use effect::{Request, is_host_effect, is_passthrough};
 pub use ephekta::ngpu::api::{Device, ExternalHandle, Queue};
-pub use ephekta::{Blend, Effect, Light, MAX_PLANES, Plane, PlaneLighting, VideoFormat};
+pub use ephekta::{
+    Blend, Effect, Extrusion, Light, MAX_PLANES, Mesh, Plane, PlaneLighting, Surface, VideoFormat,
+};
 
 /// 被写界深度。深度は平面の合成結果を使う。
 #[derive(Clone, Copy, Debug)]
@@ -91,6 +93,14 @@ impl Compositor {
         }
         frame.finish_to(target).map_err(|e| e.to_string())?;
         Ok(())
+    }
+
+    /// 画像の輪郭を押し出したメッシュを作る。`reuse` のバッファは使い回す。
+    ///
+    /// # Errors
+    /// ephekta実行の失敗。
+    pub fn extrude(&self, spec: &Extrusion, reuse: Option<Mesh>) -> Result<Mesh, String> {
+        self.fx.extrude(spec, reuse).map_err(|e| e.to_string())
     }
 
     /// 場面を `target` の寸法で合成する。

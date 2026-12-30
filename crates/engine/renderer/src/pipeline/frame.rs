@@ -22,6 +22,9 @@ impl RenderEngine {
     ) {
         let timeline_frame = world.current_frame();
         self.scene_texture_cache.clear();
+        // 前のフレームで描かなかった立体は捨てる。
+        self.solids
+            .retain(|_, solid| std::mem::take(&mut solid.drawn));
         self.drain_hot_reload_events();
         self.render_at(
             world,
@@ -355,7 +358,7 @@ impl RenderEngine {
                     let extrusion = extrusion(obj, lazy.at);
                     // 立体化は配置を済ませて画面の画像にするので、後のエフェクトは画面上で掛ける。
                     let placement = if let Some(extrusion) = &extrusion {
-                        self.extrude(&pool_tex, &drawn_mvp, &last, extrusion);
+                        self.extrude(obj.clip_instance, &pool_tex, &drawn_mvp, &last, extrusion);
                         last
                     } else {
                         self.warp_placement(&pool_tex, &drawn_mvp, &baked);

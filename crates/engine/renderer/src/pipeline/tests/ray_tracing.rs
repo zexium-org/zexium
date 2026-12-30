@@ -125,3 +125,59 @@ fn extruded_objects_show_their_sides() {
     let plain = draw(&world);
     assert!(front.abs_diff(plain) < plain / 5, "{plain} vs {front}");
 }
+
+/// レイトレーシングの中でも、押し出した立体は側面を持つ。
+#[test]
+fn extruded_objects_stay_solid_under_ray_tracing() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
+        return;
+    };
+    let built = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug");
+    if !built.join("objects").is_dir() || !built.join("effects").is_dir() {
+        return;
+    }
+    zexium_objects::loader::load_all(&built.join("objects"));
+    zexium_effects::loader::load_all(&built.join("effects"));
+    let kind = |id| zexium_objects::loader::by_stable_id(id).map(|plugin| plugin.kind_id);
+    let (Some(ray_tracing), Some(text)) = (
+        kind(zexium_object_api::RAY_TRACING_STABLE_ID),
+        kind(zexium_object_api::TEXT_STABLE_ID),
+    ) else {
+        return;
+    };
+    let mut world = zexium_ecs::EcsWorld::new();
+    let controller = GroupControl {
+        generate_framebuffer: true,
+        hide_captured: true,
+        ..GroupControl::default()
+    };
+    world.add_group_control_object(0, 1, ray_tracing, 0, controller);
+    let id = world.add_object(0, 1, text, 1, Some(TextContent::default()));
+    world.set_transform_param(id, "rot_y", 60.0);
+    let project = world.get_project();
+    let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    // 側面まで照らす白い環境光。
+    let ambient = HashMap::from(
+        [
+            ("type", Value::Enum(2)),
+            ("color_r", Value::Number(1.0)),
+            ("color_g", Value::Number(1.0)),
+            ("color_b", Value::Number(1.0)),
+            ("intensity", Value::Number(1.0)),
+        ]
+        .map(|(key, value)| (key.to_owned(), value)),
+    );
+    let mut draw = |world: &zexium_ecs::EcsWorld| {
+        let (mut active, captured) = zexium_ecs::systems::get_active_objects_system(world);
+        for obj in &mut active {
+            obj.effects.push(("rt_light".to_owned(), ambient.clone()));
+        }
+        engine.render(world, &active, &captured, &project);
+        glyph_pixels(&engine)
+    };
+    let flat = draw(&world);
+    assert!(world.add_effect(id, "extrude").is_ok());
+    let solid = draw(&world);
+    assert!(flat > 0 && solid > flat * 3 / 2, "{flat} -> {solid}");
+}

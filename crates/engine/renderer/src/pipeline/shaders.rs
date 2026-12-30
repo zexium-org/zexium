@@ -232,7 +232,7 @@ pub(super) enum EffectObjectDrawKind<'a> {
     },
 }
 
-/// 押し出しのパイプライン。乗算済みアルファを重ね、深度で前後を決める。
+/// 押し出しのパイプライン。乗算済みアルファの色と、奥行きを同時に描く。
 pub(super) fn build_extrude_pipeline(device: &ngpu::api::Device, source: &str) -> RenderPipeline {
     let over = BlendComponent {
         src_factor: BlendFactor::One,
@@ -240,13 +240,33 @@ pub(super) fn build_extrude_pipeline(device: &ngpu::api::Device, source: &str) -
         op: BlendOp::Add,
     };
     let shader = create_shader(device, "Extrude", source);
-    build_render_pipeline(
-        device,
-        &shader,
-        Some(BlendState {
-            color: over,
-            alpha: over,
-        }),
-        true,
-    )
+    let target = |format, blend| ColorTargetState {
+        format,
+        blend,
+        write_mask: ColorWrites::ALL,
+    };
+    device
+        .create_render_pipeline(&RenderPipelineDesc {
+            vertex: &shader,
+            fragment: &shader,
+            vertex_layout: VertexBufferLayout::empty(),
+            topology: PrimitiveTopology::TriangleList,
+            targets: &[
+                target(
+                    TextureFormat::Rgba16Float,
+                    Some(BlendState {
+                        color: over,
+                        alpha: over,
+                    }),
+                ),
+                target(TextureFormat::Rgba32Float, None),
+            ],
+            depth_stencil: Some(DepthStencilState {
+                format: DepthFormat::Depth32Float,
+                depth_write_enabled: true,
+                depth_compare: CompareFunction::LessEqual,
+            }),
+            sample_count: SampleCount::X1,
+        })
+        .expect(&t!("レンダーパイプライン生成失敗"))
 }

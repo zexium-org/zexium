@@ -130,6 +130,8 @@ pub struct RenderEngine {
     hot_reload_rx: Option<std::sync::mpsc::Receiver<ReloadEvent>>,
     compositor: Option<zexium_ephekta::Compositor>,
     extrude_pipeline: Option<RenderPipeline>,
+    /// 押し出した立体。クリップごと。
+    solids: HashMap<u64, extrude::Solid>,
     plugin_pipelines: HashMap<String, RenderPipeline>,
     plugin_compute_pipelines: HashMap<String, ngpu::api::ComputePipeline>,
 }
@@ -185,6 +187,7 @@ impl RenderEngine {
             hot_reload_rx,
             compositor: None,
             extrude_pipeline: None,
+            solids: HashMap::new(),
             plugin_pipelines: HashMap::new(),
             plugin_compute_pipelines: HashMap::new(),
             device,
@@ -226,6 +229,7 @@ impl RenderEngine {
         self.dummy_map_texture = create_dummy_map_texture(&new_device, &new_queue);
         self.scene_texture_cache.clear();
         self.raster_targets.clear();
+        self.solids.clear();
         self.compositor = None;
         self.plugin_pipelines.clear();
         self.plugin_compute_pipelines.clear();

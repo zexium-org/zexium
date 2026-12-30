@@ -1580,7 +1580,7 @@ dependencies = [
 [[package]]
 name = "ephekta"
 version = "0.1.0"
-source = "git+https://github.com/zexium-org/ephekta#dbcdd10b57e265e588ca84990a6ab0564aecb2c8"
+source = "git+https://github.com/zexium-org/ephekta#6b846aeffc1b5ed6ed4bcc0a4f73ff644beb3821"
 dependencies = [
  "ngpu",
 ]

@@ -8,6 +8,7 @@ use super::{ActiveObject, CapturedObjects, ComposeCacheKey, RenderEngine, create
 use ngpu::api::Texture;
 use zexium_ephekta::{
     Blend, DepthOfField, Light, MAX_PLANES, MotionBlur, Plane, PlaneLighting, Request, Scene,
+    Surface,
 };
 use zexium_foundation::components::BlendMode;
 use zexium_foundation::num::{floor, real};
@@ -70,6 +71,19 @@ fn blend(mode: BlendMode) -> Blend {
 }
 
 impl RenderEngine {
+    /// 単独の立体のメッシュと奥行き。画像化した後とまとめて描く分は平面になる。
+    fn solid_surface(&self, group: &[ActiveObject]) -> Option<Surface> {
+        let [obj] = group else {
+            return None;
+        };
+        obj.effects
+            .iter()
+            .rev()
+            .take_while(|(id, _)| id != "flatten")
+            .any(|(id, _)| id == "extrude")
+            .then(|| self.surface(obj.clip_instance))?
+    }
+
     /// `controller` がまとめた `objects` を光線追跡で合成する。
     pub(super) fn render_ray_traced(
         &mut self,
@@ -141,6 +155,7 @@ impl RenderEngine {
                 }),
                 emissive,
                 reflectivity,
+                surface: self.solid_surface(group),
                 ..Plane::new(image, center_depth)
             });
         }
