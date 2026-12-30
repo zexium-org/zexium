@@ -6,6 +6,7 @@ use super::{Drag, Event, ShellApp, tab_of};
 use crate::command::{Command, command_at};
 use crate::control::Setting;
 use crate::dialog::DialogKind;
+use crate::preview;
 use crate::properties::Param;
 use crate::shortcuts;
 use crate::surface::Part;
@@ -30,6 +31,9 @@ impl Shell for ShellApp {
         self.sync_menu();
         self.preview
             .refresh(&mut self.chrome, &self.store.state().workspace);
+        if self.ui.hot != Some(Slot::Surface) {
+            self.preview.hover = None;
+        }
         let content = self.screen(size);
         let style = self.style();
         Parts {
@@ -224,7 +228,7 @@ impl Shell for ShellApp {
             }
             CanvasInput::Drag { .. } => self.drag_to(event.at),
             CanvasInput::Release { .. } => self.release(event.at),
-            CanvasInput::Hover => {}
+            CanvasInput::Hover => self.hover(part.as_ref(), event.at),
             CanvasInput::Wheel { delta } => self.wheel(part.as_ref(), event.at, delta),
         }
         let name = self.workspace().active().name();
@@ -256,6 +260,9 @@ impl Shell for ShellApp {
                 ..
             }
         );
+        if escape && self.cancel_gizmo() {
+            return true;
+        }
         if matches!(self.ui.focus, Some(Slot::Field | Slot::Number | Slot::Area)) {
             if escape && self.ui.focus != Some(Slot::Area) {
                 self.field_target = None;
@@ -337,6 +344,7 @@ impl Shell for ShellApp {
         match &self.drag {
             Some(Drag::Clips { moved: true, .. }) => return Cursor::Grabbing,
             Some(Drag::Trim { .. }) => return Cursor::ResizeHorizontal,
+            Some(Drag::Gizmo(gizmo)) => return gizmo.cursor(),
             _ if self.scrubbing => return Cursor::ResizeHorizontal,
             _ => {}
         }
@@ -358,6 +366,10 @@ impl Shell for ShellApp {
                 Some(Part::ClipEdge { .. }) => Cursor::ResizeHorizontal,
                 Some(Part::Text { .. }) => Cursor::Text,
                 Some(Part::Clip(_)) => Cursor::Grab,
+                Some(Part::Preview) => self.preview.hover.map_or(Cursor::Default, |hit| {
+                    let world = self.workspace().active().world();
+                    preview::cursor(world, self.preview.image, hit)
+                }),
                 _ => Cursor::Default,
             },
             _ => Cursor::Default,

@@ -46,8 +46,9 @@ impl ShellApp {
                 None
             }
             Part::Preview => {
-                let hit = preview::hit(world, self.preview.image, at);
-                self.press_preview(hit, at)
+                let handles = !self.workspace().playing();
+                let hit = preview::hit(world, self.preview.image, at, handles);
+                self.press_preview(hit, at, clicks)
             }
             Part::Ruler if event.modifiers.shift => {
                 Some(Drag::Range(self.timeline.frame_at(scale, at[0])))
@@ -150,7 +151,12 @@ impl ShellApp {
         })
     }
 
-    fn press_preview(&mut self, hit: Option<preview::Hit>, at: [f32; 2]) -> Option<Drag> {
+    fn press_preview(
+        &mut self,
+        hit: Option<preview::Hit>,
+        at: [f32; 2],
+        clicks: u32,
+    ) -> Option<Drag> {
         let held = self.held();
         let Some(hit) = hit else {
             self.timeline_act(TimelineAction::ClearSelection);
@@ -158,8 +164,18 @@ impl ShellApp {
         };
         if let preview::Hit::Object(id) = hit {
             self.select(id, held.ctrl && !held.alt);
+            if !self.workspace().active().world().is_selected(id) {
+                return None;
+            }
         }
         let world = self.workspace().active().world();
+        if clicks == 2 {
+            let actions = preview::reset(world, hit);
+            if !actions.is_empty() {
+                self.group(actions);
+                return None;
+            }
+        }
         Gizmo::grab(world, self.preview.image, hit, at, held).map(Drag::Gizmo)
     }
 
@@ -200,7 +216,7 @@ impl ShellApp {
                     self.begin_group();
                     return;
                 }
-                match preview::hit(world, self.preview.image, at) {
+                match preview::hit(world, self.preview.image, at, false) {
                     Some(preview::Hit::Object(id)) => {
                         self.select(id, false);
                         menus::preview(self.workspace().active().world(), id)
@@ -264,9 +280,13 @@ impl ShellApp {
                 *last = at;
             }
             Drag::Gizmo(gizmo) => {
-                if at != gizmo.start() {
-                    let actions = gizmo.drag(self.workspace().active().world(), at);
-                    self.act_all(actions);
+                // 選択のための押下が、手ぶれで移動にならないようにする。
+                let [x, y] = gizmo.start();
+                if self.preview.edited() || (at[0] - x).hypot(at[1] - y) >= DRAG_START {
+                    let held = self.held();
+                    let dragged = gizmo.drag(self.workspace().active().world(), at, held);
+                    self.preview.dragging(&dragged, at);
+                    self.act_all(dragged.actions);
                 }
             }
         }
@@ -354,7 +374,10 @@ impl ShellApp {
         let marquee = self.draft.marquee.take();
         let ripple = self.workspace().ripple();
         match drag {
-            Drag::Gizmo(_) => self.end_group(),
+            Drag::Gizmo(_) => {
+                self.preview.drag_ended();
+                self.end_group();
+            }
             Drag::Clips {
                 starts,
                 moved: true,
@@ -436,6 +459,34 @@ impl ShellApp {
             }
             _ => {}
         }
+    }
+
+    /// 画面上のドラッグを取りやめ、値を戻す。ドラッグ中でなければ `false`。
+    pub(super) fn cancel_gizmo(&mut self) -> bool {
+        let Some(Drag::Gizmo(gizmo)) = &self.drag else {
+            return false;
+        };
+        if self.preview.edited() {
+            let actions = gizmo.cancel(self.workspace().active().world());
+            self.act_all(actions);
+        }
+        self.drag = None;
+        self.preview.drag_ended();
+        self.end_group();
+        true
+    }
+
+    /// ポインタの下の操作対象を覚える。
+    pub(super) fn hover(&mut self, part: Option<&Part>, at: [f32; 2]) {
+        self.preview.hover = match part {
+            Some(Part::Preview) => preview::hit(
+                self.workspace().active().world(),
+                self.preview.image,
+                at,
+                !self.workspace().playing(),
+            ),
+            _ => None,
+        };
     }
 
     pub(super) fn wheel(&mut self, part: Option<&Part>, at: [f32; 2], [dx, dy]: [f32; 2]) {

@@ -224,7 +224,7 @@ impl ShellApp {
         }
         let preview_h = (areas.split - areas.top - TRANSPORT_H).max(0.0);
         let rect = [0.0, areas.top, areas.preview_w, preview_h];
-        screen = screen.with(self.preview.view(&mut painter, world, rect));
+        screen = screen.with(self.preview.view(&mut painter, workspace, rect));
         screen = screen.with(extensions::preview_overlay(
             style,
             model,
