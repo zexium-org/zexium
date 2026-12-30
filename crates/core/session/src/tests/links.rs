@@ -3,6 +3,7 @@
 use super::Fixture;
 use zexium_actions::{CommandId, MatteMode, PropertyAction};
 use zexium_ecs::systems::{ActiveObject, get_active_objects_system};
+use zexium_object_api::TEXT_STABLE_ID;
 
 fn link(f: &mut Fixture, id: usize, parent: usize) -> Result<(), String> {
     f.property(PropertyAction::SetParent {
@@ -21,6 +22,11 @@ fn matte(f: &mut Fixture, id: usize, source: usize) -> Result<(), String> {
     .map(drop)
 }
 
+/// 同じ時刻に重なる、別レイヤーの2件。
+fn pair(f: &mut Fixture) -> [usize; 2] {
+    [0, 1].map(|layer| f.add(TEXT_STABLE_ID, 0, layer))
+}
+
 fn drawn(f: &Fixture) -> Vec<ActiveObject> {
     get_active_objects_system(f.workspace.active().world()).0
 }
@@ -36,7 +42,7 @@ fn translation(f: &Fixture, id: usize) -> f32 {
 #[test]
 fn child_follows_its_parent() {
     let mut f = Fixture::new();
-    let [parent, child] = [f.text(0), f.text(0)];
+    let [parent, child] = pair(&mut f);
     let alone = translation(&f, child);
     f.property(PropertyAction::SetTransformParam {
         id: parent,
@@ -54,7 +60,7 @@ fn child_follows_its_parent() {
 #[test]
 fn matte_source_is_hidden_and_clips_the_target() {
     let mut f = Fixture::new();
-    let [source, target] = [f.text(0), f.text(0)];
+    let [source, target] = pair(&mut f);
     matte(&mut f, target, source).unwrap();
     let (active, captured) = get_active_objects_system(f.workspace.active().world());
     assert_eq!(active.len(), 1);
@@ -66,7 +72,7 @@ fn matte_source_is_hidden_and_clips_the_target() {
 #[test]
 fn links_follow_copies_and_drop_with_their_target() {
     let mut f = Fixture::new();
-    let [parent, child] = [f.text(0), f.text(0)];
+    let [parent, child] = pair(&mut f);
     link(&mut f, child, parent).unwrap();
     matte(&mut f, child, parent).unwrap();
 

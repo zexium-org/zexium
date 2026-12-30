@@ -16,12 +16,22 @@ pub enum TimelineAction {
     /// 表示倍率の変更（100で等倍）。
     SetZoom { percent: i32 },
     /// オブジェクト追加（kindはレジストリ添字）。
-    AddObject { frame: i32, layer: i32, kind: i32 },
+    AddObject {
+        frame: i32,
+        layer: i32,
+        kind: i32,
+        /// 省略時は90フレーム。
+        #[serde(default)]
+        duration: Option<i32>,
+    },
     /// メディアファイルを種別判定してオブジェクトとして追加。
     AddMedia {
         frame: i32,
         layer: i32,
         path: String,
+        /// 省略時は90フレーム。
+        #[serde(default)]
+        duration: Option<i32>,
     },
     /// オブジェクト移動。ripple時は後続も連動する。
     MoveObject {
@@ -175,11 +185,13 @@ mod tests {
                 frame: 10,
                 layer: 1,
                 kind: 2,
+                duration: None,
             },
             TimelineAction::AddMedia {
                 frame: 0,
                 layer: 0,
                 path: "clip.mp4".into(),
+                duration: None,
             },
             TimelineAction::MoveObject {
                 id: 3,

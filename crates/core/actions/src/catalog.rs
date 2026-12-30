@@ -228,7 +228,8 @@ mod tests {
             AnyAction::Timeline(TimelineAction::AddObject {
                 frame: 0,
                 layer: 0,
-                kind: 1
+                kind: 1,
+                duration: None,
             })
         );
         let action = parse_tool_call("zexium_session_clear_clipboard", &json!(null)).unwrap();

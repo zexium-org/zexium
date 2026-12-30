@@ -130,7 +130,7 @@ impl ShellApp {
         if toggle || self.locked(place.layer) {
             return None;
         }
-        let starts = self
+        let mut starts: Vec<(usize, Placement)> = self
             .workspace()
             .active()
             .selection()
@@ -138,6 +138,11 @@ impl ShellApp {
             .filter_map(|id| Some((id, self.placement(id)?)))
             .filter(|(_, place)| !self.locked(place.layer))
             .collect();
+        let ripple = self.workspace().ripple() && starts.len() == 1;
+        if ripple {
+            let world = self.workspace().active().world();
+            starts.extend(world.followers(id, place.start));
+        }
         let scale = self.workspace().active().world().zoom();
         Some(Drag::Clips {
             starts,
@@ -147,6 +152,7 @@ impl ShellApp {
                 self.timeline.layer_at(at[1]),
             ),
             lift: (id, self.timeline.content(at)),
+            ripple,
             moved: false,
         })
     }
@@ -257,11 +263,12 @@ impl ShellApp {
                 from,
                 grabbed,
                 lift: (id, anchor),
+                ripple,
                 moved,
             } => {
                 *moved = *moved || (at[0] - from[0]).hypot(at[1] - from[1]) >= DRAG_START;
                 if *moved {
-                    self.draft.clips = self.moved_clips(starts, *grabbed, at, !shift);
+                    self.draft.clips = self.moved_clips(starts, *grabbed, at, *ripple, !shift);
                     self.draft.lift = Some(Lift {
                         grabbed: *id,
                         from: *anchor,
@@ -272,6 +279,15 @@ impl ShellApp {
             Drag::Trim { id, start, end } => {
                 let place = self.trimmed(*id, *start, *end, at[0], !shift);
                 self.draft.clips = [(*id, place)].into();
+                if *end && self.workspace().ripple() {
+                    let world = self.workspace().active().world();
+                    let followers = world.followers(*id, start.end);
+                    self.draft.clips.extend(
+                        followers
+                            .into_iter()
+                            .map(|(id, follower)| (id, follower.shifted(place.end - start.end))),
+                    );
+                }
             }
             Drag::Marquee { from, moved, .. } => {
                 *moved = *moved || (at[0] - from[0]).hypot(at[1] - from[1]) >= MARQUEE_START;
@@ -300,21 +316,17 @@ impl ShellApp {
         self.drag = Some(drag);
     }
 
-    /// `grabbed` (フレーム, レイヤー) をつかんで `at` へ運んだ配置。
+    /// `grabbed` (フレーム, レイヤー) をつかんで `at` へ運んだ配置。埋まっていれば最も近い空き。
     fn moved_clips(
         &self,
         starts: &[(usize, Placement)],
         grabbed: (i32, i32),
         at: [f32; 2],
+        ripple: bool,
         snaps: bool,
     ) -> std::collections::HashMap<usize, Placement> {
         let world = self.workspace().active().world();
         let layers = i32::try_from(world.layer_states().len()).unwrap_or(1);
-        let first = starts
-            .iter()
-            .map(|(_, place)| place.start)
-            .min()
-            .unwrap_or(0);
         let top = starts
             .iter()
             .map(|(_, place)| place.layer)
@@ -325,29 +337,30 @@ impl ShellApp {
             .map(|(_, place)| place.layer)
             .max()
             .unwrap_or(0);
+        let ids: Vec<usize> = starts.iter().map(|(id, _)| *id).collect();
         let mut frames = self.timeline.frame_at(world.zoom(), at[0]) - grabbed.0;
         if snaps {
-            let ids: Vec<usize> = starts.iter().map(|(id, _)| *id).collect();
             let edges: Vec<i32> = starts
                 .iter()
                 .flat_map(|(_, place)| [place.start + frames, place.end + frames])
                 .collect();
             frames += snap(world, &ids, &edges);
         }
-        let frames = frames.max(-first);
-        let rows = (self.timeline.layer_at(at[1]) - grabbed.1).clamp(-top, layers - 1 - bottom);
-        starts
+        let rows = if ripple {
+            0
+        } else {
+            (self.timeline.layer_at(at[1]) - grabbed.1).clamp(-top, layers - 1 - bottom)
+        };
+        let targets: Vec<Placement> = starts
             .iter()
-            .map(|&(id, place)| {
-                (
-                    id,
-                    Placement {
-                        start: place.start + frames,
-                        end: place.end + frames,
-                        layer: place.layer + rows,
-                    },
-                )
+            .map(|&(_, place)| Placement {
+                layer: place.layer + rows,
+                ..place.shifted(frames)
             })
+            .collect();
+        let shift = world.free_shift(&targets, &ids);
+        ids.into_iter()
+            .zip(targets.into_iter().map(|place| place.shifted(shift)))
             .collect()
     }
 
@@ -357,17 +370,17 @@ impl ShellApp {
         if snaps {
             frame += snap(world, &[id], &[frame]);
         }
+        let mut place = start;
         if end {
-            Placement {
-                end: frame.max(start.start + MIN_DURATION),
-                ..start
-            }
+            place.end = frame.max(start.start + MIN_DURATION);
         } else {
-            Placement {
-                start: frame.min(start.end - MIN_DURATION).max(0),
-                ..start
-            }
+            place.start = frame.min(start.end - MIN_DURATION).max(0);
         }
+        // 後続を連れて伸びる場合は、隣で止めない。
+        if !(end && self.workspace().ripple()) {
+            (place.start, place.end) = world.bounded_span(id, place.start, place.end);
+        }
+        place
     }
 
     pub(super) fn release(&mut self, at: [f32; 2]) {
@@ -397,22 +410,11 @@ impl ShellApp {
                 if !changed {
                     return;
                 }
-                if let ([(id, _)], true) = (starts.as_slice(), ripple)
-                    && let Some(place) = clips.get(id)
-                {
-                    self.timeline_act(TimelineAction::MoveObject {
-                        id: *id,
-                        start_frame: place.start,
-                        layer: place.layer,
-                        ripple,
-                    });
-                } else {
-                    let placements = clips
-                        .into_iter()
-                        .map(|(id, place)| (id, place.start, place.layer))
-                        .collect();
-                    self.timeline_act(TimelineAction::PlaceObjects { placements });
-                }
+                let placements = clips
+                    .into_iter()
+                    .map(|(id, place)| (id, place.start, place.layer))
+                    .collect();
+                self.timeline_act(TimelineAction::PlaceObjects { placements });
             }
             Drag::Trim { id, start, end } => {
                 if let Some(place) = clips.get(&id).filter(|place| **place != start) {

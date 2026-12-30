@@ -17,6 +17,8 @@ pub mod resources;
 pub mod systems;
 mod world;
 
+pub use world::Placement;
+
 use resources::SceneMeta;
 
 #[must_use]

@@ -136,6 +136,8 @@ enum Drag {
         grabbed: (i32, i32),
         /// つかんだオブジェクトと、その内容の座標。
         lift: (usize, [f32; 2]),
+        /// 後続を連れて、同じレイヤー内を動く。
+        ripple: bool,
         moved: bool,
     },
     Trim {

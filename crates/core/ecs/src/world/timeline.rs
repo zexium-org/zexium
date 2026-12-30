@@ -1,4 +1,5 @@
 use crate::EcsWorld;
+use crate::Placement;
 use crate::TimelineData;
 use crate::effects::EffectStack;
 use crate::resources::{LayerStates, SceneResource, TimelineResource};
@@ -179,7 +180,7 @@ impl EcsWorld {
 
     pub fn move_object(&mut self, object_id: usize, new_start: i32, new_layer: i32) {
         let new_start = self.snap_magnetic(new_start, new_layer, object_id);
-        self.place_object(object_id, new_start, new_layer);
+        self.place_objects(&[(object_id, new_start, new_layer)]);
     }
 
     /// スナップせず指定フレームへ配置する。詰め・連動移動で間隔を保つために使う。
@@ -232,8 +233,13 @@ impl EcsWorld {
         self.set_object_span(object_id, new_start, new_end);
     }
 
-    /// スナップせず開始・終了フレームを設定する。
+    /// スナップせず開始・終了フレームを設定する。同じレイヤーの隣で止まる。
     pub fn set_object_span(&mut self, object_id: usize, new_start: i32, new_end: i32) {
+        let (new_start, new_end) = self.bounded_span(object_id, new_start, new_end);
+        self.write_span(object_id, new_start, new_end);
+    }
+
+    fn write_span(&mut self, object_id: usize, new_start: i32, new_end: i32) {
         self.world.run(
             |object_ids: View<ObjectId>,
              mut time_ranges: ViewMut<TimeRange>,
@@ -277,17 +283,13 @@ impl EcsWorld {
         })
     }
 
-    fn shift_followers(&mut self, object_id: usize, layer: i32, from: i32, delta: i32) {
-        for follower in self.get_timeline_objects() {
-            let Ok(id) = usize::try_from(follower.id) else {
-                continue;
-            };
-            if id != object_id && follower.layer == layer && follower.start_frame >= from {
-                self.place_object(id, follower.start_frame.saturating_add(delta), layer);
-            }
+    fn shift_followers(&mut self, followers: &[(usize, Placement)], delta: i32) {
+        for &(id, place) in followers {
+            self.place_object(id, place.start.saturating_add(delta), place.layer);
         }
     }
 
+    /// 後続を連動させて移動する。後続ごと、手前と重ならない位置で止まる。
     pub fn ripple_move_object(&mut self, object_id: usize, new_start: i32) {
         let Some(layer) = self.object_layer(object_id) else {
             return;
@@ -299,18 +301,21 @@ impl EcsWorld {
             return;
         };
         let snapped_start = self.snap_magnetic(new_start, layer, object_id);
-        let delta = snapped_start.saturating_sub(old_start);
-        self.place_object(object_id, snapped_start, layer);
-        if delta == 0 {
-            return;
-        }
-        self.shift_followers(object_id, layer, old_start, delta);
+        let followers = self.followers(object_id, old_start);
+        let targets: Vec<(usize, i32, i32)> = followers
+            .iter()
+            .map(|&(id, place)| {
+                let start = place
+                    .start
+                    .saturating_add(snapped_start.saturating_sub(old_start));
+                (id, start, layer)
+            })
+            .chain([(object_id, snapped_start, layer)])
+            .collect();
+        self.place_objects(&targets);
     }
 
     pub fn ripple_resize_object(&mut self, object_id: usize, new_end: i32) {
-        let Some(layer) = self.object_layer(object_id) else {
-            return;
-        };
         let Some((old_start, old_end)) = self.find_entity(object_id).and_then(|e| {
             self.world.run(|time_ranges: View<TimeRange>| {
                 time_ranges
@@ -321,15 +326,17 @@ impl EcsWorld {
         }) else {
             return;
         };
+        let Some(layer) = self.object_layer(object_id) else {
+            return;
+        };
         let snapped_end = self
             .snap_magnetic(new_end, layer, object_id)
             .max(old_start.saturating_add(1));
         let delta = snapped_end.saturating_sub(old_end);
-        self.resize_object(object_id, old_start, snapped_end);
-        if delta == 0 {
-            return;
-        }
-        self.shift_followers(object_id, layer, old_end, delta);
+        // 後続を退かす前なので、隣で止めずに書き込む。
+        let followers = self.followers(object_id, old_end);
+        self.write_span(object_id, old_start, snapped_end);
+        self.shift_followers(&followers, delta);
     }
 }
 

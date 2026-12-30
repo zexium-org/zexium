@@ -211,7 +211,12 @@ fn add_object(frame: i32, layer: i32) -> Entry {
             let kind = i32::try_from(index).ok()?;
             Some(Entry::new(
                 object_name(&plugin.name),
-                timeline(TimelineAction::AddObject { frame, layer, kind }),
+                timeline(TimelineAction::AddObject {
+                    frame,
+                    layer,
+                    kind,
+                    duration: None,
+                }),
             ))
         });
     let file = Entry::new(

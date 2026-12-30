@@ -55,37 +55,14 @@ impl<'a> Session<'a> {
             .collect()
     }
 
-    /// `action` が追加したオブジェクトに長さを与えて返す。
-    fn add(
-        &mut self,
-        action: TimelineAction,
-        layer: i32,
-        start: i32,
-        duration: Option<i32>,
-    ) -> Result<usize, String> {
+    /// `action` が追加したオブジェクトを返す。
+    fn add(&mut self, action: TimelineAction) -> Result<usize, String> {
         let before = self.ids();
         self.timeline(action)?;
-        let id = self
-            .ids()
+        self.ids()
             .into_iter()
             .find(|id| !before.contains(id))
-            .ok_or_else(|| "オブジェクトを追加できません".to_owned())?;
-        if let Some(duration) = duration {
-            self.timeline(TimelineAction::TrimObject {
-                id,
-                start_frame: start,
-                end_frame: start + duration.max(1),
-                ripple: false,
-                snap: false,
-            })?;
-            self.timeline(TimelineAction::MoveObject {
-                id,
-                start_frame: start,
-                layer,
-                ripple: false,
-            })?;
-        }
-        Ok(id)
+            .ok_or_else(|| "オブジェクトを追加できません".to_owned())
     }
 }
 
@@ -263,8 +240,9 @@ impl EditSession for Session<'_> {
             frame: start_frame,
             layer,
             kind,
+            duration: Some(duration),
         };
-        self.add(action, layer, start_frame, Some(duration))
+        self.add(action)
     }
 
     fn create_text_object(
@@ -290,8 +268,9 @@ impl EditSession for Session<'_> {
             frame: start_frame,
             layer,
             path: file_path.to_owned(),
+            duration,
         };
-        self.add(action, layer, start_frame, duration)
+        self.add(action)
     }
 
     fn move_object(

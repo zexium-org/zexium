@@ -54,7 +54,12 @@ impl Fixture {
 
     fn add(&mut self, stable_id: &str, frame: i32, layer: i32) -> usize {
         let kind = object_kind(stable_id).unwrap();
-        self.timeline(TimelineAction::AddObject { frame, layer, kind });
+        self.timeline(TimelineAction::AddObject {
+            frame,
+            layer,
+            kind,
+            duration: None,
+        });
         self.workspace.active().selection()[0]
     }
 
@@ -293,7 +298,8 @@ fn split_copy_paste_and_duplicate() {
     );
     f.command(CommandId::Duplicate);
     f.command(CommandId::DeleteSelected);
-    assert_eq!(f.spans(), [(40, 90), (40, 80), (40, 80)]);
+    // 貼り付け先が埋まっていれば、後ろの空きへ置く。
+    assert_eq!(f.spans(), [(40, 90), (90, 130), (130, 170)]);
     assert!(
         f.workspace
             .apply(AnyAction::Command(CommandId::Cut))
@@ -332,16 +338,19 @@ fn invalid_targets_are_errors_and_leave_no_history() {
             frame: 0,
             layer: 0,
             kind: audio,
+            duration: None,
         },
         TimelineAction::AddObject {
             frame: 0,
             layer: 0,
             kind: 99,
+            duration: None,
         },
         TimelineAction::AddMedia {
             frame: 0,
             layer: 0,
             path: "/nonexistent.mp4".into(),
+            duration: None,
         },
         TimelineAction::SelectObject {
             id: 5,

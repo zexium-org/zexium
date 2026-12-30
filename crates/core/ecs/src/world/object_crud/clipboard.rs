@@ -1,6 +1,7 @@
 //! 複製・切り取り・貼り付け・分割。
 
 use crate::EcsWorld;
+use crate::Placement;
 use crate::effects::EffectStack;
 use crate::object_query_views::ObjectQueryViews;
 use crate::resolve_stable_id;
@@ -83,20 +84,30 @@ impl EcsWorld {
             .zip(new_ids.iter().copied())
             .collect();
         let rename = |id: usize| renamed.get(&id).copied().unwrap_or(id);
-        for (d, &new_id) in docs.iter().zip(&new_ids) {
-            let dur = d.end_frame.saturating_sub(d.start_frame);
-            let new_start = target_frame
-                .saturating_add(d.start_frame.saturating_sub(anchor_start))
-                .max(0);
-            let new_layer = target_layer
-                .saturating_add(d.layer.saturating_sub(anchor_layer))
-                .max(0);
+        let targets: Vec<Placement> = docs
+            .iter()
+            .map(|d| {
+                let start = target_frame
+                    .saturating_add(d.start_frame.saturating_sub(anchor_start))
+                    .max(0);
+                Placement {
+                    start,
+                    end: start.saturating_add(d.end_frame.saturating_sub(d.start_frame)),
+                    layer: target_layer
+                        .saturating_add(d.layer.saturating_sub(anchor_layer))
+                        .max(0),
+                }
+            })
+            .collect();
+        let shift = self.free_shift(&targets, &[]);
+        for ((d, &new_id), place) in docs.iter().zip(&new_ids).zip(targets) {
+            let place = place.shifted(shift);
             let mut doc = d.clone();
             doc.id = new_id;
             doc.scene_id = active_scene;
-            doc.start_frame = new_start;
-            doc.end_frame = new_start.saturating_add(dur);
-            doc.layer = new_layer;
+            doc.start_frame = place.start;
+            doc.end_frame = place.end;
+            doc.layer = place.layer;
             doc.payload.parent_id = d.payload.parent_id.map(rename);
             doc.payload.track_matte = d.payload.track_matte.map(|matte| TrackMatte {
                 source: rename(matte.source),

@@ -54,6 +54,7 @@ impl Model {
                             frame,
                             layer,
                             path: path.to_string_lossy().into_owned(),
+                            duration: None,
                         };
                         error = workspace.apply(AnyAction::Timeline(add)).err().or(error);
                     }

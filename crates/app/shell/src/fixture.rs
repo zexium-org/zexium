@@ -22,6 +22,7 @@ pub(crate) fn with_text(dir: &TempDir) -> (Workspace, usize) {
             frame: 0,
             layer: 0,
             kind,
+            duration: None,
         }))
         .unwrap();
     let id = workspace.active().selection()[0];

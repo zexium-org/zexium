@@ -55,13 +55,7 @@ pub(crate) fn zoom_scale(percent: i32) -> f32 {
     }
 }
 
-/// 確定前の配置。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Placement {
-    pub(crate) start: i32,
-    pub(crate) end: i32,
-    pub(crate) layer: i32,
-}
+pub(crate) use zexium_ecs::Placement;
 
 /// ポインタに付いて動くオブジェクト。座標はタイムラインの内容の座標。
 #[derive(Debug, Clone, Copy)]

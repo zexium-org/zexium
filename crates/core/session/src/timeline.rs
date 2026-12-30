@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use zexium_actions::TimelineAction;
-use zexium_ecs::EcsWorld;
+use zexium_ecs::{EcsWorld, Placement};
 use zexium_foundation::components::{GroupControl, MediaSource, ShapeParams, TextContent};
 use zexium_foundation::transform::Camera;
 use zexium_media_runtime::MediaKind;
@@ -84,10 +84,9 @@ impl Workspace {
                 placements
                     .iter()
                     .try_for_each(|&(_, _, layer)| layer_state(world, layer).map(drop))?;
-                for (id, start, layer) in placements {
-                    world.place_object(id, start.max(0), layer);
+                if !world.place_objects(&placements) {
+                    return Err("配置が重なります".to_owned());
                 }
-                world.update_total_frames();
                 Ok(())
             })?,
             TimelineAction::SetAllLayersVisible { visible } => {
@@ -103,12 +102,26 @@ impl Workspace {
                     .try_for_each(|&id| require_object(&project.world, id))?;
                 project.world.set_selected_ids(ids.into_iter().collect());
             }
-            TimelineAction::AddObject { frame, layer, kind } => {
-                let id = project.edit(|world| add_object(world, frame, layer, kind))?;
+            TimelineAction::AddObject {
+                frame,
+                layer,
+                kind,
+                duration,
+            } => {
+                let duration = duration.unwrap_or(DEFAULT_DURATION).max(1);
+                let place = free_place(&project.world, frame, layer, duration);
+                let id = project.edit(|world| add_object(world, place, kind))?;
                 project.world.select_id(id, true);
             }
-            TimelineAction::AddMedia { frame, layer, path } => {
-                let id = project.edit(|world| add_media(world, frame, layer, path.into()))?;
+            TimelineAction::AddMedia {
+                frame,
+                layer,
+                path,
+                duration,
+            } => {
+                let duration = duration.unwrap_or(DEFAULT_DURATION).max(1);
+                let place = free_place(&project.world, frame, layer, duration);
+                let id = project.edit(|world| add_media(world, place, path.into()))?;
                 project.world.select_id(id, true);
             }
             TimelineAction::MoveObject {
@@ -252,20 +265,43 @@ fn shift_layers(world: &mut EcsWorld, first: i32, last: i32, delta: i32) -> Resu
     moved
         .iter()
         .try_for_each(|clip| layer_state(world, clip.layer + delta).map(drop))?;
+    let ids: Vec<usize> = moved.iter().map(|clip| clip.id).collect();
+    let targets: Vec<Placement> = moved
+        .iter()
+        .map(|clip| Placement {
+            start: clip.start,
+            end: clip.end,
+            layer: clip.layer + delta,
+        })
+        .collect();
+    if world.free_shift(&targets, &ids) != 0 {
+        return Err("移動先にオブジェクトがあります".to_owned());
+    }
     for clip in moved {
         world.place_object(clip.id, clip.start, clip.layer + delta);
     }
     Ok(())
 }
 
-fn add_object(world: &mut EcsWorld, frame: i32, layer: i32, kind: i32) -> Result<usize, String> {
+/// 追加先。埋まっていれば、同じレイヤーの最も近い空き。
+fn free_place(world: &EcsWorld, frame: i32, layer: i32, duration: i32) -> Placement {
+    let start = frame.max(0);
+    let place = Placement {
+        start,
+        end: start.saturating_add(duration),
+        layer: layer.max(0),
+    };
+    place.shifted(world.free_shift(&[place], &[]))
+}
+
+fn add_object(world: &mut EcsWorld, place: Placement, kind: i32) -> Result<usize, String> {
     let registry = zexium_objects::registry();
     let plugin = usize::try_from(kind)
         .ok()
         .and_then(|index| registry.get(index))
         .ok_or_else(|| format!("存在しないオブジェクト種別です: {kind}"))?;
-    let (start, layer, kind_id) = (frame.max(0), layer.max(0), plugin.kind_id);
-    let duration = DEFAULT_DURATION;
+    let (start, layer, kind_id) = (place.start, place.layer, plugin.kind_id);
+    let duration = place.end - place.start;
     Ok(match plugin.stable_id.as_str() {
         VIDEO_STABLE_ID | IMAGE_STABLE_ID | AUDIO_STABLE_ID => {
             return Err("メディアはAddMediaでファイルを指定してください".to_owned());
@@ -314,7 +350,7 @@ fn add_object(world: &mut EcsWorld, frame: i32, layer: i32, kind: i32) -> Result
     })
 }
 
-fn add_media(world: &mut EcsWorld, frame: i32, layer: i32, path: PathBuf) -> Result<usize, String> {
+fn add_media(world: &mut EcsWorld, place: Placement, path: PathBuf) -> Result<usize, String> {
     if !path.is_file() {
         return Err(format!("ファイルがありません: {}", path.display()));
     }
@@ -333,7 +369,8 @@ fn add_media(world: &mut EcsWorld, frame: i32, layer: i32, path: PathBuf) -> Res
         kind,
         trim_in_frame: 0,
     };
-    Ok(world.add_media_object(frame.max(0), DEFAULT_DURATION, kind_id, layer.max(0), media))
+    let duration = place.end - place.start;
+    Ok(world.add_media_object(place.start, duration, kind_id, place.layer, media))
 }
 
 fn remove_range(world: &mut EcsWorld, start: i32, end: i32) {

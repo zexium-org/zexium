@@ -1,3 +1,4 @@
+mod arrange;
 mod audio_params;
 mod audio_plugins;
 mod core;
@@ -11,3 +12,5 @@ mod settings;
 mod text_shape;
 mod timeline;
 mod transform;
+
+pub use arrange::Placement;
