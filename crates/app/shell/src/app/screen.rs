@@ -12,6 +12,7 @@ use crate::surface::{Part, Surface};
 use contixion::editing::Editor;
 use contixion::icons::IconName;
 use contixion::item::TAB_CLOSE;
+use contixion::platform::WindowKey;
 use contixion::widget::Widgets;
 use contixion::widgets::view::View;
 use contixion::widgets::{MenuBarState, MenuState, ProgressBarState, TabItem, TabsState};
@@ -41,18 +42,9 @@ impl ShellApp {
         }
     }
 
-    /// 表示する区画。曲線の編集中は、グラフと値の欄の場所を確保する。
-    fn panes(&self) -> menus::Shown {
-        let editing = self.curve.is_some();
-        menus::Shown {
-            timeline: self.shown.timeline || editing,
-            properties: self.shown.properties || editing,
-        }
-    }
-
     fn layout(&mut self, [w, h]: [f32; 2]) -> Areas {
         self.viewport = [w, h];
-        let panes = self.panes();
+        let panes = self.shown;
         let top = MENU_H + TAB_H;
         let bottom = h - STATUS_H;
         let middle = (bottom - top).max(0.0);
@@ -79,7 +71,7 @@ impl ShellApp {
 
     /// プレビューと値の欄、上段とタイムラインを分ける区切り。
     fn splits(&mut self, pane: View, areas: &Areas, width: f32) -> View {
-        let panes = self.panes();
+        let panes = self.shown;
         let style = self.style();
         let height = areas.bottom - areas.top;
         let upper_h = areas.split - areas.top;
@@ -140,8 +132,11 @@ impl ShellApp {
     }
 
     pub(super) fn screen(&mut self, size @ [w, h]: [f32; 2]) -> View {
+        if self.window != WindowKey::MAIN {
+            return self.child_screen(size);
+        }
         self.sync_curve();
-        let panes = self.panes();
+        let panes = self.shown;
         let areas = self.layout(size);
         let style = self.style();
         let seek = self.seek_view(areas.preview_w - TRANSPORT_FIXED);
@@ -202,11 +197,7 @@ impl ShellApp {
         // 区切りは内容の下に敷き、内容のない位置の押下は面の項目が受ける。
         screen = screen.with(splits.at(0.0, areas.top));
         // 重複する押下を同じ項目と数えられるよう、行数の変わりにくい面から登録する。
-        if let Some(editor) = &mut self.curve {
-            let y = areas.split + SPLIT;
-            let rect = [0.0, y, w, (areas.bottom - y).max(0.0)];
-            screen = screen.with(editor.view(&mut painter, world, rect));
-        } else if panes.timeline {
+        if panes.timeline {
             let y = areas.split + SPLIT + TAB_H;
             let rect = [0.0, y, w, (areas.bottom - y).max(0.0)];
             screen = screen
@@ -239,14 +230,7 @@ impl ShellApp {
                 w - areas.preview_w - SPLIT,
                 (areas.split - areas.top).max(0.0),
             ];
-            let curve = self.curve.as_ref().map(|editor| {
-                let presets = workspace
-                    .curve_presets()
-                    .map(|(name, curve)| (name.to_owned(), curve.to_owned()))
-                    .collect();
-                (editor, presets)
-            });
-            screen = screen.with(self.properties.view(&mut painter, world, curve, rect));
+            screen = screen.with(self.properties.view(&mut painter, world, None, rect));
         }
         screen = screen
             .with(View::clip().size(w, MENU_H).fill(style.panel()).with(menu))
@@ -268,19 +252,7 @@ impl ShellApp {
                     w,
                 )
                 .at(0.0, areas.bottom),
-            )
-            .with(Self::panels(&mut painter, model).at(8.0, areas.top + 8.0));
-        if let Some(dialog) = &mut self.dialog {
-            let query = (self.field_target == Some(Target::Field(0)))
-                .then_some(self.field.input.text.as_str());
-            screen = screen.with(dialog.view(
-                &mut painter,
-                workspace,
-                query,
-                &mut self.dialog_list,
-                size,
-            ));
-        }
+            );
         self.surface = surface;
         screen
     }

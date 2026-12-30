@@ -1,7 +1,7 @@
 //! 画面の構成と、入力から操作への変換。
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -9,15 +9,15 @@ use std::time::Instant;
 
 use contixion::core::{Effect, EffectRunner, Reducer, Store};
 use contixion::editing::Editing;
-use contixion::host::{MenuLayers, Ui};
-use contixion::platform::Waker;
+use contixion::host::Ui;
+use contixion::platform::{Waker, WindowKey};
 use contixion::shell::Chrome;
 use contixion::text::FontSystem;
 use contixion::tokens::{Scale, Theme};
 use contixion::widget::ScrollHost;
 use contixion::widgets::{
-    ContextMenuState, ListViewState, MenuBarState, NumberFieldState, SelectionMode, SliderState,
-    SplitViewState, TabsState, TextFieldState,
+    ContextMenuState, ListViewState, MenuBarState, NumberFieldState, SliderState, SplitViewState,
+    TabsState, TextFieldState,
 };
 use zexium_actions::{AnyAction, SessionAction, TrackRef};
 use zexium_easing_standard::CurvePath;
@@ -43,8 +43,10 @@ pub(crate) mod extensions;
 mod host;
 mod pointer;
 mod screen;
+mod windows;
 
 use screen::{menu_of, tab_of};
+use windows::Pane;
 
 const MENU_H: f32 = 32.0;
 const TAB_H: f32 = 36.0;
@@ -184,6 +186,13 @@ pub struct ShellApp {
     project_tabs: TabsState,
     scene_tabs: TabsState,
     drag: Option<Drag>,
+    /// `chrome` や `ui` などの表示状態が対象にしているウィンドウ。
+    window: WindowKey,
+    /// 選んでいないウィンドウの表示状態。
+    parked: HashMap<WindowKey, Pane>,
+    panel_keys: HashMap<String, WindowKey>,
+    /// 開いたダイアログの数。
+    dialogs: u64,
     /// 開いている曲線の編集画面。
     curve: Option<CurveEditor>,
     curve_clipboard: Option<CurvePath>,
@@ -260,22 +269,41 @@ impl ShellApp {
             extensions: RefCell::new(extensions),
             notice: None,
         };
+        let Pane {
+            chrome,
+            ui,
+            editing,
+            popup,
+            popup_entries,
+            field,
+            number,
+            field_target,
+            area,
+            surface,
+            widgets,
+            dialog_list,
+            properties,
+        } = Pane::new(fonts);
         Self {
             scale: Scale::Desktop,
-            chrome: Chrome::new(fonts),
-            ui: Ui::new(MenuLayers::declared()),
-            editing: Editing::new(),
+            chrome,
+            ui,
+            editing,
+            window: WindowKey::MAIN,
+            parked: HashMap::new(),
+            panel_keys: HashMap::new(),
+            dialogs: 0,
             store: Store::new(Apply, model, Arc::new(Inline)),
             menu_bar: MenuBarState::new(),
             menu_entries: Vec::new(),
-            popup: ContextMenuState::new(),
-            popup_entries: Vec::new(),
-            field: TextFieldState::default(),
-            number: NumberFieldState::default().with_hidden_stepper(true),
-            field_target: None,
-            area: AreaField::default(),
-            surface: Surface::default(),
-            widgets: widgets::Widgets::default(),
+            popup,
+            popup_entries,
+            field,
+            number,
+            field_target,
+            area,
+            surface,
+            widgets,
             project_tabs: TabsState::new().with_compact(true).with_quiet(true),
             scene_tabs: TabsState::new().with_compact(true).with_quiet(true),
             drag: None,
@@ -283,10 +311,10 @@ impl ShellApp {
             curve_clipboard: None,
             draft: Draft::default(),
             dialog: None,
-            dialog_list: ListViewState::new(0, SelectionMode::None),
+            dialog_list,
             timeline: Timeline::default(),
             preview: Preview::default(),
-            properties: Properties::default(),
+            properties,
             shown: menus::Shown {
                 timeline: true,
                 properties: true,

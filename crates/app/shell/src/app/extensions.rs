@@ -2,7 +2,6 @@
 
 use std::path::PathBuf;
 
-use contixion::icons::IconName;
 use contixion::widgets::view::View;
 use zexium_actions::{AnyAction, SessionAction, TimelineAction};
 use zexium_infra::localization::tr;
@@ -16,7 +15,6 @@ use crate::control::Painter;
 use crate::style::{Rect, Style};
 use crate::timeline::Timeline;
 
-const PANEL_W: f32 = 200.0;
 const ROW_H: f32 = 28.0;
 /// BPM の格子を使うシーンの `grid_mode`。
 const GRID_BPM: i32 = 1;
@@ -230,40 +228,31 @@ fn overlay(style: Style, shapes: &[OverlayShape], [x, y, w, h]: Rect) -> View {
     View::clip().size(w, h).with_all(views).at(x, y)
 }
 
-impl ShellApp {
-    /// 表示中の拡張パネル。
-    pub(super) fn panels(painter: &mut Painter, model: &Model) -> View {
-        let style = painter.style;
-        let extensions = model.extensions.borrow();
-        let panels = extensions.open_panels().into_iter().map(|panel| {
-            let close = Command::Extension(Call::TogglePanel(panel.id.to_owned()));
-            let header = View::row()
-                .width(PANEL_W)
-                .align_center()
-                .gap(4.0)
-                .with(
-                    style
-                        .label(panel.title, 12.0, style.sub())
-                        .width(PANEL_W - ROW_H - 4.0),
-                )
-                .with(painter.icon(IconName::Close, close, [ROW_H, ROW_H], false));
-            let buttons: Vec<View> = panel
-                .buttons
-                .iter()
-                .map(|(id, name)| painter.button(*name, run(id), [PANEL_W, ROW_H], false))
-                .collect();
-            View::column()
-                .fill(style.raised())
-                .radius(6.0)
-                .pad_all(8.0)
-                .gap(6.0)
-                .with(header)
-                .with_all(buttons)
-        });
-        let panels: Vec<View> = panels.collect();
-        View::column().gap(8.0).with_all(panels)
-    }
+/// パネルのウィンドウの寸法。
+pub(super) fn panel_size(buttons: usize) -> [u32; 2] {
+    let rows = u32::try_from(buttons.max(1)).unwrap_or(u32::MAX);
+    [240, rows.saturating_mul(34).saturating_add(10).min(600)]
+}
 
+/// パネル `id` のボタンの並び。
+pub(super) fn panel(painter: &mut Painter, model: &Model, id: &str, width: f32) -> View {
+    let extensions = model.extensions.borrow();
+    let inner = (width - 16.0).max(0.0);
+    let buttons: Vec<View> = extensions
+        .open_panels()
+        .iter()
+        .filter(|panel| panel.id == id)
+        .flat_map(|panel| &panel.buttons)
+        .map(|(id, name)| painter.button(*name, run(id), [inner, ROW_H], false))
+        .collect();
+    View::column()
+        .width(width)
+        .pad_all(8.0)
+        .gap(6.0)
+        .with_all(buttons)
+}
+
+impl ShellApp {
     pub(super) fn extension_entries(&self, location: &MenuLocation) -> Vec<Entry> {
         entries(self.store.state(), location)
     }

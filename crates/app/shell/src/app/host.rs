@@ -13,7 +13,7 @@ use crate::surface::Part;
 use contixion::app::Lap;
 use contixion::canvas::{CanvasEvent, CanvasInput};
 use contixion::input::{Input, Key, PointerButton};
-use contixion::platform::{Cursor, Window};
+use contixion::platform::{ChildWindow, Cursor, Window, WindowKey};
 use contixion::shell::{Parts, Shell};
 use contixion::widget::{Hit, PointerEvent, Widgets};
 use contixion::widgets::view::View;
@@ -28,11 +28,13 @@ impl Shell for ShellApp {
         if let Some((target, index)) = self.widgets.sync_choices() {
             self.set(&target, Setting::Choice(index));
         }
-        self.sync_menu();
-        self.preview
-            .refresh(&mut self.chrome, &self.store.state().workspace);
-        if self.ui.hot != Some(Slot::Surface) {
-            self.preview.hover = None;
+        if self.window == WindowKey::MAIN {
+            self.sync_menu();
+            self.preview
+                .refresh(&mut self.chrome, &self.store.state().workspace);
+            if self.ui.hot != Some(Slot::Surface) {
+                self.preview.hover = None;
+            }
         }
         let content = self.screen(size);
         let style = self.style();
@@ -53,6 +55,9 @@ impl Shell for ShellApp {
         self.project_tabs.tick(lap.elapsed);
         self.scene_tabs.tick(lap.elapsed);
         self.send(Event::Tick(Instant::now()));
+        if self.window != WindowKey::MAIN {
+            return;
+        }
         self.sync_area();
         self.load_waves();
         let world = self.workspace().active().world();
@@ -239,7 +244,7 @@ impl Shell for ShellApp {
             CanvasInput::Wheel { delta } => self.wheel(part.as_ref(), event.at, delta),
         }
         let name = self.workspace().active().name();
-        if self.title != name {
+        if self.window == WindowKey::MAIN && self.title != name {
             window.set_title(&format!("{name} - Zexium"));
             self.title = name;
         }
@@ -310,7 +315,7 @@ impl Shell for ShellApp {
             }
             return true;
         }
-        if self.curve_key(&key) {
+        if self.in_curve_window() && self.curve_key(&key) {
             return true;
         }
         if let Some(id) = shortcuts::find(self.workspace(), &key) {
@@ -383,7 +388,26 @@ impl Shell for ShellApp {
         }
     }
 
+    fn windows(&mut self) -> Vec<ChildWindow> {
+        self.child_windows()
+    }
+
+    fn activate(&mut self, window: WindowKey) {
+        self.switch_window(window);
+    }
+
+    fn close_window(&mut self, window: WindowKey) {
+        self.close_child(window);
+    }
+
+    fn window_closed(&mut self, window: WindowKey) {
+        self.drop_pane(window);
+    }
+
     fn accept_files(&mut self, paths: &[PathBuf]) {
+        if self.window != WindowKey::MAIN {
+            return;
+        }
         let world = self.workspace().active().world();
         let at = self.ui.pointer_at();
         let (frame, layer) = if self.timeline.contains(at) {

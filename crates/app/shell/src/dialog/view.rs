@@ -1,20 +1,51 @@
 //! ダイアログの描画。
 
 use super::{Dialog, DialogKind, Field, FieldValue, Item, LABEL_W, ROW};
+
+const PAD: f32 = 16.0;
+const GAP: f32 = 4.0;
 use crate::app::Slot;
 use crate::command::{Command, Pick};
 use crate::control::{Painter, Target};
 use crate::style::{ERROR, Style};
-use crate::surface::Part;
 use contixion::icons::IconName;
 use contixion::widget::{ScrollHost, WidgetId};
 use contixion::widgets::view::View;
-use contixion::widgets::{DialogState, ListViewPart, ListViewState, UnderlayState};
+use contixion::widgets::{ListViewPart, ListViewState};
 use zexium_actions::{AnyAction, SettingsAction};
 use zexium_infra::localization::tr;
 use zexium_session::Workspace;
 
 impl Dialog {
+    /// ウィンドウの題名。
+    pub(crate) fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// 内容が収まるウィンドウの寸法。
+    pub(crate) fn size(&self) -> [u32; 2] {
+        let width = match self.kind {
+            DialogKind::Export => 600,
+            _ if self.searches() => 560,
+            DialogKind::About => 420,
+            _ => 480,
+        };
+        let height = if self.searches() {
+            520
+        } else {
+            let rows = u32::try_from(self.fields.len() + self.notes_lines().len()).unwrap_or(0);
+            // 欄の下に、エラー 1 行と下段のボタンを確保する。
+            let height = rows * 32 + 2 * 16 + 32 + 40;
+            let chooses = self
+                .fields
+                .iter()
+                .any(|field| matches!(field.value, FieldValue::Choice(_)));
+            // 選択肢の一覧はウィンドウの中に開くため、余裕を持たせる。
+            if chooses { height.max(360) } else { height }
+        };
+        [width, height]
+    }
+
     /// `query` は入力中の検索語。
     pub(crate) fn view(
         &mut self,
@@ -25,15 +56,8 @@ impl Dialog {
         [w, h]: [f32; 2],
     ) -> View {
         let style = painter.style;
-        let width = 560.0f32.min(w - 32.0);
-        // `Dialog` の左右の余白。
-        let inner = width - 48.0;
-        let backdrop = UnderlayState::new()
-            .with_open(true)
-            .view(style.theme, style.scale, [w, h])
-            .target(painter.surface.tag(Part::Backdrop));
-        let body_tag = painter.surface.tag(Part::DialogBody);
-        let fields: Vec<View> = (0..self.fields.len())
+        let inner = (w - 2.0 * PAD).max(0.0);
+        let mut content: Vec<View> = (0..self.fields.len())
             .map(|index| self.field(painter, index, inner))
             .collect();
         let items = if self.searches() {
@@ -42,43 +66,29 @@ impl Dialog {
             Vec::new()
         };
         self.commands = items.iter().map(|item| item.command.clone()).collect();
-        let list_h = if self.searches() {
-            (h * 0.5).max(ROW)
-        } else {
-            0.0
-        };
-        let mut content = fields;
-        content.extend(self.notes(style, inner));
+        let notes = self.notes(style, inner);
+        // 検索欄、注記、エラー、下段のボタンの残りを一覧に使う。
+        let fixed = (self.fields.len() + notes.len() + 1) as f32 * (ROW + GAP) + ROW + 2.0 * PAD;
+        content.extend(notes);
         if self.searches() {
-            content.push(list(painter, state, &items, [inner, list_h]));
+            content.push(list(painter, state, &items, [inner, (h - fixed).max(ROW)]));
         }
         if let Some(error) = &self.error {
             content.push(style.cell(error.clone(), [inner, ROW], ERROR));
         }
-        content.push(self.buttons(painter, inner));
-        let mut frame = DialogState::new(self.title.clone());
-        // 閉じる操作は下段のボタンが持つ。
-        frame.dismissable = false;
-        // 欄の間隔は各行の高さが持つため、まとめて 1 つの子にする。
-        let rows = View::column().width(inner).gap(4.0).with_all(content);
-        let body = frame
-            .view_with(style.theme, style.scale, vec![rows])
-            .min_width(width)
-            .max_width(width)
-            .target(body_tag);
-        View::boxed().size(w, h).with(backdrop).with(
-            View::column()
-                .size(w, h)
-                .align_center()
-                .justify_center()
-                .with(body),
-        )
+        let rows = View::column().width(inner).gap(GAP).with_all(content);
+        View::boxed()
+            .size(w, h)
+            .with(rows.at(PAD, PAD))
+            .with(self.buttons(painter, inner).at(PAD, h - PAD - ROW))
     }
 
     pub(super) fn field(&self, painter: &mut Painter, index: usize, inner: f32) -> View {
         let Field { label, value } = &self.fields[index];
         let target = Target::Field(index);
-        let size = [inner - LABEL_W, ROW - 4.0];
+        // 検索欄は一覧を広く使うため、項目名を詰める。
+        let label_w = if self.searches() { 64.0 } else { LABEL_W };
+        let size = [inner - label_w, ROW - 4.0];
         let input = match value.clone() {
             FieldValue::Number(spec) => painter.number(target, spec, size),
             FieldValue::Toggle(on) => painter.toggle(target, on, size),
@@ -96,12 +106,12 @@ impl Dialog {
         View::row()
             .size(inner, ROW)
             .align_center()
-            .with(painter.caption(label.clone(), [LABEL_W, ROW]))
+            .with(painter.caption(label.clone(), [label_w, ROW]))
             .with(input)
     }
 
-    fn notes(&self, style: Style, inner: f32) -> Vec<View> {
-        let lines = match self.kind {
+    fn notes_lines(&self) -> Vec<String> {
+        match self.kind {
             DialogKind::About => vec![
                 format!("Zexium {}", env!("CARGO_PKG_VERSION")),
                 "https://github.com/zexium-org/zexium".to_owned(),
@@ -111,8 +121,11 @@ impl Dialog {
             }
             DialogKind::Keys => vec![tr("項目を押してからキーを押すと割り当てる")],
             _ => Vec::new(),
-        };
-        lines
+        }
+    }
+
+    fn notes(&self, style: Style, inner: f32) -> Vec<View> {
+        self.notes_lines()
             .into_iter()
             .map(|line| style.cell(line, [inner, ROW], style.text()))
             .collect()
@@ -128,7 +141,7 @@ impl Dialog {
             ROW,
         ];
         let mut row = View::row()
-            .size(inner, ROW + 12.0)
+            .size(inner, ROW)
             .gap(8.0)
             .align_center()
             .justify_end();

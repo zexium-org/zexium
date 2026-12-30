@@ -16,9 +16,6 @@ pub(crate) enum Part {
     },
     /// 選択していない複数行の欄。
     Area(Param),
-    /// 背面への操作を止める面。
-    Backdrop,
-    DialogBody,
     Preview,
     /// 曲線の編集画面のグラフ。
     CurveGraph,

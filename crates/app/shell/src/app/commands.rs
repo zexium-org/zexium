@@ -8,7 +8,8 @@ use crate::export::Exporter;
 use crate::menus;
 use crate::tracking;
 use contixion::editing::Editor;
-use contixion::platform::Window;
+use contixion::gpu::{Device, Queue};
+use contixion::platform::{Window, WindowKey};
 use contixion::widget::Widgets;
 use contixion::widgets::{ContextMenuState, ListViewState, SelectionMode};
 use std::path::PathBuf;
@@ -65,9 +66,8 @@ impl ShellApp {
             Command::Pick(pick) => self.pick(pick),
             Command::Track { id, index } => {
                 if let Some(actions) = self.placement(id).and_then(|placement| {
-                    let (device, queue) = self.chrome.gpu()?;
+                    let gpu = self.main_gpu()?;
                     let world = self.workspace().active().world();
-                    let gpu = (device.clone(), queue.clone());
                     Some(tracking::analyze(gpu, world, id, index, placement))
                 }) {
                     self.group(actions);
@@ -202,15 +202,30 @@ impl ShellApp {
     fn open_dialog(&mut self, window: &Window, kind: DialogKind) {
         self.focus(window, None);
         self.dialog_list = ListViewState::new(0, SelectionMode::None);
-        self.dialog = Some(Dialog::new(kind, self.workspace()));
+        self.show_dialog(Dialog::new(kind, self.workspace()));
+    }
+
+    fn show_dialog(&mut self, dialog: Dialog) {
+        self.dialogs += 1;
+        self.dialog = Some(dialog);
+    }
+
+    /// 主ウィンドウの描画面の GPU。書き出しと追跡は、閉じるウィンドウの GPU を使わない。
+    fn main_gpu(&self) -> Option<(Device, Queue)> {
+        let chrome = if self.window == WindowKey::MAIN {
+            &self.chrome
+        } else {
+            &self.parked.get(&WindowKey::MAIN)?.chrome
+        };
+        chrome
+            .gpu()
+            .map(|(device, queue)| (device.clone(), queue.clone()))
     }
 
     pub(super) fn ask_quit(&mut self) {
         if self.workspace().projects().iter().any(|p| p.dirty()) {
-            self.dialog = Some(Dialog::new(
-                DialogKind::Unsaved(After::Quit),
-                self.workspace(),
-            ));
+            let dialog = Dialog::new(DialogKind::Unsaved(After::Quit), self.workspace());
+            self.show_dialog(dialog);
         } else {
             self.quit = true;
         }
@@ -266,8 +281,8 @@ impl ShellApp {
         match result {
             Ok(()) => {
                 self.dialog = None;
-                if export && let Some((device, queue)) = self.chrome.gpu() {
-                    let host = Exporter::new(device.clone(), queue.clone());
+                if export && let Some((device, queue)) = self.main_gpu() {
+                    let host = Exporter::new(device, queue);
                     self.workspace().start_exports(Arc::new(host));
                 }
             }

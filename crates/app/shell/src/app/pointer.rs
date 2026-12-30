@@ -94,12 +94,7 @@ impl ShellApp {
                 }));
                 None
             }
-            Part::CurveGraph
-            | Part::Backdrop
-            | Part::Pane
-            | Part::DialogBody
-            | Part::PropertiesBody
-            | Part::Track { .. } => None,
+            Part::CurveGraph | Part::Pane | Part::PropertiesBody | Part::Track { .. } => None,
         };
         if matches!(self.drag, Some(Drag::Gizmo(_))) {
             self.begin_group();
@@ -508,7 +503,6 @@ impl ShellApp {
         let held = self.held();
         let world = self.workspace().active().world();
         match part {
-            Some(Part::Backdrop) => {}
             _ if self.dialog.is_some() => {}
             Some(Part::CurveGraph) => self.curve_wheel(at, [dx, dy]),
             Some(Part::Ruler) => self.zoom_wheel(at[0], dy),

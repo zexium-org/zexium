@@ -121,8 +121,6 @@ impl CurveEditor {
             .with(button(painter, "全体を表示", CurveCommand::Fit, false))
             .with(button(painter, "反転", CurveCommand::Reverse, false))
             .with(button(painter, "吸着", CurveCommand::ToggleSnap, self.snap))
-            .with(View::boxed().size((width - 4.0 * 102.0 - 16.0).max(0.0), 1.0))
-            .with(button(painter, "閉じる", CurveCommand::Close, false))
     }
 
     fn graph(&self, style: Style, world: &EcsWorld) -> Vec<View> {
