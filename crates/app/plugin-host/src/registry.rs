@@ -336,7 +336,7 @@ fn scan_lv2_system() -> Vec<PluginCatalogEntry> {
 }
 
 #[cfg(not(unix))]
-fn scan_lv2_system() -> Vec<PluginCatalogEntry> {
+const fn scan_lv2_system() -> Vec<PluginCatalogEntry> {
     Vec::new()
 }
 
