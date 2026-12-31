@@ -2,6 +2,7 @@
 
 mod command;
 mod export;
+mod history;
 mod playback;
 mod presets;
 mod preview;

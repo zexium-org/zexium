@@ -87,6 +87,32 @@ fn project_settings_survive_save_and_reopen() {
 }
 
 #[test]
+fn history_lists_saved_and_opened_projects_newest_first() {
+    let mut f = Fixture::new();
+    let names = |workspace: &Workspace| -> Vec<String> {
+        workspace
+            .recent_projects()
+            .into_iter()
+            .map(|project| project.name)
+            .collect()
+    };
+    assert_eq!(names(&f.workspace), [] as [String; 0]);
+    for name in ["First", "Second"] {
+        f.command(CommandId::NewProject);
+        f.session(SessionAction::SaveProjectAs { name: name.into() })
+            .unwrap();
+    }
+    assert_eq!(names(&f.workspace), ["Second", "First"]);
+    let dir = f.dir.path().join("projects").join("First");
+    f.session(SessionAction::OpenProject {
+        dir: dir.to_string_lossy().into_owned(),
+    })
+    .unwrap();
+    let reopened = Workspace::new(f.dir.path().to_path_buf());
+    assert_eq!(names(&reopened), ["First", "Second"]);
+}
+
+#[test]
 fn settings_and_keymap_persist_across_workspaces() {
     let mut f = Fixture::new();
     f.settings(SettingsAction::SetSystemSetting {

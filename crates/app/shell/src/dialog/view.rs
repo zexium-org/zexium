@@ -5,6 +5,13 @@ use zexium_foundation::num;
 
 const PAD: f32 = 16.0;
 const GAP: f32 = 4.0;
+/// ランチャーの設定側の幅。
+const SIDE_W: f32 = 420.0;
+const HEADING_SIZE: f32 = 16.0;
+/// 一覧の行の左の余白。
+const ROW_INSET: f32 = 18.0;
+/// ランチャーの「フォルダから開く」の幅。
+const OPEN_W: f32 = 150.0;
 use crate::app::Slot;
 use crate::command::{Command, Pick};
 use crate::control::{Painter, Target};
@@ -56,6 +63,9 @@ impl Dialog {
         state: &mut ListViewState,
         [w, h]: [f32; 2],
     ) -> View {
+        if self.kind == DialogKind::Launcher {
+            return self.launcher(painter, workspace, state, [w, h]);
+        }
         let style = painter.style;
         let inner = 2.0f32.mul_add(-PAD, w).max(0.0);
         let mut content: Vec<View> = (0..self.fields.len())
@@ -78,7 +88,8 @@ impl Dialog {
         );
         content.extend(notes);
         if self.searches() {
-            content.push(list(painter, state, &items, [inner, (h - fixed).max(ROW)]));
+            let size = [inner, (h - fixed).max(ROW)];
+            content.push(list(painter, state, &items, 0.6, size));
         }
         if let Some(error) = &self.error {
             content.push(Style::cell(error.clone(), [inner, ROW], ERROR));
@@ -88,6 +99,76 @@ impl Dialog {
             .size(w, h)
             .with(rows.at(PAD, PAD))
             .with(self.buttons(painter, inner).at(PAD, h - PAD - ROW))
+    }
+
+    /// 左にプロジェクト設定、右に履歴。
+    fn launcher(
+        &mut self,
+        painter: &mut Painter,
+        workspace: &Workspace,
+        state: &mut ListViewState,
+        [w, h]: [f32; 2],
+    ) -> View {
+        let style = painter.style;
+        let side = SIDE_W.min(w / 2.0);
+        let inner = 2.0f32.mul_add(-PAD, side).max(0.0);
+        let rest = 2.0f32.mul_add(-PAD, w - side).max(0.0);
+        let heading = |label: &str, width| {
+            View::row()
+                .size(width, ROW)
+                .align_center()
+                .with(Style::label(tr(label), HEADING_SIZE, style.text()))
+        };
+
+        let mut settings = vec![heading("新規プロジェクト", inner)];
+        settings.extend((0..self.fields.len()).map(|index| self.field(painter, index, inner)));
+        let create = painter.button(
+            tr("プロジェクトを作成"),
+            Command::Submit,
+            [180.0, ROW],
+            true,
+        );
+        settings.push(View::row().size(inner, ROW).justify_end().with(create));
+        if let Some(error) = &self.error {
+            settings.push(Style::cell(error.clone(), [inner, ROW], ERROR));
+        }
+
+        let items = self.items(workspace, "");
+        self.commands = items.iter().map(|item| item.command.clone()).collect();
+        let open = painter.button(
+            tr("フォルダから開く"),
+            Command::Pick(Pick::Project),
+            [OPEN_W, ROW],
+            false,
+        );
+        let top = View::row()
+            .size(rest, ROW)
+            .with(View::boxed().size(ROW_INSET, ROW))
+            .with(heading(
+                "最近のプロジェクト",
+                (rest - OPEN_W - ROW_INSET).max(0.0),
+            ))
+            .with(open);
+        let height = (2.0f32.mul_add(-PAD, h) - ROW - GAP).max(ROW);
+        let recent = if items.is_empty() {
+            View::row()
+                .with(View::boxed().size(ROW_INSET, ROW))
+                .with(Style::cell(
+                    tr("作成または保存したプロジェクトがここに並びます"),
+                    [(rest - ROW_INSET).max(0.0), ROW],
+                    style.sub(),
+                ))
+        } else {
+            // パスは名前より長いため、広く取る。
+            list(painter, state, &items, 0.3, [rest, height])
+        };
+
+        let column = |width, rows: Vec<View>| View::column().width(width).gap(GAP).with_all(rows);
+        View::boxed()
+            .size(w, h)
+            .with(View::boxed().size(side, h).fill(style.base()))
+            .with(column(inner, settings).at(PAD, PAD))
+            .with(column(rest, vec![top, recent]).at(side + PAD, PAD))
     }
 
     pub(super) fn field(&self, painter: &mut Painter, index: usize, inner: f32) -> View {
@@ -206,7 +287,14 @@ impl Dialog {
     }
 }
 
-fn list(painter: &Painter, state: &mut ListViewState, items: &[Item], [w, h]: [f32; 2]) -> View {
+/// `label_share` は、行のうち項目名が使う割合。
+fn list(
+    painter: &Painter,
+    state: &mut ListViewState,
+    items: &[Item],
+    label_share: f32,
+    [w, h]: [f32; 2],
+) -> View {
     let style = painter.style;
     state.row_count = items.len();
     state.view_rows(
@@ -218,16 +306,16 @@ fn list(painter: &Painter, state: &mut ListViewState, items: &[Item], [w, h]: [f
                 return View::empty();
             };
             // 行の左右の余白を除く幅。
-            let inner = w - 18.0;
+            let inner = w - ROW_INSET;
             View::row()
                 .with(Style::cell(
                     item.label.clone(),
-                    [inner * 0.6, ROW],
+                    [inner * label_share, ROW],
                     style.text(),
                 ))
                 .with(Style::cell(
                     item.detail.clone(),
-                    [inner * 0.4, ROW],
+                    [inner * (1.0 - label_share), ROW],
                     style.sub(),
                 ))
         },

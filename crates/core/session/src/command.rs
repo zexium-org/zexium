@@ -20,6 +20,7 @@ impl Workspace {
             CommandId::SaveProject => {
                 let dir = self.projects_dir();
                 self.active_mut().save(&dir)?;
+                self.remember_active();
             }
             CommandId::SaveProjectAs => self.panel = Panel::SaveProjectAs,
             CommandId::ExportMedia => self.panel = Panel::Export,

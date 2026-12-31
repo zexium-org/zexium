@@ -33,6 +33,8 @@ pub enum After {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DialogKind {
+    /// 起動時に主ウィンドウへ表示する、新規作成と履歴。
+    Launcher,
     Project,
     /// `None` は新しいシーン。
     Scene(Option<i32>),
@@ -201,14 +203,16 @@ impl Dialog {
     /// 決定で行う編集。
     pub(crate) fn submit(&self, workspace: &Workspace) -> Result<Vec<AnyAction>, String> {
         Ok(match &self.kind {
-            DialogKind::Project => vec![AnyAction::Settings(SettingsAction::SetProjectSettings {
-                name: self.string(0),
-                width: self.unsigned(1),
-                height: self.unsigned(2),
-                fps: self.unsigned(3),
-                audio_sample_rate: self.unsigned(4),
-                audio_channels: self.unsigned(5),
-            })],
+            DialogKind::Project => vec![self.project_settings()],
+            DialogKind::Launcher => {
+                if self.string(0).is_empty() {
+                    return Err(tr("名前を入力してください"));
+                }
+                vec![
+                    self.project_settings(),
+                    AnyAction::Command(CommandId::SaveProject),
+                ]
+            }
             DialogKind::Scene(scene_id) => {
                 vec![AnyAction::Settings(SettingsAction::SetSceneSettings {
                     scene_id: *scene_id,
@@ -263,7 +267,7 @@ impl Dialog {
                 }
                 vec![
                     // 書き出しは保存済みの内容を読む。
-                    AnyAction::Command(zexium_actions::CommandId::SaveProject),
+                    AnyAction::Command(CommandId::SaveProject),
                     AnyAction::Session(self.enqueue(output_path)),
                 ]
             }
@@ -283,6 +287,18 @@ impl Dialog {
                 vec![shift_layers(first, last, self.integer(2))]
             }
             _ => Vec::new(),
+        })
+    }
+
+    /// 欄の並びが持つプロジェクト設定。
+    fn project_settings(&self) -> AnyAction {
+        AnyAction::Settings(SettingsAction::SetProjectSettings {
+            name: self.string(0),
+            width: self.unsigned(1),
+            height: self.unsigned(2),
+            fps: self.unsigned(3),
+            audio_sample_rate: self.unsigned(4),
+            audio_channels: self.unsigned(5),
         })
     }
 
@@ -323,12 +339,16 @@ impl Dialog {
                     }),
                 })
                 .collect(),
-            DialogKind::Open => self
+            DialogKind::Open | DialogKind::Launcher => self
                 .projects
                 .iter()
                 .map(|project| Item {
                     label: project.name.clone(),
-                    detail: format!("{}x{} {}fps", project.width, project.height, project.fps),
+                    detail: if self.kind == DialogKind::Launcher {
+                        project.dir.display().to_string()
+                    } else {
+                        format!("{}x{} {}fps", project.width, project.height, project.fps)
+                    },
                     command: Command::Act(AnyAction::Session(SessionAction::OpenProject {
                         dir: project.dir.to_string_lossy().into_owned(),
                     })),

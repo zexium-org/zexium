@@ -108,9 +108,8 @@ pub fn load_document(dir: &Path) -> Option<DocumentModel> {
 }
 
 #[must_use]
-pub fn list_projects() -> Vec<ProjectMeta> {
-    let base = projects_dir();
-    let Ok(entries) = std::fs::read_dir(&base) else {
+pub fn list_projects(base: &Path) -> Vec<ProjectMeta> {
+    let Ok(entries) = std::fs::read_dir(base) else {
         return Vec::new();
     };
 

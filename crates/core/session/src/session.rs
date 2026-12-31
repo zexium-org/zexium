@@ -40,6 +40,7 @@ impl Workspace {
             SessionAction::SaveProjectAs { name } => {
                 let dir = self.projects_dir();
                 self.active_mut().save_as(&dir, name)?;
+                self.remember_active();
             }
             SessionAction::SetClipboard { docs_json } => {
                 self.clipboard = docs_json
@@ -115,11 +116,18 @@ impl Workspace {
         });
         if let Some(index) = opened {
             self.active = index;
-            return Ok(());
+        } else {
+            self.projects.push(Project::open(&dir, &self.settings)?);
+            self.active = self.projects.len() - 1;
         }
-        self.projects.push(Project::open(&dir, &self.settings)?);
-        self.active = self.projects.len() - 1;
+        self.remember(&dir);
         Ok(())
+    }
+
+    pub(crate) fn remember_active(&self) {
+        if let Some(dir) = self.active().dir() {
+            self.remember(&dir);
+        }
     }
 }
 

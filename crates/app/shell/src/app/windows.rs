@@ -20,6 +20,7 @@ use super::panels::{shell_key, shell_of};
 use super::{Event, ShellApp, Slot};
 use crate::command::Entry;
 use crate::control::{AreaField, EditingArea, EditingField, Painter, Target};
+use crate::dialog::DialogKind;
 use crate::dock::Panel;
 use crate::properties::Properties;
 use crate::style::Rect;
@@ -123,7 +124,17 @@ impl ShellApp {
         WindowKey(DIALOGS + self.dialogs)
     }
 
+    /// 起動時のランチャーを表示中か。その間は編集画面も子ウィンドウも出さない。
+    pub(super) fn launching(&self) -> bool {
+        self.dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.kind == DialogKind::Launcher)
+    }
+
     pub(super) fn child_windows(&mut self) -> Vec<ChildWindow> {
+        if self.launching() {
+            return Vec::new();
+        }
         self.sync_curve();
         let title = format!("{} - Zexium", self.workspace().active().name());
         let mut children: Vec<ChildWindow> = self
@@ -229,6 +240,7 @@ impl ShellApp {
         let field = self.target_widget(self.input_slot(), field);
         let area = View::empty();
         let dialog_key = self.dialog_key();
+        let launching = self.launching();
         let mut surface = Surface::default();
         self.widgets.begin();
         let mut painter = Painter {
@@ -264,7 +276,7 @@ impl ShellApp {
                 );
                 View::boxed().size(w, h).with(graph).with(values)
             })
-        } else if self.window == dialog_key {
+        } else if self.window == dialog_key || launching {
             self.dialog.as_mut().map(|dialog| {
                 let query = (self.field_target == Some(Target::Field(0)))
                     .then_some(self.field.input.text.as_str());

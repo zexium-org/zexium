@@ -313,7 +313,9 @@ impl Shell for ShellApp {
                     }));
                 }
             } else if escape {
-                self.dialog = None;
+                if dialog.kind != DialogKind::Launcher {
+                    self.dialog = None;
+                }
             } else if key.key == "Enter" {
                 self.submit();
             }
@@ -374,6 +376,7 @@ impl Shell for ShellApp {
                 | Slot::Checks
                 | Slot::Headers
                 | Slot::Choices
+                | Slot::DialogList
                 | Slot::ProjectTabs
                 | Slot::SceneTabs,
             ) => Cursor::Pointer,
@@ -416,7 +419,7 @@ impl Shell for ShellApp {
     }
 
     fn accept_files(&mut self, paths: &[PathBuf]) {
-        if self.shell_id().is_none() {
+        if self.shell_id().is_none() || self.launching() {
             return;
         }
         let world = self.workspace().active().world();

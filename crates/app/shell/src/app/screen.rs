@@ -104,8 +104,8 @@ impl ShellApp {
 
     pub(super) fn screen(&mut self, size: [f32; 2]) -> View {
         match self.shell_id() {
-            Some(id) => self.shell_screen(id, size),
-            None => self.child_screen(size),
+            Some(id) if !self.launching() => self.shell_screen(id, size),
+            _ => self.child_screen(size),
         }
     }
 

@@ -37,19 +37,7 @@ impl ShellApp {
             Command::Act(AnyAction::Command(action)) => self.command(window, action),
             Command::Extension(call) => self.send(Event::Extension(call)),
             Command::Dock(command) => self.dock(command),
-            Command::Act(action) => {
-                let opened = matches!(
-                    action,
-                    AnyAction::Session(SessionAction::OpenProject { .. })
-                        | AnyAction::Property(
-                            PropertyAction::AddEffect { .. }
-                                | PropertyAction::AddAudioPlugin { .. }
-                        )
-                );
-                if self.act(action) && opened {
-                    self.dialog = None;
-                }
-            }
+            Command::Act(action) => self.act_closing_dialog(action),
             Command::Group(actions) => self.group(actions),
             Command::Set(target, setting) => self.set(&target, setting),
             Command::Dialog(kind) => self.open_dialog(window, kind),
@@ -133,6 +121,36 @@ impl ShellApp {
                 self.timeline_act(TimelineAction::SelectObjects { ids });
             }
         }
+    }
+
+    /// 選択肢から実行した操作は、成功したら一覧のダイアログを閉じる。
+    fn act_closing_dialog(&mut self, action: AnyAction) {
+        let opened = matches!(
+            action,
+            AnyAction::Session(SessionAction::OpenProject { .. })
+                | AnyAction::Property(
+                    PropertyAction::AddEffect { .. } | PropertyAction::AddAudioPlugin { .. }
+                )
+        );
+        let done = self.act(action);
+        if done && opened {
+            self.close_after_open();
+        } else if !done && self.launching() {
+            let error = self.store.state().error.clone();
+            if let Some(dialog) = &mut self.dialog {
+                dialog.error = error;
+            }
+        }
+    }
+
+    /// ランチャーから開いた場合は、起動時の空のプロジェクトも閉じる。
+    fn close_after_open(&mut self) {
+        if self.launching() && self.workspace().projects().len() > 1 {
+            self.act(AnyAction::Session(SessionAction::CloseProjectTab {
+                index: 0,
+            }));
+        }
+        self.dialog = None;
     }
 
     /// 書き出しのプリセットを編集し、一覧を読み直す。

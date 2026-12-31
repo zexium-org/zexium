@@ -27,7 +27,7 @@ use zexium_session::Workspace;
 use crate::command::{Entry, Picked};
 use crate::control::{AreaField, Target};
 use crate::curve::CurveEditor;
-use crate::dialog::Dialog;
+use crate::dialog::{Dialog, DialogKind};
 use crate::dock::{Direction, Layout, Panel, Path};
 use crate::preview::{Gizmo, Preview};
 use crate::properties::Properties;
@@ -266,6 +266,7 @@ impl ShellApp {
         waker: Waker,
     ) -> Self {
         zexium_media_runtime::cache::global().set_redraw_handle(waker.clone().into_fn());
+        let launcher = Dialog::new(DialogKind::Launcher, &workspace);
         let model = Model {
             workspace,
             error: None,
@@ -319,7 +320,7 @@ impl ShellApp {
             curve: None,
             curve_clipboard: None,
             draft: Draft::default(),
-            dialog: None,
+            dialog: Some(launcher),
             dialog_list,
             timeline: Timeline::default(),
             preview: Preview::default(),

@@ -175,6 +175,7 @@ impl Dialog {
             Vec::new()
         };
         let (title, fields) = match &kind {
+            DialogKind::Launcher => ("Zexium", project_fields(world)),
             DialogKind::Project => ("プロジェクト設定", project_fields(world)),
             DialogKind::Scene(id) => (
                 if id.is_some() {
@@ -216,10 +217,12 @@ impl Dialog {
                 ],
             ),
         };
-        let projects = if kind == DialogKind::Open {
-            zexium_project::list_projects()
-        } else {
-            Vec::new()
+        let projects = match kind {
+            DialogKind::Open => {
+                zexium_project::list_projects(&workspace.data_dir().join("projects"))
+            }
+            DialogKind::Launcher => workspace.recent_projects(),
+            _ => Vec::new(),
         };
         Self {
             presets,
