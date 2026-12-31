@@ -60,7 +60,7 @@ impl Fixture {
             kind,
             duration: None,
         });
-        self.workspace.active().selection()[0]
+        *self.workspace.active().selection().first().unwrap()
     }
 
     /// 90フレーム長のテキストを追加する。
@@ -102,7 +102,7 @@ fn edits_reach_the_world_and_are_undoable() {
     f.command(CommandId::Undo);
     f.command(CommandId::Undo);
     assert_eq!(text(&f), None);
-    assert!(f.workspace.active().selection().is_empty());
+    assert_eq!(f.workspace.active().selection(), [] as [usize; 0]);
     assert!(
         f.workspace
             .apply(AnyAction::Command(CommandId::Undo))
@@ -128,8 +128,11 @@ fn static_transform_updates_the_rendered_constant_track() {
         .unwrap();
     let world = f.workspace.active().world();
     assert_eq!(world.get_transform(id).unwrap().x, 120.0);
-    assert_eq!(world.get_keyframes(id, "x")[0].value, 120.0);
-    assert_eq!(world.get_keyframes(id, "rot_z")[0].value, 45.0);
+    assert_eq!(world.get_keyframes(id, "x").first().unwrap().value, 120.0);
+    assert_eq!(
+        world.get_keyframes(id, "rot_z").first().unwrap().value,
+        45.0
+    );
 }
 
 #[test]
@@ -237,9 +240,9 @@ fn cut_and_pack_closes_every_gap() {
     let mut f = Fixture::new();
     let ids: Vec<usize> = [0, 90, 180, 270, 360].map(|frame| f.text(frame)).into();
     let summary = f.timeline(TimelineAction::CutAndPack {
-        ids: vec![ids[1], ids[3]],
+        ids: vec![(*ids.get(1).unwrap()), (*ids.get(3).unwrap())],
     });
-    assert_eq!(summary["clipboard"], 2);
+    assert_eq!((*summary.get("clipboard").unwrap()), 2);
     assert_eq!(f.spans(), [(0, 90), (90, 180), (180, 270)]);
 }
 
@@ -293,7 +296,10 @@ fn split_copy_paste_and_duplicate() {
     f.command(CommandId::Copy);
     let summary = f.command(CommandId::Paste);
     assert_eq!(
-        (&summary["objects"], &summary["clipboard"]),
+        (
+            summary.get("objects").unwrap(),
+            summary.get("clipboard").unwrap()
+        ),
         (&3.into(), &1.into())
     );
     f.command(CommandId::Duplicate);

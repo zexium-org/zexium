@@ -2,6 +2,11 @@
 name = "zexium-media-api"
 version = "0.0.0"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 ngpu.workspace = true

@@ -8,7 +8,7 @@ use zexium_object_api::TEXT_STABLE_ID;
 use zexium_session::{Workspace, object_kind};
 
 /// フレーム 0・レイヤー 0 にテキストを 1 件持つ編集と、その id。
-pub(crate) fn with_text(dir: &TempDir) -> (Workspace, usize) {
+pub fn with_text(dir: &TempDir) -> (Workspace, usize) {
     static REGISTERED: OnceLock<()> = OnceLock::new();
     REGISTERED.get_or_init(|| {
         // 組み込みのイージングだけを登録する。
@@ -25,6 +25,6 @@ pub(crate) fn with_text(dir: &TempDir) -> (Workspace, usize) {
             duration: None,
         }))
         .unwrap();
-    let id = workspace.active().selection()[0];
+    let id = workspace.active().selection().first().copied().unwrap();
     (workspace, id)
 }

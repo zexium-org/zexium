@@ -1,6 +1,7 @@
 //! 同梱の拡張。
 
 use std::path::Path;
+use zexium_foundation::num;
 
 use zexium_sdk::extension::{
     CommandDescriptor, EditSession, ExtensionContext, ExtensionMetadata, ExtensionPlugin,
@@ -12,7 +13,7 @@ const ADD_TEXT: &str = "quick_palette.add_text";
 const RESET_OPACITY: &str = "quick_palette.reset_opacity";
 
 /// 選択への一括操作。
-pub(crate) struct QuickPalette;
+pub struct QuickPalette;
 
 impl ExtensionPlugin for QuickPalette {
     fn metadata(&self) -> ExtensionMetadata {
@@ -93,7 +94,7 @@ fn align(session: &mut dyn EditSession) -> Result<(), String> {
 
 /// 四捨五入したフレーム数。範囲外は端へ寄せる。
 fn frames(value: f64) -> i32 {
-    value.round() as i32
+    num::round_i32(value)
 }
 
 struct Cue<'a> {
@@ -102,7 +103,7 @@ struct Cue<'a> {
     lines: Vec<&'a str>,
 }
 
-/// SRT と WebVTT の字幕を読む。
+/// SRT と `WebVTT` の字幕を読む。
 fn cues(text: &str) -> Vec<Cue<'_>> {
     let mut cues: Vec<Cue> = Vec::new();
     let mut open = false;
@@ -133,12 +134,16 @@ fn cues(text: &str) -> Vec<Cue<'_>> {
 /// `時:分:秒` か `分:秒`。小数点は `,` と `.` を受ける。
 fn seconds(time: &str) -> Option<f64> {
     time.split(':').try_fold(0.0, |total, part| {
-        Some(total * 60.0 + part.replace(',', ".").parse::<f64>().ok()?)
+        Some(f64::mul_add(
+            total,
+            60.0,
+            part.replace(',', ".").parse::<f64>().ok()?,
+        ))
     })
 }
 
 /// 字幕ファイルをテキストオブジェクトにする。
-pub(crate) struct SubtitleImporter;
+pub struct SubtitleImporter;
 
 impl SubtitleImporter {
     fn import(
@@ -200,7 +205,10 @@ mod tests {
         let text = "1\n00:00:01,500 --> 00:00:02,000\n一行目\n2024\n\nWEBVTT\n00:03.000 --> 00:04.000 align:start\n二つ目";
         let cues = cues(text);
         assert_eq!(cues.len(), 2);
-        assert_eq!(cues[0].lines, ["一行目", "2024"]);
-        assert!((cues[0].start - 1.5).abs() < 1e-9 && (cues[1].end - 4.0).abs() < 1e-9);
+        assert_eq!(cues.first().unwrap().lines, ["一行目", "2024"]);
+        assert!(
+            (cues.first().unwrap().start - 1.5).abs() < 1e-9
+                && (cues.get(1).unwrap().end - 4.0).abs() < 1e-9
+        );
     }
 }

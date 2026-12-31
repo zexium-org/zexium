@@ -14,7 +14,7 @@ struct Session {
     engine: RenderEngine,
 }
 
-pub(crate) struct Exporter {
+pub struct Exporter {
     gpu: (Device, Queue),
     session: Mutex<Option<Session>>,
 }
@@ -33,7 +33,7 @@ impl ExportHost for Exporter {
         let world = zexium_session::load_world(dir)?;
         let format = world.get_project();
         let (device, queue) = self.gpu.clone();
-        let mut engine = RenderEngine::new(device, queue, format.width, format.height);
+        let mut engine = RenderEngine::new(device, queue, format.width, format.height)?;
         engine.wait_for_media = true;
         *self.session.lock().unwrap_or_else(PoisonError::into_inner) =
             Some(Session { world, engine });
@@ -57,10 +57,12 @@ impl ExportHost for Exporter {
             session.as_mut().ok_or("書き出すプロジェクトがありません")?;
         world.set_current_frame(frame);
         if [engine.render_width, engine.render_height] != [width, height] {
-            engine.resize_render_target(width, height);
+            engine.resize_render_target(width, height)?;
         }
         let (active, captured) = get_active_objects_system(world);
         engine.render(world, &active, &captured, &world.get_project());
-        Ok(engine.read_frame_rgba8())
+        let rgba = engine.read_frame_rgba8();
+        drop(session);
+        Ok(rgba)
     }
 }

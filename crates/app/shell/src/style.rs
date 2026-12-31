@@ -3,15 +3,15 @@
 use contixion::tokens::{Scale, Theme};
 use contixion::widgets::view::{self, View};
 
-pub(crate) type Color = [f32; 4];
+pub type Color = [f32; 4];
 /// `[x, y, 幅, 高さ]`（論理 px）。
-pub(crate) type Rect = [f32; 4];
+pub type Rect = [f32; 4];
 
-pub(crate) const LABEL_SIZE: f32 = 12.0;
-pub(crate) const ERROR: Color = [0.93, 0.35, 0.35, 1.0];
+pub const LABEL_SIZE: f32 = 12.0;
+pub const ERROR: Color = [0.93, 0.35, 0.35, 1.0];
 
 #[derive(Clone, Copy)]
-pub(crate) struct Style {
+pub struct Style {
     pub(crate) theme: Theme,
     pub(crate) scale: Scale,
 }
@@ -50,30 +50,30 @@ impl Style {
         view::accent_color(self.theme, self.scale)
     }
 
-    pub(crate) fn label(self, text: impl Into<String>, size: f32, color: Color) -> View {
+    pub(crate) fn label(text: impl Into<String>, size: f32, color: Color) -> View {
         View::text(text, size, 400.0, color)
     }
 
     /// `w` × `h` に左揃えで収める文字。はみ出しは切り取る。
-    pub(crate) fn cell(self, text: impl Into<String>, [w, h]: [f32; 2], color: Color) -> View {
+    pub(crate) fn cell(text: impl Into<String>, [w, h]: [f32; 2], color: Color) -> View {
         View::clip().size(w.max(0.0), h).with(
             View::row()
                 .height(h)
                 .pad_x(6.0)
                 .align_center()
-                .with(self.label(text, LABEL_SIZE, color)),
+                .with(Self::label(text, LABEL_SIZE, color)),
         )
     }
 }
 
-pub(crate) const fn with_alpha([r, g, b, _]: Color, alpha: f32) -> Color {
+pub const fn with_alpha([r, g, b, _]: Color, alpha: f32) -> Color {
     [r, g, b, alpha]
 }
 
-pub(crate) fn darker([r, g, b, a]: Color, factor: f32) -> Color {
+pub fn darker([r, g, b, a]: Color, factor: f32) -> Color {
     [r / factor, g / factor, b / factor, a]
 }
 
-pub(crate) fn contains([x, y, w, h]: Rect, [px, py]: [f32; 2]) -> bool {
+pub fn contains([x, y, w, h]: Rect, [px, py]: [f32; 2]) -> bool {
     (x..x + w).contains(&px) && (y..y + h).contains(&py)
 }

@@ -7,7 +7,7 @@ use crate::Workspace;
 
 /// 書き出しスレッドと共有する進捗（処理済みフレーム数, 総フレーム数）。
 #[derive(Default, Clone)]
-pub(crate) struct ExportProgress(Arc<(AtomicI32, AtomicI32)>);
+pub struct ExportProgress(Arc<(AtomicI32, AtomicI32)>);
 
 impl ExportProgress {
     pub(crate) fn reporter(&self) -> Box<dyn FnMut(i32, i32) + Send> {

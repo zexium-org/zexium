@@ -108,11 +108,11 @@ impl ShellApp {
         match slot {
             Slot::Rows => {
                 let top = MENU_H + TAB_H;
-                let split = top + self.rows.position * (h - STATUS_H - top - SPLIT);
+                let split = self.rows.position.mul_add(h - STATUS_H - top - SPLIT, top);
                 self.timeline_h = h - STATUS_H - split;
             }
             Slot::Columns => {
-                self.properties_w = w - SPLIT - self.columns.position * (w - SPLIT);
+                self.properties_w = self.columns.position.mul_add(-(w - SPLIT), w - SPLIT);
             }
             _ => {}
         }
@@ -131,25 +131,18 @@ impl ShellApp {
         self.seek.view(style.theme, style.scale)
     }
 
-    pub(super) fn screen(&mut self, size @ [w, h]: [f32; 2]) -> View {
-        if self.window != WindowKey::MAIN {
-            return self.child_screen(size);
-        }
-        self.sync_curve();
-        let panes = self.shown;
-        let areas = self.layout(size);
-        let style = self.style();
-        let seek = self.seek_view(areas.preview_w - TRANSPORT_FIXED);
-        let seek = self.target_widget(Slot::Seek, seek);
-        let mut surface = Surface::default();
-        let pane = View::boxed().target(surface.tag(Part::Pane));
-        let splits = self.splits(pane, &areas, w);
+    /// 入力中の 1 行欄と複数行欄。
+    fn inputs(&mut self, style: Style) -> (View, View) {
         let field = match self.input_slot() {
             Slot::Number => self.number.view(style.theme, style.scale),
             _ => self.field.view(style.theme, style.scale),
         };
         let field = self.target_widget(self.input_slot(), field);
-        let area = self.area_view(style);
+        (field, self.area_view(style))
+    }
+
+    /// プロジェクトのタブ、シーンのタブ、メニュー。
+    fn bars(&mut self, style: Style) -> [View; 3] {
         sync_tabs(
             &mut self.project_tabs,
             &mut self.scene_tabs,
@@ -166,6 +159,24 @@ impl ShellApp {
         let menu = self.menu_bar.view(style.theme, style.scale, |index| {
             Self::item_tag(Slot::MenuBar, index)
         });
+        [project_row, scene_row, menu]
+    }
+
+    pub(super) fn screen(&mut self, size @ [w, h]: [f32; 2]) -> View {
+        if self.window != WindowKey::MAIN {
+            return self.child_screen(size);
+        }
+        self.sync_curve();
+        let panes = self.shown;
+        let areas = self.layout(size);
+        let style = self.style();
+        let seek = self.seek_view(areas.preview_w - TRANSPORT_FIXED);
+        let seek = self.target_widget(Slot::Seek, seek);
+        let mut surface = Surface::default();
+        let pane = View::boxed().target(surface.tag(Part::Pane));
+        let splits = self.splits(pane, &areas, w);
+        let (field, area) = self.inputs(style);
+        let [project_row, scene_row, menu] = self.bars(style);
         self.widgets.begin();
         let mut painter = Painter {
             style,
@@ -202,7 +213,7 @@ impl ShellApp {
             let rect = [0.0, y, w, (areas.bottom - y).max(0.0)];
             screen = screen
                 .with(self.timeline.view(&mut painter, project, &self.draft, rect))
-                .with(extensions::timeline_overlay(style, model, &self.timeline))
+                .with(extensions::timeline_overlay(model, &self.timeline))
                 .with(
                     tab_bar(
                         &mut painter,
@@ -216,11 +227,7 @@ impl ShellApp {
         let preview_h = (areas.split - areas.top - TRANSPORT_H).max(0.0);
         let rect = [0.0, areas.top, areas.preview_w, preview_h];
         screen = screen.with(self.preview.view(&mut painter, workspace, rect));
-        screen = screen.with(extensions::preview_overlay(
-            style,
-            model,
-            self.preview.image,
-        ));
+        screen = screen.with(extensions::preview_overlay(model, self.preview.image));
         let transport = transport(&mut painter, seek, workspace, areas.preview_w);
         screen = screen.with(transport.at(0.0, areas.split - TRANSPORT_H));
         if panes.properties {
@@ -336,12 +343,12 @@ fn transport(painter: &mut Painter, bar: View, workspace: &Workspace, width: f32
     let frame = world.current_frame();
     let position = painter.number(
         Target::Frame,
-        NumberSpec::integer(frame.into(), 0, last.into()),
+        &NumberSpec::integer(frame.into(), 0, last.into()),
         [72.0, 24.0],
     );
     let speed = painter.number(
         Target::Speed,
-        NumberSpec {
+        &NumberSpec {
             value: f64::from(workspace.speed_percent()) / 100.0,
             min: 0.1,
             max: 4.0,
@@ -371,17 +378,13 @@ fn transport(painter: &mut Painter, bar: View, workspace: &Workspace, width: f32
             .gap(6.0)
             .with(bar)
             .with(position)
-            .with(
-                style
-                    .label(format!("/ {last}"), 12.0, style.sub())
-                    .width(56.0),
-            ),
+            .with(Style::label(format!("/ {last}"), 12.0, style.sub()).width(56.0)),
         |row, (icon, action)| {
             let on = action == CommandId::TogglePlay && workspace.playing();
             row.with(painter.icon(icon, Command::action(action), BUTTON, on))
         },
     );
-    let row = row.with(speed).with(style.label("x", 12.0, style.sub()));
+    let row = row.with(speed).with(Style::label("x", 12.0, style.sub()));
     View::clip().size(width, TRANSPORT_H).with(row)
 }
 
@@ -413,7 +416,7 @@ fn status(
     let export = workspace.export_progress().map(|(done, total)| {
         let cancel = Command::Act(AnyAction::Session(SessionAction::CancelExport));
         let mut progress = ProgressBarState::default().with_label(tr("書き出し中"));
-        progress.options.value = Some(done as f64 / total.max(1) as f64);
+        progress.options.value = Some(f64::from(done) / f64::from(total.max(1)));
         progress.show_value_label = true;
         View::row()
             .align_center()
@@ -425,6 +428,6 @@ fn status(
         .size(width, STATUS_H)
         .fill(style.raised())
         .align_center()
-        .with(style.cell(left, [width - 270.0, STATUS_H], color))
+        .with(Style::cell(left, [width - 270.0, STATUS_H], color))
         .with_all(export)
 }

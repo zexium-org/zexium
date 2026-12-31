@@ -1,4 +1,5 @@
 use zexium_effect_api::audio::{AudioProcessor, Block, from_db};
+use zexium_shared_abi::num;
 
 #[derive(Default)]
 struct State;
@@ -8,7 +9,7 @@ impl AudioProcessor for State {
         let wet = block.param(0) / 100.0;
         let input = from_db(block.param(1));
         let output = from_db(block.param(2));
-        let mode = block.param(3) as u32;
+        let mode = num::floor_u32(block.param(3));
         block.mix(wet, |_, x, _| {
             let v = x * input;
             let shaped = match mode {

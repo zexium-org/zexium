@@ -3,7 +3,7 @@ zexium_effect_api::host_effect! {
     name: "RtDepthOfField",
     category: "Ray Tracing",
     params: [
-        ("focus", "ピント位置Z", Float, -100000.0, 100000.0, 1.0, 0.0),
+        ("focus", "ピント位置Z", Float, -100_000.0, 100_000.0, 1.0, 0.0),
         ("aperture", "絞り", Float, 0.0, 500.0, 0.1, 40.0),
         ("max_radius", "最大のぼけ", Float, 0.0, 64.0, 0.1, 24.0),
         ("blades", "絞り羽根", Float, 0.0, 12.0, 1.0, 0.0),

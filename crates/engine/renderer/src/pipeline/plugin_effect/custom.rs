@@ -56,7 +56,7 @@ fn resource_size(engine: &RenderEngine, resource: ResourceRef) -> (u32, u32) {
 
 fn resolve_resource(
     state: &mut CustomState,
-    engine: &mut RenderEngine,
+    engine: &RenderEngine,
     resource: ResourceRef,
 ) -> Option<Texture> {
     match resource.kind {
@@ -69,7 +69,9 @@ fn resolve_resource(
                 return Some(tex.clone());
             }
             let (width, height) = resource_size(engine, resource);
-            let tex = create_effect_texture(&engine.device, width, height);
+            let tex = create_effect_texture(&engine.device, width, height)
+                .inspect_err(|error| eprintln!("[Zexium] {error}"))
+                .ok()?;
             state.resources.insert(key, tex.clone());
             Some(tex)
         }
@@ -277,11 +279,20 @@ unsafe extern "C" fn cache_create_image(
     width: u32,
     height: u32,
 ) -> CacheImageRef {
+    let mut created = false;
     with_custom(|state, engine| {
         let key = format!("Cache:{}", unsafe { name.try_as_str() }.unwrap_or(""));
-        let tex = create_effect_texture(&engine.device, width.max(1), height.max(1));
-        state.resources.insert(key, tex);
+        match create_effect_texture(&engine.device, width.max(1), height.max(1)) {
+            Ok(tex) => {
+                state.resources.insert(key, tex);
+                created = true;
+            }
+            Err(error) => eprintln!("[Zexium] {error}"),
+        }
     });
+    if !created {
+        return CacheImageRef::empty();
+    }
     CacheImageRef {
         resource: ResourceRef::cache(name),
         width,

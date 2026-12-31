@@ -8,9 +8,23 @@ default:
 check *args:
     cargo check --workspace --all-targets --all-features {{ args }}
 
-# clippy with -D warnings
+# clippy。CI (`just verify`) と同じ検査。
 clippy *args:
-    cargo clippy --workspace --all-targets --all-features {{ args }} -- -D warnings
+    cargo clippy --workspace --all-targets --all-features {{ args }} -- \
+        -W clippy::all \
+        -W clippy::pedantic \
+        -W clippy::nursery \
+        -W clippy::cargo \
+        -W clippy::unwrap_used \
+        -W clippy::expect_used \
+        -W clippy::panic \
+        -W clippy::todo \
+        -W clippy::unimplemented \
+        -W clippy::allow_attributes \
+        -W clippy::string_slice \
+        -W clippy::unreachable \
+        -W clippy::indexing_slicing \
+        -D warnings
 
 # format
 fmt:

@@ -17,7 +17,7 @@ pub struct GroupControl {
     pub camera: Option<Camera>,
 }
 
-fn target_layer_mode_to_i32(m: TargetLayerMode) -> (i32, i32) {
+const fn target_layer_mode_to_i32(m: TargetLayerMode) -> (i32, i32) {
     match m {
         TargetLayerMode::Origin => (0, 0),
         TargetLayerMode::CameraRelative => (1, 0),
@@ -25,7 +25,7 @@ fn target_layer_mode_to_i32(m: TargetLayerMode) -> (i32, i32) {
     }
 }
 
-fn target_layer_mode_from_i32(mode: i32, layer: i32) -> TargetLayerMode {
+const fn target_layer_mode_from_i32(mode: i32, layer: i32) -> TargetLayerMode {
     match mode {
         1 => TargetLayerMode::CameraRelative,
         2 => TargetLayerMode::Layer(layer),
@@ -196,7 +196,7 @@ impl ParamAccess for GroupControl {
     }
 }
 
-pub(super) fn bool_to_f32(b: bool) -> f32 {
+pub(super) const fn bool_to_f32(b: bool) -> f32 {
     if b { 1.0 } else { 0.0 }
 }
 

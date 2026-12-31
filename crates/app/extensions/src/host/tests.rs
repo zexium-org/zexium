@@ -26,7 +26,10 @@ fn command_is_one_undo_step_and_storage_follows_the_project() {
         .expect("add text");
     let objects = workspace.active().world().get_timeline_objects();
     assert_eq!(objects.len(), 1);
-    assert_eq!(objects[0].end_frame - objects[0].start_frame, 90);
+    assert_eq!(
+        objects.first().unwrap().end_frame - objects.first().unwrap().start_frame,
+        90
+    );
     workspace
         .apply(AnyAction::Command(CommandId::Undo))
         .expect("undo");

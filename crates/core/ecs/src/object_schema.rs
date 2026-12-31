@@ -27,10 +27,9 @@ pub const fn dep(mut schema: ParamSchema, on: &'static str, eq: f32) -> ParamSch
 }
 
 pub fn is_visible(schema: &ParamSchema, get: impl Fn(&str) -> f32) -> bool {
-    match schema.depends_on {
-        None => true,
-        Some(key) => (get(key) - schema.depends_eq).abs() < f32::EPSILON,
-    }
+    schema
+        .depends_on
+        .is_none_or(|key| (get(key) - schema.depends_eq).abs() < f32::EPSILON)
 }
 
 const fn float_fixed(key: &'static str, label: &'static str, min: f32, max: f32) -> ParamSchema {

@@ -1,4 +1,5 @@
 use zexium_effect_api::audio::{AudioProcessor, Block, PitchShift};
+use zexium_shared_abi::num;
 
 #[derive(Default)]
 struct State {
@@ -7,7 +8,7 @@ struct State {
 
 impl AudioProcessor for State {
     fn process(&mut self, block: &mut Block<'_>) {
-        let ratio = match block.param(0) as u32 {
+        let ratio = match num::floor_u32(block.param(0)) {
             1 => block.param(2).exp2(),
             2 => (block.param(3) / 12.0).exp2(),
             _ => block.param(1) / 100.0,

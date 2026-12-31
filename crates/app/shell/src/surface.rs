@@ -9,7 +9,7 @@ use crate::properties::Param;
 
 /// 描画面の項目が表すもの。
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Part {
+pub enum Part {
     Text {
         target: Target,
         value: String,
@@ -46,14 +46,14 @@ pub(crate) enum Part {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Axis {
+pub enum Axis {
     Horizontal,
     Vertical,
 }
 
 /// 直前に描いた画面の項目の表。描画のたびに作り直す。
 #[derive(Default)]
-pub(crate) struct Surface {
+pub struct Surface {
     parts: Vec<Part>,
 }
 

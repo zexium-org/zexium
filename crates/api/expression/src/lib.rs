@@ -89,11 +89,13 @@ static ENGINE_META: ExpressionEngineMeta = ExpressionEngineMeta {
 };
 
 unsafe extern "C" fn std_meta() -> *const ExpressionEngineMeta {
-    &ENGINE_META
+    &raw const ENGINE_META
 }
 
 unsafe extern "C" fn std_bind_host(host: *const ExpressionHostVTable) {
-    let mut state = global_state().lock().unwrap();
+    let mut state = global_state()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     state.host = Some(host);
 }
 
@@ -102,12 +104,14 @@ unsafe extern "C" fn std_compile(script: StrRef) -> u64 {
     match CompiledExpression::parse(script_str) {
         Ok(compiled) => {
             let handle = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
-            let mut state = global_state().lock().unwrap();
+            let mut state = global_state()
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             state.compiled.insert(handle, compiled);
             handle
         }
         Err(err) => {
-            eprintln!("[Expression] Compile error: {}", err);
+            eprintln!("[Expression] Compile error: {err}");
             0
         }
     }
@@ -125,17 +129,22 @@ unsafe extern "C" fn std_evaluate(handle: u64, ctx: *const ExpressionEvalContext
         unsafe { *ctx }
     };
 
-    let state = global_state().lock().unwrap();
-    if let Some(expr) = state.compiled.get(&handle) {
-        let host_ref = state.host.and_then(|p| unsafe { p.as_ref() });
-        expr.evaluate(&context, host_ref)
-    } else {
-        context.current_value
-    }
+    let state = global_state()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    state
+        .compiled
+        .get(&handle)
+        .map_or(context.current_value, |expr| {
+            let host_ref = state.host.and_then(|p| unsafe { p.as_ref() });
+            expr.evaluate(&context, host_ref)
+        })
 }
 
 unsafe extern "C" fn std_release(handle: u64) {
-    let mut state = global_state().lock().unwrap();
+    let mut state = global_state()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     state.compiled.remove(&handle);
 }
 
@@ -149,5 +158,5 @@ pub static STANDARD_EXPRESSION_ENGINE_VTABLE: ExpressionEngineVTable = Expressio
 
 #[unsafe(no_mangle)]
 pub extern "C" fn zexium_expression_engine_entry() -> *const ExpressionEngineVTable {
-    &STANDARD_EXPRESSION_ENGINE_VTABLE
+    &raw const STANDARD_EXPRESSION_ENGINE_VTABLE
 }

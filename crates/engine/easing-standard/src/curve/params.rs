@@ -1,6 +1,7 @@
 //! 区間の形と加工が持つ、数値の設定項目。
 
 use super::{Modifier, Shape};
+use zexium_shared_abi::num;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Param {
@@ -21,6 +22,7 @@ const fn param(key: &'static str, value: f32, range: [f32; 2], decimals: usize) 
 
 impl Shape {
     /// 選べる形。`Standard` の名前は呼び出し元が選び直す。
+    #[must_use]
     pub fn choices() -> [Self; 6] {
         [
             Self::Bezier,
@@ -43,6 +45,7 @@ impl Shape {
         ]
     }
 
+    #[must_use]
     pub fn params(&self) -> Vec<Param> {
         match self {
             Self::Bounce { cor, period, .. } => vec![
@@ -88,7 +91,8 @@ impl Shape {
 
 impl Modifier {
     /// 追加できる加工。
-    pub fn choices() -> [Self; 4] {
+    #[must_use]
+    pub const fn choices() -> [Self; 4] {
         [
             Self::Discretization {
                 name: None,
@@ -124,8 +128,9 @@ impl Modifier {
         ]
     }
 
+    #[must_use]
     pub fn params(&self) -> Vec<Param> {
-        let whole = |key, value: u32| param(key, value as f32, [1.0, 1000.0], 0);
+        let whole = |key, value: u32| param(key, num::real_u32(value), [1.0, 1000.0], 0);
         let wave = |amplitude: f32, frequency: f32, phase: f32| {
             vec![
                 param("amplitude", amplitude, [-2.0, 2.0], 3),
@@ -153,9 +158,9 @@ impl Modifier {
             } => {
                 let mut params = wave(*amplitude, *frequency, *phase);
                 params.extend([
-                    param("octaves", *octaves as f32, [1.0, 8.0], 0),
+                    param("octaves", num::real_signed(*octaves), [1.0, 8.0], 0),
                     param("sharpness", *decay_sharpness, [0.01, 8.0], 2),
-                    param("seed", *seed as f32, [0.0, 9999.0], 0),
+                    param("seed", num::real_signed(*seed), [0.0, 9999.0], 0),
                 ]);
                 params
             }
@@ -186,8 +191,8 @@ impl Modifier {
                 quantization_resolution,
                 ..
             } => match key {
-                "sampling" => *sampling_resolution = value.max(1.0) as u32,
-                "quantization" => *quantization_resolution = value.max(1.0) as u32,
+                "sampling" => *sampling_resolution = num::floor_u32(value.max(1.0)),
+                "quantization" => *quantization_resolution = num::floor_u32(value.max(1.0)),
                 _ => {}
             },
             Self::Noise {
@@ -202,9 +207,9 @@ impl Modifier {
                 "amplitude" => *amplitude = value,
                 "frequency" => *frequency = value,
                 "phase" => *phase = value,
-                "octaves" => *octaves = value as i32,
+                "octaves" => *octaves = num::trunc_i32(f64::from(value)),
                 "sharpness" => *decay_sharpness = value,
-                "seed" => *seed = value as i32,
+                "seed" => *seed = num::trunc_i32(f64::from(value)),
                 _ => {}
             },
             Self::SineWave {

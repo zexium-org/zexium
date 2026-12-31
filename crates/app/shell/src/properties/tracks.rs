@@ -11,6 +11,7 @@ use contixion::widgets::view::View;
 use zexium_actions::TrackRef;
 use zexium_ecs::object_schema::{ParamSchema, is_visible, resolve_range};
 use zexium_foundation::components::ParamAccess;
+use zexium_foundation::num;
 use zexium_foundation::types::Keyframe;
 use zexium_infra::localization::tr;
 use zexium_shared_abi::ParamKind;
@@ -23,7 +24,7 @@ impl Rows<'_, '_> {
             let target = object_track(id, row.key);
             if row.kind == ParamKind::Float {
                 let (min, max) = resolve_range(row.range, stage[0], stage[1]);
-                self.animated(target, tr(row.label), min, max);
+                self.animated(&target, &tr(row.label), min, max);
             } else if row.kind != ParamKind::Text {
                 self.flat(row, stage, value(row.key), Param::Track(target));
             }
@@ -53,7 +54,7 @@ impl Rows<'_, '_> {
             ParamKind::Enum => {
                 let choice = Choice {
                     options: row.enum_options.iter().map(|name| tr(name)).collect(),
-                    selected: value.max(0.0) as usize,
+                    selected: num::floor(value.max(0.0)),
                 };
                 self.labeled(tr(row.label), |p, size| p.choice(target, choice, size));
             }
@@ -61,15 +62,15 @@ impl Rows<'_, '_> {
                 let (min, max) = resolve_range(row.range, stage[0], stage[1]);
                 let whole = row.key.starts_with("layer_count") || row.key == "camera_target_layer";
                 let spec = spec(value, min, max, whole);
-                self.labeled(tr(row.label), |p, size| p.number(target, spec, size));
+                self.labeled(tr(row.label), |p, size| p.number(target, &spec, size));
             }
         }
     }
 
     /// 開始値・名前 (イージング)・終了値の行と、中間点の帯。
-    pub(super) fn animated(&mut self, target: TrackRef, label: String, min: f32, max: f32) {
+    pub(super) fn animated(&mut self, target: &TrackRef, label: &str, min: f32, max: f32) {
         let world = self.world;
-        let Some((start, end)) = ends(world, &target) else {
+        let Some((start, end)) = ends(world, target) else {
             return;
         };
         self.row(ROW, |p, w| {
@@ -78,10 +79,10 @@ impl Rows<'_, '_> {
                 param: Param::Track(target.clone()),
                 end,
             };
-            let from = p.number(field(false), spec(start, min, max, false), side);
+            let from = p.number(field(false), &spec(start, min, max, false), side);
             let to = p.number(
                 field(true),
-                spec(end.unwrap_or(start), min, max, false),
+                &spec(end.unwrap_or(start), min, max, false),
                 side,
             );
             let name = p.button(
@@ -97,9 +98,9 @@ impl Rows<'_, '_> {
                 .with(name)
                 .with(to.opacity(if end.is_some() { 1.0 } else { 0.45 }))
         });
-        let keys = keys(world, &target);
-        if let (2.., Some(span)) = (keys.len(), span(world, owner(&target))) {
-            self.track(&target, &keys, span);
+        let keys = keys(world, target);
+        if let (2.., Some(span)) = (keys.len(), span(world, owner(target))) {
+            self.track(target, &keys, span);
         }
     }
 
@@ -109,7 +110,8 @@ impl Rows<'_, '_> {
             let style = p.style;
             let bar = [PAD, w - TRACK_H];
             let x = |frame: i32| {
-                let ratio = (frame - span.0) as f32 / (span.1 - span.0).max(1) as f32;
+                let ratio =
+                    num::real_signed(frame - span.0) / num::real_signed((span.1 - span.0).max(1));
                 ratio.clamp(0.0, 1.0) * bar[1]
             };
             let track = View::boxed()
@@ -157,7 +159,7 @@ impl Rows<'_, '_> {
             let value = remap.freeze_frame.map(|frame| {
                 p.number(
                     toggle.clone(),
-                    NumberSpec::integer(frame.into(), 0, last.into()),
+                    &NumberSpec::integer(frame.into(), 0, last.into()),
                     [w - h, h],
                 )
             });
@@ -171,12 +173,13 @@ impl Rows<'_, '_> {
                 id,
                 frame: key.frame,
             });
-            let value = NumberSpec::integer(key.value as i64, 0, last.into());
+            let value =
+                NumberSpec::integer(num::nearest(f64::from(key.value).trunc()), 0, last.into());
             self.labeled(format!("{} f", key.frame), |p, [w, h]| {
                 let remove = Command::Set(target.clone(), Setting::Toggle(false));
                 View::row()
                     .size(w, h)
-                    .with(p.number(target, value, [w - h, h]))
+                    .with(p.number(target, &value, [w - h, h]))
                     .with(p.icon(IconName::Delete, remove, [h, h], false))
             });
         }

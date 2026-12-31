@@ -1,11 +1,13 @@
 [workspace]
-members = [
-    "crates/*/*",
-    "plugins/*/*",
-    "tools/*",
-    "sdk/zexium/0.8.11/rust",
-]
+members = ["crates/*/*", "plugins/*/*", "tools/*", "sdk/zexium/0.8.11/rust"]
 resolver = "2"
+
+[workspace.package]
+description = "Zexium video editor"
+repository = "https://github.com/zexium-org/zexium"
+license-file = "LICENSE"
+keywords = ["video", "editor"]
+categories = ["multimedia::video"]
 
 [workspace.dependencies]
 zexium-plugin-host = { path = "crates/app/plugin-host" }

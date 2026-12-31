@@ -39,10 +39,12 @@ pub(super) struct Solid {
 }
 
 impl RenderEngine {
-    fn extrude_pipeline(&mut self) -> RenderPipeline {
-        self.extrude_pipeline
-            .get_or_insert_with(|| shaders::build_extrude_pipeline(&self.device, SHADER))
-            .clone()
+    fn extrude_pipeline(&mut self) -> Result<RenderPipeline, String> {
+        if let Some(pipeline) = &self.extrude_pipeline {
+            return Ok(pipeline.clone());
+        }
+        let pipeline = shaders::build_extrude_pipeline(&self.device, SHADER)?;
+        Ok(self.extrude_pipeline.insert(pipeline).clone())
     }
 
     /// このフレームで描いた `clip_instance` の立体。
@@ -91,7 +93,7 @@ impl RenderEngine {
                 solid
             }
             _ => Solid {
-                source: create_texture(&self.device, "Extrude Source", width, height),
+                source: create_texture(&self.device, "Extrude Source", width, height)?,
                 depth: self
                     .device
                     .create_texture(&TextureDesc {
@@ -176,7 +178,7 @@ impl RenderEngine {
             .iter()
             .flat_map(|v| v.to_le_bytes())
             .collect();
-        let pipeline = self.extrude_pipeline();
+        let pipeline = self.extrude_pipeline()?;
         let buffer = self
             .device
             .create_buffer(&BufferDesc {
@@ -239,10 +241,10 @@ impl RenderEngine {
 /// 投影の `clip_z = scale * clip_w + offset` の係数。画面の合成と同じ深度を立体に書く。
 fn clip_depth(mvp: &[f32; 16]) -> [f32; 2] {
     let [_, _, z0, w0, _, _, z1, w1, _, _, z2, w2, _, _, z3, w3] = *mvp;
-    let length = w0 * w0 + w1 * w1 + w2 * w2;
+    let length = f32::mul_add(w2, w2, f32::mul_add(w1, w1, w0 * w0));
     if length <= f32::EPSILON {
         return [1.0, -1.0];
     }
-    let scale = (z0 * w0 + z1 * w1 + z2 * w2) / length;
-    [scale, z3 - scale * w3]
+    let scale = f32::mul_add(z2, w2, f32::mul_add(z1, w1, z0 * w0)) / length;
+    [scale, f32::mul_add(scale, -w3, z3)]
 }

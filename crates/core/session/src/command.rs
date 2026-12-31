@@ -132,7 +132,8 @@ impl Workspace {
         } else {
             position + 1
         } % ids.len();
-        self.timeline(TimelineAction::SwitchScene { id: ids[next] })
+        let id = *ids.get(next).ok_or("シーンがありません")?;
+        self.timeline(TimelineAction::SwitchScene { id })
     }
 
     fn split_at_playhead(&mut self) -> Result<(), String> {
@@ -165,7 +166,7 @@ impl Workspace {
             clipboard,
             ..
         } = self;
-        let project = &mut projects[*active];
+        let project = projects.at_mut(*active);
         let layer = project.selected_layer;
         project.edit(|world| {
             world.paste_objects(clipboard, world.current_frame(), layer);
@@ -183,7 +184,7 @@ impl Workspace {
 }
 
 /// シーンを切り替え、選択と総フレーム数を切替先へ合わせる。
-pub(crate) fn enter_scene(world: &mut EcsWorld, id: i32) -> Result<(), String> {
+pub fn enter_scene(world: &mut EcsWorld, id: i32) -> Result<(), String> {
     if !world.switch_scene(id) {
         return Err(format!("存在しないシーンです: {id}"));
     }

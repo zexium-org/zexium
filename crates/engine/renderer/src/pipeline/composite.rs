@@ -19,8 +19,8 @@ pub(super) struct ObjectTarget {
 }
 
 impl ObjectTarget {
-    pub(super) fn new(device: &ngpu::api::Device, width: u32, height: u32) -> Self {
-        let target = create_render_target(device, width, height);
+    pub(super) fn new(device: &ngpu::api::Device, width: u32, height: u32) -> Result<Self, String> {
+        let target = create_render_target(device, width, height)?;
         let depth = device
             .create_buffer(&BufferDesc {
                 label: Some("Effect Object Depth"),
@@ -29,12 +29,12 @@ impl ObjectTarget {
                 element_stride: Some(4),
                 flags: BufferFlags::COPY_DST,
             })
-            .expect(&t!("バッファ生成失敗"));
-        Self {
-            texture: create_texture(device, "Effect Object Texture", width, height),
+            .map_err(|error| format!("{}: {error}", t!("バッファ生成失敗")))?;
+        Ok(Self {
+            texture: create_texture(device, "Effect Object Texture", width, height)?,
             target,
             depth,
-        }
+        })
     }
 }
 

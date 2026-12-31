@@ -72,7 +72,10 @@ fn corner_keeps_the_aspect_and_edge_changes_one_axis() {
     let before = ["scale_x", "scale_y"].map(|key| value(workspace.active().world(), id, key));
     for (direction, ratio) in [([1, -1], [2.0, 2.0]), ([1, 0], [2.0, 1.0])] {
         let from = handle(&workspace, id, direction);
-        let to = [from[0] * 2.0 - pivot[0], from[1] * 2.0 - pivot[1]];
+        let to = [
+            from[0].mul_add(2.0, -pivot[0]),
+            from[1].mul_add(2.0, -pivot[1]),
+        ];
         assert_eq!(
             hit(workspace.active().world(), IMAGE, from, Some(Tool::Frame)),
             Some(Hit::Scale(id, direction))
@@ -80,9 +83,9 @@ fn corner_keeps_the_aspect_and_edge_changes_one_axis() {
         let (scaled, id) = drag(Hit::Scale(id, direction), from, to, Held::default());
         let after = ["scale_x", "scale_y"].map(|key| value(scaled.active().world(), id, key));
         for axis in 0..2 {
-            let expected = before[axis] * ratio[axis];
+            let expected = (*before.get(axis).unwrap()) * (*ratio.get(axis).unwrap());
             assert!(
-                (after[axis] - expected).abs() < 0.01,
+                ((*after.get(axis).unwrap()) - expected).abs() < 0.01,
                 "{direction:?} {after:?}"
             );
         }
@@ -137,7 +140,7 @@ fn axis_arrows_move_one_parameter() {
         let to = [from[0] + 30.0, from[1] - 30.0];
         let (moved, id) = drag(Hit::Axis(id, axis), from, to, Held::default());
         for (other, key) in POSITION.into_iter().enumerate() {
-            let change = value(moved.active().world(), id, key) - before[other];
+            let change = value(moved.active().world(), id, key) - (*before.get(other).unwrap());
             assert_eq!(change.abs() > 1.0, other == axis, "{axis} {key} {change}");
         }
     }

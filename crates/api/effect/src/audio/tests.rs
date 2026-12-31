@@ -1,16 +1,17 @@
 use super::{Biquad, Coefficients, Delay, Shape, Spectral};
+use zexium_shared_abi::num;
 
 #[test]
 fn delay_returns_past_samples_while_growing() {
     let mut delay = Delay::default();
     for n in 0..100 {
-        delay.write(n as f32);
+        delay.write(num::real_signed(n));
     }
     assert_eq!(delay.read(1.0), 99.0);
     let mut long = Delay::default();
     long.read(8.0);
     for n in 0..20 {
-        long.write(n as f32);
+        long.write(num::real_signed(n));
     }
     assert_eq!(long.read(3.0), 17.0);
     long.read(100.0);
@@ -36,9 +37,11 @@ fn low_pass_keeps_dc_and_drops_nyquist() {
 #[test]
 fn untouched_spectrum_reproduces_the_input_after_the_latency() {
     let mut stft = Spectral::<64, 32>::default();
-    let input: Vec<f32> = (0..512).map(|n| (n as f32 * 0.3).sin()).collect();
+    let input: Vec<f32> = (0..512)
+        .map(|n| (num::real_signed(n) * 0.3).sin())
+        .collect();
     let output: Vec<f32> = input.iter().map(|&x| stft.run(x, |_, _| {})).collect();
-    for n in 128..512 {
-        assert!((output[n] - input[n - 63]).abs() < 1e-3, "{n}");
+    for (n, out) in output.iter().enumerate().take(512).skip(128) {
+        assert!((out - (*input.get(n - 63).unwrap())).abs() < 1e-3, "{n}");
     }
 }

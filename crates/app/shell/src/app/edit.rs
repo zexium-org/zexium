@@ -15,6 +15,7 @@ use contixion::platform::Window;
 use contixion::widget::Widgets;
 use contixion::widgets::{NumberFieldState, TextFieldState};
 use zexium_actions::{AnyAction, SessionAction, TimelineAction};
+use zexium_foundation::num;
 
 impl ShellApp {
     /// 編集を適用する。成功したら `true`。
@@ -57,7 +58,7 @@ impl ShellApp {
             return;
         };
         self.properties.pick(hsv);
-        if hsv.to_rgb() == drag.hsv.to_rgb() {
+        if format!("{:?}", hsv.to_rgb()) == format!("{:?}", drag.hsv.to_rgb()) {
             return;
         }
         if !std::mem::replace(&mut self.scrubbing, true) {
@@ -82,7 +83,7 @@ impl ShellApp {
         self.end_group();
     }
 
-    pub(super) fn held(&self) -> Held {
+    pub(super) const fn held(&self) -> Held {
         let keys = self.ui.modifiers;
         Held {
             ctrl: keys.ctrl || keys.logo,
@@ -146,13 +147,13 @@ impl ShellApp {
             }
             Target::Speed => {
                 // 欄は倍率で表示する。
-                let percent = (number * 100.0).round() as i32;
+                let percent = num::round_i32((number * 100.0).round());
                 self.act(AnyAction::Session(SessionAction::SetPlaybackSpeed {
                     percent,
                 }));
             }
             Target::Frame => self.timeline_act(TimelineAction::Seek {
-                frame: number as i32,
+                frame: num::trunc_i32(number),
             }),
             Target::Zoom => self.zoom_to(menus::set_zoom(number), None),
             Target::Curve(field) => self.set_curve(field, setting),

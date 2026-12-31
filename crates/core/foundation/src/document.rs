@@ -285,28 +285,22 @@ impl TryFrom<&zexium_schema::ObjectDoc> for ObjectDoc {
             layer: value.layer,
             start_frame: value.start_frame,
             end_frame: value.end_frame,
-            transform: Transform::try_from(
-                value
-                    .transform
-                    .as_ref()
-                    .unwrap_or(&zexium_schema::Transform::default()),
+            transform: value.transform.as_ref().map_or_else(
+                || Transform::try_from(&zexium_schema::Transform::default()),
+                Transform::try_from,
             )?,
-            audio: AudioParams::try_from(
-                value
-                    .audio
-                    .as_ref()
-                    .unwrap_or(&zexium_schema::AudioParams::default()),
+            audio: value.audio.as_ref().map_or_else(
+                || AudioParams::try_from(&zexium_schema::AudioParams::default()),
+                AudioParams::try_from,
             )?,
             effects: value
                 .effects
                 .iter()
                 .map(EffectInstance::try_from)
                 .collect::<Result<Vec<_>, _>>()?,
-            payload: ObjectPayload::try_from(
-                value
-                    .payload
-                    .as_ref()
-                    .unwrap_or(&zexium_schema::ObjectPayload::default()),
+            payload: value.payload.as_ref().map_or_else(
+                || ObjectPayload::try_from(&zexium_schema::ObjectPayload::default()),
+                ObjectPayload::try_from,
             )?,
             keyframes: value
                 .keyframes

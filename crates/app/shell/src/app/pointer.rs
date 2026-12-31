@@ -12,6 +12,7 @@ use contixion::platform::Window;
 use contixion::widget::Widgets;
 use contixion::widgets::ScrollViewAction;
 use zexium_actions::{AnyAction, PropertyAction, TimelineAction, TrackDragKind};
+use zexium_foundation::num;
 use zexium_sdk::extension::MenuLocation;
 
 impl ShellApp {
@@ -519,7 +520,7 @@ impl ShellApp {
                 }
             }
             Some(Part::Preview) => {
-                let frame = world.current_frame() - dy.signum() as i32;
+                let frame = world.current_frame() - num::trunc_i32(f64::from(dy.signum()));
                 self.timeline_act(TimelineAction::Seek { frame });
             }
             _ if at[0] >= self.viewport[0] - self.properties_w => {
@@ -539,8 +540,8 @@ impl ShellApp {
         let zoom = self.workspace().active().world().zoom() * 100.0;
         let factor = if dy > 0.0 { 1.1 } else { 0.9 };
         // 小さい倍率でも必ず 1% は動かす。
-        let step = (zoom * factor - zoom).abs().max(1.0).copysign(dy);
-        let percent = (zoom + step).round() as i32;
+        let step = zoom.mul_add(factor, -zoom).abs().max(1.0).copysign(dy);
+        let percent = num::round_i32(f64::from((zoom + step).round()));
         self.zoom_to(TimelineAction::SetZoom { percent }, Some(x));
     }
 
@@ -552,5 +553,5 @@ impl ShellApp {
 /// 中間点の帯の上の `x` が指すフレーム。
 fn track_frame(left: f32, (start, end): (i32, i32), [from, width]: [f32; 2], x: f32) -> i32 {
     let ratio = ((x - left - from - 7.0) / width.max(1.0)).clamp(0.0, 1.0);
-    start + (ratio * (end - start) as f32).round() as i32
+    start + num::round_i32(f64::from((ratio * num::real_signed(end - start)).round()))
 }

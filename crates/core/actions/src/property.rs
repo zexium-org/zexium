@@ -329,10 +329,10 @@ mod tests {
     };
 
     fn samples() -> Vec<PropertyAction> {
-        let obj = || TrackRef::Object {
-            id: 1,
-            key: "x".into(),
-        };
+        [value_samples(), keyframe_samples(), stack_samples()].concat()
+    }
+
+    fn value_samples() -> Vec<PropertyAction> {
         vec![
             PropertyAction::SetTransformParam {
                 id: 1,
@@ -392,6 +392,15 @@ mod tests {
                 freeze_frame: Some(0),
                 keyframes: vec![(0, 0.0)],
             },
+        ]
+    }
+
+    fn keyframe_samples() -> Vec<PropertyAction> {
+        let obj = || TrackRef::Object {
+            id: 1,
+            key: "x".into(),
+        };
+        vec![
             PropertyAction::SetKeyframe {
                 target: obj(),
                 frame: 10,
@@ -425,6 +434,11 @@ mod tests {
                     key: "blur".into(),
                 },
             },
+        ]
+    }
+
+    fn stack_samples() -> Vec<PropertyAction> {
+        vec![
             PropertyAction::AddEffect {
                 id: 1,
                 effect_id: "mask_shape".into(),

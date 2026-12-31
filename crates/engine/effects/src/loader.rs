@@ -41,7 +41,7 @@ impl EffectPlugin {
 
     /// 音声エフェクトの処理。画像エフェクトは `None`。
     #[must_use]
-    pub fn audio(&self) -> Option<&'static zexium_effect_api::audio::AudioVTable> {
+    pub const fn audio(&self) -> Option<&'static zexium_effect_api::audio::AudioVTable> {
         self.vtable.audio
     }
 

@@ -40,6 +40,10 @@ impl McpServer {
     }
 
     /// ツール呼び出し。結果は状態要約JSON文字列。
+    ///
+    /// # Errors
+    ///
+    /// ツール名が未定義、引数が不正、または実行に失敗した場合。
     pub fn call_tool(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         if name == "zexium_state" {
             return Ok(self.workspace.describe());
@@ -93,6 +97,10 @@ impl McpServer {
     }
 
     /// stdioで1行ずつJSON-RPCを処理する。終了コマンドまたは入力終端で戻る。
+    ///
+    /// # Errors
+    ///
+    /// 標準入出力の読み書きに失敗した場合。
     pub fn serve_stdio(&mut self) -> std::io::Result<()> {
         use std::io::{BufRead, Write};
         let stdin = std::io::stdin();

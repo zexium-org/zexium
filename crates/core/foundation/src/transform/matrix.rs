@@ -154,92 +154,51 @@ pub fn compute_relative_matrix(t: &Transform) -> GlobalMatrix {
     ))
 }
 
+fn cross([a0, a1, a2]: [f32; 3], [b0, b1, b2]: [f32; 3]) -> [f32; 3] {
+    [
+        a1.mul_add(b2, -a2 * b1),
+        a2.mul_add(b0, -a0 * b2),
+        a0.mul_add(b1, -a1 * b0),
+    ]
+}
+
+/// `row` 行と `column` 列を除いた小行列式に、符号を付けた値。
+fn cofactor(m: &[f32; 16], row: usize, column: usize) -> f32 {
+    let mut rest = m
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i / 4 != row && i % 4 != column)
+        .map(|(_, value)| *value);
+    let minor: [[f32; 3]; 3] =
+        std::array::from_fn(|_| std::array::from_fn(|_| rest.next().unwrap_or(0.0)));
+    let [top, middle, bottom] = minor;
+    let value: f32 = top
+        .iter()
+        .zip(cross(middle, bottom))
+        .map(|(a, b)| a * b)
+        .sum();
+    if row.wrapping_add(column).is_multiple_of(2) {
+        value
+    } else {
+        -value
+    }
+}
+
 /// 4x4逆行列 (余因子展開によるアジュゲート法)。
 /// 添字は `mat4_mul` と同じ列優先 (`col * 4 + row`)。
 /// 行列式が0に近い場合 (特異行列: 非可逆な射影設定等) は None を返す。
 /// 呼び出し側は None を「逆投影不能」として扱い、既定カメラ前提の近似へフォールバックする。
 #[must_use]
 pub fn mat4_inverse(m: &[f32; 16]) -> Option<[f32; 16]> {
-    let mut inv = [0.0f32; 16];
-
-    inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15]
-        + m[9] * m[7] * m[14]
-        + m[13] * m[6] * m[11]
-        - m[13] * m[7] * m[10];
-    inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15]
-        - m[8] * m[7] * m[14]
-        - m[12] * m[6] * m[11]
-        + m[12] * m[7] * m[10];
-    inv[8] = m[4] * m[9] * m[15] - m[4] * m[11] * m[13] - m[8] * m[5] * m[15]
-        + m[8] * m[7] * m[13]
-        + m[12] * m[5] * m[11]
-        - m[12] * m[7] * m[9];
-    inv[12] = -m[4] * m[9] * m[14] + m[4] * m[10] * m[13] + m[8] * m[5] * m[14]
-        - m[8] * m[6] * m[13]
-        - m[12] * m[5] * m[10]
-        + m[12] * m[6] * m[9];
-
-    inv[1] = -m[1] * m[10] * m[15] + m[1] * m[11] * m[14] + m[9] * m[2] * m[15]
-        - m[9] * m[3] * m[14]
-        - m[13] * m[2] * m[11]
-        + m[13] * m[3] * m[10];
-    inv[5] = m[0] * m[10] * m[15] - m[0] * m[11] * m[14] - m[8] * m[2] * m[15]
-        + m[8] * m[3] * m[14]
-        + m[12] * m[2] * m[11]
-        - m[12] * m[3] * m[10];
-    inv[9] = -m[0] * m[9] * m[15] + m[0] * m[11] * m[13] + m[8] * m[1] * m[15]
-        - m[8] * m[3] * m[13]
-        - m[12] * m[1] * m[11]
-        + m[12] * m[3] * m[9];
-    inv[13] = m[0] * m[9] * m[14] - m[0] * m[10] * m[13] - m[8] * m[1] * m[14]
-        + m[8] * m[2] * m[13]
-        + m[12] * m[1] * m[10]
-        - m[12] * m[2] * m[9];
-
-    inv[2] = m[1] * m[6] * m[15] - m[1] * m[7] * m[14] - m[5] * m[2] * m[15]
-        + m[5] * m[3] * m[14]
-        + m[13] * m[2] * m[7]
-        - m[13] * m[3] * m[6];
-    inv[6] = -m[0] * m[6] * m[15] + m[0] * m[7] * m[14] + m[4] * m[2] * m[15]
-        - m[4] * m[3] * m[14]
-        - m[12] * m[2] * m[7]
-        + m[12] * m[3] * m[6];
-    inv[10] = m[0] * m[5] * m[15] - m[0] * m[7] * m[13] - m[4] * m[1] * m[15]
-        + m[4] * m[3] * m[13]
-        + m[12] * m[1] * m[7]
-        - m[12] * m[3] * m[5];
-    inv[14] = -m[0] * m[5] * m[14] + m[0] * m[6] * m[13] + m[4] * m[1] * m[14]
-        - m[4] * m[2] * m[13]
-        - m[12] * m[1] * m[6]
-        + m[12] * m[2] * m[5];
-
-    inv[3] = -m[1] * m[6] * m[11] + m[1] * m[7] * m[10] + m[5] * m[2] * m[11]
-        - m[5] * m[3] * m[10]
-        - m[9] * m[2] * m[7]
-        + m[9] * m[3] * m[6];
-    inv[7] = m[0] * m[6] * m[11] - m[0] * m[7] * m[10] - m[4] * m[2] * m[11]
-        + m[4] * m[3] * m[10]
-        + m[8] * m[2] * m[7]
-        - m[8] * m[3] * m[6];
-    inv[11] = -m[0] * m[5] * m[11] + m[0] * m[7] * m[9] + m[4] * m[1] * m[11]
-        - m[4] * m[3] * m[9]
-        - m[8] * m[1] * m[7]
-        + m[8] * m[3] * m[5];
-    inv[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10]
-        + m[4] * m[2] * m[9]
-        + m[8] * m[1] * m[6]
-        - m[8] * m[2] * m[5];
-
-    let det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
-    if det.abs() < 1e-6 {
-        return None;
-    }
-    let inv_det = 1.0 / det;
-    let mut out = [0.0f32; 16];
-    for (o, i) in out.iter_mut().zip(inv.iter()) {
-        *o = i * inv_det;
-    }
-    Some(out)
+    // 余因子行列の転置。行と列の並びが逆の行列にも同じ式が使える。
+    let adjugate: [f32; 16] = std::array::from_fn(|i| cofactor(m, i % 4, i / 4));
+    let determinant: f32 = m
+        .iter()
+        .take(4)
+        .zip(adjugate.iter().step_by(4))
+        .map(|(a, b)| a * b)
+        .sum();
+    (determinant.abs() >= 1e-6).then(|| adjugate.map(|value| value / determinant))
 }
 
 #[must_use]

@@ -1,4 +1,6 @@
+use crate::project::Project;
 use std::path::PathBuf;
+use zexium_foundation::num;
 
 use zexium_actions::TimelineAction;
 use zexium_ecs::{EcsWorld, Placement};
@@ -16,7 +18,7 @@ use crate::command::enter_scene;
 const DEFAULT_DURATION: i32 = 90;
 
 /// アクティブシーン上の配置。
-pub(crate) struct Clip {
+pub struct Clip {
     pub(crate) id: usize,
     pub(crate) start: i32,
     pub(crate) end: i32,
@@ -24,7 +26,7 @@ pub(crate) struct Clip {
 }
 
 /// アクティブシーンの全配置を開始順で返す。
-pub(crate) fn clips(world: &EcsWorld) -> Vec<Clip> {
+pub fn clips(world: &EcsWorld) -> Vec<Clip> {
     let mut clips: Vec<Clip> = world
         .get_timeline_objects()
         .iter()
@@ -41,7 +43,7 @@ pub(crate) fn clips(world: &EcsWorld) -> Vec<Clip> {
     clips
 }
 
-pub(crate) fn require_object(world: &EcsWorld, id: usize) -> Result<(), String> {
+pub fn require_object(world: &EcsWorld, id: usize) -> Result<(), String> {
     if world.object_exists(id) {
         Ok(())
     } else {
@@ -76,31 +78,7 @@ impl Workspace {
         match action {
             TimelineAction::Seek { frame } => project.seek(frame),
             TimelineAction::SetZoom { percent } => {
-                project.world.set_zoom(percent as f32 / 100.0);
-            }
-            TimelineAction::PlaceObjects { placements } => project.edit(|world| {
-                let ids: Vec<usize> = placements.iter().map(|&(id, ..)| id).collect();
-                require_objects(world, &ids)?;
-                placements
-                    .iter()
-                    .try_for_each(|&(_, _, layer)| layer_state(world, layer).map(drop))?;
-                if !world.place_objects(&placements) {
-                    return Err("配置が重なります".to_owned());
-                }
-                Ok(())
-            })?,
-            TimelineAction::SetAllLayersVisible { visible } => {
-                for layer in 0..project.world.layer_states().len() {
-                    project.world.set_layer_visible(layer, visible);
-                }
-            }
-            TimelineAction::ShiftLayers { first, last, delta } => {
-                project.edit(|world| shift_layers(world, first, last, delta))?;
-            }
-            TimelineAction::SelectObjects { ids } => {
-                ids.iter()
-                    .try_for_each(|&id| require_object(&project.world, id))?;
-                project.world.set_selected_ids(ids.into_iter().collect());
+                project.world.set_zoom(num::real_signed(percent) / 100.0);
             }
             TimelineAction::AddObject {
                 frame,
@@ -124,38 +102,6 @@ impl Workspace {
                 let id = project.edit(|world| add_media(world, place, path.into()))?;
                 project.world.select_id(id, true);
             }
-            TimelineAction::MoveObject {
-                id,
-                start_frame,
-                layer,
-                ripple,
-            } => project.edit(|world| {
-                require_object(world, id)?;
-                if ripple {
-                    world.ripple_move_object(id, start_frame.max(0));
-                } else {
-                    world.move_object(id, start_frame.max(0), layer);
-                }
-                Ok(())
-            })?,
-            TimelineAction::TrimObject {
-                id,
-                start_frame,
-                end_frame,
-                ripple,
-                snap,
-            } => project.edit(|world| {
-                require_object(world, id)?;
-                require_range(start_frame, end_frame)?;
-                if ripple {
-                    world.ripple_resize_object(id, end_frame);
-                } else if snap {
-                    world.resize_object(id, start_frame, end_frame);
-                } else {
-                    world.set_object_span(id, start_frame, end_frame);
-                }
-                Ok(())
-            })?,
             TimelineAction::DeleteRange { start, end, pack } => {
                 project.edit(|world| {
                     require_range(start, end)?;
@@ -200,18 +146,6 @@ impl Workspace {
                 }
                 Ok(())
             })?,
-            TimelineAction::ToggleLayerVisible { layer } => {
-                let (index, (visible, _)) = layer_state(&project.world, layer)?;
-                project.world.set_layer_visible(index, !visible);
-            }
-            TimelineAction::ToggleLayerLocked { layer } => {
-                let (index, (_, locked)) = layer_state(&project.world, layer)?;
-                project.world.set_layer_locked(index, !locked);
-            }
-            TimelineAction::SelectLayer { layer } => {
-                layer_state(&project.world, layer)?;
-                project.selected_layer = layer;
-            }
             TimelineAction::MoveKeyframe {
                 id,
                 old_frame,
@@ -220,30 +154,135 @@ impl Workspace {
                 let id = object_id(world, id)?;
                 move_keyframes(world, id, old_frame, new_frame)
             })?,
-            TimelineAction::SelectObject { id, additive } => {
-                let id = object_id(&project.world, id)?;
-                project.world.select_id(id, !additive);
-            }
-            TimelineAction::ToggleObjectSelection { id } => {
-                let id = object_id(&project.world, id)?;
-                let mut ids = project.world.selected_ids().clone();
-                if !ids.remove(&id) {
-                    ids.insert(id);
-                }
-                project.world.set_selected_ids(ids);
-            }
-            TimelineAction::ClearSelection => project.world.clear_selection(),
-            TimelineAction::SetSelectionRange { range } => {
-                if let Some((start, end)) = range {
-                    require_range(start, end)?;
-                }
-                project.selection_range = range;
-            }
             TimelineAction::SwitchScene { id } => enter_scene(&mut project.world, id)?,
             TimelineAction::CloseScene { id } => project.edit(|world| close_scene(world, id))?,
+            action @ (TimelineAction::SetAllLayersVisible { .. }
+            | TimelineAction::ShiftLayers { .. }
+            | TimelineAction::ToggleLayerVisible { .. }
+            | TimelineAction::ToggleLayerLocked { .. }
+            | TimelineAction::SelectLayer { .. }) => edit_layers(project, &action)?,
+            action @ (TimelineAction::SelectObjects { .. }
+            | TimelineAction::SelectObject { .. }
+            | TimelineAction::ToggleObjectSelection { .. }
+            | TimelineAction::ClearSelection
+            | TimelineAction::SetSelectionRange { .. }) => edit_selection(project, action)?,
+            action @ (TimelineAction::PlaceObjects { .. }
+            | TimelineAction::MoveObject { .. }
+            | TimelineAction::TrimObject { .. }) => edit_placement(project, action)?,
         }
         Ok(())
     }
+}
+
+/// レイヤー。ほかの操作は扱わない。
+fn edit_layers(project: &mut Project, action: &TimelineAction) -> Result<(), String> {
+    match *action {
+        TimelineAction::SetAllLayersVisible { visible } => {
+            for layer in 0..project.world.layer_states().len() {
+                project.world.set_layer_visible(layer, visible);
+            }
+        }
+        TimelineAction::ShiftLayers { first, last, delta } => {
+            project.edit(|world| shift_layers(world, first, last, delta))?;
+        }
+        TimelineAction::ToggleLayerVisible { layer } => {
+            let (index, (visible, _)) = layer_state(&project.world, layer)?;
+            project.world.set_layer_visible(index, !visible);
+        }
+        TimelineAction::ToggleLayerLocked { layer } => {
+            let (index, (_, locked)) = layer_state(&project.world, layer)?;
+            project.world.set_layer_locked(index, !locked);
+        }
+        TimelineAction::SelectLayer { layer } => {
+            layer_state(&project.world, layer)?;
+            project.selected_layer = layer;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// 選択。ほかの操作は扱わない。
+fn edit_selection(project: &mut Project, action: TimelineAction) -> Result<(), String> {
+    match action {
+        TimelineAction::SelectObjects { ids } => {
+            ids.iter()
+                .try_for_each(|&id| require_object(&project.world, id))?;
+            project.world.set_selected_ids(ids.into_iter().collect());
+        }
+        TimelineAction::SelectObject { id, additive } => {
+            let id = object_id(&project.world, id)?;
+            project.world.select_id(id, !additive);
+        }
+        TimelineAction::ToggleObjectSelection { id } => {
+            let id = object_id(&project.world, id)?;
+            let mut ids = project.world.selected_ids().clone();
+            if !ids.remove(&id) {
+                ids.insert(id);
+            }
+            project.world.set_selected_ids(ids);
+        }
+        TimelineAction::ClearSelection => project.world.clear_selection(),
+        TimelineAction::SetSelectionRange { range } => {
+            if let Some((start, end)) = range {
+                require_range(start, end)?;
+            }
+            project.selection_range = range;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// オブジェクトの位置と長さ。ほかの操作は扱わない。
+fn edit_placement(project: &mut Project, action: TimelineAction) -> Result<(), String> {
+    match action {
+        TimelineAction::PlaceObjects { placements } => project.edit(|world| {
+            let ids: Vec<usize> = placements.iter().map(|&(id, ..)| id).collect();
+            require_objects(world, &ids)?;
+            placements
+                .iter()
+                .try_for_each(|&(_, _, layer)| layer_state(world, layer).map(drop))?;
+            if !world.place_objects(&placements) {
+                return Err("配置が重なります".to_owned());
+            }
+            Ok(())
+        })?,
+        TimelineAction::MoveObject {
+            id,
+            start_frame,
+            layer,
+            ripple,
+        } => project.edit(|world| {
+            require_object(world, id)?;
+            if ripple {
+                world.ripple_move_object(id, start_frame.max(0));
+            } else {
+                world.move_object(id, start_frame.max(0), layer);
+            }
+            Ok(())
+        })?,
+        TimelineAction::TrimObject {
+            id,
+            start_frame,
+            end_frame,
+            ripple,
+            snap,
+        } => project.edit(|world| {
+            require_object(world, id)?;
+            require_range(start_frame, end_frame)?;
+            if ripple {
+                world.ripple_resize_object(id, end_frame);
+            } else if snap {
+                world.resize_object(id, start_frame, end_frame);
+            } else {
+                world.set_object_span(id, start_frame, end_frame);
+            }
+            Ok(())
+        })?,
+        _ => {}
+    }
+    Ok(())
 }
 
 fn layer_state(world: &EcsWorld, layer: i32) -> Result<(usize, (bool, bool)), String> {
@@ -343,7 +382,8 @@ fn add_object(world: &mut EcsWorld, place: Placement, kind: i32) -> Result<usize
         ),
         CAMERA_STABLE_ID => {
             let project = world.get_project();
-            let camera = Camera::for_resolution(project.width as f32, project.height as f32);
+            let camera =
+                Camera::for_resolution(num::real_u32(project.width), num::real_u32(project.height));
             world.add_camera_object(start, duration, kind_id, layer, camera)
         }
         _ => world.add_object(start, duration, kind_id, layer, None),

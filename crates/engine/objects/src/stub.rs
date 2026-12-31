@@ -3,19 +3,19 @@
 use zexium_object_api::{ObjectMeta, ObjectVTable, RenderContext, SlangSource};
 
 // 登録だけに使う表。描画しないため、どの関数も呼ばれない。
-unsafe extern "C" fn meta() -> *const ObjectMeta {
+const unsafe extern "C" fn meta() -> *const ObjectMeta {
     std::ptr::null()
 }
-unsafe extern "C" fn vertex_count() -> u32 {
+const unsafe extern "C" fn vertex_count() -> u32 {
     0
 }
-unsafe extern "C" fn slang() -> SlangSource {
+const unsafe extern "C" fn slang() -> SlangSource {
     SlangSource {
         ptr: std::ptr::null(),
         len: 0,
     }
 }
-unsafe extern "C" fn render(_: *const RenderContext) {}
+const unsafe extern "C" fn render(_: *const RenderContext) {}
 
 static VTABLE: ObjectVTable = ObjectVTable {
     meta,

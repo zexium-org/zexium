@@ -74,7 +74,7 @@ fn collect_manifests(dir: &Path, out: &mut Vec<Manifest>) {
 fn is_workspace_true(value: &toml::Value) -> bool {
     value
         .get("workspace")
-        .and_then(|w| w.as_bool())
+        .and_then(toml::Value::as_bool)
         .unwrap_or(false)
 }
 
@@ -112,8 +112,7 @@ pub fn run(root: &Path) -> bool {
         .and_then(|m| m.doc.get("workspace"))
         .and_then(|w| w.get("dependencies"))
         .and_then(|d| d.as_table())
-        .map(|t| t.keys().cloned().collect())
-        .unwrap_or_default();
+        .map_or_default(|t| t.keys().cloned().collect());
 
     let mut violations: Vec<String> = Vec::new();
     let mut external_direct: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -135,8 +134,7 @@ pub fn run(root: &Path) -> bool {
             let exempt = m
                 .package_name
                 .as_deref()
-                .map(|n| EDITION_EXEMPT.contains(&n))
-                .unwrap_or(false);
+                .is_some_and(|n| EDITION_EXEMPT.contains(&n));
             if edition != REQUIRED_EDITION && !exempt {
                 violations.push(format!(
                     "{rel}: edition={edition} (期待値={REQUIRED_EDITION})"

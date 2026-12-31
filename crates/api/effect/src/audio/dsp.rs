@@ -1,6 +1,7 @@
 //! 音声エフェクトの信号処理部品。
 
 use super::Block;
+use zexium_shared_abi::num;
 
 #[must_use]
 pub fn from_db(db: f32) -> f32 {
@@ -21,7 +22,7 @@ pub fn smoothing(seconds: f32, rate: f32) -> f32 {
 /// 周波数 `hz` の正弦波。`t` は秒。-1..1。
 #[must_use]
 pub fn sine(t: f64, hz: f32) -> f32 {
-    (t * f64::from(hz) * std::f64::consts::TAU).sin() as f32
+    num::narrow((t * f64::from(hz) * std::f64::consts::TAU).sin())
 }
 
 /// 遅延線。長さは必要に応じて伸びる。
@@ -37,17 +38,22 @@ impl Delay {
 
     /// `delay` サンプル前の値。端数は線形補間する。
     pub fn read(&mut self, delay: f32) -> f32 {
-        let delay = delay.clamp(1.0, (Self::LIMIT - 2) as f32);
-        self.reserve(delay as usize + 2);
+        let delay = delay.clamp(1.0, num::real(Self::LIMIT - 2));
+        self.reserve(num::floor(delay) + 2);
         let len = self.samples.len();
-        let at = |back: usize| self.samples[(self.head + len - back) % len];
-        let whole = delay as usize;
-        at(whole) + (at(whole + 1) - at(whole)) * delay.fract()
+        let at = |back: usize| {
+            let index = (self.head + len - back) % len;
+            self.samples.get(index).copied().unwrap_or(0.0)
+        };
+        let whole = num::floor(delay);
+        f32::mul_add(at(whole + 1) - at(whole), delay.fract(), at(whole))
     }
 
     pub fn write(&mut self, value: f32) {
         self.reserve(2);
-        self.samples[self.head] = value;
+        if let Some(slot) = self.samples.get_mut(self.head) {
+            *slot = value;
+        }
         self.head = (self.head + 1) % self.samples.len();
     }
 
@@ -91,57 +97,68 @@ impl Coefficients {
     /// `gain` を持つ形の値は振幅の倍率。
     #[must_use]
     pub fn new(shape: Shape, hz: f32, q: f32, rate: f32) -> Self {
-        let w = std::f32::consts::TAU * (hz / rate).clamp(1e-5, 0.499);
-        let (sin, cos) = w.sin_cos();
+        let omega = std::f32::consts::TAU * (hz / rate).clamp(1e-5, 0.499);
+        let (sin, cos) = omega.sin_cos();
         let alpha = sin / (2.0 * q.max(1e-3));
         let flat = [1.0 + alpha, -2.0 * cos, 1.0 - alpha];
-        let (b, a) = match shape {
+        let (zeros, poles) = match shape {
             Shape::LowPass => ([(1.0 - cos) / 2.0, 1.0 - cos, (1.0 - cos) / 2.0], flat),
-            Shape::HighPass => ([(1.0 + cos) / 2.0, -(1.0 + cos), (1.0 + cos) / 2.0], flat),
+            Shape::HighPass => (
+                [
+                    f32::midpoint(1.0, cos),
+                    -(1.0 + cos),
+                    f32::midpoint(1.0, cos),
+                ],
+                flat,
+            ),
             Shape::BandPass => ([alpha, 0.0, -alpha], flat),
             Shape::Notch => ([1.0, -2.0 * cos, 1.0], flat),
             Shape::Peak(gain) => {
-                let k = gain.max(1e-3).sqrt();
+                let root = gain.max(1e-3).sqrt();
                 (
-                    [1.0 + alpha * k, -2.0 * cos, 1.0 - alpha * k],
-                    [1.0 + alpha / k, -2.0 * cos, 1.0 - alpha / k],
+                    [
+                        alpha.mul_add(root, 1.0),
+                        -2.0 * cos,
+                        alpha.mul_add(-root, 1.0),
+                    ],
+                    [1.0 + alpha / root, -2.0 * cos, 1.0 - alpha / root],
                 )
             }
             Shape::LowShelf(gain) | Shape::HighShelf(gain) => {
-                let k = gain.max(1e-3).sqrt();
+                let root = gain.max(1e-3).sqrt();
                 let side = if matches!(shape, Shape::LowShelf(_)) {
                     1.0
                 } else {
                     -1.0
                 };
-                let edge = 2.0 * k.sqrt() * alpha;
-                let (p, m) = (k + 1.0, side * (k - 1.0));
+                let edge = 2.0 * root.sqrt() * alpha;
+                let (p, m) = (root + 1.0, side * (root - 1.0));
                 (
                     [
-                        k * (p - m * cos + edge),
-                        side * 2.0 * k * (side * (k - 1.0) - p * cos),
-                        k * (p - m * cos - edge),
+                        root * (f32::mul_add(m, -cos, p) + edge),
+                        side * 2.0 * root * f32::mul_add(p, -cos, side * (root - 1.0)),
+                        root * (f32::mul_add(m, -cos, p) - edge),
                     ],
                     [
-                        p + m * cos + edge,
-                        side * -2.0 * (side * (k - 1.0) + p * cos),
-                        p + m * cos - edge,
+                        f32::mul_add(m, cos, p) + edge,
+                        side * -2.0 * f32::mul_add(p, cos, side * (root - 1.0)),
+                        f32::mul_add(m, cos, p) - edge,
                     ],
                 )
             }
         };
         Self {
-            b: b.map(|v| v / a[0]),
-            a: [a[1] / a[0], a[2] / a[0]],
+            b: zeros.map(|v| v / poles[0]),
+            a: [poles[1] / poles[0], poles[2] / poles[0]],
         }
     }
 }
 
 impl Biquad {
     pub fn run(&mut self, c: &Coefficients, x: f32) -> f32 {
-        let y = c.b[0] * x + self.z1;
-        self.z1 = c.b[1] * x - c.a[0] * y + self.z2;
-        self.z2 = c.b[2] * x - c.a[1] * y;
+        let y = c.b[0].mul_add(x, self.z1);
+        self.z1 = c.a[0].mul_add(-y, c.b[1] * x) + self.z2;
+        self.z2 = c.a[1].mul_add(-y, c.b[2] * x);
         y
     }
 }
@@ -162,9 +179,9 @@ pub struct Follower([f32; 2]);
 impl Follower {
     /// `x` の絶対値へ、上昇は `attack`、下降は `release` の係数で追従する。
     pub fn run(&mut self, channel: usize, x: f32, attack: f32, release: f32) -> f32 {
-        let level = &mut self.0[channel & 1];
+        let level = super::side(&mut self.0, channel);
         let k = if x.abs() > *level { attack } else { release };
-        *level = k * *level + (1.0 - k) * x.abs();
+        *level = f32::mul_add(1.0 - k, x.abs(), k * *level);
         *level
     }
 }
@@ -207,9 +224,9 @@ impl Swept {
     pub fn run(&mut self, x: f32, hz: f32, q: f32, rate: f32) -> (f32, f32) {
         let f = 2.0 * (std::f32::consts::PI * (hz / rate).clamp(1e-5, 1.0 / 6.0)).sin();
         let damping = (1.0 / q.max(1e-3)).min(2.0 - f);
-        self.low += f * self.band;
-        let high = x - self.low - damping * self.band;
-        self.band += f * high;
+        self.low = f.mul_add(self.band, self.low);
+        let high = damping.mul_add(-self.band, x - self.low);
+        self.band = f.mul_add(high, self.band);
         (self.band * damping, high + self.low)
     }
 }
@@ -236,7 +253,8 @@ impl<const SIZE: usize, const HOP: usize> Spectral<SIZE, HOP> {
     pub fn run(&mut self, x: f32, edit: impl FnOnce(&mut [f32], &mut [f32])) -> f32 {
         self.input.push(x);
         if self.input.len() == SIZE {
-            let window = |i: usize| (std::f32::consts::PI * (i as f32 + 0.5) / SIZE as f32).sin();
+            let window =
+                |i: usize| (std::f32::consts::PI * (num::real(i) + 0.5) / num::real(SIZE)).sin();
             let mut re: Vec<f32> = self
                 .input
                 .iter()
@@ -249,7 +267,7 @@ impl<const SIZE: usize, const HOP: usize> Spectral<SIZE, HOP> {
             fft(&mut re, &mut im, true);
             for (i, (out, v)) in self.output.iter_mut().zip(&re).enumerate() {
                 // 窓の 2 乗の重なりの和は SIZE / (2 HOP)。
-                *out += v * window(i) * (2.0 * HOP as f32 / SIZE as f32);
+                *out = f32::mul_add(v * window(i), 2.0 * num::real(HOP) / num::real(SIZE), *out);
             }
             self.ready.extend(self.output.drain(..HOP));
             self.output.resize(SIZE, 0.0);
@@ -278,14 +296,18 @@ pub fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
     let sign = if inverse { 1.0 } else { -1.0 };
     let mut size = 2;
     while size <= n {
-        let step = sign * std::f32::consts::TAU / size as f32;
-        for start in (0..n).step_by(size) {
-            for k in 0..size / 2 {
-                let (sin, cos) = (step * k as f32).sin_cos();
-                let (a, b) = (start + k, start + k + size / 2);
-                let (x, y) = (re[b] * cos - im[b] * sin, re[b] * sin + im[b] * cos);
-                (re[b], im[b]) = (re[a] - x, im[a] - y);
-                (re[a], im[a]) = (re[a] + x, im[a] + y);
+        let step = sign * std::f32::consts::TAU / num::real(size);
+        for (re, im) in re.chunks_mut(size).zip(im.chunks_mut(size)) {
+            let (re_low, re_high) = re.split_at_mut(size / 2);
+            let (im_low, im_high) = im.split_at_mut(size / 2);
+            let low = re_low.iter_mut().zip(im_low);
+            let high = re_high.iter_mut().zip(im_high);
+            for (k, ((re_a, im_a), (re_b, im_b))) in low.zip(high).enumerate() {
+                let (turn_y, turn_x) = (step * num::real(k)).sin_cos();
+                let x = im_b.mul_add(-turn_y, *re_b * turn_x);
+                let y = im_b.mul_add(turn_x, *re_b * turn_y);
+                (*re_b, *im_b) = (*re_a - x, *im_a - y);
+                (*re_a, *im_a) = (*re_a + x, *im_a + y);
             }
         }
         size *= 2;
@@ -293,6 +315,6 @@ pub fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
     if inverse {
         re.iter_mut()
             .chain(im.iter_mut())
-            .for_each(|v| *v /= n as f32);
+            .for_each(|v| *v /= num::real(n));
     }
 }

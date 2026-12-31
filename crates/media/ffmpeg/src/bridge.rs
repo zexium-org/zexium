@@ -1,7 +1,7 @@
 //! cxx 境界。FFmpeg の呼び出しは全て C++ 側（`cpp/`）にある。C++ の例外は `Result` になる。
 
 #[cxx::bridge(namespace = "zexium::ffmpeg")]
-pub(crate) mod ffi {
+pub mod ffi {
     /// 現在フレームの寸法と色。
     struct FrameInfo {
         width: u32,

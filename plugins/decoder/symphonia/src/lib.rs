@@ -8,29 +8,34 @@ use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use zexium_media_api::AudioBuffer;
+use zexium_shared_abi::num;
 
-fn append_f32(buf: GenericAudioBufferRef<'_>, channels: usize, out: &mut Vec<f32>) {
+fn append_f32(buf: &GenericAudioBufferRef<'_>, channels: usize, out: &mut Vec<f32>) {
     match buf {
         GenericAudioBufferRef::U8(b) => {
-            interleave(b, channels, out, |s| (s as f32 - 128.0) / 128.0)
+            interleave(b, channels, out, |s| (f32::from(s) - 128.0) / 128.0);
         }
         GenericAudioBufferRef::U16(b) => {
-            interleave(b, channels, out, |s| (s as f32 - 32768.0) / 32768.0)
+            interleave(b, channels, out, |s| (f32::from(s) - 32768.0) / 32768.0);
         }
         GenericAudioBufferRef::U24(b) => interleave(b, channels, out, |s| {
-            (s.0 as f32 - 8_388_608.0) / 8_388_608.0
+            (num::real_u32(s.0) - 8_388_608.0) / 8_388_608.0
         }),
         GenericAudioBufferRef::U32(b) => interleave(b, channels, out, |s| {
-            (s as f64 / u32::MAX as f64) as f32 * 2.0 - 1.0
+            num::narrow(f64::from(s) / f64::from(u32::MAX)).mul_add(2.0, -1.0)
         }),
-        GenericAudioBufferRef::S8(b) => interleave(b, channels, out, |s| s as f32 / 128.0),
-        GenericAudioBufferRef::S16(b) => interleave(b, channels, out, |s| s as f32 / 32768.0),
-        GenericAudioBufferRef::S24(b) => interleave(b, channels, out, |s| s.0 as f32 / 8_388_608.0),
+        GenericAudioBufferRef::S8(b) => interleave(b, channels, out, |s| f32::from(s) / 128.0),
+        GenericAudioBufferRef::S16(b) => interleave(b, channels, out, |s| f32::from(s) / 32768.0),
+        GenericAudioBufferRef::S24(b) => {
+            interleave(b, channels, out, |s| num::real_signed(s.0) / 8_388_608.0);
+        }
         GenericAudioBufferRef::S32(b) => {
-            interleave(b, channels, out, |s| s as f32 / i32::MAX as f32)
+            interleave(b, channels, out, |s| {
+                num::real_signed(s) / num::real_signed(i32::MAX)
+            });
         }
         GenericAudioBufferRef::F32(b) => interleave(b, channels, out, |s| s),
-        GenericAudioBufferRef::F64(b) => interleave(b, channels, out, |s| s as f32),
+        GenericAudioBufferRef::F64(b) => interleave(b, channels, out, num::narrow),
     }
 }
 
@@ -43,14 +48,22 @@ fn interleave<S: Copy + Sample, F: Fn(S) -> f32>(
     let frames = buf.frames();
     for i in 0..frames {
         for ch in 0..channels {
-            out.push(conv(buf.plane(ch).unwrap()[i]));
+            if let Some(&sample) = buf.plane(ch).and_then(|plane| plane.get(i)) {
+                out.push(conv(sample));
+            }
         }
     }
 }
 
+/// # Errors
+///
+/// ファイルを開けない、または音声をデコードできない場合。
 pub fn decode_full(path: &Path) -> Result<AudioBuffer, String> {
     let file = File::open(path).map_err(|e| e.to_string())?;
-    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    let mss = MediaSourceStream::new(
+        Box::new(file),
+        symphonia::core::io::MediaSourceStreamOptions::default(),
+    );
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
         hint.with_extension(ext);
@@ -88,13 +101,13 @@ pub fn decode_full(path: &Path) -> Result<AudioBuffer, String> {
             continue;
         }
         if let Ok(decoded) = decoder.decode(&packet) {
-            append_f32(decoded, channels, &mut samples);
+            append_f32(&decoded, channels, &mut samples);
         }
     }
 
     Ok(AudioBuffer {
         sample_rate,
-        channels: channels as u16,
+        channels: u16::try_from(channels).unwrap_or(u16::MAX),
         samples,
     })
 }

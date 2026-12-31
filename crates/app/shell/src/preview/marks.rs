@@ -5,6 +5,7 @@ use super::outline::Outline;
 use super::{Point, sub};
 use crate::style::{Color, Rect, Style};
 use contixion::widgets::view::View;
+use zexium_foundation::lane;
 
 const WHITE: Color = [1.0, 1.0, 1.0, 1.0];
 /// 映像の上でも読める下地。
@@ -27,7 +28,7 @@ pub(super) struct Marks {
 }
 
 impl Marks {
-    pub(super) fn new(style: Style, area: Rect) -> Self {
+    pub(super) const fn new(style: Style, area: Rect) -> Self {
         Self {
             style,
             area,
@@ -63,8 +64,8 @@ impl Marks {
         let color = self.style.accent();
         for index in 0..4 {
             self.line(
-                shape.corners[index],
-                shape.corners[(index + 1) % 4],
+                lane::of4(shape.corners, index),
+                lane::of4(shape.corners, (index + 1) % 4),
                 width,
                 color,
             );
@@ -88,7 +89,7 @@ impl Marks {
     }
 
     pub(super) fn arrow(&mut self, arrow: Arrow, axis: usize, active: bool) {
-        let (name, color) = AXES[axis];
+        let (name, color) = lane::of3(AXES, axis);
         let [from, to] = arrow.line;
         self.line(from, to, if active { 4.0 } else { 2.0 }, color);
         let [x, y] = self.local(to);
@@ -97,14 +98,19 @@ impl Marks {
                 .size(18.0, 18.0)
                 .fill(color)
                 .radius(9.0)
-                .with(self.style.cell(name, [18.0, 18.0], SHADE))
+                .with(Style::cell(name, [18.0, 18.0], SHADE))
                 .at(x - 9.0, y - 9.0),
         );
     }
 
     pub(super) fn ring(&mut self, segments: &[[Point; 2]], axis: usize, active: bool) {
         for &[from, to] in segments {
-            self.line(from, to, if active { 4.0 } else { 2.0 }, AXES[axis].1);
+            self.line(
+                from,
+                to,
+                if active { 4.0 } else { 2.0 },
+                lane::of3(AXES, axis).1,
+            );
         }
     }
 
@@ -124,7 +130,7 @@ impl Marks {
                 .size(w, h)
                 .fill(SHADE)
                 .radius(4.0)
-                .with(self.style.cell(text, [w, h], WHITE))
+                .with(Style::cell(text, [w, h], WHITE))
                 .at(x, y),
         );
     }

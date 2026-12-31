@@ -1,6 +1,7 @@
 //! ダイアログの描画。
 
 use super::{Dialog, DialogKind, Field, FieldValue, Item, LABEL_W, ROW};
+use zexium_foundation::num;
 
 const PAD: f32 = 16.0;
 const GAP: f32 = 4.0;
@@ -56,25 +57,31 @@ impl Dialog {
         [w, h]: [f32; 2],
     ) -> View {
         let style = painter.style;
-        let inner = (w - 2.0 * PAD).max(0.0);
+        let inner = 2.0f32.mul_add(-PAD, w).max(0.0);
         let mut content: Vec<View> = (0..self.fields.len())
             .map(|index| self.field(painter, index, inner))
             .collect();
         let items = if self.searches() {
-            self.items(workspace, query.unwrap_or(&self.string(0)))
+            self.items(
+                workspace,
+                &query.map_or_else(|| self.string(0), str::to_owned),
+            )
         } else {
             Vec::new()
         };
         self.commands = items.iter().map(|item| item.command.clone()).collect();
         let notes = self.notes(style, inner);
         // 検索欄、注記、エラー、下段のボタンの残りを一覧に使う。
-        let fixed = (self.fields.len() + notes.len() + 1) as f32 * (ROW + GAP) + ROW + 2.0 * PAD;
+        let fixed = 2.0f32.mul_add(
+            PAD,
+            num::real(self.fields.len() + notes.len() + 1).mul_add(ROW + GAP, ROW),
+        );
         content.extend(notes);
         if self.searches() {
             content.push(list(painter, state, &items, [inner, (h - fixed).max(ROW)]));
         }
         if let Some(error) = &self.error {
-            content.push(style.cell(error.clone(), [inner, ROW], ERROR));
+            content.push(Style::cell(error.clone(), [inner, ROW], ERROR));
         }
         let rows = View::column().width(inner).gap(GAP).with_all(content);
         View::boxed()
@@ -84,13 +91,15 @@ impl Dialog {
     }
 
     pub(super) fn field(&self, painter: &mut Painter, index: usize, inner: f32) -> View {
-        let Field { label, value } = &self.fields[index];
+        let Some(Field { label, value }) = self.fields.get(index) else {
+            return View::empty();
+        };
         let target = Target::Field(index);
         // 検索欄は一覧を広く使うため、項目名を詰める。
         let label_w = if self.searches() { 64.0 } else { LABEL_W };
         let size = [inner - label_w, ROW - 4.0];
         let input = match value.clone() {
-            FieldValue::Number(spec) => painter.number(target, spec, size),
+            FieldValue::Number(spec) => painter.number(target, &spec, size),
             FieldValue::Toggle(on) => painter.toggle(target, on, size),
             FieldValue::Choice(choice) => painter.choice(target, choice, size),
             FieldValue::Text(text) => painter.text(target, text, size),
@@ -127,7 +136,7 @@ impl Dialog {
     fn notes(&self, style: Style, inner: f32) -> Vec<View> {
         self.notes_lines()
             .into_iter()
-            .map(|line| style.cell(line, [inner, ROW], style.text()))
+            .map(|line| Style::cell(line, [inner, ROW], style.text()))
             .collect()
     }
 
@@ -205,12 +214,22 @@ fn list(painter: &Painter, state: &mut ListViewState, items: &[Item], [w, h]: [f
         style.scale,
         [w, h],
         |index| {
-            let item = &items[index];
+            let Some(item) = items.get(index) else {
+                return View::empty();
+            };
             // 行の左右の余白を除く幅。
             let inner = w - 18.0;
             View::row()
-                .with(style.cell(item.label.clone(), [inner * 0.6, ROW], style.text()))
-                .with(style.cell(item.detail.clone(), [inner * 0.4, ROW], style.sub()))
+                .with(Style::cell(
+                    item.label.clone(),
+                    [inner * 0.6, ROW],
+                    style.text(),
+                ))
+                .with(Style::cell(
+                    item.detail.clone(),
+                    [inner * 0.4, ROW],
+                    style.sub(),
+                ))
         },
         |part| match part {
             ListViewPart::Row(index) => WidgetId::new(Slot::DialogList, Some(index)).tag(),

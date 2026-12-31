@@ -57,7 +57,7 @@ fn material(obj: &ActiveObject) -> [f32; 2] {
         })
 }
 
-fn blend(mode: BlendMode) -> Blend {
+const fn blend(mode: BlendMode) -> Blend {
     match mode {
         BlendMode::Normal => Blend::Normal,
         BlendMode::Add => Blend::Add,
@@ -123,10 +123,10 @@ impl RenderEngine {
             };
             // 単独の平面の合成モードは、平面どうしの合成で適用する。
             let mut drawn = group.to_vec();
-            let mut mode = BlendMode::Normal;
-            if let [only] = drawn.as_mut_slice() {
-                mode = std::mem::replace(&mut only.blend_mode, BlendMode::Normal);
-            }
+            let mode = match drawn.as_mut_slice() {
+                [only] => std::mem::replace(&mut only.blend_mode, BlendMode::Normal),
+                _ => BlendMode::Normal,
+            };
             let image = self.render_composed_texture(
                 scope.nested(),
                 &drawn,
@@ -154,7 +154,9 @@ impl RenderEngine {
         }
 
         let view = objects.first().map(|obj| obj.view_projection);
-        let target = create_texture(&self.device, "Ray Traced", width, height);
+        let target = create_texture(&self.device, "Ray Traced", width, height)
+            .inspect_err(|error| eprintln!("[Zexium] {error}"))
+            .ok()?;
         let scene = Scene {
             lighting: view
                 .filter(|_| emits || !settings.lights.is_empty())
@@ -215,7 +217,7 @@ fn lighting(requests: &[Request], view: &[f32; 16], screen: [f32; 2]) -> PlaneLi
         let kind = count(get("type"));
         if kind == 2 {
             for (sum, channel) in ambient.iter_mut().zip(color) {
-                *sum += channel * intensity;
+                *sum = f32::mul_add(channel, intensity, *sum);
             }
             continue;
         }

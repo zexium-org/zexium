@@ -1,3 +1,6 @@
+pub mod lane;
+pub mod num;
+
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dimensionality {
@@ -49,6 +52,7 @@ pub struct StrRef {
 }
 
 impl StrRef {
+    #[must_use]
     pub const fn from_str(s: &'static str) -> Self {
         Self {
             ptr: s.as_ptr(),
@@ -56,6 +60,7 @@ impl StrRef {
         }
     }
 
+    #[must_use]
     pub const fn empty() -> Self {
         Self {
             ptr: std::ptr::null(),
@@ -69,8 +74,10 @@ impl StrRef {
     ///
     /// `ptr` must point to `len` readable bytes that remain valid for the
     /// returned string's lifetime, and those bytes must contain valid UTF-8.
+    /// Invalid UTF-8 is read as an empty string.
+    #[must_use]
     pub unsafe fn as_str(&self) -> &'static str {
-        unsafe { self.try_as_str() }.expect("invalid foreign UTF-8 StrRef")
+        unsafe { self.try_as_str() }.unwrap_or_default()
     }
 
     /// Validates a foreign string reference and returns UTF-8 when valid.
@@ -78,6 +85,7 @@ impl StrRef {
     /// # Safety
     /// For nonzero length, `ptr` must point to `len` readable bytes that remain valid
     /// for the returned lifetime.
+    #[must_use]
     pub unsafe fn try_as_str(&self) -> Option<&'static str> {
         if self.len == 0 {
             return Some("");
@@ -100,6 +108,7 @@ pub struct FfiSlice<T> {
 }
 
 impl<T> FfiSlice<T> {
+    #[must_use]
     pub const fn empty() -> Self {
         Self {
             ptr: std::ptr::null(),
@@ -114,7 +123,8 @@ impl<T> FfiSlice<T> {
         }
     }
 
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.ptr.is_null() || self.len == 0
     }
 
@@ -125,7 +135,8 @@ impl<T> FfiSlice<T> {
     /// When the slice is non-empty, `ptr` must be non-null and point to at
     /// least `len` properly initialized values that remain valid for the
     /// returned slice's lifetime.
-    pub unsafe fn as_slice(&self) -> &'static [T] {
+    #[must_use]
+    pub const unsafe fn as_slice(&self) -> &'static [T] {
         if self.is_empty() {
             &[]
         } else {
@@ -169,42 +180,49 @@ unsafe impl Send for ResourceRef {}
 unsafe impl Sync for ResourceRef {}
 
 impl ResourceRef {
+    #[must_use]
     pub const fn object() -> Self {
         Self {
             kind: ResourceKind::Object,
             name: StrRef::empty(),
         }
     }
+    #[must_use]
     pub const fn named(name: StrRef) -> Self {
         Self {
             kind: ResourceKind::Named,
             name,
         }
     }
+    #[must_use]
     pub const fn framebuffer() -> Self {
         Self {
             kind: ResourceKind::Framebuffer,
             name: StrRef::empty(),
         }
     }
+    #[must_use]
     pub const fn temp_buffer() -> Self {
         Self {
             kind: ResourceKind::TempBuffer,
             name: StrRef::empty(),
         }
     }
+    #[must_use]
     pub const fn cache(name: StrRef) -> Self {
         Self {
             kind: ResourceKind::Cache,
             name,
         }
     }
+    #[must_use]
     pub const fn image(path: StrRef) -> Self {
         Self {
             kind: ResourceKind::Image,
             name: path,
         }
     }
+    #[must_use]
     pub const fn random() -> Self {
         Self {
             kind: ResourceKind::Random,
@@ -244,6 +262,7 @@ unsafe impl Send for CacheImageRef {}
 unsafe impl Sync for CacheImageRef {}
 
 impl CacheImageRef {
+    #[must_use]
     pub const fn empty() -> Self {
         Self {
             resource: ResourceRef::cache(StrRef::empty()),
@@ -270,6 +289,7 @@ pub struct CacheHandle {
 unsafe impl Send for CacheHandle {}
 unsafe impl Sync for CacheHandle {}
 
+#[must_use]
 pub fn split_enum_options(joined: &str) -> Vec<&str> {
     if joined.is_empty() {
         Vec::new()
@@ -387,9 +407,9 @@ pub enum AcceleratorBackend {
 
 /// ABI v2 のアクセラレータハンドル（version=2）。
 ///
-/// 生ポインタ（旧 version=1 の device_ptr/queue_ptr）は廃止した。
+/// 生ポインタ（旧 version=1 の `device_ptr/queue_ptr）は廃止した`。
 /// ホスト所有の import/export テーブルをIDで参照し、テクスチャは
-/// 外部ハンドル（dma-buf / Win32Shared / IOSurface）経由でのみ
+/// 外部ハンドル（dma-buf / `Win32Shared` / IOSurface）経由でのみ
 /// 受け渡す。同期は外部フェンスで行い、生キューへの直接submitは
 /// させない。version=1 のプラグインは読み込みを拒否する
 /// （エントリシンボル `*_entry_abi2` のみ受理）。
@@ -416,7 +436,7 @@ impl AcceleratorHandleV2 {
         }
     }
 
-    /// version が現行（2）で host_table_id が有効な場合のみ真。
+    /// version が現行（2）で `host_table_id` が有効な場合のみ真。
     #[must_use]
     pub const fn is_valid(&self) -> bool {
         self.version == Self::CURRENT_VERSION && self.host_table_id != 0

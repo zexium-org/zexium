@@ -4,6 +4,8 @@ use super::{Point, sub};
 use crate::style::Rect;
 use zexium_ecs::EcsWorld;
 use zexium_ecs::systems::resolve_object_camera;
+use zexium_foundation::lane;
+use zexium_foundation::num;
 use zexium_foundation::transform::{
     Camera, compute_perspective_matrix, compute_view_matrix, mat4_inverse, mat4_mul,
 };
@@ -11,11 +13,11 @@ use zexium_foundation::transform::{
 pub(super) type Vector = [f32; 3];
 
 pub(super) fn add(a: Vector, b: Vector) -> Vector {
-    std::array::from_fn(|i| a[i] + b[i])
+    std::array::from_fn(|i| lane::of3(a, i) + lane::of3(b, i))
 }
 
 pub(super) fn minus(a: Vector, b: Vector) -> Vector {
-    std::array::from_fn(|i| a[i] - b[i])
+    std::array::from_fn(|i| lane::of3(a, i) - lane::of3(b, i))
 }
 
 pub(super) fn scaled(v: Vector, factor: f32) -> Vector {
@@ -23,14 +25,14 @@ pub(super) fn scaled(v: Vector, factor: f32) -> Vector {
 }
 
 pub(super) fn dot(a: Vector, b: Vector) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    a[2].mul_add(b[2], a[1].mul_add(b[1], a[0] * b[0]))
 }
 
 pub(super) fn cross(a: Vector, b: Vector) -> Vector {
     [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
+        a[2].mul_add(-b[1], a[1] * b[2]),
+        a[0].mul_add(-b[2], a[2] * b[0]),
+        a[1].mul_add(-b[0], a[0] * b[1]),
     ]
 }
 
@@ -40,7 +42,10 @@ pub(super) fn normalize(v: Vector) -> Vector {
 
 /// 列優先の行列 `m` で同次座標を写す。
 pub(super) fn transform(m: &[f32; 16], p: [f32; 4]) -> [f32; 4] {
-    std::array::from_fn(|row| (0..4).map(|column| m[column * 4 + row] * p[column]).sum())
+    std::array::from_fn(|row| {
+        let row_of_m = m.iter().skip(row).step_by(4);
+        row_of_m.zip(p).map(|(a, b)| a * b).sum()
+    })
 }
 
 fn divide([x, y, z, w]: [f32; 4]) -> Option<Vector> {
@@ -60,7 +65,7 @@ impl Stage {
     pub(super) fn of(world: &EcsWorld, id: usize, image: Rect) -> Self {
         let project = world.get_project();
         let camera = resolve_object_camera(world, id);
-        let aspect = project.width.max(1) as f32 / project.height.max(1) as f32;
+        let aspect = num::real_u32(project.width.max(1)) / num::real_u32(project.height.max(1));
         let projection =
             compute_perspective_matrix(camera.fov_deg, aspect, camera.near, camera.far);
         let view_projection = mat4_mul(&projection, &compute_view_matrix(&camera));
@@ -101,8 +106,8 @@ impl Stage {
     pub(super) fn ray(&self, at: Point) -> Option<(Vector, Vector)> {
         let inverse = self.inverse?;
         let [left, top, w, h] = self.image;
-        let x = (at[0] - left) / w.max(1.0) * 2.0 - 1.0;
-        let y = 1.0 - (at[1] - top) / h.max(1.0) * 2.0;
+        let x = ((at[0] - left) / w.max(1.0)).mul_add(2.0, -1.0);
+        let y = ((at[1] - top) / h.max(1.0)).mul_add(-2.0, 1.0);
         let near = divide(transform(&inverse, [x, y, -1.0, 1.0]))?;
         let far = divide(transform(&inverse, [x, y, 1.0, 1.0]))?;
         Some((near, normalize(minus(far, near))))
@@ -123,9 +128,9 @@ impl Stage {
         let (from, direction) = self.ray(at)?;
         let offset = minus(origin, from);
         let (a, b) = (dot(axis, axis), dot(axis, direction));
-        let denominator = a - b * b;
+        let denominator = f32::mul_add(b, -b, a);
         (denominator > a * 1e-4)
-            .then(|| (b * dot(direction, offset) - dot(axis, offset)) / denominator)
+            .then(|| f32::mul_add(b, dot(direction, offset), -dot(axis, offset)) / denominator)
     }
 
     pub(super) fn forward(&self) -> Vector {
@@ -158,6 +163,6 @@ impl Stage {
 pub(super) fn segment_distance(at: Point, [a, b]: [Point; 2]) -> f32 {
     let [dx, dy] = sub(b, a);
     let [px, py] = sub(at, a);
-    let t = ((px * dx + py * dy) / dx.mul_add(dx, dy * dy).max(1e-6)).clamp(0.0, 1.0);
-    (px - dx * t).hypot(py - dy * t)
+    let t = (f32::mul_add(py, dy, px * dx) / dx.mul_add(dx, dy * dy).max(1e-6)).clamp(0.0, 1.0);
+    f32::mul_add(dx, -t, px).hypot(f32::mul_add(dy, -t, py))
 }

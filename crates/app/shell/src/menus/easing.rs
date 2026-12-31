@@ -11,7 +11,7 @@ use crate::command::{Command, Entry};
 use crate::curve::easing_action;
 use crate::properties::{keys, number_actions, span};
 
-pub(crate) fn easing(world: &EcsWorld, target: &TrackRef) -> Vec<Entry> {
+pub fn easing(world: &EcsWorld, target: &TrackRef) -> Vec<Entry> {
     let track = keys(world, target);
     let id = match target {
         TrackRef::Object { id, .. } | TrackRef::Effect { id, .. } => *id,
@@ -35,8 +35,9 @@ pub(crate) fn easing(world: &EcsWorld, target: &TrackRef) -> Vec<Entry> {
         Entry::sub(format!("ease{way}"), entries)
     };
     let frame = world.current_frame();
-    let clear = track[1..]
+    let clear = track
         .iter()
+        .skip(1)
         .map(|key| {
             AnyAction::Property(PropertyAction::RemoveKeyframe {
                 target: target.clone(),
@@ -75,7 +76,7 @@ fn equalize(target: &TrackRef) -> Entry {
     )
 }
 
-pub(crate) fn key(target: &TrackRef, frame: i32) -> Vec<Entry> {
+pub fn key(target: &TrackRef, frame: i32) -> Vec<Entry> {
     vec![
         Entry::new(
             tr("この点を削除"),

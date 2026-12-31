@@ -1,12 +1,12 @@
 //! 復号ワーカーが次に作るコマを決める。
 
-/// 要求されたコマより先に用意する数。
+/// 要求されたコマより先に用意する数。`AHEAD + BLOCK + 1` は下の表明と揃える。
 const AHEAD: i64 = 8;
 /// 逆方向に動かすとき、目的のコマより手前を通過しながら残す数。
 const BLOCK: i64 = 16;
 /// 目的のコマまで遠いとき、途中経過を出す間隔。
 const STRIDE: i64 = 20;
-const _: () = assert!(zexium_media_api::VIDEO_TEXTURE_POOL_CAPACITY as i64 > AHEAD + BLOCK + 1);
+const _: () = assert!(zexium_media_api::VIDEO_TEXTURE_POOL_CAPACITY > 8 + 16 + 1);
 
 /// 利用者が見ている位置と、動かしている向き。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,7 +16,7 @@ pub(super) struct Want {
 }
 
 impl Want {
-    pub(super) fn new(target: i64) -> Self {
+    pub(super) const fn new(target: i64) -> Self {
         Self {
             target,
             reverse: false,
@@ -112,8 +112,8 @@ mod tests {
     #[test]
     fn frames_before_the_goal_are_kept_when_asked() {
         let steps = path(true, None, 100, 150);
-        assert_eq!(steps[..3], [100, 120, 134]);
-        assert_eq!(steps[3..], (135..=150).collect::<Vec<_>>());
+        assert_eq!((*steps.get(..3).unwrap()), [100, 120, 134]);
+        assert_eq!((*steps.get(3..).unwrap()), (135..=150).collect::<Vec<_>>());
     }
 
     #[test]

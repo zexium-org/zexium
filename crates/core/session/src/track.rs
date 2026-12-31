@@ -3,7 +3,7 @@ use zexium_ecs::EcsWorld;
 use zexium_foundation::track::{Track, TrackError};
 use zexium_foundation::types::Keyframe;
 
-pub(crate) fn read(world: &EcsWorld, target: &TrackRef) -> Vec<Keyframe> {
+pub fn read(world: &EcsWorld, target: &TrackRef) -> Vec<Keyframe> {
     match target {
         TrackRef::Object { id, key } => world.get_keyframes(*id, key),
         TrackRef::Effect { id, index, key } => world.get_effect_keyframes(*id, *index, key),
@@ -11,7 +11,7 @@ pub(crate) fn read(world: &EcsWorld, target: &TrackRef) -> Vec<Keyframe> {
 }
 
 /// トラックの複製を編集し、成功時のみ書き戻す。
-pub(crate) fn edit(
+pub fn edit(
     world: &mut EcsWorld,
     target: &TrackRef,
     f: impl FnOnce(&mut Vec<Keyframe>) -> Result<(), TrackError>,
@@ -28,7 +28,7 @@ pub(crate) fn edit(
 }
 
 /// 中間点を移動する。Suffixは以降、Prefixは以前の中間点を連動させる。
-pub(crate) fn drag(
+pub fn drag(
     keys: &mut Vec<Keyframe>,
     from: i32,
     to: i32,

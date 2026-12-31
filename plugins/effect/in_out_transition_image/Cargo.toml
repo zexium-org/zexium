@@ -2,6 +2,11 @@
 name    = "zexium-effect-in-out-transition-image"
 version = "0.0.0"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 name       = "zexium_effect_in_out_transition_image"

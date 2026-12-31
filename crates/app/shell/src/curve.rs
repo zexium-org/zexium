@@ -1,6 +1,7 @@
 //! イージング曲線の編集状態と、画面上の座標の対応。
 
 use std::collections::BTreeSet;
+use zexium_foundation::lane;
 
 use zexium_actions::{AnyAction, PropertyAction, TrackRef};
 use zexium_easing_standard::{
@@ -12,7 +13,7 @@ use zexium_foundation::types::Keyframe;
 use crate::properties;
 use crate::style::Rect;
 
-pub(crate) mod view;
+pub mod view;
 
 #[cfg(test)]
 mod tests;
@@ -20,7 +21,7 @@ mod tests;
 /// アンカーと、ハンドルの先端をつかめる距離 (px)。
 const REACH: f32 = 7.0;
 /// 吸着する格子の間隔。
-pub(crate) const SNAP: f32 = 0.05;
+pub const SNAP: f32 = 0.05;
 
 type Point = [f32; 2];
 
@@ -36,11 +37,7 @@ fn write(target: &TrackRef, key: &Keyframe, payload: &EasingPayload) -> AnyActio
 }
 
 /// 現在の区間の始点へイージングを付ける編集。
-pub(crate) fn easing_action(
-    world: &EcsWorld,
-    target: &TrackRef,
-    kind: CurveKind,
-) -> Option<AnyAction> {
+pub fn easing_action(world: &EcsWorld, target: &TrackRef, kind: CurveKind) -> Option<AnyAction> {
     let keys = properties::keys(world, target);
     let key = keys.get(properties::section(&keys, world.current_frame()))?;
     let payload = EasingPayload {
@@ -52,7 +49,7 @@ pub(crate) fn easing_action(
 
 /// グラフに表示している曲線の範囲。
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Viewport {
+pub struct Viewport {
     x: [f32; 2],
     y: [f32; 2],
 }
@@ -69,15 +66,15 @@ impl Default for Viewport {
 impl Viewport {
     pub(crate) fn screen(&self, [left, top, w, h]: Rect, [x, y]: Point) -> Point {
         [
-            left + (x - self.x[0]) / (self.x[1] - self.x[0]) * w,
-            top + h - (y - self.y[0]) / (self.y[1] - self.y[0]) * h,
+            ((x - self.x[0]) / (self.x[1] - self.x[0])).mul_add(w, left),
+            ((y - self.y[0]) / (self.y[1] - self.y[0])).mul_add(-h, top + h),
         ]
     }
 
     pub(crate) fn curve(&self, [left, top, w, h]: Rect, [x, y]: Point) -> Point {
         [
-            self.x[0] + (x - left) / w.max(1.0) * (self.x[1] - self.x[0]),
-            self.y[0] + (top + h - y) / h.max(1.0) * (self.y[1] - self.y[0]),
+            f32::mul_add((x - left) / w.max(1.0), self.x[1] - self.x[0], self.x[0]),
+            f32::mul_add((top + h - y) / h.max(1.0), self.y[1] - self.y[0], self.y[0]),
         ]
     }
 
@@ -87,7 +84,7 @@ impl Viewport {
         for (range, pivot) in [&mut self.x, &mut self.y].into_iter().zip(pivot) {
             let width = (range[1] - range[0]).max(1e-3);
             let factor = factor.clamp(0.02 / width, 20.0 / width);
-            *range = range.map(|end| pivot + (end - pivot) * factor);
+            *range = range.map(|end| f32::mul_add(end - pivot, factor, pivot));
         }
     }
 
@@ -114,24 +111,28 @@ impl Viewport {
 
 /// ポインタが指すもの。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Hit {
+pub enum Hit {
     Node(usize),
     Handle(usize, Side),
 }
 
 /// `index` の `side` にハンドルがあるか。隣の区間がベジェの場合に限る。
-pub(crate) fn has_handle(path: &CurvePath, index: usize, side: Side) -> bool {
+pub fn has_handle(path: &CurvePath, index: usize, side: Side) -> bool {
     let segment = match side {
         Side::Arrive => index.checked_sub(1),
         Side::Leave => Some(index),
     };
     segment
         .filter(|&s| s + 1 < path.nodes().len())
-        .is_some_and(|s| path.nodes()[s].shape == Shape::Bezier)
+        .is_some_and(|s| {
+            path.nodes()
+                .get(s)
+                .is_some_and(|n| n.shape == Shape::Bezier)
+        })
 }
 
 /// ハンドルの先端。区間の外へは出ない。
-pub(crate) fn handle_tip(path: &CurvePath, index: usize, side: Side) -> Option<Point> {
+pub fn handle_tip(path: &CurvePath, index: usize, side: Side) -> Option<Point> {
     if !has_handle(path, index, side) {
         return None;
     }
@@ -147,7 +148,7 @@ fn near(a: Point, b: Point) -> Option<f32> {
 }
 
 /// ハンドルは選択中のアンカーのものだけを出し、アンカーより先につかむ。
-pub(crate) fn hit(
+pub fn hit(
     path: &CurvePath,
     selected: &BTreeSet<usize>,
     viewport: &Viewport,
@@ -183,7 +184,7 @@ pub(crate) fn hit(
 
 /// グラフ上のドラッグ。開始時の状態を持ち、何度適用しても同じ結果になる。
 #[derive(Debug, Clone)]
-pub(crate) enum CurveDrag {
+pub enum CurveDrag {
     Nodes {
         start: CurvePath,
         grabbed: usize,
@@ -206,14 +207,14 @@ pub(crate) enum CurveDrag {
 
 /// ドラッグ中の修飾キー。
 #[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct Modifiers {
+pub struct Modifiers {
     /// 移動を大きい方の軸に限る。
     pub(crate) straight: bool,
     /// ハンドルの左右の結びを解く。
     pub(crate) broken: bool,
 }
 
-pub(crate) struct CurveEditor {
+pub struct CurveEditor {
     pub(crate) target: TrackRef,
     /// 編集中の区間の始点。
     pub(crate) frame: i32,
@@ -322,7 +323,8 @@ impl CurveEditor {
                 *to = at;
                 let [a, b] = [*from, at].map(|p| self.viewport.curve(self.rect, p));
                 let inside = |axis: usize, v: f32| {
-                    (a[axis].min(b[axis])..=a[axis].max(b[axis])).contains(&v)
+                    let (from, to) = (lane::of2(a, axis), lane::of2(b, axis));
+                    (from.min(to)..=from.max(to)).contains(&v)
                 };
                 let mut selected = keep.clone();
                 let path = self.path(world)?;
@@ -353,7 +355,10 @@ impl CurveEditor {
                 if keys.straight {
                     let px = self.viewport.screen(self.rect, to);
                     let o = self.viewport.screen(self.rect, origin);
-                    delta[usize::from((px[0] - o[0]).abs() > (px[1] - o[1]).abs())] = 0.0;
+                    let minor = usize::from((px[0] - o[0]).abs() > (px[1] - o[1]).abs());
+                    if let Some(value) = delta.get_mut(minor) {
+                        *value = 0.0;
+                    }
                 }
                 let mut path = start;
                 path.translate(&self.selected, delta);

@@ -42,7 +42,7 @@ pub struct Placement {
 
 impl Placement {
     #[must_use]
-    pub fn new(fov_deg: f32, camera_distance: f32) -> Self {
+    pub const fn new(fov_deg: f32, camera_distance: f32) -> Self {
         Self {
             world: IDENTITY,
             anchor_unit: [0.0; 2],
@@ -72,14 +72,18 @@ pub const IDENTITY: [f32; 16] = [
 pub fn multiply(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
     std::array::from_fn(|i| {
         let (column, row) = (i / 4, i % 4);
-        (0..4).map(|k| a[k * 4 + row] * b[column * 4 + k]).sum()
+        let row_of_a = a.iter().skip(row).step_by(4);
+        let column_of_b = b.iter().skip(column * 4);
+        row_of_a.zip(column_of_b).map(|(x, y)| x * y).sum()
     })
 }
 
 #[must_use]
-pub fn translate([x, y, z]: [f32; 3]) -> [f32; 16] {
+pub const fn translate([x, y, z]: [f32; 3]) -> [f32; 16] {
     let mut m = IDENTITY;
-    (m[12], m[13], m[14]) = (x, y, z);
+    m[12] = x;
+    m[13] = y;
+    m[14] = z;
     m
 }
 
@@ -89,8 +93,16 @@ pub fn rotate(axis: usize, degrees: f32, pivot: [f32; 3]) -> [f32; 16] {
     let (sin, cos) = degrees.to_radians().sin_cos();
     let (a, b) = ((axis + 1) % 3, (axis + 2) % 3);
     let mut m = IDENTITY;
-    (m[a * 4 + a], m[a * 4 + b]) = (cos, sin);
-    (m[b * 4 + a], m[b * 4 + b]) = (-sin, cos);
+    for (index, value) in [
+        (a * 4 + a, cos),
+        (a * 4 + b, sin),
+        (b * 4 + a, -sin),
+        (b * 4 + b, cos),
+    ] {
+        if let Some(slot) = m.get_mut(index) {
+            *slot = value;
+        }
+    }
     multiply(
         &translate(pivot),
         &multiply(&m, &translate(pivot.map(|v| -v))),
@@ -105,14 +117,20 @@ pub fn look_at(eye: [f32; 3], target: [f32; 3]) -> [f32; 16] {
         v.map(|a| a / length)
     };
     let cross = |[ax, ay, az]: [f32; 3], [bx, by, bz]: [f32; 3]| {
-        [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]
+        [
+            f32::mul_add(az, -by, ay * bz),
+            f32::mul_add(ax, -bz, az * bx),
+            f32::mul_add(ay, -bx, ax * by),
+        ]
     };
-    let forward = normalize(std::array::from_fn(|i| target[i] - eye[i]));
+    let ([tx, ty, tz], [ex, ey, ez]) = (target, eye);
+    let forward = normalize([tx - ex, ty - ey, tz - ez]);
     let side = normalize(cross(forward, [0.0, 1.0, 0.0]));
     let up = cross(side, forward);
     let mut m = IDENTITY;
-    for i in 0..3 {
-        (m[i * 4], m[i * 4 + 1], m[i * 4 + 2]) = (side[i], up[i], -forward[i]);
+    let rows = side.into_iter().zip(up).zip(forward);
+    for ([x, y, z, _], ((side, up), forward)) in m.as_chunks_mut::<4>().0.iter_mut().zip(rows) {
+        (*x, *y, *z) = (side, up, -forward);
     }
     multiply(&m, &translate(eye.map(|v| -v)))
 }
@@ -234,7 +252,11 @@ mod tests {
     use super::{multiply, rotate, translate};
 
     fn apply(m: &[f32; 16], [x, y, z]: [f32; 3]) -> [f32; 3] {
-        std::array::from_fn(|r| m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r])
+        std::array::from_fn(|r| {
+            let [first, second, third, offset] =
+                [r, 4 + r, 8 + r, 12 + r].map(|i| *m.get(i).unwrap());
+            third.mul_add(z, second.mul_add(y, first * x)) + offset
+        })
     }
 
     #[test]

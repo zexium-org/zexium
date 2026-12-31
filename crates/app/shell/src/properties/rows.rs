@@ -15,12 +15,13 @@ use zexium_ecs::object_schema::{
     AUDIO_SCHEMA, CLIP_TARGET_SCHEMA, ColorParamSchema, GROUP_CONTROL_SCHEMA, SHAPE_COLOR_SCHEMA,
     SHAPE_SCHEMA, TEXT_COLOR_SCHEMA, TEXT_SCHEMA, TRANSFORM_SCHEMA,
 };
+use zexium_foundation::num;
 use zexium_infra::localization::tr;
 
 impl Rows<'_, '_> {
     pub(super) fn row(&mut self, h: f32, build: impl FnOnce(&mut Painter, f32) -> View) {
         let row = build(self.painter, self.width);
-        self.rows.push(View::boxed().size(self.width, h).with(row));
+        self.lines.push(View::boxed().size(self.width, h).with(row));
     }
 
     pub(super) fn caption(&mut self, text: String) {
@@ -60,7 +61,7 @@ impl Rows<'_, '_> {
     pub(super) fn object(&mut self, id: usize) {
         let world = self.world;
         let project = world.get_project();
-        let stage = [project.width as f32, project.height as f32];
+        let stage = [num::real_u32(project.width), num::real_u32(project.height)];
         if world.get_transform(id).is_some() && self.header("transform", tr("変形")) {
             self.schema(id, TRANSFORM_SCHEMA, stage);
         }
@@ -97,8 +98,8 @@ impl Rows<'_, '_> {
             // レイトレーシングは対象を常に取り込んで隠すため、その 2 項目を出さない。
             let hidden = if ray_tracing { 2..4 } else { 0..0 };
             for schema in [
-                &GROUP_CONTROL_SCHEMA[..hidden.start],
-                &GROUP_CONTROL_SCHEMA[hidden.end..],
+                GROUP_CONTROL_SCHEMA.get(..hidden.start).unwrap_or_default(),
+                GROUP_CONTROL_SCHEMA.get(hidden.end..).unwrap_or_default(),
             ] {
                 self.plain(schema, stage, &control, |key| Param::Group { id, key });
             }
@@ -119,7 +120,7 @@ impl Rows<'_, '_> {
             let schema = if target.enabled {
                 CLIP_TARGET_SCHEMA
             } else {
-                &CLIP_TARGET_SCHEMA[..1]
+                CLIP_TARGET_SCHEMA.get(..1).unwrap_or_default()
             };
             self.plain(schema, stage, &target, |key| Param::ClipTarget { id, key });
             self.links(id);
@@ -253,7 +254,7 @@ impl Rows<'_, '_> {
                     param: Param::Track(alpha_track),
                     end,
                 },
-                spec(color[3], 0.0, 1.0, false),
+                &spec(color[3], 0.0, 1.0, false),
                 half,
             );
             let hex = p.text(

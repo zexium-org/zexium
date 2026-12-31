@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use zexium_shared_abi::num;
 
 use ephekta::Effect;
 
@@ -43,9 +44,9 @@ pub fn is_passthrough(id: &str) -> bool {
 }
 
 /// `(0, black)` `(1/3, shadow)` `(2/3, highlight)` `(1, white)` を通る3次式の係数。
-pub(crate) fn cubic([black, shadow, highlight, white]: [f32; 4]) -> [f32; 4] {
-    let a = 4.5 * (white - black) - 13.5 * (highlight - shadow);
-    let b = 4.5 * (black - 2.0 * shadow + highlight) - a;
+pub fn cubic([black, shadow, highlight, white]: [f32; 4]) -> [f32; 4] {
+    let a = 13.5f32.mul_add(-(highlight - shadow), 4.5 * (white - black));
+    let b = 4.5f32.mul_add(2.0f32.mul_add(-shadow, black) + highlight, -a);
     let c = white - black - a - b;
     [a, b, c, black]
 }
@@ -76,7 +77,7 @@ impl Compositor {
                 threshold: get("threshold", 0.8).max(0.0),
                 knee: get("knee", 0.5).max(0.0),
                 strength: get("strength", 1.0).max(0.0),
-                levels: get("levels", 5.0).round().clamp(1.0, 8.0) as u32,
+                levels: num::floor_u32(get("levels", 5.0).round().clamp(1.0, 8.0)),
             }],
             "color_wheels" => vec![Effect::Grade {
                 lift: request.color("lift", 0.0),
@@ -92,7 +93,7 @@ impl Compositor {
                     get("white", 1.0),
                 ]);
                 // 0 は全色、1..=3 は赤・緑・青。
-                let channel = get("channel", 0.0).round() as usize;
+                let channel = num::floor(get("channel", 0.0).round());
                 let rgb = std::array::from_fn(|i| {
                     if channel == 0 || channel == i + 1 {
                         curve

@@ -130,7 +130,7 @@ mod tests {
 
     #[test]
     fn structural_classification() {
-        assert!(samples()[0].is_structural());
+        assert!(samples().first().unwrap().is_structural());
         assert!(!PreviewAction::ClearSelection.is_structural());
     }
 }

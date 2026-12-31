@@ -77,9 +77,9 @@ fn matrices(
     if placement.keep_size != 0 && placement.fov_deg.to_bits() != camera.fov_deg.to_bits() {
         let ratio = (camera.fov_deg.to_radians() * 0.5).tan()
             / (placement.fov_deg.to_radians() * 0.5).tan();
-        camera.pos_x = camera.target_x + (camera.pos_x - camera.target_x) * ratio;
-        camera.pos_y = camera.target_y + (camera.pos_y - camera.target_y) * ratio;
-        camera.pos_z = camera.target_z + (camera.pos_z - camera.target_z) * ratio;
+        camera.pos_x = (camera.pos_x - camera.target_x).mul_add(ratio, camera.target_x);
+        camera.pos_y = (camera.pos_y - camera.target_y).mul_add(ratio, camera.target_y);
+        camera.pos_z = (camera.pos_z - camera.target_z).mul_add(ratio, camera.target_z);
         camera.near *= ratio;
         camera.far *= ratio.max(1.0);
     }
@@ -97,14 +97,15 @@ fn matrices(
     let mut model_view = mat4_mul(&view, &model.0);
     if placement.billboard != BILLBOARD_NONE {
         // カメラの回転を打ち消し、位置だけをビューに従わせる。
-        let mut facing = model.0;
-        if placement.billboard == BILLBOARD_CYLINDRICAL {
+        let facing = if placement.billboard == BILLBOARD_CYLINDRICAL {
             let yaw = (-view[8]).atan2(view[0]);
             let (sin, cos) = yaw.sin_cos();
             let mut turn = IDENTITY;
             (turn[0], turn[2], turn[8], turn[10]) = (cos, -sin, sin, cos);
-            facing = mat4_mul(&view, &mat4_mul(&turn, &model.0));
-        }
+            mat4_mul(&view, &mat4_mul(&turn, &model.0))
+        } else {
+            model.0
+        };
         model_view[..12].copy_from_slice(&facing[..12]);
     }
     (
@@ -211,10 +212,10 @@ mod tests {
 
     /// 単位矩形の中の点の NDC。
     fn ndc(m: &[f32; 16], x: f32, y: f32) -> [f32; 2] {
-        let w = m[3] * x + m[7] * y + m[15];
+        let w = m[7].mul_add(y, m[3] * x) + m[15];
         [
-            (m[0] * x + m[4] * y + m[12]) / w,
-            (m[1] * x + m[5] * y + m[13]) / w,
+            (m[4].mul_add(y, m[0] * x) + m[12]) / w,
+            (m[5].mul_add(y, m[1] * x) + m[13]) / w,
         ]
     }
 

@@ -4,10 +4,10 @@ zexium_effect_api::fragment_effect! {
     category: "Filtering",
     shader: "slang_code",
     params: [
-        ("value0", "値0", Float, -100000.0, 100000.0, 0.01, 0.0),
-        ("value1", "値1", Float, -100000.0, 100000.0, 0.01, 0.0),
-        ("value2", "値2", Float, -100000.0, 100000.0, 0.01, 0.0),
-        ("value3", "値3", Float, -100000.0, 100000.0, 0.01, 0.0),
+        ("value0", "値0", Float, -100_000.0, 100_000.0, 0.01, 0.0),
+        ("value1", "値1", Float, -100_000.0, 100_000.0, 0.01, 0.0),
+        ("value2", "値2", Float, -100_000.0, 100_000.0, 0.01, 0.0),
+        ("value3", "値3", Float, -100_000.0, 100_000.0, 0.01, 0.0),
         ("shader_source", "コード", Text, 0.0, 0.0, 0.0, 0.0, r#"struct Uniforms { float4 p[2]; EffectFrame frame; };
 [[vk::binding(2, 0)]] ConstantBuffer<Uniforms> u;
 

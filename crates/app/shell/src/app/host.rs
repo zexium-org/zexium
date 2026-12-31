@@ -20,6 +20,7 @@ use contixion::widgets::view::View;
 use std::path::PathBuf;
 use std::time::Instant;
 use zexium_actions::{AnyAction, CommandId, SessionAction, SettingsAction, TimelineAction};
+use zexium_foundation::num;
 
 impl Shell for ShellApp {
     const LABEL: &'static str = "Zexium";
@@ -143,7 +144,8 @@ impl Shell for ShellApp {
         if hit.slot != Slot::Seek {
             return false;
         }
-        let frame = self.workspace().active().world().current_frame() - dy.signum() as i32;
+        let frame = self.workspace().active().world().current_frame()
+            - num::trunc_i32(f64::from(dy.signum()));
         self.timeline_act(TimelineAction::Seek { frame });
         true
     }
@@ -162,7 +164,7 @@ impl Shell for ShellApp {
     fn dragged(&mut self, _window: &Window, hit: Hit<Slot>) {
         if hit.slot == Slot::Seek {
             if let Some(frame) = self.seek.options.value {
-                let frame = frame.round() as i32;
+                let frame = num::round_i32(frame.round());
                 self.timeline_act(TimelineAction::Seek { frame });
             }
             return;

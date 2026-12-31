@@ -11,7 +11,7 @@ pub mod audio_plugins;
 pub mod components;
 pub mod config;
 pub mod document;
-pub mod num;
+pub use zexium_shared_abi::{lane, num};
 pub mod scene;
 pub mod schema;
 pub mod track;

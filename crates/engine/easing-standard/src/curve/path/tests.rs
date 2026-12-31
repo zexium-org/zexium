@@ -50,8 +50,8 @@ fn anchors_stay_between_their_neighbors() {
     let all: BTreeSet<usize> = (0..4).collect();
     path.translate(&all, [5.0, 0.0]);
     let x: Vec<f32> = path.nodes().iter().map(|node| node.at[0]).collect();
-    assert_eq!([x[0], x[3]], [0.0, 1.0]);
-    assert!(x[1] < x[2] && x[2] < 1.0);
+    assert_eq!([(*x.first().unwrap()), (*x.get(3).unwrap())], [0.0, 1.0]);
+    assert!((*x.get(1).unwrap()) < (*x.get(2).unwrap()) && (*x.get(2).unwrap()) < 1.0);
     path.remove(&all);
     assert_eq!(path.nodes().len(), 2);
 }
@@ -63,8 +63,16 @@ fn smooth_handles_stay_collinear() {
     path.set_shape(&(0..2).collect(), &Shape::Bezier);
     path.set_joint(1, Joint::Smooth);
     path.set_handle(1, Side::Leave, [0.1, 0.2], false);
-    let node = &path.nodes()[1];
-    assert!((node.arrive[0] * node.leave[1] - node.arrive[1] * node.leave[0]).abs() < 1e-6);
+    let node = path.nodes().get(1).unwrap();
+    assert!(
+        f32::mul_add(
+            node.arrive[1],
+            -node.leave[0],
+            node.arrive[0] * node.leave[1]
+        )
+        .abs()
+            < 1e-6
+    );
     assert!(node.arrive[0] < 0.0);
 }
 

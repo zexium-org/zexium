@@ -81,7 +81,11 @@ fn to_byte(value: f32) -> u8 {
     u8::try_from(level).unwrap_or(0)
 }
 
-fn create_uniform_buffer(device: &ngpu::api::Device, label: &'static str, stride: u64) -> Buffer {
+fn create_uniform_buffer(
+    device: &ngpu::api::Device,
+    label: &'static str,
+    stride: u64,
+) -> Result<Buffer, String> {
     device
         .create_buffer(&BufferDesc {
             label: Some(label),
@@ -90,10 +94,10 @@ fn create_uniform_buffer(device: &ngpu::api::Device, label: &'static str, stride
             element_stride: u32::try_from(stride).ok(),
             flags: BufferFlags::COPY_DST,
         })
-        .expect(&t!("uniformバッファ生成失敗"))
+        .map_err(|error| format!("{}: {error}", t!("uniformバッファ生成失敗")))
 }
 
-fn create_sampler(device: &ngpu::api::Device) -> Sampler {
+fn create_sampler(device: &ngpu::api::Device) -> Result<Sampler, String> {
     device
         .create_sampler(&SamplerDesc {
             address_mode_u: AddressMode::ClampToEdge,
@@ -103,7 +107,7 @@ fn create_sampler(device: &ngpu::api::Device) -> Sampler {
             min_filter: FilterMode::Linear,
             ..Default::default()
         })
-        .expect(&t!("サンプラ生成失敗"))
+        .map_err(|error| format!("{}: {error}", t!("サンプラ生成失敗")))
 }
 
 pub struct RenderEngine {
@@ -147,13 +151,14 @@ pub struct RenderEngine {
 }
 
 impl RenderEngine {
-    #[must_use]
+    /// # Errors
+    /// GPU の資源を作れない場合。
     pub fn new(
         device: ngpu::api::Device,
         queue: ngpu::api::Queue,
         width: u32,
         height: u32,
-    ) -> Self {
+    ) -> Result<Self, String> {
         install_device_lost_watcher(&device);
         let hot_reload_rx = if config::SYSTEM_DEFAULT_HOT_RELOAD_ENABLED {
             Some(hot_reload_crate::spawn_watcher(
@@ -163,36 +168,36 @@ impl RenderEngine {
         } else {
             None
         };
-        Self {
-            target: create_render_target(&device, width, height),
-            texture: create_texture(&device, "Main Texture", width, height),
+        Ok(Self {
+            target: create_render_target(&device, width, height)?,
+            texture: create_texture(&device, "Main Texture", width, height)?,
             uniform_buffer: create_uniform_buffer(
                 &device,
                 "Standard Object Uniform Buffer",
                 STANDARD_UNIFORM_SIZE,
-            ),
+            )?,
             media_uniform_buffer: create_uniform_buffer(
                 &device,
                 "Media Uniform Buffer",
                 MEDIA_UNIFORM_SIZE,
-            ),
+            )?,
             font_source: FontSource::system(),
             fonts: HashMap::new(),
             raster_targets: HashMap::new(),
             render_width: width,
             render_height: height,
             usage: Usage::default(),
-            pipelines: build_standard_pipelines(&device),
-            sampler: create_sampler(&device),
-            effect_ping: create_effect_texture(&device, width, height),
-            effect_pong: create_effect_texture(&device, width, height),
+            pipelines: build_standard_pipelines(&device)?,
+            sampler: create_sampler(&device)?,
+            effect_ping: create_effect_texture(&device, width, height)?,
+            effect_pong: create_effect_texture(&device, width, height)?,
             effect_object_pool: Vec::new(),
-            composite_pipeline: build_composite_pipelines(&device),
-            clip_composite_pipeline: build_clip_composite_pipelines(&device),
-            media_pipeline: build_media_pipelines(&device),
-            readback_pipeline: build_readback_pipeline(&device),
+            composite_pipeline: build_composite_pipelines(&device)?,
+            clip_composite_pipeline: build_clip_composite_pipelines(&device)?,
+            media_pipeline: build_media_pipelines(&device)?,
+            readback_pipeline: build_readback_pipeline(&device)?,
             scene_texture_cache: HashMap::new(),
-            dummy_map_texture: create_dummy_map_texture(&device, &queue),
+            dummy_map_texture: create_dummy_map_texture(&device, &queue)?,
             hot_reload_rx,
             compositor: None,
             wait_for_media: false,
@@ -203,39 +208,57 @@ impl RenderEngine {
             plugin_compute_pipelines: HashMap::new(),
             device,
             queue,
-        }
+        })
     }
 
     /// 新しいngpuデバイス／キューで全リソースを作り直す。
+    ///
+    /// # Errors
+    /// GPU の資源を作れない場合。元の状態を保つ。
     pub fn reconfigure_accelerator(
         &mut self,
         new_device: ngpu::api::Device,
         new_queue: ngpu::api::Queue,
         backend_kind: zexium_shared_abi::AcceleratorBackend,
         host_table_id: u64,
-    ) {
+    ) -> Result<(), String> {
         install_device_lost_watcher(&new_device);
         reset_device_lost();
         let (width, height) = (self.render_width, self.render_height);
-        self.target = create_render_target(&new_device, width, height);
-        self.texture = create_texture(&new_device, "Main Texture", width, height);
-        self.uniform_buffer = create_uniform_buffer(
+        let target = create_render_target(&new_device, width, height)?;
+        let texture = create_texture(&new_device, "Main Texture", width, height)?;
+        let uniform_buffer = create_uniform_buffer(
             &new_device,
             "Standard Object Uniform Buffer",
             STANDARD_UNIFORM_SIZE,
-        );
-        self.media_uniform_buffer =
-            create_uniform_buffer(&new_device, "Media Uniform Buffer", MEDIA_UNIFORM_SIZE);
-        self.pipelines = build_standard_pipelines(&new_device);
-        self.sampler = create_sampler(&new_device);
-        self.effect_ping = create_effect_texture(&new_device, width, height);
-        self.effect_pong = create_effect_texture(&new_device, width, height);
+        )?;
+        let media_uniform_buffer =
+            create_uniform_buffer(&new_device, "Media Uniform Buffer", MEDIA_UNIFORM_SIZE)?;
+        let pipelines = build_standard_pipelines(&new_device)?;
+        let sampler = create_sampler(&new_device)?;
+        let effects = [
+            create_effect_texture(&new_device, width, height)?,
+            create_effect_texture(&new_device, width, height)?,
+        ];
+        let composite_pipeline = build_composite_pipelines(&new_device)?;
+        let clip_composite_pipeline = build_clip_composite_pipelines(&new_device)?;
+        let media_pipeline = build_media_pipelines(&new_device)?;
+        let readback_pipeline = build_readback_pipeline(&new_device)?;
+        let dummy_map_texture = create_dummy_map_texture(&new_device, &new_queue)?;
+
+        self.target = target;
+        self.texture = texture;
+        self.uniform_buffer = uniform_buffer;
+        self.media_uniform_buffer = media_uniform_buffer;
+        self.pipelines = pipelines;
+        self.sampler = sampler;
+        [self.effect_ping, self.effect_pong] = effects;
         self.effect_object_pool.clear();
-        self.composite_pipeline = build_composite_pipelines(&new_device);
-        self.clip_composite_pipeline = build_clip_composite_pipelines(&new_device);
-        self.media_pipeline = build_media_pipelines(&new_device);
-        self.readback_pipeline = build_readback_pipeline(&new_device);
-        self.dummy_map_texture = create_dummy_map_texture(&new_device, &new_queue);
+        self.composite_pipeline = composite_pipeline;
+        self.clip_composite_pipeline = clip_composite_pipeline;
+        self.media_pipeline = media_pipeline;
+        self.readback_pipeline = readback_pipeline;
+        self.dummy_map_texture = dummy_map_texture;
         self.scene_texture_cache.clear();
         self.raster_targets.clear();
         self.solids.clear();
@@ -247,6 +270,7 @@ impl RenderEngine {
         self.queue = new_queue;
         let handle = zexium_shared_abi::AcceleratorHandleV2::new(backend_kind, host_table_id);
         zexium_infra::gpu_shared::broadcast_accelerator_v2(&handle);
+        Ok(())
     }
 
     pub(super) fn submit(&self, encoder: ngpu::api::CommandEncoder) {
@@ -270,13 +294,32 @@ impl RenderEngine {
         }
     }
 
-    pub fn resize_render_target(&mut self, width: u32, height: u32) {
+    /// 描き先と、色の写しと、エフェクトの往復先。
+    fn create_targets(
+        &self,
+        label: &'static str,
+        width: u32,
+        height: u32,
+    ) -> Result<(RenderTarget, Texture, [Texture; 2]), String> {
+        Ok((
+            create_render_target(&self.device, width, height)?,
+            create_texture(&self.device, label, width, height)?,
+            [
+                create_effect_texture(&self.device, width, height)?,
+                create_effect_texture(&self.device, width, height)?,
+            ],
+        ))
+    }
+
+    /// # Errors
+    /// GPU の資源を作れない場合。元の寸法を保つ。
+    pub fn resize_render_target(&mut self, width: u32, height: u32) -> Result<(), String> {
+        let (target, texture, effects) = self.create_targets("Main Texture", width, height)?;
         self.render_width = width;
         self.render_height = height;
-        self.target = create_render_target(&self.device, width, height);
-        self.texture = create_texture(&self.device, "Main Texture", width, height);
-        self.effect_ping = create_effect_texture(&self.device, width, height);
-        self.effect_pong = create_effect_texture(&self.device, width, height);
+        self.target = target;
+        self.texture = texture;
+        [self.effect_ping, self.effect_pong] = effects;
         self.effect_object_pool.clear();
         eprintln!(
             "{}",
@@ -286,21 +329,21 @@ impl RenderEngine {
                 arg1 = format!("{height}")
             )
         );
+        Ok(())
     }
 
-    fn ensure_effect_object_target(&mut self, index: usize) -> Texture {
+    fn ensure_effect_object_target(&mut self, index: usize) -> Result<Texture, String> {
         while self.effect_object_pool.len() <= index {
             self.effect_object_pool.push(composite::ObjectTarget::new(
                 &self.device,
                 self.render_width,
                 self.render_height,
-            ));
+            )?);
         }
         self.effect_object_pool
             .get(index)
-            .expect("直前に確保した描き先")
-            .texture
-            .clone()
+            .map(|target| target.texture.clone())
+            .ok_or_else(|| "描き先がありません".to_owned())
     }
 
     /// メインターゲットへのレンダーパスを開始する。
@@ -315,10 +358,7 @@ impl RenderEngine {
             colors: &[ColorAttachment {
                 target: &self.target,
                 index: 0,
-                load: match clear {
-                    Some(color) => LoadOp::Clear(color),
-                    None => LoadOp::Load,
-                },
+                load: clear.map_or(LoadOp::Load, LoadOp::Clear),
                 store: StoreOp::Store,
             }],
             depth_clear: clear.map(|_| 1.0),

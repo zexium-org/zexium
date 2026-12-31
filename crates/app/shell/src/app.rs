@@ -39,7 +39,7 @@ use crate::widgets;
 mod commands;
 mod curve;
 mod edit;
-pub(crate) mod extensions;
+pub mod extensions;
 mod host;
 mod pointer;
 mod screen;
@@ -61,7 +61,7 @@ const MARQUEE_START: f32 = 6.0;
 const MENU_MAX_H: f32 = 420.0;
 
 /// 画面の状態を変える出来事。
-pub(crate) enum Event {
+pub enum Event {
     User(AnyAction),
     /// 画面側の理由で行わなかった編集。
     Refuse(String),
@@ -71,7 +71,7 @@ pub(crate) enum Event {
 }
 
 /// 編集の適用先と、最後の編集の失敗。
-pub(crate) struct Model {
+pub struct Model {
     workspace: Workspace,
     error: Option<String>,
     /// 描画中にも拡張を呼ぶため、内部可変で持つ。
@@ -80,7 +80,7 @@ pub(crate) struct Model {
     notice: Option<String>,
 }
 
-pub(crate) struct Apply;
+pub struct Apply;
 
 impl Reducer for Apply {
     type State = Model;
@@ -335,11 +335,11 @@ impl ShellApp {
         }
     }
 
-    fn workspace(&self) -> &Workspace {
+    const fn workspace(&self) -> &Workspace {
         &self.store.state().workspace
     }
 
-    fn style(&self) -> Style {
+    const fn style(&self) -> Style {
         Style {
             theme: if self.workspace().settings().theme_dark {
                 Theme::Dark

@@ -204,7 +204,7 @@ impl Track for Vec<Keyframe> {
         if index >= self.len() {
             return Err(TrackError::OutOfRange);
         }
-        Ok(Vec::remove(self, index))
+        Ok(Self::remove(self, index))
     }
 
     fn move_key(&mut self, index: usize, frame: i32) -> Result<i32, TrackError> {
@@ -369,7 +369,7 @@ impl Track for Vec<Keyframe> {
             .or_else(|| self.first())
             .cloned()
         else {
-            return Vec::new();
+            return Self::new();
         };
         let value = self.evaluate(frame, fallback);
         let had_end = n >= 2 && self.last().is_some_and(|key| key.frame >= frame);

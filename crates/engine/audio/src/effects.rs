@@ -26,13 +26,13 @@ impl Drop for Instance {
 
 /// (クリップ, エフェクトの位置, エフェクト ID) ごとの状態。
 #[derive(Default)]
-pub(crate) struct AudioEffects {
+pub struct AudioEffects {
     instances: HashMap<(usize, usize, String), Instance>,
 }
 
 /// 1 ブロックの位置。サンプル単位。
 #[derive(Clone, Copy)]
-pub(crate) struct Span {
+pub struct Span {
     pub(crate) sample_rate: u32,
     pub(crate) position: u64,
     pub(crate) length: u64,

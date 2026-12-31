@@ -2,11 +2,17 @@
 name = "zexium-media-symphonia-decoder"
 version = "0.0.0"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 name       = "zexium_media_symphonia_decoder"
 crate-type = ["cdylib"]
 
 [dependencies]
+zexium-shared-abi.workspace = true
 zexium-media-api.workspace = true
 symphonia = { version = "0.6", features = ["all"] }

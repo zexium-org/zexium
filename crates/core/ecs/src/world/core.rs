@@ -31,11 +31,11 @@ impl EcsWorld {
         }
     }
 
-    pub fn touch(&mut self) {
+    pub const fn touch(&mut self) {
         self.revision = self.revision.saturating_add(1);
     }
 
-    pub fn revision(&self) -> u64 {
+    pub const fn revision(&self) -> u64 {
         self.revision
     }
 
@@ -43,7 +43,7 @@ impl EcsWorld {
         self.selected_ids = ids;
     }
 
-    pub fn selected_ids(&self) -> &std::collections::HashSet<usize> {
+    pub const fn selected_ids(&self) -> &std::collections::HashSet<usize> {
         &self.selected_ids
     }
 
@@ -144,15 +144,14 @@ impl EcsWorld {
         let success = self.world.run(
             |mut exprs: shipyard::ViewMut<zexium_foundation::components::PropertyExpressions>| {
                 if let Ok(mut comp) = (&mut exprs).get(entity) {
-                    comp.set_expression(prop_key, script, enabled)
-                } else {
-                    let mut comp = zexium_foundation::components::PropertyExpressions::new();
-                    let ok = comp.set_expression(prop_key, script, enabled);
-                    if ok {
-                        let () = exprs.add_component_unchecked(entity, comp);
-                    }
-                    ok
+                    return comp.set_expression(prop_key, script, enabled);
                 }
+                let mut comp = zexium_foundation::components::PropertyExpressions::new();
+                let ok = comp.set_expression(prop_key, script, enabled);
+                if ok {
+                    let () = exprs.add_component_unchecked(entity, comp);
+                }
+                ok
             },
         );
 
@@ -184,11 +183,9 @@ impl EcsWorld {
 
         let removed = self.world.run(
             |mut exprs: shipyard::ViewMut<zexium_foundation::components::PropertyExpressions>| {
-                if let Ok(mut comp) = (&mut exprs).get(entity) {
-                    comp.remove_expression(prop_key)
-                } else {
-                    false
-                }
+                (&mut exprs)
+                    .get(entity)
+                    .is_ok_and(|mut comp| comp.remove_expression(prop_key))
             },
         );
 

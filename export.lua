@@ -28,9 +28,11 @@ end
 
 local function json_encode_fallback(val)
     local t = type(val)
-    if t == "nil" then return "null"
-    elseif t == "boolean" then return tostring(val)
-    elseif t == "number" then 
+    if t == "nil" then
+        return "null"
+    elseif t == "boolean" then
+        return tostring(val)
+    elseif t == "number" then
         if val ~= val or val == math.huge or val == -math.huge then
             return "null"
         end
@@ -97,18 +99,49 @@ local DEFAULT_EXTENSIONS = {
 }
 
 local DEFAULT_FILENAMES = {
-    ["CMakeLists.txt"]=true, ["Makefile"]=true, ["Dockerfile"]=true, ["docker-compose.yml"]=true, ["docker-compose.yaml"]=true,
-    ["Vagrantfile"]=true, [".gitignore"]=true, [".gitattributes"]=true, [".gitmodules"]=true, [".editorconfig"]=true,
-    ["LICENSE"]=true, ["LICENSE.md"]=true, ["LICENSE.txt"]=true, ["README"]=true, ["README.md"]=true, ["README.txt"]=true,
-    ["nuget.config"]=true, ["packages.config"]=true, ["NuGet.Config"]=true, ["BUILD"]=true, ["WORKSPACE"]=true,
-    ["Procfile"]=true, ["Gemfile"]=true, ["Rakefile"]=true, ["Containerfile"]=true, ["dune"]=true, ["dune-project"]=true
+    ["CMakeLists.txt"] = true,
+    ["Makefile"] = true,
+    ["Dockerfile"] = true,
+    ["docker-compose.yml"] = true,
+    ["docker-compose.yaml"] = true,
+    ["Vagrantfile"] = true,
+    [".gitignore"] = true,
+    [".gitattributes"] = true,
+    [".gitmodules"] = true,
+    [".editorconfig"] = true,
+    ["LICENSE"] = true,
+    ["LICENSE.md"] = true,
+    ["LICENSE.txt"] = true,
+    ["README"] = true,
+    ["README.md"] = true,
+    ["README.txt"] = true,
+    ["nuget.config"] = true,
+    ["packages.config"] = true,
+    ["NuGet.Config"] = true,
+    ["BUILD"] = true,
+    ["WORKSPACE"] = true,
+    ["Procfile"] = true,
+    ["Gemfile"] = true,
+    ["Rakefile"] = true,
+    ["Containerfile"] = true,
+    ["dune"] = true,
+    ["dune-project"] = true
 }
 
 local EXCLUDE_FILES = {
-    [".DS_Store"]=true, ["Thumbs.db"]=true, ["package-lock.json"]=true,
-    ["yarn.lock"]=true, ["pnpm-lock.yaml"]=true, ["bun.lockb"]=true,
-    ["Cargo.lock"]=true, ["poetry.lock"]=true, ["Pipfile.lock"]=true,
-    ["mix.lock"]=true, ["composer.lock"]=true, ["Icons.js"]=true, ["LICENSE"]=true
+    [".DS_Store"] = true,
+    ["Thumbs.db"] = true,
+    ["package-lock.json"] = true,
+    ["yarn.lock"] = true,
+    ["pnpm-lock.yaml"] = true,
+    ["bun.lockb"] = true,
+    ["Cargo.lock"] = true,
+    ["poetry.lock"] = true,
+    ["Pipfile.lock"] = true,
+    ["mix.lock"] = true,
+    ["composer.lock"] = true,
+    ["Icons.js"] = true,
+    ["LICENSE"] = true
 }
 
 local EXCLUDE_DIRS = {
@@ -180,7 +213,7 @@ local function scan_directory(root_dir, ignore_patterns)
 
     for raw_path in p:lines() do
         local path = normalize_path(raw_path)
-        
+
         if current_dir ~= "" and path:sub(1, #current_dir) == current_dir then
             path = path:sub(#current_dir + 2)
         end
@@ -212,7 +245,7 @@ local function scan_directory(root_dir, ignore_patterns)
         end
 
         if not should_exclude then
-                                                                        local rel_path = path
+            local rel_path = path
             for _, pattern in ipairs(ignore_patterns) do
                 local target = pattern:match("^/(.+)$") or pattern
                 if rel_path == target or rel_path:sub(1, #target + 1) == target .. "/" then
@@ -250,7 +283,7 @@ local function generate_tree(root_dir, files)
         if not is_hidden and not is_context then
             local parts = {}
             for part in rel_path:gmatch("[^/]+") do table.insert(parts, part) end
-            
+
             local level = #parts - 1
             local indent = string.rep("  ", level)
             local prefix = level > 0 and "|-- " or "+-- "
@@ -262,14 +295,14 @@ end
 
 local function should_process(filepath, output_file, allowed_exts)
     local filename, ext = parse_path(filepath)
-    
+
     if filepath == output_file then return false end
     if filename:find("project_context") then return false end
     if EXCLUDE_FILES[filename] then return false end
     if DEFAULT_FILENAMES[filename] then return true end
-    
-    if allowed_exts[ext] then 
-        return is_text_file(filepath) 
+
+    if allowed_exts[ext] then
+        return is_text_file(filepath)
     end
     return false
 end
@@ -277,20 +310,20 @@ end
 local function main()
     local output_file = nil
     local root_dir = "."
-    
+
     local allowed_exts = {}
     for _, ext in ipairs(DEFAULT_EXTENSIONS) do allowed_exts[ext] = true end
 
     local i = 1
     while i <= #arg do
         if arg[i] == "-o" or arg[i] == "--output" then
-            output_file = arg[i+1]
+            output_file = arg[i + 1]
             i = i + 2
         elseif arg[i] == "-d" or arg[i] == "--dir" then
-            root_dir = arg[i+1]
+            root_dir = arg[i + 1]
             i = i + 2
         elseif arg[i] == "-e" or arg[i] == "--ext" then
-            local custom_ext = arg[i+1]
+            local custom_ext = arg[i + 1]
             if custom_ext then
                 if not custom_ext:match("^%.") then custom_ext = "." .. custom_ext end
                 allowed_exts[custom_ext:lower()] = true
@@ -343,7 +376,7 @@ local function main()
 
     for _, filepath in ipairs(all_files) do
         local filename, ext = parse_path(filepath)
-        
+
         if filename ~= my_filename and filename ~= "export.py" and filename ~= "export.lua" then
             if should_process(filepath, output_file, allowed_exts) then
                 local f = io.open(filepath, "r")

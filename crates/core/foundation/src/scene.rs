@@ -3,7 +3,7 @@ use super::config;
 pub const GRID_MODE_AUTO: i32 = 0;
 
 #[must_use]
-pub fn default_total_frames() -> i32 {
+pub const fn default_total_frames() -> i32 {
     config::DEFAULT_TOTAL_FRAMES
 }
 

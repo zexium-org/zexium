@@ -10,6 +10,9 @@ pub struct StaticImageDecoder {
 }
 
 impl StaticImageDecoder {
+    /// # Errors
+    ///
+    /// 画像を開けない、またはデコードできない場合。
     pub fn open(path: &Path) -> Result<Self, String> {
         if path
             .extension()
@@ -75,7 +78,7 @@ impl ImageSource for StaticImageDecoder {
         self.height
     }
 
-    fn texture(&self, device: &Device, queue: &Queue) -> Texture {
+    fn texture(&self, device: &Device, queue: &Queue) -> Result<Texture, String> {
         let texture = device
             .create_texture(&TextureDesc {
                 label: Some("static-image"),
@@ -86,7 +89,7 @@ impl ImageSource for StaticImageDecoder {
                 flags: TextureFlags::COPY_DST,
                 mip_levels: 1,
             })
-            .expect("static-image texture");
+            .map_err(|error| format!("static-image texture: {error}"))?;
         let float_data = zexium_color::u8_to_rgba16f(&self.rgba);
         let _ = queue.write_texture(
             &texture,
@@ -99,7 +102,7 @@ impl ImageSource for StaticImageDecoder {
                 height: self.height,
             },
         );
-        texture
+        Ok(texture)
     }
 }
 
@@ -154,7 +157,7 @@ mod tests {
         let image = StaticImageDecoder::open(&path).expect("decode");
         let _ = std::fs::remove_file(path);
         assert_eq!((image.width, image.height), (4, 2));
-        assert_eq!(image.rgba[..4], [255, 0, 0, 255]);
-        assert_eq!(image.rgba[12..16], [0, 0, 0, 0]);
+        assert_eq!((*image.rgba.get(..4).unwrap()), [255, 0, 0, 255]);
+        assert_eq!((*image.rgba.get(12..16).unwrap()), [0, 0, 0, 0]);
     }
 }

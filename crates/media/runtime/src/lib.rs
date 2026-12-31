@@ -16,6 +16,7 @@ pub mod worker;
 
 pub use zexium_media_api::MediaKind;
 
+#[must_use]
 pub fn detect_kind(path: &std::path::Path) -> Option<MediaKind> {
     let ext = path.extension()?.to_str()?.to_ascii_lowercase();
     loader::find_by_extension(&ext).map(|p| p.kind)

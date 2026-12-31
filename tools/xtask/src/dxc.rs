@@ -23,7 +23,7 @@ pub fn install_dir(workspace_root: &Path) -> PathBuf {
     workspace_root.join("dxc")
 }
 
-fn arch_dir() -> &'static str {
+const fn arch_dir() -> &'static str {
     if cfg!(target_arch = "aarch64") {
         "arm64"
     } else if cfg!(target_arch = "x86") {
@@ -81,7 +81,10 @@ fn fetch_latest_release() -> Result<ReleaseInfo, String> {
 fn select_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
     assets.iter().find(|asset| {
         let name = asset.name.to_ascii_lowercase();
-        name.starts_with("dxc_") && name.ends_with(".zip")
+        let zip = Path::new(&name)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("zip"));
+        name.starts_with("dxc_") && zip
     })
 }
 
@@ -136,9 +139,9 @@ fn extract_zip(bytes: &[u8], dxc_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn ensure_installed(workspace_root: &Path, offline: bool) {
+pub fn ensure_installed(workspace_root: &Path, offline: bool) -> Result<(), String> {
     if !cfg!(windows) {
-        return;
+        return Ok(());
     }
 
     let dxc_dir = install_dir(workspace_root);
@@ -151,12 +154,12 @@ pub fn ensure_installed(workspace_root: &Path, offline: bool) {
                 "[xtask][dxc] --offline指定のため更新確認をスキップ: 導入済み {}",
                 installed_tag.as_deref().unwrap_or("")
             );
-            return;
+            return Ok(());
         }
-        panic!(
+        return Err(format!(
             "[xtask][dxc] --offline指定だがdxc未導入（{}が存在しません）",
             dxc_dir.display()
-        );
+        ));
     }
 
     let release = match fetch_latest_release() {
@@ -166,22 +169,24 @@ pub fn ensure_installed(workspace_root: &Path, offline: bool) {
                 eprintln!(
                     "[xtask][dxc] 更新確認をスキップ（{err}）。導入済みのdxcを継続利用します"
                 );
-                return;
+                return Ok(());
             }
-            panic!("[xtask][dxc] dxc未導入かつ取得失敗のためビルド続行不可: {err}");
+            return Err(format!(
+                "[xtask][dxc] dxc未導入かつ取得失敗のためビルド続行不可: {err}"
+            ));
         }
     };
 
     if installed_tag.as_deref() == Some(release.tag_name.as_str()) && local_installed {
         eprintln!("[xtask][dxc] 最新版導入済み: {}", release.tag_name);
-        return;
+        return Ok(());
     }
 
     let Some(asset) = select_asset(&release.assets) else {
-        panic!(
+        return Err(format!(
             "[xtask][dxc] リリース{}に対応アセットなし",
             release.tag_name
-        );
+        ));
     };
 
     eprintln!(
@@ -189,8 +194,9 @@ pub fn ensure_installed(workspace_root: &Path, offline: bool) {
         release.tag_name, asset.browser_download_url
     );
     let bytes = download_asset_bytes(&asset.browser_download_url)
-        .unwrap_or_else(|err| panic!("[xtask][dxc] ダウンロード失敗: {err}"));
-    extract_zip(&bytes, &dxc_dir).unwrap_or_else(|err| panic!("[xtask][dxc] 展開失敗: {err}"));
+        .map_err(|err| format!("[xtask][dxc] ダウンロード失敗: {err}"))?;
+    extract_zip(&bytes, &dxc_dir).map_err(|err| format!("[xtask][dxc] 展開失敗: {err}"))?;
     write_installed_tag(&dxc_dir, &release.tag_name);
     eprintln!("[xtask][dxc] 導入完了: {}", dxc_dir.display());
+    Ok(())
 }

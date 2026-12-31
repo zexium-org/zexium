@@ -12,8 +12,8 @@ use crate::control::{Setting, Target};
 use crate::dialog::{After, DialogKind};
 
 /// OS のファイル選択で決めるもの。
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Pick {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pick {
     Project,
     Media {
         frame: i32,
@@ -33,7 +33,7 @@ pub(crate) enum Pick {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Command {
+pub enum Command {
     Act(AnyAction),
     Extension(Call),
     /// 1 件の履歴にまとめる編集。
@@ -86,7 +86,7 @@ pub(crate) enum Command {
 
 /// 曲線の編集画面の操作。
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum CurveCommand {
+pub enum CurveCommand {
     Close,
     Fit,
     Reverse,
@@ -111,14 +111,14 @@ impl Command {
 }
 
 /// 選択されたファイル。
-pub(crate) struct Picked {
+pub struct Picked {
     pub(crate) pick: Pick,
     pub(crate) paths: Vec<PathBuf>,
 }
 
 /// メニューの 1 項目と、選んだときの操作。
 #[derive(Clone)]
-pub(crate) enum Entry {
+pub enum Entry {
     Item {
         data: MenuItemData,
         command: Command,
@@ -202,12 +202,12 @@ impl Entry {
     }
 }
 
-pub(crate) fn items(entries: &[Entry]) -> Vec<MenuItemData> {
+pub fn items(entries: &[Entry]) -> Vec<MenuItemData> {
     entries.iter().map(Entry::data).collect()
 }
 
 /// 外側の階層からの添字の列 `path` が指す操作。
-pub(crate) fn command_at<'a>(entries: &'a [Entry], path: &[usize]) -> Option<&'a Command> {
+pub fn command_at<'a>(entries: &'a [Entry], path: &[usize]) -> Option<&'a Command> {
     let (&index, rest) = path.split_first()?;
     match entries.get(index)? {
         Entry::Item { command, .. } if rest.is_empty() => Some(command),

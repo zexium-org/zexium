@@ -289,7 +289,7 @@ impl KeyframeTracks {
         &mut self,
         split_frame: i32,
         fallback_for: impl Fn(&str) -> Option<f32>,
-    ) -> (KeyframeTracks, HashMap<String, f32>) {
+    ) -> (Self, HashMap<String, f32>) {
         let mut second = HashMap::new();
         let mut evaluated = HashMap::new();
         for (key, track) in &mut self.0 {
@@ -300,7 +300,7 @@ impl KeyframeTracks {
                 second.insert(key.clone(), tail);
             }
         }
-        (KeyframeTracks(second), evaluated)
+        (Self(second), evaluated)
     }
 
     pub fn apply(&self, target: &mut impl ParamAccess, frame: i32) {

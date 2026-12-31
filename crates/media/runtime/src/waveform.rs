@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, RwLock};
 use zexium_media_api::AudioBuffer;
+use zexium_shared_abi::num;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Peak {
@@ -21,12 +22,12 @@ fn cache() -> &'static RwLock<HashMap<PathBuf, Arc<WaveformAsset>>> {
     CACHE.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
+#[must_use]
 pub fn build(path: &Path, audio: &AudioBuffer) -> Arc<WaveformAsset> {
     let mut levels: Vec<Arc<[Peak]>> = Vec::new();
     let current = make_peaks(audio, 1);
     levels.push(Arc::from(current.into_boxed_slice()));
-    while levels.last().is_some_and(|v| v.len() > 512) {
-        let previous = levels.last().expect("waveform level");
+    while let Some(previous) = levels.last().filter(|v| v.len() > 512) {
         let mut next = Vec::with_capacity(previous.len().div_ceil(2));
         for pair in previous.chunks(2) {
             let mut peak = Peak {
@@ -47,6 +48,7 @@ pub fn build(path: &Path, audio: &AudioBuffer) -> Arc<WaveformAsset> {
     })
 }
 
+#[must_use]
 pub fn get(path: &Path) -> Option<Arc<WaveformAsset>> {
     cache().read().ok()?.get(path).cloned()
 }
@@ -68,7 +70,7 @@ fn make_peaks(audio: &AudioBuffer, bucket: usize) -> Vec<Peak> {
                 max: -1.0,
             };
             for sample in samples.chunks(channels) {
-                let value = sample.iter().copied().sum::<f32>() / sample.len().max(1) as f32;
+                let value = sample.iter().copied().sum::<f32>() / num::real(sample.len().max(1));
                 peak.min = peak.min.min(value);
                 peak.max = peak.max.max(value);
             }
@@ -91,6 +93,6 @@ mod tests {
         };
         let asset = build(Path::new("test.wav"), &audio);
         assert!(asset.levels.last().unwrap().len() <= 512);
-        assert_eq!(asset.levels[0][0].min, -0.5);
+        assert_eq!(asset.levels.first().unwrap().first().unwrap().min, -0.5);
     }
 }

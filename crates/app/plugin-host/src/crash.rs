@@ -70,20 +70,32 @@ fn load_persistent_blocked() -> HashSet<String> {
         .collect()
 }
 
+#[must_use]
 pub fn record_crash(plugin_spec: &str) -> u32 {
-    let mut guard = state().lock().unwrap();
+    let mut guard = state()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let count = guard.counts.entry(plugin_spec.to_string()).or_insert(0);
     *count += 1;
-    *count
+    let total = *count;
+    drop(guard);
+    total
 }
 
+#[must_use]
 pub fn is_blocked(plugin_spec: &str) -> bool {
-    state().lock().unwrap().blocked.contains(plugin_spec)
+    state()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .blocked
+        .contains(plugin_spec)
 }
 
 pub fn block_plugin(plugin_spec: &str, reason: &str) {
     {
-        let mut guard = state().lock().unwrap();
+        let mut guard = state()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         guard.blocked.insert(plugin_spec.to_string());
     }
     let Some(path) = blocklist_path() else {
@@ -95,8 +107,7 @@ pub fn block_plugin(plugin_spec: &str, reason: &str) {
     }
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs().to_string())
-        .unwrap_or_default();
+        .map_or_default(|d| d.as_secs().to_string());
     file.entries.push(BlocklistEntry {
         path: plugin_spec.to_string(),
         error: reason.to_string(),

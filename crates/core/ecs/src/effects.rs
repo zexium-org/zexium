@@ -170,7 +170,7 @@ impl EffectStack {
     }
 
     #[must_use]
-    pub fn split_at(&mut self, split_frame: i32) -> EffectStack {
+    pub fn split_at(&mut self, split_frame: i32) -> Self {
         let second: Vec<EffectInstance> = self
             .0
             .iter_mut()
@@ -186,7 +186,7 @@ impl EffectStack {
                 }
             })
             .collect();
-        EffectStack(second)
+        Self(second)
     }
 }
 

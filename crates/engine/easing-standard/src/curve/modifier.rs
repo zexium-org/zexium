@@ -2,6 +2,7 @@
 
 use super::default_true;
 use serde::{Deserialize, Serialize};
+use zexium_shared_abi::num;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Modifier {
@@ -47,56 +48,58 @@ pub enum Modifier {
 }
 
 impl Modifier {
-    pub fn kind_label(&self) -> &'static str {
+    #[must_use]
+    pub const fn kind_label(&self) -> &'static str {
         match self {
-            Modifier::Discretization { .. } => "Discretization",
-            Modifier::Noise { .. } => "Noise",
-            Modifier::SineWave { .. } => "SineWave",
-            Modifier::SquareWave { .. } => "SquareWave",
+            Self::Discretization { .. } => "Discretization",
+            Self::Noise { .. } => "Noise",
+            Self::SineWave { .. } => "SineWave",
+            Self::SquareWave { .. } => "SquareWave",
         }
     }
 
-    pub fn is_enabled(&self) -> bool {
+    #[must_use]
+    pub const fn is_enabled(&self) -> bool {
         match self {
-            Modifier::Discretization { enabled, .. }
-            | Modifier::Noise { enabled, .. }
-            | Modifier::SineWave { enabled, .. }
-            | Modifier::SquareWave { enabled, .. } => *enabled,
+            Self::Discretization { enabled, .. }
+            | Self::Noise { enabled, .. }
+            | Self::SineWave { enabled, .. }
+            | Self::SquareWave { enabled, .. } => *enabled,
         }
     }
 
-    pub fn set_enabled(&mut self, value: bool) {
+    pub const fn set_enabled(&mut self, value: bool) {
         match self {
-            Modifier::Discretization { enabled, .. }
-            | Modifier::Noise { enabled, .. }
-            | Modifier::SineWave { enabled, .. }
-            | Modifier::SquareWave { enabled, .. } => *enabled = value,
+            Self::Discretization { enabled, .. }
+            | Self::Noise { enabled, .. }
+            | Self::SineWave { enabled, .. }
+            | Self::SquareWave { enabled, .. } => *enabled = value,
         }
     }
 
     pub fn set_name(&mut self, value: Option<String>) {
         match self {
-            Modifier::Discretization { name, .. }
-            | Modifier::Noise { name, .. }
-            | Modifier::SineWave { name, .. }
-            | Modifier::SquareWave { name, .. } => *name = value,
+            Self::Discretization { name, .. }
+            | Self::Noise { name, .. }
+            | Self::SineWave { name, .. }
+            | Self::SquareWave { name, .. } => *name = value,
         }
     }
 
     fn wrap(&self, base: &dyn Fn(f32) -> f32, t: f32) -> f32 {
         match self {
-            Modifier::Discretization {
+            Self::Discretization {
                 sampling_resolution,
                 quantization_resolution,
                 ..
             } => {
-                let s = (*sampling_resolution).max(1) as f32;
-                let q = (*quantization_resolution).max(1) as f32;
+                let s = num::real_u32((*sampling_resolution).max(1));
+                let q = num::real_u32((*quantization_resolution).max(1));
                 let sampled_t = (t * s).round() / s;
                 let raw = base(sampled_t);
                 (raw * q).round() / q
             }
-            Modifier::Noise {
+            Self::Noise {
                 seed,
                 amplitude,
                 frequency,
@@ -108,22 +111,24 @@ impl Modifier {
                 let raw = base(t);
                 let n = fbm_noise1(
                     *seed,
-                    t * *frequency + *phase,
-                    (*octaves).max(1) as u32,
+                    t.mul_add(*frequency, *phase),
+                    (*octaves).max(1).cast_unsigned(),
                     *decay_sharpness,
                 );
-                raw + n * *amplitude
+                n.mul_add(*amplitude, raw)
             }
-            Modifier::SineWave {
+            Self::SineWave {
                 amplitude,
                 frequency,
                 phase,
                 ..
             } => {
                 let raw = base(t);
-                raw + (std::f32::consts::TAU * (*frequency * t + *phase)).sin() * *amplitude
+                (std::f32::consts::TAU * f32::mul_add(*frequency, t, *phase))
+                    .sin()
+                    .mul_add(*amplitude, raw)
             }
-            Modifier::SquareWave {
+            Self::SquareWave {
                 amplitude,
                 frequency,
                 phase,
@@ -131,14 +136,14 @@ impl Modifier {
                 ..
             } => {
                 let raw = base(t);
-                let cycle = (*frequency * t + *phase).fract();
+                let cycle = f32::mul_add(*frequency, t, *phase).fract();
                 let cycle = if cycle < 0.0 { cycle + 1.0 } else { cycle };
                 let sq = if cycle < duty.clamp(0.0, 1.0) {
                     1.0
                 } else {
                     -1.0
                 };
-                raw + sq * *amplitude
+                f32::mul_add(sq, *amplitude, raw)
             }
         }
     }
@@ -157,10 +162,10 @@ pub fn apply_modifiers<'a>(
         })
 }
 
-fn splitmix32(seed: u32) -> u32 {
-    let mut z = seed.wrapping_add(0x9E3779B9);
-    z = (z ^ (z >> 16)).wrapping_mul(0x85EBCA6B);
-    z = (z ^ (z >> 13)).wrapping_mul(0xC2B2AE35);
+const fn splitmix32(seed: u32) -> u32 {
+    let mut z = seed.wrapping_add(0x9E37_79B9);
+    z = (z ^ (z >> 16)).wrapping_mul(0x85EB_CA6B);
+    z = (z ^ (z >> 13)).wrapping_mul(0xC2B2_AE35);
     z ^ (z >> 16)
 }
 
@@ -168,22 +173,24 @@ fn value_noise1(seed: i32, x: f32) -> f32 {
     let x0 = x.floor();
     let frac = x - x0;
     let hash = |i: i32| -> f32 {
-        let combined = (seed as u32) ^ (i as u32).wrapping_mul(0x27D4_EB2F);
-        (splitmix32(combined) as f64 / (u32::MAX as f64 + 1.0)) as f32 * 2.0 - 1.0
+        let combined =
+            u32::try_from(seed).unwrap_or(0) ^ i.cast_unsigned().wrapping_mul(0x27D4_EB2F);
+        num::narrow(f64::from(splitmix32(combined)) / (f64::from(u32::MAX) + 1.0))
+            .mul_add(2.0, -1.0)
     };
-    let a = hash(x0 as i32);
-    let b = hash(x0 as i32 + 1);
-    let u = frac * frac * (3.0 - 2.0 * frac);
-    a + (b - a) * u
+    let a = hash(num::trunc_i32(f64::from(x0)));
+    let b = hash(num::trunc_i32(f64::from(x0)) + 1);
+    let u = frac * frac * 2.0f32.mul_add(-frac, 3.0);
+    f32::mul_add(b - a, u, a)
 }
 
-pub(crate) fn fbm_noise1(seed: i32, x: f32, octaves: u32, decay_sharpness: f32) -> f32 {
+pub fn fbm_noise1(seed: i32, x: f32, octaves: u32, decay_sharpness: f32) -> f32 {
     let mut total = 0.0f32;
     let mut freq = 1.0f32;
     let mut amp = 1.0f32;
     let mut norm = 0.0f32;
     for i in 0..octaves {
-        total += value_noise1(seed.wrapping_add(i as i32), x * freq) * amp;
+        total = value_noise1(seed.wrapping_add(i.cast_signed()), x * freq).mul_add(amp, total);
         norm += amp;
         freq *= 2.0;
         amp *= (0.5f32).powf(decay_sharpness.max(0.01));

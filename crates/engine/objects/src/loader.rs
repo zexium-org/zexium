@@ -25,12 +25,10 @@ impl ObjectPlugin {
         &self,
         handle: &zexium_object_api::AcceleratorHandleV2,
     ) -> Result<(), u32> {
-        if let Some(f) = self.vtable.setup_accelerator {
+        self.vtable.setup_accelerator.map_or(Ok(()), |f| {
             let res = unsafe { f(std::ptr::from_ref(handle)) };
             if res == 0 { Ok(()) } else { Err(res) }
-        } else {
-            Ok(())
-        }
+        })
     }
 }
 
@@ -196,7 +194,7 @@ pub fn reload_one(path: &Path) -> Result<(), PluginError> {
         "{}",
         t!(
             "[Zexium] プラグイン再ロード完了: %{arg0} (kind_id=%{arg1})",
-            arg0 = stable_id.clone(),
+            arg0 = stable_id,
             arg1 = format!("{}", kind_id)
         )
     );

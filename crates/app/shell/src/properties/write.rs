@@ -6,6 +6,7 @@ use crate::control::Setting;
 use zexium_actions::{AnyAction, EffectValue, MatteMode, PropertyAction, TrackRef};
 use zexium_ecs::EcsWorld;
 use zexium_foundation::components::ParamAccess;
+use zexium_foundation::num;
 use zexium_foundation::types::Value;
 
 /// 中間点を使わないときの値。
@@ -33,7 +34,7 @@ pub(super) fn static_value(world: &EcsWorld, target: &TrackRef) -> Option<f32> {
 }
 
 /// `target` の区間の開始値 (`end` なら終了値) を `value` にする編集。
-pub(crate) fn number_actions(
+pub fn number_actions(
     world: &EcsWorld,
     target: &TrackRef,
     end: bool,
@@ -109,37 +110,97 @@ fn static_action(world: &EcsWorld, target: &TrackRef, value: f32) -> Option<AnyA
     Some(AnyAction::Property(action))
 }
 
-/// `param` へ `setting` を入れる編集。
-pub(crate) fn set_actions(
-    world: &EcsWorld,
-    param: &Param,
-    end: bool,
-    setting: Setting,
-) -> Vec<AnyAction> {
-    let number = match &setting {
+/// 切り替えは現在のフレームで固定と解除、数値は固定するフレーム。
+fn freeze_frame(world: &EcsWorld, setting: &Setting, number: f64) -> Option<i32> {
+    match setting {
+        Setting::Toggle(true) => Some(world.current_frame()),
+        Setting::Toggle(false) => None,
+        _ => Some(num::trunc_i32(number)),
+    }
+}
+
+/// 数値で表せない設定は 0。
+fn as_number(setting: &Setting) -> f64 {
+    match setting {
         Setting::Number(value) => *value,
         Setting::Toggle(on) => f64::from(u8::from(*on)),
-        Setting::Choice(index) => *index as f64,
+        Setting::Choice(index) => num::wide_len(*index),
         Setting::Text(_) | Setting::Color(_) => 0.0,
+    }
+}
+
+fn color_actions(world: &EcsWorld, red: &TrackRef, end: bool, setting: Setting) -> Vec<AnyAction> {
+    let color = match setting {
+        Setting::Color(color) => Some(color),
+        Setting::Text(text) => from_hex(&text),
+        _ => None,
     };
-    let value = number as f32;
+    let Some(color) = color else {
+        return Vec::new();
+    };
+    channels(red)
+        .iter()
+        .zip(color)
+        .flat_map(|(track, value)| number_actions(world, track, end, value))
+        .collect()
+}
+
+fn matte_mode(index: usize) -> MatteMode {
+    *MatteMode::ALL
+        .get(index)
+        .unwrap_or(&MatteMode::LuminanceInvert)
+}
+
+/// 区切りはカンマ。空の名前は除く。
+fn font_stack(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// 時間の再配置の点を書き換える。切り替えの解除は、その点の削除。
+fn remap_point(
+    world: &EcsWorld,
+    id: usize,
+    frame: i32,
+    value: f32,
+    setting: &Setting,
+) -> PropertyAction {
+    let mut keyframes = remap_keys(world, id);
+    match keyframes.iter_mut().find(|(at, _)| *at == frame) {
+        Some(key) => key.1 = value,
+        None => keyframes.push((frame, value)),
+    }
+    if *setting == Setting::Toggle(false) {
+        keyframes.retain(|(at, _)| *at != frame);
+    }
+    PropertyAction::SetTimeRemap {
+        id,
+        freeze_frame: world.time_remap_of(id).freeze_frame,
+        keyframes,
+    }
+}
+
+/// エフェクトの引数の値。色は引数にならない。
+fn effect_value(setting: Setting, value: f32, path: bool) -> Option<EffectValue> {
+    Some(match setting {
+        Setting::Number(_) => EffectValue::Number(value),
+        Setting::Toggle(on) => EffectValue::Bool(on),
+        Setting::Choice(index) => EffectValue::Enum(u32::try_from(index).unwrap_or(u32::MAX)),
+        Setting::Text(text) if path => EffectValue::FilePath(text),
+        Setting::Text(text) => EffectValue::Text(text),
+        Setting::Color(_) => return None,
+    })
+}
+
+/// `param` へ `setting` を入れる編集。
+pub fn set_actions(world: &EcsWorld, param: &Param, end: bool, setting: Setting) -> Vec<AnyAction> {
+    let number = as_number(&setting);
+    let value = num::narrow(number);
     let action = match param.clone() {
         Param::Track(target) => return number_actions(world, &target, end, value),
-        Param::Color(red) => {
-            let color = match setting {
-                Setting::Color(color) => Some(color),
-                Setting::Text(text) => from_hex(&text),
-                _ => None,
-            };
-            let Some(color) = color else {
-                return Vec::new();
-            };
-            return channels(&red)
-                .iter()
-                .zip(color)
-                .flat_map(|(track, value)| number_actions(world, track, end, value))
-                .collect();
-        }
+        Param::Color(red) => return color_actions(world, &red, end, setting),
         Param::Group { id, key } => PropertyAction::SetGroupControlParam {
             id,
             key: key.to_owned(),
@@ -152,25 +213,26 @@ pub(crate) fn set_actions(
         },
         Param::Parent(id) => PropertyAction::SetParent {
             id,
-            parent: picked(&world.parent_candidates(id), number as usize),
+            parent: picked(&world.parent_candidates(id), num::index(number)),
         },
         Param::Matte(id) => PropertyAction::SetTrackMatte {
             id,
-            source: picked(&world.matte_candidates(id), number as usize),
+            source: picked(&world.matte_candidates(id), num::index(number)),
             mode: world
                 .track_matte_of(id)
-                .map_or_else(MatteMode::default, |matte| {
-                    MatteMode::ALL[(matte.mode as usize).min(MatteMode::ALL.len() - 1)]
-                }),
+                .map_or_else(MatteMode::default, |matte| matte_mode(matte.mode as usize)),
         },
         Param::MatteMode(id) => PropertyAction::SetTrackMatte {
             id,
             source: world.track_matte_of(id).map(|matte| matte.source),
-            mode: MatteMode::ALL[(number as usize).min(MatteMode::ALL.len() - 1)],
+            mode: matte_mode(num::index(number)),
         },
         Param::Blend(id) => PropertyAction::SetBlendMode {
             id,
-            mode: BLEND_MODES[(number as usize).min(BLEND_MODES.len() - 1)].to_owned(),
+            mode: (*BLEND_MODES
+                .get(num::index(number))
+                .unwrap_or(&BLEND_MODES[8]))
+            .to_owned(),
         },
         Param::Fonts(id) => {
             let Setting::Text(text) = setting else {
@@ -178,11 +240,7 @@ pub(crate) fn set_actions(
             };
             PropertyAction::SetTextFontStack {
                 id,
-                stack: text
-                    .split(',')
-                    .map(|name| name.trim().to_owned())
-                    .filter(|name| !name.is_empty())
-                    .collect(),
+                stack: font_stack(&text),
             }
         }
         Param::Body(id) => {
@@ -197,29 +255,10 @@ pub(crate) fn set_actions(
         }
         Param::Freeze(id) => PropertyAction::SetTimeRemap {
             id,
-            freeze_frame: match setting {
-                Setting::Toggle(true) => Some(world.current_frame()),
-                Setting::Toggle(false) => None,
-                _ => Some(number as i32),
-            },
+            freeze_frame: freeze_frame(world, &setting, number),
             keyframes: remap_keys(world, id),
         },
-        Param::Remap { id, frame } => {
-            let mut keyframes = remap_keys(world, id);
-            match keyframes.iter_mut().find(|(at, _)| *at == frame) {
-                Some(key) => key.1 = value,
-                None => keyframes.push((frame, value)),
-            }
-            // 切り替えの解除は、その点の削除。
-            if setting == Setting::Toggle(false) {
-                keyframes.retain(|(at, _)| *at != frame);
-            }
-            PropertyAction::SetTimeRemap {
-                id,
-                freeze_frame: world.time_remap_of(id).freeze_frame,
-                keyframes,
-            }
-        }
+        Param::Remap { id, frame } => remap_point(world, id, frame, value, &setting),
         Param::Effect {
             id,
             index,
@@ -229,13 +268,9 @@ pub(crate) fn set_actions(
             id,
             index,
             key,
-            value: match setting {
-                Setting::Number(_) => EffectValue::Number(value),
-                Setting::Toggle(on) => EffectValue::Bool(on),
-                Setting::Choice(index) => EffectValue::Enum(index as u32),
-                Setting::Text(text) if path => EffectValue::FilePath(text),
-                Setting::Text(text) => EffectValue::Text(text),
-                Setting::Color(_) => return Vec::new(),
+            value: match effect_value(setting, value, path) {
+                Some(value) => value,
+                None => return Vec::new(),
             },
         },
         Param::EffectEnabled { id, index } => PropertyAction::SetEffectEnabled {

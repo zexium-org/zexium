@@ -21,32 +21,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .name("zexium-init".into())
         .spawn(move || {
             zexium_session::load_plugins();
-            match zexium_audio::plugin_settings::load_from_disk() {
-                Some(saved) => {
-                    zexium_audio::plugin_registry::init_from_cache(
-                        saved.cached_catalog,
-                        &saved.disabled_plugin_ids,
-                    );
-                }
-                None => {
-                    let default_dir = zexium_audio::plugin_registry::default_plugins_dir();
-                    let paths = vec![default_dir];
-                    let entries = zexium_audio::plugin_registry::rescan(&paths, true);
-                    let saved = zexium_ecs::resources::AudioPluginSettingsResource {
-                        scan_paths: paths
-                            .iter()
-                            .map(|p| p.to_string_lossy().to_string())
-                            .collect(),
-                        disabled_plugin_ids: Vec::new(),
-                        cached_catalog: entries,
-                        auto_detect_system: true,
-                    };
-                    let _ = zexium_audio::plugin_settings::save_to_disk(&saved);
-                }
+            if let Some(saved) = zexium_audio::plugin_settings::load_from_disk() {
+                zexium_audio::plugin_registry::init_from_cache(
+                    saved.cached_catalog,
+                    &saved.disabled_plugin_ids,
+                );
+            } else {
+                let default_dir = zexium_audio::plugin_registry::default_plugins_dir();
+                let paths = vec![default_dir];
+                let entries = zexium_audio::plugin_registry::rescan(&paths, true);
+                let saved = zexium_ecs::resources::AudioPluginSettingsResource {
+                    scan_paths: paths
+                        .iter()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .collect(),
+                    disabled_plugin_ids: Vec::new(),
+                    cached_catalog: entries,
+                    auto_detect_system: true,
+                };
+                let _ = zexium_audio::plugin_settings::save_to_disk(&saved);
             }
             let _ = init_done_tx.send(());
-        })
-        .expect("初期化スレッド起動失敗");
+        })?;
     // 初期化完了を待ってからシェルを開く（段7でスプラッシュ等へ置換）。
     let _ = init_done_rx.recv();
     zexium_shell::run_shell()?;

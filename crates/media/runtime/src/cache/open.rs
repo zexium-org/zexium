@@ -9,7 +9,7 @@ fn ext_of(path: &Path) -> Result<String, String> {
     path.extension()
         .and_then(|e| e.to_str())
         .map(str::to_ascii_lowercase)
-        .ok_or_else(|| t!("拡張子なし: %{arg0}", arg0 = format!("{}", path.display())).to_string())
+        .ok_or_else(|| t!("拡張子なし: %{arg0}", arg0 = format!("{}", path.display())))
 }
 
 pub(super) fn open_video_excluding(
@@ -29,8 +29,7 @@ pub(super) fn open_video_excluding(
         return Err(t!(
             "動画デコーダ未登録: %{arg0}",
             arg0 = format!("{}", path.display())
-        )
-        .to_string());
+        ));
     }
 
     let mut failures: Vec<String> = Vec::new();
@@ -41,7 +40,7 @@ pub(super) fn open_video_excluding(
                 t!(
                     "[media-cache] open_video候補除外（過去に連続失敗）: %{arg0} (plugin=%{arg1})",
                     arg0 = format!("{}", path.display()),
-                    arg1 = plugin.id.to_string()
+                    arg1 = plugin.id.clone()
                 )
             );
             continue;
@@ -56,7 +55,7 @@ pub(super) fn open_video_excluding(
                     t!(
                         "[media-cache] open_video成功: %{arg0} (plugin=%{arg1})",
                         arg0 = format!("{}", path.display()),
-                        arg1 = plugin.id.to_string()
+                        arg1 = plugin.id.clone()
                     )
                 );
                 return Ok((decoder, plugin.id.clone()));
@@ -67,8 +66,8 @@ pub(super) fn open_video_excluding(
                     t!(
                         "[media-cache] open_videoフォールバック: %{arg0} (plugin=%{arg1}) 理由=%{arg2}",
                         arg0 = format!("{}", path.display()),
-                        arg1 = plugin.id.to_string(),
-                        arg2 = err.to_string()
+                        arg1 = plugin.id.clone(),
+                        arg2 = err
                     )
                 );
                 failures.push(format!("{}: {err}", plugin.id));
@@ -78,9 +77,8 @@ pub(super) fn open_video_excluding(
     Err(t!(
         "全デコーダで開けませんでした: %{arg0} [%{arg1}]",
         arg0 = format!("{}", path.display()),
-        arg1 = failures.join(" / ").to_string()
-    )
-    .to_string())
+        arg1 = failures.join(" / ")
+    ))
 }
 
 pub(super) fn open_video(path: &Path) -> Result<(Box<dyn VideoSource>, String), String> {
@@ -94,14 +92,12 @@ pub(super) fn open_image(path: &Path) -> Result<Box<dyn ImageSource>, String> {
             "画像デコーダ未登録: %{arg0}",
             arg0 = format!("{}", path.display())
         )
-        .to_string()
     })?;
     let open_fn = plugin.vtable.open_image.ok_or_else(|| {
         t!(
             "プラグイン%{arg0}はopen_image未実装",
-            arg0 = plugin.id.to_string()
+            arg0 = plugin.id.clone()
         )
-        .to_string()
     })?;
     open_fn(path)
 }
@@ -113,14 +109,12 @@ pub(super) fn decode_audio(path: &Path) -> Result<AudioBuffer, String> {
             "音声デコーダ未登録: %{arg0}",
             arg0 = format!("{}", path.display())
         )
-        .to_string()
     })?;
     let decode_fn = plugin.vtable.decode_audio.ok_or_else(|| {
         t!(
             "プラグイン%{arg0}はdecode_audio未実装",
-            arg0 = plugin.id.to_string()
+            arg0 = plugin.id.clone()
         )
-        .to_string()
     })?;
     decode_fn(path)
 }

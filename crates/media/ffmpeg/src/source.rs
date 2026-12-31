@@ -3,34 +3,30 @@
 
 use std::path::Path;
 
-use cxx::UniquePtr;
 use ngpu::api::video::{PlanarVideoFrame, VideoFormat};
 use ngpu::api::{Device, Queue, Texture};
 use zexium_ephekta::{Compositor, ExternalHandle};
 use zexium_media_api::{MediaKind, MediaMeta, MediaVTable, VideoSource};
 
 use crate::bridge::ffi;
+use crate::owned::Owned;
 
 /// 共有ハンドルと、それが指す面全体の寸法。
 type Surface = (ExternalHandle, [u32; 2]);
 
 struct FfmpegVideoSource {
-    decoder: UniquePtr<ffi::VideoDecoder>,
+    decoder: Owned<ffi::VideoDecoder>,
     compositor: Option<Compositor>,
     /// import に失敗した後は CPU 経由にする。
     zero_copy: bool,
     pixels: Vec<u8>,
 }
 
-// SAFETY: `VideoDecoder` はスレッド固有の状態を持たない。`UniquePtr` が単独所有し、
-// 全ての操作は `&mut self` 経由なので、同時アクセスは発生しない。
-unsafe impl Send for FfmpegVideoSource {}
-
 impl FfmpegVideoSource {
     fn open(path: &Path) -> Result<Self, String> {
         let decoder = ffi::open_decoder(&path.to_string_lossy()).map_err(|e| e.to_string())?;
         Ok(Self {
-            decoder,
+            decoder: Owned::new(decoder)?,
             compositor: None,
             zero_copy: true,
             pixels: Vec::new(),
@@ -38,10 +34,10 @@ impl FfmpegVideoSource {
     }
 
     #[cfg(target_os = "linux")]
-    fn surface(&mut self, size: [u32; 2]) -> Result<Surface, String> {
+    fn surface(&self, size: [u32; 2]) -> Result<Surface, String> {
         use std::os::fd::{FromRawFd, OwnedFd};
 
-        let buffer = self.decoder.dma_buf().map_err(|e| e.to_string())?;
+        let buffer = self.decoder.get().dma_buf().map_err(|e| e.to_string())?;
         let handle = ExternalHandle::DmaBuf {
             fds: buffer
                 .fds
@@ -64,8 +60,8 @@ impl FfmpegVideoSource {
     }
 
     #[cfg(target_os = "macos")]
-    fn surface(&mut self, size: [u32; 2]) -> Result<Surface, String> {
-        let surface = self.decoder.io_surface().map_err(|e| e.to_string())?;
+    fn surface(&self, size: [u32; 2]) -> Result<Surface, String> {
+        let surface = self.decoder.get().io_surface().map_err(|e| e.to_string())?;
         ngpu::api::NativeHandle::new(surface)
             .map(|handle| (ExternalHandle::IoSurface(handle), size))
             .ok_or_else(|| "IOSurface が null".to_owned())
@@ -94,7 +90,7 @@ impl FfmpegVideoSource {
     fn compositor(&mut self, device: &Device, queue: &Queue) -> Result<&mut Compositor, String> {
         Ok(match &mut self.compositor {
             Some(compositor) => compositor,
-            empty => empty.insert(Compositor::new(device.clone(), queue.clone())?),
+            empty => empty.insert(Compositor::new(device.clone(), queue)?),
         })
     }
 
@@ -137,8 +133,8 @@ impl FfmpegVideoSource {
             .map_err(|e| e.to_string())?;
         let frame = PlanarVideoFrame::new(device, format, info.width, info.height)
             .map_err(|e| e.to_string())?;
-        let (y, uv) = self.pixels.split_at(luma);
-        frame.upload(queue, &[y, uv]).map_err(|e| e.to_string())?;
+        let planes: [&[u8]; 2] = self.pixels.split_at(luma).into();
+        frame.upload(queue, &planes).map_err(|e| e.to_string())?;
         self.compositor(device, queue)?
             .composite_planar(&frame, meta)
     }
@@ -146,23 +142,23 @@ impl FfmpegVideoSource {
 
 impl VideoSource for FfmpegVideoSource {
     fn width(&self) -> u32 {
-        self.decoder.width()
+        self.decoder.get().width()
     }
 
     fn height(&self) -> u32 {
-        self.decoder.height()
+        self.decoder.get().height()
     }
 
     fn fps(&self) -> f64 {
-        self.decoder.fps()
+        self.decoder.get().fps()
     }
 
     fn total_frames(&self) -> i64 {
-        self.decoder.frame_count()
+        self.decoder.get().frame_count()
     }
 
     fn keyframes(&self) -> Vec<i64> {
-        self.decoder.keyframes()
+        self.decoder.get().keyframes()
     }
 
     fn frame(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String> {

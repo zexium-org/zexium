@@ -5,6 +5,7 @@ mod effect;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use zexium_shared_abi::num;
 
 use ephekta::ngpu::api::{Texture, TextureDesc, TextureFlags, TextureFormat, TextureKind};
 use ephekta::{ColorMeta, CropRect, Ephekta, FrameDesc, LayerSource, Output, ToneMap, Transform};
@@ -50,7 +51,7 @@ pub struct Compositor {
 const DECODE_GPU_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// 値を変換せずに合成する。
-fn passthrough(size: [u32; 2]) -> FrameDesc {
+const fn passthrough(size: [u32; 2]) -> FrameDesc {
     FrameDesc::new(size)
         .with_output(Output::Linear)
         .with_tone_map(ToneMap::None)
@@ -59,8 +60,8 @@ fn passthrough(size: [u32; 2]) -> FrameDesc {
 impl Compositor {
     /// # Errors
     /// ephekta初期化の失敗。
-    pub fn new(device: Device, queue: Queue) -> Result<Self, String> {
-        let fx = Ephekta::new(&device, &queue).map_err(|e| e.to_string())?;
+    pub fn new(device: Device, queue: &Queue) -> Result<Self, String> {
+        let fx = Ephekta::new(&device, queue).map_err(|e| e.to_string())?;
         Ok(Self {
             device,
             fx,
@@ -145,7 +146,7 @@ impl Compositor {
 
 /// HWデコード面／平面フレームのephekta受け渡し（段6）。
 impl Compositor {
-    /// 外部ハンドル（dma-buf / Win32Shared / IOSurface）のHWデコード面を
+    /// 外部ハンドル（dma-buf / `Win32Shared` / IOSurface）のHWデコード面を
     /// ephekta `ImportedFrame` でゼロコピーimportし、sRGB RGBA16F
     /// テクスチャへ合成して返す。CPUコピーは行わない。
     /// 面の寸法 `surface` のうち、左上の `size` を出力する。
@@ -183,14 +184,14 @@ impl Compositor {
     }
 
     fn composite_cropped(
-        &mut self,
+        &self,
         frame: &ephekta::PlanarVideoFrame,
         size: [u32; 2],
         meta: ColorMeta,
     ) -> Result<Texture, String> {
         let mut transform = Transform::identity();
         if size != [frame.width(), frame.height()] {
-            transform = transform.with_crop(CropRect::new([0.0; 2], size.map(|v| v as f32)));
+            transform = transform.with_crop(CropRect::new([0.0; 2], size.map(num::real_u32)));
         }
         let target = self
             .device
@@ -228,7 +229,7 @@ impl Compositor {
 /// media側の色メタ（行列ID: 0=BT601, 1=BT709, 2=BT2020、
 /// ）をephekta `ColorMeta` へ写像する。
 #[must_use]
-pub fn video_color_meta(color_matrix: u32, full_range: bool) -> ColorMeta {
+pub const fn video_color_meta(color_matrix: u32, full_range: bool) -> ColorMeta {
     use ephekta::{Matrix, Primaries, Range, Transfer};
     let (primaries, matrix) = match color_matrix {
         0 => (Primaries::Bt601, Matrix::Bt601),

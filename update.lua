@@ -1,4 +1,3 @@
-
 local script_source = debug.getinfo(1, "S").source
 local script_path = script_source:sub(1, 1) == "@" and script_source:sub(2) or script_source
 local script_dir = script_path:match("^(.*)/[^/]+$") or "."
@@ -70,7 +69,7 @@ end
 
 local function replace_version_in_file(path, current_version, target_version)
     local data = read_file(path)
-        if data:find("%z") then return false end
+    if data:find("%z") then return false end
     local updated = data:gsub(escape_pattern(current_version), target_version)
     if updated ~= data then
         write_file(path, updated)

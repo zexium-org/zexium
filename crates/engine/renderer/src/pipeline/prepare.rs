@@ -155,7 +155,7 @@ impl RenderEngine {
         } else {
             return None;
         };
-        Some([width, height].map(real_u32))
+        Some([real_u32(width), real_u32(height)])
     }
 
     /// オブジェクトが画像として持つ内容。

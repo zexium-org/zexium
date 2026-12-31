@@ -13,7 +13,7 @@ pub(super) fn create_render_target(
     device: &ngpu::api::Device,
     width: u32,
     height: u32,
-) -> RenderTarget {
+) -> Result<RenderTarget, String> {
     device
         .create_render_target(&RenderTargetDesc {
             width: width.max(1),
@@ -22,7 +22,7 @@ pub(super) fn create_render_target(
             depth: Some(DepthFormat::Depth32Float),
             sample_count: SampleCount::X1,
         })
-        .expect(&t!("レンダーターゲット生成失敗"))
+        .map_err(|error| format!("{}: {error}", t!("レンダーターゲット生成失敗")))
 }
 
 pub(super) fn create_texture(
@@ -30,7 +30,7 @@ pub(super) fn create_texture(
     label: &'static str,
     width: u32,
     height: u32,
-) -> Texture {
+) -> Result<Texture, String> {
     device
         .create_texture(&TextureDesc {
             label: Some(label),
@@ -41,21 +41,21 @@ pub(super) fn create_texture(
             flags: TextureFlags::RENDER_TARGET | TextureFlags::COPY_SRC | TextureFlags::COPY_DST,
             mip_levels: 1,
         })
-        .expect(&t!("テクスチャ生成失敗"))
+        .map_err(|error| format!("{}: {error}", t!("テクスチャ生成失敗")))
 }
 
 pub(super) fn create_effect_texture(
     device: &ngpu::api::Device,
     width: u32,
     height: u32,
-) -> Texture {
+) -> Result<Texture, String> {
     create_texture(device, "Effect Ping-Pong Target", width, height)
 }
 
 pub(super) fn create_dummy_map_texture(
     device: &ngpu::api::Device,
     queue: &ngpu::api::Queue,
-) -> Texture {
+) -> Result<Texture, String> {
     let texture = device
         .create_texture(&TextureDesc {
             label: Some("Displacement Map Dummy Texture"),
@@ -66,7 +66,7 @@ pub(super) fn create_dummy_map_texture(
             flags: TextureFlags::COPY_DST,
             mip_levels: 1,
         })
-        .expect(&t!("ダミーマップテクスチャ生成失敗"));
+        .map_err(|error| format!("{}: {error}", t!("ダミーマップテクスチャ生成失敗")))?;
     let _ = queue.write_texture(
         &texture,
         &[0u8; 8],
@@ -78,7 +78,7 @@ pub(super) fn create_dummy_map_texture(
             height: 1,
         },
     );
-    texture
+    Ok(texture)
 }
 
 pub(super) fn stable_id_of(kind_id: u32) -> Option<&'static str> {

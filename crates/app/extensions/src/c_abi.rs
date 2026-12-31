@@ -1,6 +1,7 @@
 //! C ABI の拡張。
 
 use std::ffi::{CStr, CString, c_char, c_int};
+use zexium_foundation::num;
 
 use libloading::Library;
 use zexium_sdk::extension::{
@@ -36,7 +37,7 @@ struct PluginTable {
 }
 
 static HOST_TABLE: HostTable = HostTable {
-    struct_size: size_of::<HostTable>() as c_int,
+    struct_size: num::struct_size::<HostTable>(),
     app_name: c"Zexium".as_ptr(),
     version: 0x0008_000b,
     show_toast: log,
@@ -65,7 +66,7 @@ unsafe fn string(value: *const c_char) -> Option<String> {
     )
 }
 
-pub(crate) struct CExtension {
+pub struct CExtension {
     table: &'static PluginTable,
     metadata: ExtensionMetadata,
     initialized: bool,
@@ -119,7 +120,7 @@ impl ExtensionPlugin for CExtension {
     fn init(&mut self, ctx: &mut ExtensionContext) -> Result<(), String> {
         if let Some(init) = self.table.init {
             // Safety: 表は静的で、呼び出しの間有効。
-            let code = unsafe { init(&HOST_TABLE) };
+            let code = unsafe { init(&raw const HOST_TABLE) };
             if code != 0 {
                 return Err(format!("初期化が {code} を返しました"));
             }

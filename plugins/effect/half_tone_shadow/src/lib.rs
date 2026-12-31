@@ -15,8 +15,8 @@ zexium_effect_api::fragment_effect! {
     shader: "half_tone_shadow",
     render: render,
     params: [
-        ("x", "X", Float, -100000.0, 100000.0, 0.1, 0.0),
-        ("y", "Y", Float, -100000.0, 100000.0, 0.1, 0.0),
+        ("x", "X", Float, -100_000.0, 100_000.0, 0.1, 0.0),
+        ("y", "Y", Float, -100_000.0, 100_000.0, 0.1, 0.0),
         ("opacity", "不透明度", Float, 0.0, 100.0, 0.1, 100.0),
         ("angle", "角度", Float, -360.0, 360.0, 0.1, 0.0),
         ("blur", "ぼかし", Float, 0.0, 250.0, 0.1, 3.0),

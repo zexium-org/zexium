@@ -160,13 +160,7 @@ impl HistoryCommand for PropertyChangeCommand {
 
 use zexium_foundation::components::ObjectId;
 
-fn set_param_internal(
-    world: &mut World,
-    object_id: usize,
-    effect_index: usize,
-    key: &str,
-    value: f32,
-) {
+fn set_param_internal(world: &World, object_id: usize, effect_index: usize, key: &str, value: f32) {
     world.run(
         |ids: View<ObjectId>, mut stacks: ViewMut<crate::effects::EffectStack>| {
             for (entity, id) in ids.iter().with_id() {

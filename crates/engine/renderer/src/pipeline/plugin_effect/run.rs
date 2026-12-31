@@ -114,7 +114,11 @@ impl RenderEngine {
         if region.width == 0 || region.height == 0 {
             return true;
         }
-        let target = create_render_target(&self.device, dst.width(), dst.height());
+        let Ok(target) = create_render_target(&self.device, dst.width(), dst.height())
+            .inspect_err(|error| eprintln!("[Zexium] {error}"))
+        else {
+            return false;
+        };
         let mut encoder = self
             .device
             .create_command_encoder(Some("Plugin Effect Encoder"));
@@ -245,12 +249,14 @@ impl RenderEngine {
                 let mut ids = vec![target, input, sampler];
                 ids.extend(uniforms.bindless_id(ResourceAccess::Read));
                 pass.set_bindings(&ids, &[0]);
-                let (gx, gy, gz) = dispatch.map_or(
-                    (
-                        self.render_width.div_ceil(8),
-                        self.render_height.div_ceil(8),
-                        1,
-                    ),
+                let (gx, gy, gz) = dispatch.map_or_else(
+                    || {
+                        (
+                            self.render_width.div_ceil(8),
+                            self.render_height.div_ceil(8),
+                            1,
+                        )
+                    },
                     |d| (d.group_count_x, d.group_count_y, d.group_count_z),
                 );
                 pass.dispatch_workgroups(gx.max(1), gy.max(1), gz.max(1));
@@ -310,15 +316,15 @@ impl RenderEngine {
             return false;
         }
         // 利用者のシェーダーは、内容ごとにパイプラインを分ける。
-        let (key, slang) = match user_shader(params) {
-            Some(code) => {
+        let (key, slang) = user_shader(params).map_or_else(
+            || (format!("effect:{effect_id}"), slang),
+            |code| {
                 let mut hasher = std::hash::DefaultHasher::new();
                 code.hash(&mut hasher);
                 let key = format!("user:{:x}", hasher.finish());
                 (key, format!("{EFFECT_PRELUDE}\n{code}"))
-            }
-            None => (format!("effect:{effect_id}"), slang),
-        };
+            },
+        );
         // 画像ファイルを指定するエフェクトは、その画像を `map_tex` で受け取る。
         let map = source
             .requires_texture_param_index()
@@ -363,11 +369,14 @@ impl RenderEngine {
         dst: &Texture,
     ) -> bool {
         let state = CustomState {
-            engine: std::ptr::from_mut::<RenderEngine>(self),
+            engine: std::ptr::from_mut::<Self>(self),
             src: src.clone(),
             dst: dst.clone(),
             resources: HashMap::new(),
             context: *context,
+        };
+        let Ok(count) = u32::try_from(values.len()) else {
+            return false;
         };
         CUSTOM_STATE.with(|cell| *cell.borrow_mut() = Some(Box::new(state)));
         let ctx = EffectRenderContext {
@@ -381,7 +390,6 @@ impl RenderEngine {
             set_resource_data: custom_set_resource_data,
             release_resource: custom_release_resource,
         };
-        let count = u32::try_from(values.len()).expect("パラメータ数は u32 に収まる");
         let result = unsafe { custom(&raw const ctx, values.as_ptr(), count) };
         CUSTOM_STATE.with(|cell| *cell.borrow_mut() = None);
         if result != 0 {

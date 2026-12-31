@@ -23,9 +23,7 @@ use resources::SceneMeta;
 
 #[must_use]
 pub fn resolve_stable_id(kind_id: u32, object_id: usize) -> String {
-    if let Some(plugin) = zexium_objects::loader::by_kind_id(kind_id) {
-        plugin.stable_id.clone()
-    } else {
+    zexium_objects::loader::by_kind_id(kind_id).map_or_else(|| {
         eprintln!(
             "{}",
             t!(
@@ -35,7 +33,7 @@ pub fn resolve_stable_id(kind_id: u32, object_id: usize) -> String {
             )
         );
         String::new()
-    }
+    }, |plugin| plugin.stable_id.clone())
 }
 
 #[derive(Clone, Debug)]

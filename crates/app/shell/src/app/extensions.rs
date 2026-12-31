@@ -20,8 +20,8 @@ const ROW_H: f32 = 28.0;
 const GRID_BPM: i32 = 1;
 
 /// 拡張への要求。
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Call {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Call {
     Run(String),
     /// ファイルを引き受ける拡張へ渡し、残りはメディアとして `layer` から下へ置く。
     Drop {
@@ -72,7 +72,7 @@ fn run(id: &str) -> Command {
 }
 
 /// `location` に拡張が追加した項目。
-pub(crate) fn entries(model: &Model, location: &MenuLocation) -> Vec<Entry> {
+pub fn entries(model: &Model, location: &MenuLocation) -> Vec<Entry> {
     model
         .extensions
         .borrow()
@@ -82,7 +82,7 @@ pub(crate) fn entries(model: &Model, location: &MenuLocation) -> Vec<Entry> {
 }
 
 /// メニューバーへ拡張の項目を足す。`menus` は区分と同じ順の既定のメニュー。
-pub(crate) fn extend_bar(model: &Model, menus: &mut Vec<(String, Vec<Entry>)>, at: (i32, i32)) {
+pub fn extend_bar(model: &Model, menus: &mut Vec<(String, Vec<Entry>)>, at: (i32, i32)) {
     let (frame, layer) = at;
     let extensions = model.extensions.borrow();
     let importers: Vec<Entry> = extensions
@@ -154,16 +154,16 @@ pub(crate) fn extend_bar(model: &Model, menus: &mut Vec<(String, Vec<Entry>)>, a
 }
 
 /// プレビューの画像への重ね描き。
-pub(super) fn preview_overlay(style: Style, model: &Model, area: Rect) -> View {
+pub(super) fn preview_overlay(model: &Model, area: Rect) -> View {
     let shapes = model
         .extensions
         .borrow_mut()
         .preview_shapes(&model.workspace, bounds(area));
-    overlay(style, &shapes, area)
+    overlay(&shapes, area)
 }
 
 /// タイムラインの目盛の領域への重ね描き。
-pub(super) fn timeline_overlay(style: Style, model: &Model, timeline: &Timeline) -> View {
+pub(super) fn timeline_overlay(model: &Model, timeline: &Timeline) -> View {
     let project = model.workspace.active();
     let world = project.world();
     let scale = world.zoom();
@@ -184,7 +184,7 @@ pub(super) fn timeline_overlay(style: Style, model: &Model, timeline: &Timeline)
         shapes: Vec::new(),
     };
     model.extensions.borrow_mut().draw_timeline(&mut context);
-    overlay(style, &context.shapes, area)
+    overlay(&context.shapes, area)
 }
 
 fn rgba(color: [u8; 4]) -> [f32; 4] {
@@ -199,7 +199,7 @@ fn bounds([x, y, w, h]: Rect) -> Bounds {
 }
 
 /// `area` に切り取った重ね描き。図形の座標は画面座標。
-fn overlay(style: Style, shapes: &[OverlayShape], [x, y, w, h]: Rect) -> View {
+fn overlay(shapes: &[OverlayShape], [x, y, w, h]: Rect) -> View {
     let local = |p: Pos2| [p.x - x, p.y - y];
     let views = shapes.iter().map(|shape| match shape {
         OverlayShape::Line { from, to, color } => {
@@ -222,7 +222,7 @@ fn overlay(style: Style, shapes: &[OverlayShape], [x, y, w, h]: Rect) -> View {
         }
         OverlayShape::Text { pos, text, color } => {
             let [left, top] = local(*pos);
-            style.label(text.clone(), 12.0, rgba(*color)).at(left, top)
+            Style::label(text.clone(), 12.0, rgba(*color)).at(left, top)
         }
     });
     View::clip().size(w, h).with_all(views).at(x, y)

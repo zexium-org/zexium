@@ -74,7 +74,11 @@ impl ShellApp {
                 }
             }
             Command::CloseProject(index) => {
-                let dirty = self.workspace().projects().get(index).map(|p| p.dirty());
+                let dirty = self
+                    .workspace()
+                    .projects()
+                    .get(index)
+                    .map(zexium_session::Project::dirty);
                 if dirty == Some(true) {
                     self.open_dialog(window, DialogKind::Unsaved(After::CloseTab(index)));
                 } else {
@@ -223,7 +227,12 @@ impl ShellApp {
     }
 
     pub(super) fn ask_quit(&mut self) {
-        if self.workspace().projects().iter().any(|p| p.dirty()) {
+        if self
+            .workspace()
+            .projects()
+            .iter()
+            .any(zexium_session::Project::dirty)
+        {
             let dialog = Dialog::new(DialogKind::Unsaved(After::Quit), self.workspace());
             self.show_dialog(dialog);
         } else {
@@ -252,7 +261,7 @@ impl ShellApp {
         let targets: Vec<usize> = match after {
             After::CloseTab(index) => vec![index],
             After::Quit => (0..self.workspace().projects().len())
-                .filter(|&index| self.workspace().projects()[index].dirty())
+                .filter(|&index| self.workspace().projects().at(index).dirty())
                 .collect(),
         };
         let saved = targets.into_iter().all(|index| {

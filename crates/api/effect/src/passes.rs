@@ -15,19 +15,19 @@ const LEVELS: [&str; MAX_LEVEL] = [
 
 /// 等倍の一時バッファ。
 #[must_use]
-pub fn buffer(name: &'static str) -> ResourceRef {
+pub const fn buffer(name: &'static str) -> ResourceRef {
     ResourceRef::named(StrRef::from_str(name))
 }
 
 /// 処理前のオブジェクト。
 #[must_use]
-pub fn object() -> ResourceRef {
+pub const fn object() -> ResourceRef {
     ResourceRef::object()
 }
 
 /// このエフェクトの出力先。
 #[must_use]
-pub fn output() -> ResourceRef {
+pub const fn output() -> ResourceRef {
     ResourceRef {
         kind: ResourceKind::Framebuffer,
         name: StrRef::empty(),
@@ -44,7 +44,7 @@ pub fn kawase_plan(sigma: f32) -> (usize, f32) {
     let mut scale = 1.0;
     while level < MAX_LEVEL && variance > scale * 5.5 {
         level += 1;
-        scale = scale * 4.0 + 1.0;
+        scale = f32::mul_add(scale, 4.0, 1.0);
     }
     let offset = ((variance / scale - 1.0).max(0.0) / 2.0).sqrt();
     (level, offset)
@@ -70,6 +70,7 @@ impl<'a> Passes<'a> {
     ///
     /// `context` はホストが `custom_render` へ渡した、`'a` の間有効なポインタであること。
     /// `params_ptr` は `'a` の間有効な `count` 個の初期化済み `f32` を指すこと。
+    #[must_use]
     pub unsafe fn new(
         context: *const EffectRenderContext,
         shader: &'a [u8],
@@ -99,7 +100,7 @@ impl<'a> Passes<'a> {
 
     /// `EffectFrame` の8値（時刻4、外接矩形4）。
     #[must_use]
-    pub fn frame(&self) -> [f32; 8] {
+    pub const fn frame(&self) -> [f32; 8] {
         self.context.frame
     }
 
@@ -115,7 +116,8 @@ impl<'a> Passes<'a> {
         map: ResourceRef,
         target: ResourceRef,
     ) -> Result<(), PassError> {
-        let size = uniform_size_std(self.values.len() as u32).max(16) as usize;
+        let size =
+            uniform_size_std(u32::try_from(self.values.len()).unwrap_or(u32::MAX)).max(16) as usize;
         let mut constant = Vec::with_capacity(size + 16);
         constant.extend(self.values.iter().flat_map(|v| v.to_le_bytes()));
         constant.resize(size, 0);
@@ -128,7 +130,7 @@ impl<'a> Passes<'a> {
                 self.shader.len(),
                 target,
                 resources.as_ptr(),
-                resources.len() as u32,
+                u32::try_from(resources.len()).unwrap_or(u32::MAX),
                 constant.as_ptr(),
                 constant.len(),
             )
@@ -160,7 +162,10 @@ impl<'a> Passes<'a> {
         } else {
             (1, 0.0)
         };
-        let level = |index: usize| buffer(LEVELS[index - 1]);
+        let level = |index: usize| {
+            let name = LEVELS.get(index.saturating_sub(1)).copied();
+            buffer(name.unwrap_or("level/1"))
+        };
         let mut input = source;
         for index in 1..=levels {
             self.draw([STEP_DOWN, offset, hard, 1.0], input, source, level(index))?;
@@ -200,9 +205,9 @@ pub fn ease(kind: u32, mode: u32, t: f32) -> f32 {
         1 => 1.0 - ease_base(kind, 1.0 - t),
         2 if kind == 11 => f32::from(u8::from(t >= 0.5)),
         2 if t < 0.5 => ease_base(kind, t * 2.0) / 2.0,
-        2 => 1.0 - ease_base(kind, 2.0 - 2.0 * t) / 2.0,
-        3 if t < 0.5 => 0.5 - ease_base(kind, 1.0 - t * 2.0) / 2.0,
-        3 => 0.5 + ease_base(kind, t * 2.0 - 1.0) / 2.0,
+        2 => 1.0 - ease_base(kind, 2.0f32.mul_add(-t, 2.0)) / 2.0,
+        3 if t < 0.5 => 0.5 - ease_base(kind, t.mul_add(-2.0, 1.0)) / 2.0,
+        3 => 0.5 + ease_base(kind, t.mul_add(2.0, -1.0)) / 2.0,
         _ => ease_base(kind, t),
     }
 }
@@ -216,19 +221,25 @@ fn ease_base(kind: u32, t: f32) -> f32 {
     }
     match kind {
         1 => 1.0 - (std::f32::consts::FRAC_PI_2 * t).cos(),
-        2..=5 => t.powi(kind as i32),
-        6 => 2f32.powf(-(1.0 - t) * 10.0),
-        7 => 1.0 - (1.0 - t * t).max(0.0).sqrt(),
-        8 => t * t * (2.70158 * t - 1.70158),
-        9 => t * t * (((56.0 * t - 105.0) * t + 60.0) * t - 10.0),
+        2..=5 => t.powi(kind.cast_signed()),
+        6 => (-(1.0 - t) * 10.0).exp2(),
+        7 => 1.0 - t.mul_add(-t, 1.0).max(0.0).sqrt(),
+        8 => t * t * 2.70158f32.mul_add(t, -1.70158),
+        9 => {
+            t * t
+                * 56.0f32
+                    .mul_add(t, -105.0)
+                    .mul_add(t, 60.0)
+                    .mul_add(t, -10.0)
+        }
         10 => {
             let step = (0..4u8)
                 .rev()
                 .find(|step| t >= (f32::from(1u8 << step) - 1.0) / 11.0)
                 .unwrap_or(0);
             let num = f32::from(1u8 << step);
-            let distance = (num * 3.0 - 2.0) / 22.0 - t;
-            1.0 / 4f32.powi(3 - i32::from(step)) - 7.5625 * distance * distance
+            let distance = f32::mul_add(num, 3.0, -2.0) / 22.0 - t;
+            (7.5625 * distance).mul_add(-distance, 1.0 / 4f32.powi(3 - i32::from(step)))
         }
         11 => 0.0,
         _ => t,
@@ -243,8 +254,8 @@ mod tests {
     fn kawase_plan_matches_the_requested_variance() {
         for sigma in [1.0f32, 3.0, 10.0, 50.0, 250.0] {
             let (level, offset) = kawase_plan(sigma);
-            let scale = (4f32.powi(level as i32) - 1.0) / 3.0;
-            let variance = 11.0 / 12.0 * scale * (1.0 + 2.0 * offset * offset);
+            let scale = (4f32.powi(i32::try_from(level).unwrap_or(i32::MAX)) - 1.0) / 3.0;
+            let variance = 11.0 / 12.0 * scale * f32::mul_add(2.0 * offset, offset, 1.0);
             assert!((variance.sqrt() - sigma).abs() < sigma * 0.05, "{sigma}");
         }
     }

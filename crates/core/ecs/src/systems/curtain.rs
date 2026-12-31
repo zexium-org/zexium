@@ -31,7 +31,7 @@ pub struct CurtainInfo {
 }
 
 impl CurtainInfo {
-    pub fn requires_fb(&self) -> bool {
+    pub const fn requires_fb(&self) -> bool {
         match self.kind {
             ControllerKind::Group {
                 generate_framebuffer,
@@ -41,7 +41,7 @@ impl CurtainInfo {
         }
     }
 
-    pub fn hide_captured(&self) -> bool {
+    pub const fn hide_captured(&self) -> bool {
         match self.kind {
             ControllerKind::Group { hide_captured, .. } => hide_captured,
             ControllerKind::Clip { .. } => false,
@@ -49,7 +49,7 @@ impl CurtainInfo {
     }
 }
 
-pub fn curtain_covers_layer(curtain_layer: i32, span: (u32, u32), target_layer: i32) -> bool {
+pub const fn curtain_covers_layer(curtain_layer: i32, span: (u32, u32), target_layer: i32) -> bool {
     let (down, up) = span;
     if target_layer > curtain_layer {
         target_layer <= curtain_layer.saturating_add_unsigned(down)

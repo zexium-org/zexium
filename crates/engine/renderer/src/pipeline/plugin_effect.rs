@@ -130,7 +130,7 @@ pub(super) fn screen_bounds(mvp: &[f32; 16], width: f32, height: f32) -> Roi {
     for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
         let mut clip = origin;
         for ((out, a), b) in clip.iter_mut().zip(x_axis).zip(y_axis) {
-            *out += a * x + b * y;
+            *out += f32::mul_add(b, y, a * x);
         }
         let [clip_x, clip_y, _, w] = clip;
         if w <= f32::EPSILON {

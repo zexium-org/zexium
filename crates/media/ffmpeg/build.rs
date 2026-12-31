@@ -1,4 +1,4 @@
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=cpp");
     println!("cargo:rerun-if-changed=src/bridge.rs");
 
@@ -10,7 +10,7 @@ fn main() {
     for lib in ["libavformat", "libavcodec", "libavutil", "libswscale"] {
         let library = pkg_config::Config::new()
             .probe(lib)
-            .unwrap_or_else(|err| panic!("{lib} が pkg-config で見つかりません: {err}"));
+            .map_err(|err| format!("{lib} が pkg-config で見つかりません: {err}"))?;
         for path in &library.include_paths {
             build.include(path);
         }
@@ -21,4 +21,5 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rustc-link-lib=framework=CoreVideo");
     }
+    Ok(())
 }

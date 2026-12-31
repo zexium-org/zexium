@@ -1,4 +1,5 @@
 use std::time::Instant;
+use zexium_foundation::num;
 
 use zexium_audio::AudioMixer;
 
@@ -15,7 +16,7 @@ struct Anchor {
 }
 
 /// 再生の時間進行と音声出力。
-pub(crate) struct Playback {
+pub struct Playback {
     speed_percent: i32,
     anchor: Option<Anchor>,
     /// 初回の再生で開く。開けなければ無音で続行する。
@@ -77,7 +78,7 @@ impl Playback {
         let elapsed = now.duration_since(anchor.time).as_secs_f64();
         let frame = anchor
             .frame
-            .saturating_add((elapsed * f64::from(fps) * speed) as i32);
+            .saturating_add(num::trunc_i32(elapsed * f64::from(fps) * speed));
         let running = frame < world.total_frames();
         if frame != current {
             project.seek(frame);

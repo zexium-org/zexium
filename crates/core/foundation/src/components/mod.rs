@@ -34,32 +34,32 @@ pub enum BlendMode {
 
 impl BlendMode {
     #[must_use]
-    pub fn pipeline_index(self) -> u32 {
+    pub const fn pipeline_index(self) -> u32 {
         match self {
-            BlendMode::Normal => 0,
-            BlendMode::Add => 1,
-            BlendMode::Multiply => 2,
-            BlendMode::Screen => 3,
-            BlendMode::Overlay => 4,
-            BlendMode::Darken => 5,
-            BlendMode::Lighten => 6,
-            BlendMode::Difference => 7,
-            BlendMode::Exclusion => 8,
+            Self::Normal => 0,
+            Self::Add => 1,
+            Self::Multiply => 2,
+            Self::Screen => 3,
+            Self::Overlay => 4,
+            Self::Darken => 5,
+            Self::Lighten => 6,
+            Self::Difference => 7,
+            Self::Exclusion => 8,
         }
     }
 
     #[must_use]
-    pub fn from_pipeline_index(index: u32) -> Self {
+    pub const fn from_pipeline_index(index: u32) -> Self {
         match index {
-            1 => BlendMode::Add,
-            2 => BlendMode::Multiply,
-            3 => BlendMode::Screen,
-            4 => BlendMode::Overlay,
-            5 => BlendMode::Darken,
-            6 => BlendMode::Lighten,
-            7 => BlendMode::Difference,
-            8 => BlendMode::Exclusion,
-            _ => BlendMode::Normal,
+            1 => Self::Add,
+            2 => Self::Multiply,
+            3 => Self::Screen,
+            4 => Self::Overlay,
+            5 => Self::Darken,
+            6 => Self::Lighten,
+            7 => Self::Difference,
+            8 => Self::Exclusion,
+            _ => Self::Normal,
         }
     }
 }

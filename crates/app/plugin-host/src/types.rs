@@ -12,7 +12,10 @@ pub enum PluginFormat {
 }
 
 impl PluginFormat {
-    pub fn host_format_tag(&self) -> Result<&'static str, HostError> {
+    /// # Errors
+    ///
+    /// ホストできない形式の場合。
+    pub const fn host_format_tag(&self) -> Result<&'static str, HostError> {
         match self {
             Self::Clap => Ok("clap"),
             Self::Vst3 => Ok("vst3"),

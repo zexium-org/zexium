@@ -7,7 +7,7 @@ use std::{
     process::Command,
 };
 
-pub(super) struct DiscoveredCrate {
+pub struct DiscoveredCrate {
     pub(super) package_name: String,
     pub(super) lib_name: String,
     pub(super) source_dir: PathBuf,
@@ -16,7 +16,7 @@ pub(super) struct DiscoveredCrate {
 const WORKSPACE_EXCLUDED_DIRS: &[&str] =
     &["gstreamer-encoder", "gpuvideo-decoder", "gpuvideo-encoder"];
 
-pub(super) fn discover_crates(workspace_root: &Path, subdir: &str) -> Vec<DiscoveredCrate> {
+pub fn discover_crates(workspace_root: &Path, subdir: &str) -> Vec<DiscoveredCrate> {
     let scan_dir = workspace_root.join(subdir);
     let mut result = Vec::new();
 
@@ -63,8 +63,7 @@ pub(super) fn discover_crates(workspace_root: &Path, subdir: &str) -> Vec<Discov
             .get("lib")
             .and_then(|l| l.get("name"))
             .and_then(|n| n.as_str())
-            .map(str::to_owned)
-            .unwrap_or_else(|| package_name.replace('-', "_"));
+            .map_or_else(|| package_name.replace('-', "_"), str::to_owned);
 
         result.push(DiscoveredCrate {
             package_name,
@@ -87,14 +86,14 @@ fn dylib_filename(lib_name: &str) -> String {
     }
 }
 
-pub(super) fn target_dir(workspace_root: &Path, profile: &str, target: Option<&str>) -> PathBuf {
-    match target {
-        Some(triple) => workspace_root.join("target").join(triple).join(profile),
-        None => workspace_root.join("target").join(profile),
-    }
+pub fn target_dir(workspace_root: &Path, profile: &str, target: Option<&str>) -> PathBuf {
+    target.map_or_else(
+        || workspace_root.join("target").join(profile),
+        |triple| workspace_root.join("target").join(triple).join(profile),
+    )
 }
 
-pub(super) fn exe_filename(bin_name: &str) -> String {
+pub fn exe_filename(bin_name: &str) -> String {
     if cfg!(target_os = "windows") {
         format!("{bin_name}.exe")
     } else {
@@ -102,14 +101,14 @@ pub(super) fn exe_filename(bin_name: &str) -> String {
     }
 }
 
-pub(super) fn build_all(
+pub fn build_all(
     workspace_root: &Path,
     profile: &str,
     target: Option<&str>,
     offline: bool,
     groups: &[(&str, &[DiscoveredCrate])],
     extra_packages: &[&str],
-) {
+) -> Result<(), String> {
     let mut cmd = Command::new("cargo");
     cmd.current_dir(workspace_root).arg("build");
     if profile == "release" {
@@ -139,15 +138,18 @@ pub(super) fn build_all(
 
     if package_count == 0 {
         eprintln!("[xtask] ビルド対象パッケージ0件のためcargo呼び出しを省略");
-        return;
+        return Ok(());
     }
 
     apply_toolchain_env(&mut cmd, workspace_root);
 
-    let status = cmd.status().expect("cargo build 起動失敗");
+    let status = cmd
+        .status()
+        .map_err(|err| format!("cargo build 起動失敗: {err}"))?;
     if !status.success() {
-        panic!("[xtask] 統合ビルド失敗: exit={status}");
+        return Err(format!("[xtask] 統合ビルド失敗: exit={status}"));
     }
+    Ok(())
 }
 
 fn apply_toolchain_env(cmd: &mut Command, workspace_root: &Path) {
@@ -180,7 +182,7 @@ fn prepend_path(cmd: &mut Command, dir: PathBuf) {
     let current = cmd
         .get_envs()
         .find(|(key, _)| *key == "PATH")
-        .and_then(|(_, value)| value.map(|v| v.to_os_string()))
+        .and_then(|(_, value)| value.map(std::ffi::OsStr::to_os_string))
         .or_else(|| env::var_os("PATH"))
         .unwrap_or_default();
     let mut paths = vec![dir];
@@ -201,12 +203,12 @@ fn plugin_host_install_root(workspace_root: &Path) -> PathBuf {
         .join(PLUGIN_HOST_VERSION)
 }
 
-pub(super) fn stage_plugin_host(
+pub fn stage_plugin_host(
     workspace_root: &Path,
     profile: &str,
     target: Option<&str>,
     offline: bool,
-) {
+) -> Result<(), String> {
     let install_root = plugin_host_install_root(workspace_root);
     let bin_name = exe_filename("maolan-plugin-host");
     let installed_bin = install_root.join("bin").join(&bin_name);
@@ -230,34 +232,37 @@ pub(super) fn stage_plugin_host(
         prepend_path(&mut cmd, install_root.join("bin"));
         let status = cmd
             .status()
-            .expect("maolan-plugin-hostインストール起動失敗");
+            .map_err(|err| format!("maolan-plugin-hostインストール起動失敗: {err}"))?;
         if !status.success() {
-            panic!("[xtask] maolan-plugin-hostインストール失敗: exit={status}");
+            return Err(format!(
+                "[xtask] maolan-plugin-hostインストール失敗: exit={status}"
+            ));
         }
     }
 
     let dest_dir = target_dir(workspace_root, profile, target);
-    fs::create_dir_all(&dest_dir).expect("配置先ディレクトリ作成失敗");
+    fs::create_dir_all(&dest_dir).map_err(|err| format!("配置先ディレクトリ作成失敗: {err}"))?;
     let dest = dest_dir.join(&bin_name);
-    fs::copy(&installed_bin, &dest).unwrap_or_else(|err| {
-        panic!(
+    fs::copy(&installed_bin, &dest).map_err(|err| {
+        format!(
             "[xtask] maolan-plugin-host配置失敗: {err} (src={})",
             installed_bin.display()
         )
-    });
+    })?;
     eprintln!("[xtask] 配置: {bin_name}");
+    Ok(())
 }
 
-pub(super) fn stage_crates(
+pub fn stage_crates(
     workspace_root: &Path,
     profile: &str,
     target: Option<&str>,
     dest_subdir: &str,
     crates: &[DiscoveredCrate],
-) {
+) -> Result<(), String> {
     let out_dir = target_dir(workspace_root, profile, target);
     let dest_dir = out_dir.join(dest_subdir);
-    fs::create_dir_all(&dest_dir).expect("配置先ディレクトリ作成失敗");
+    fs::create_dir_all(&dest_dir).map_err(|err| format!("配置先ディレクトリ作成失敗: {err}"))?;
 
     for c in crates {
         let filename = dylib_filename(&c.lib_name);
@@ -275,6 +280,7 @@ pub(super) fn stage_crates(
             }
         }
     }
+    Ok(())
 }
 
 fn copy_i18n(src: &Path, dst: &Path) -> std::io::Result<()> {

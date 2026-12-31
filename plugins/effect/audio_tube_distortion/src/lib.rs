@@ -1,4 +1,4 @@
-use zexium_effect_api::audio::{AudioProcessor, Block, from_db};
+use zexium_effect_api::audio::{AudioProcessor, Block, from_db, side};
 
 #[derive(Default)]
 struct State {
@@ -30,11 +30,11 @@ impl AudioProcessor for State {
             }
         };
         block.mix(wet, |channel, x, _| {
-            let (last, high, low) = &mut self.filters[channel];
+            let (last, high, low) = side(&mut self.filters, channel);
             let shaped = curve(x * input);
-            *high = shaped - *last + HIGH_POLE * *high;
+            *high = HIGH_POLE.mul_add(*high, shaped - *last);
             *last = shaped;
-            *low = (1.0 - LOW_POLE) * *high + LOW_POLE * *low;
+            *low = LOW_POLE.mul_add(*low, (1.0 - LOW_POLE) * *high);
             *low * output
         });
     }

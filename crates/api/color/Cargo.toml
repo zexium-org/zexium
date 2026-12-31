@@ -2,6 +2,12 @@
 name = "zexium-color"
 version = "0.1.0"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
+zexium-shared-abi.workspace = true
 half = { workspace = true, features = ["bytemuck"] }

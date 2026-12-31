@@ -2,6 +2,11 @@
 name    = "zexium-effect-xy-to-polar-transform"
 version = "0.0.0"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 name       = "zexium_effect_xy_to_polar_transform"

@@ -29,7 +29,7 @@ mod write;
 
 use effects::spec;
 use write::static_value;
-pub(crate) use write::{number_actions, set_actions};
+pub use write::{number_actions, set_actions};
 
 const ROW: f32 = 24.0;
 const GAP: f32 = 3.0;
@@ -55,8 +55,8 @@ const BLEND_MODES: [&str; 9] = [
 ];
 
 /// パネルが編集する値の所在。
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Param {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Param {
     /// 中間点を持てる値。
     Track(TrackRef),
     /// 色。指すのは R チャンネルのトラック。
@@ -146,7 +146,7 @@ impl Param {
     }
 }
 
-pub(crate) fn object_track(id: usize, key: &str) -> TrackRef {
+pub fn object_track(id: usize, key: &str) -> TrackRef {
     TrackRef::Object {
         id,
         key: key.to_owned(),
@@ -186,7 +186,7 @@ const fn owner(target: &TrackRef) -> usize {
     }
 }
 
-pub(crate) fn keys(world: &EcsWorld, target: &TrackRef) -> Vec<Keyframe> {
+pub fn keys(world: &EcsWorld, target: &TrackRef) -> Vec<Keyframe> {
     match target {
         TrackRef::Object { id, key } => world.get_keyframes(*id, key),
         TrackRef::Effect { id, index, key } => world.get_effect_keyframes(*id, *index, key),
@@ -194,7 +194,7 @@ pub(crate) fn keys(world: &EcsWorld, target: &TrackRef) -> Vec<Keyframe> {
 }
 
 /// オブジェクトの (開始, 終了) フレーム。
-pub(crate) fn span(world: &EcsWorld, id: usize) -> Option<(i32, i32)> {
+pub fn span(world: &EcsWorld, id: usize) -> Option<(i32, i32)> {
     let id = i32::try_from(id).ok()?;
     world
         .get_timeline_objects()
@@ -204,12 +204,12 @@ pub(crate) fn span(world: &EcsWorld, id: usize) -> Option<(i32, i32)> {
 }
 
 /// `frame` を含む区間の始点の添字。
-pub(crate) fn section(keys: &Vec<Keyframe>, frame: i32) -> usize {
+pub fn section(keys: &Vec<Keyframe>, frame: i32) -> usize {
     keys.locate(frame).map_or(0, |location| location.section)
 }
 
 /// 現在の区間の開始値と、補間があれば終了値。
-pub(crate) fn ends(world: &EcsWorld, target: &TrackRef) -> Option<(f32, Option<f32>)> {
+pub fn ends(world: &EcsWorld, target: &TrackRef) -> Option<(f32, Option<f32>)> {
     let keys = keys(world, target);
     let at = section(&keys, world.current_frame());
     match keys.get(at) {
@@ -218,15 +218,15 @@ pub(crate) fn ends(world: &EcsWorld, target: &TrackRef) -> Option<(f32, Option<f
     }
 }
 
-pub(crate) const fn zexium_easing_id() -> &'static str {
+pub const fn zexium_easing_id() -> &'static str {
     "zexium-easing-standard"
 }
 
-pub(crate) use curve::{APPLY_MODES, JOINTS, function_names};
+pub use curve::{APPLY_MODES, JOINTS, function_names};
 
 /// パネルの表示状態。
 #[derive(Default)]
-pub(crate) struct Properties {
+pub struct Properties {
     pub(crate) scroll: ScrollViewState,
     closed: HashSet<String>,
     picker: Option<OpenColor>,
@@ -261,7 +261,7 @@ impl Properties {
     }
 
     /// 選んだ HSV を覚える。灰色では色相を色から戻せないため。
-    pub(crate) fn pick(&mut self, hsv: Hsv) {
+    pub(crate) const fn pick(&mut self, hsv: Hsv) {
         if let Some(open) = &mut self.picker {
             open.hsv = hsv;
         }
@@ -271,18 +271,18 @@ impl Properties {
         &mut self,
         painter: &mut Painter,
         world: &EcsWorld,
-        curve: Option<(&CurveEditor, Vec<(String, String)>)>,
+        curve: Option<(&CurveEditor, &[(String, String)])>,
         [x, y, w, h]: Rect,
     ) -> View {
         let style = painter.style;
         let body_tag = painter.surface.tag(Part::PropertiesBody);
         let mut rows = Rows {
-            rows: Vec::new(),
+            lines: Vec::new(),
             painter,
             world,
             closed: &self.closed,
             picker: &mut self.picker,
-            width: w - PAD * 2.0,
+            width: PAD.mul_add(-2.0, w),
         };
         let mut ids: Vec<usize> = world.selected_ids().iter().copied().collect();
         ids.sort_unstable();
@@ -300,7 +300,7 @@ impl Properties {
             .width(w)
             .gap(GAP)
             .pad_all(PAD)
-            .with_all(rows.rows)
+            .with_all(rows.lines)
             .target(body_tag);
         let host = ScrollHost::embedded(Slot::PropertiesScroll);
         let scroll = self
@@ -322,7 +322,7 @@ struct Rows<'a, 'p> {
     world: &'a EcsWorld,
     closed: &'a HashSet<String>,
     picker: &'a mut Option<OpenColor>,
-    rows: Vec<View>,
+    lines: Vec<View>,
     width: f32,
 }
 

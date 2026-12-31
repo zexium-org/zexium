@@ -14,6 +14,7 @@ const BLOCK_TIMEOUT: Duration = Duration::from_secs(2);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUEST_CLAP_PARAMETERS: u32 = 9;
 
+#[derive(Clone, Copy)]
 pub struct SpawnConfig<'a> {
     pub binary_path: &'a std::path::Path,
     pub format: PluginFormat,
@@ -37,7 +38,7 @@ pub struct PluginProcess {
 }
 
 impl PluginProcess {
-    pub fn spawn(config: SpawnConfig<'_>) -> Result<Self, HostError> {
+    pub fn spawn(config: &SpawnConfig<'_>) -> Result<Self, HostError> {
         let SpawnConfig {
             binary_path,
             format,
@@ -47,7 +48,7 @@ impl PluginProcess {
             buffer_size,
             num_inputs,
             num_outputs,
-        } = config;
+        } = *config;
         let format_tag = format.host_format_tag()?;
         let shm_name = format!(
             "/zexium-plugin-{}-{}",
@@ -103,15 +104,18 @@ impl PluginProcess {
             return Err(HostError::ReadyTimeout);
         }
 
-        header
-            .num_input_channels
-            .store(num_inputs.min(MAX_CHANNELS) as u32, Ordering::Release);
-        header
-            .num_output_channels
-            .store(num_outputs.min(MAX_CHANNELS) as u32, Ordering::Release);
-        header
-            .block_size
-            .store(buffer_size.min(MAX_BLOCK_SIZE) as u32, Ordering::Release);
+        header.num_input_channels.store(
+            u32::try_from(num_inputs.min(MAX_CHANNELS)).unwrap_or(u32::MAX),
+            Ordering::Release,
+        );
+        header.num_output_channels.store(
+            u32::try_from(num_outputs.min(MAX_CHANNELS)).unwrap_or(u32::MAX),
+            Ordering::Release,
+        );
+        header.block_size.store(
+            u32::try_from(buffer_size.min(MAX_BLOCK_SIZE)).unwrap_or(u32::MAX),
+            Ordering::Release,
+        );
 
         Ok(Self {
             child,
@@ -129,7 +133,7 @@ impl PluginProcess {
         unsafe { protocol::header_ref(self.shm.as_ptr()) }
     }
 
-    pub fn is_alive(&self) -> bool {
+    pub const fn is_alive(&self) -> bool {
         self.alive
     }
 
@@ -152,7 +156,9 @@ impl PluginProcess {
         }
         let ptr = self.shm.as_ptr();
         let header = self.header();
-        header.block_size.store(frames as u32, Ordering::Release);
+        header
+            .block_size
+            .store(u32::try_from(frames).unwrap_or(u32::MAX), Ordering::Release);
 
         unsafe {
             if self.num_inputs > 0 {
@@ -195,7 +201,9 @@ impl PluginProcess {
                     frames,
                 );
             } else if self.num_outputs == 1 {
-                out_r[..frames].copy_from_slice(&out_l[..frames]);
+                for (right, left) in out_r.iter_mut().zip(out_l.iter()).take(frames) {
+                    *right = *left;
+                }
             }
         }
         Ok(())

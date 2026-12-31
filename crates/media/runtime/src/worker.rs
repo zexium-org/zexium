@@ -149,7 +149,7 @@ const HUNG_REAP_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const HUNG_REAP_DEADLINE: Duration = Duration::from_millis(100);
 
 impl Drop for DecodeThreadHandle {
-    /// hung=false: req_rx側ループはreq_tx破棄で即座にreturnするため無条件joinで安全。
+    /// hung=false: `req_rx側ループはreq_tx破棄で即座にreturnするため無条件joinで安全`。
     /// hung=true: OSスレッドはFFI呼び出し中で協調的に終了しない可能性がある。
     /// 無条件joinはDrop呼び出し元(tokioワーカー)を無期限にブロックしうるため、
     /// 有限時間ポーリングで完了を待ち、間に合わなければ回収を諦めJoinHandleを破棄する
@@ -212,7 +212,7 @@ impl DecodeWorker {
         let cache_t = cache.clone();
         let last_error_t = last_error.clone();
 
-        let task = super::runtime::handle().spawn_blocking(move || {
+        let run = move || {
             let _token_guard = ActiveWorkerTokenGuard::enter(worker_token);
 
             let keyframes = decoder.keyframes();
@@ -229,20 +229,23 @@ impl DecodeWorker {
                     return;
                 }
                 if target != NONE_SENTINEL {
-                    want = Some(want.map_or(Want::new(target), |w| w.moved_to(target)));
+                    want = Some(want.map_or_else(|| Want::new(target), |w| w.moved_to(target)));
                 }
                 let goal = want.filter(|_| !failed).and_then(|want| {
-                    let cache = cache_t.lock().unwrap();
+                    let cache = cache_t
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
                     want.goal(total_frames, |index| cache.0.contains_key(&index))
                         .map(|goal| (want, goal))
                 });
                 let Some((want, goal)) = goal else {
                     let (lock, cvar) = &*signal_t;
-                    let mut pending = lock.lock().unwrap();
-                    while !*pending {
-                        pending = cvar.wait(pending).unwrap();
-                    }
-                    *pending = false;
+                    let idle = lock
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    *cvar
+                        .wait_while(idle, |pending| !*pending)
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = false;
                     failed = false;
                     continue;
                 };
@@ -258,8 +261,13 @@ impl DecodeWorker {
                     Ok(texture) => {
                         position = Some(index);
                         failures = 0;
-                        cache_t.lock().unwrap().put(index, texture, want.target);
-                        *last_error_t.lock().unwrap() = None;
+                        cache_t
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .put(index, texture, want.target);
+                        *last_error_t
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
                         on_ready();
                     }
                     Err(e) => {
@@ -268,7 +276,9 @@ impl DecodeWorker {
                         failures += 1;
                         let msg = format!("decode(frame={index}) failed: {e}");
                         eprintln!("[decode-worker] {msg}");
-                        *last_error_t.lock().unwrap() = Some(msg.clone());
+                        *last_error_t
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(msg.clone());
                         if decode_thread.hung || failures > DECODE_FAIL_THRESHOLD {
                             on_fail(msg);
                             return;
@@ -276,7 +286,8 @@ impl DecodeWorker {
                     }
                 }
             }
-        });
+        };
+        let task = super::runtime::handle().map(|handle| handle.spawn_blocking(run));
 
         Self {
             generation,
@@ -285,7 +296,7 @@ impl DecodeWorker {
             signal,
             cache,
             last_error,
-            task: Some(task),
+            task,
             worker_token,
         }
     }
@@ -298,37 +309,56 @@ impl DecodeWorker {
         self.requested
             .store(self.clamp(frame_index), Ordering::Release);
         let (lock, cvar) = &*self.signal;
-        *lock.lock().unwrap() = true;
+        *lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
         cvar.notify_one();
     }
 
     /// `frame_index` そのもののコマ。
+    #[must_use]
     pub fn exact_frame(&self, frame_index: i64) -> Option<Texture> {
         let index = self.clamp(frame_index);
-        self.cache.lock().unwrap().0.get(&index).cloned()
+        self.cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .0
+            .get(&index)
+            .cloned()
     }
 
     /// 用意できた中で `frame_index` に最も近いコマ。
+    #[must_use]
     pub fn nearest_frame(&self, frame_index: i64) -> Option<Texture> {
-        self.cache.lock().unwrap().nearest(self.clamp(frame_index))
+        self.cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .nearest(self.clamp(frame_index))
     }
 
-    pub fn generation(&self) -> u64 {
+    #[must_use]
+    pub const fn generation(&self) -> u64 {
         self.generation
     }
 
+    #[must_use]
     pub fn take_last_error(&self) -> Option<String> {
-        self.last_error.lock().unwrap().take()
+        self.last_error
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
     }
 
     pub fn stop_and_join(mut self) {
         self.requested.store(STOP_SENTINEL, Ordering::Release);
         let (lock, cvar) = &*self.signal;
-        *lock.lock().unwrap() = true;
+        *lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
         cvar.notify_one();
 
         if let Some(task) = self.task.take() {
-            let is_self = ACTIVE_WORKER_TOKEN.with(|c| c.get()) == Some(self.worker_token);
+            let is_self = ACTIVE_WORKER_TOKEN.with(std::cell::Cell::get) == Some(self.worker_token);
             if is_self {
                 eprintln!(
                     "[decode-worker] stop_and_join自スレッドから呼び出し、同期待機不可のためabortへ縮退"
@@ -336,9 +366,11 @@ impl DecodeWorker {
                 task.abort();
                 return;
             }
-            super::runtime::handle().block_on(async move {
-                let _ = task.await;
-            });
+            if let Some(handle) = super::runtime::handle() {
+                handle.block_on(async move {
+                    let _ = task.await;
+                });
+            }
         }
     }
 }
@@ -347,20 +379,24 @@ impl Drop for DecodeWorker {
     fn drop(&mut self) {
         self.requested.store(STOP_SENTINEL, Ordering::Release);
         let (lock, cvar) = &*self.signal;
-        *lock.lock().unwrap() = true;
+        *lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
         cvar.notify_one();
 
         if let Some(task) = self.task.take() {
-            let is_self = ACTIVE_WORKER_TOKEN.with(|c| c.get()) == Some(self.worker_token);
+            let is_self = ACTIVE_WORKER_TOKEN.with(std::cell::Cell::get) == Some(self.worker_token);
 
             if is_self {
                 task.abort();
                 return;
             }
 
-            super::runtime::handle().spawn(async move {
-                let _ = task.await;
-            });
+            if let Some(handle) = super::runtime::handle() {
+                handle.spawn(async move {
+                    let _ = task.await;
+                });
+            }
         }
     }
 }

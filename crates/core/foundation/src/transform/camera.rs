@@ -10,7 +10,7 @@ pub enum Projection {
 
 pub const DEFAULT_FOV_DEG: f32 = 45.0;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TargetLayerMode {
     Origin,
     CameraRelative,
@@ -73,18 +73,21 @@ fn u32_to_f32(value: u32) -> f32 {
 }
 
 fn normalize(v: [f32; 3]) -> [f32; 3] {
-    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-6);
+    let len = v[2]
+        .mul_add(v[2], v[1].mul_add(v[1], v[0] * v[0]))
+        .sqrt()
+        .max(1e-6);
     [v[0] / len, v[1] / len, v[2] / len]
 }
 fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
+        a[2].mul_add(-b[1], a[1] * b[2]),
+        a[0].mul_add(-b[2], a[2] * b[0]),
+        a[1].mul_add(-b[0], a[0] * b[1]),
     ]
 }
 fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    a[2].mul_add(b[2], a[1].mul_add(b[1], a[0] * b[0]))
 }
 
 #[must_use]
@@ -99,14 +102,14 @@ pub fn compute_view_matrix(cam: &Camera) -> [f32; 16] {
 
     let (st, ct) = cam.tilt_deg.to_radians().sin_cos();
     let s = [
-        s0[0] * ct + u0[0] * st,
-        s0[1] * ct + u0[1] * st,
-        s0[2] * ct + u0[2] * st,
+        u0[0].mul_add(st, s0[0] * ct),
+        u0[1].mul_add(st, s0[1] * ct),
+        u0[2].mul_add(st, s0[2] * ct),
     ];
     let u = [
-        u0[0] * ct - s0[0] * st,
-        u0[1] * ct - s0[1] * st,
-        u0[2] * ct - s0[2] * st,
+        s0[0].mul_add(-st, u0[0] * ct),
+        s0[1].mul_add(-st, u0[1] * ct),
+        s0[2].mul_add(-st, u0[2] * ct),
     ];
 
     [
@@ -157,7 +160,7 @@ pub fn compute_perspective_matrix(fov_deg: f32, aspect: f32, near: f32, far: f32
 pub fn view_space_depth(global: &GlobalMatrix, cam: &Camera) -> f32 {
     let (x, y, z) = translation_of(global);
     let view = compute_view_matrix(cam);
-    -(view[2] * x + view[6] * y + view[10] * z + view[14])
+    -(view[10].mul_add(z, view[6].mul_add(y, view[2] * x)) + view[14])
 }
 
 #[must_use]

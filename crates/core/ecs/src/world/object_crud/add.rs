@@ -238,7 +238,7 @@ impl EcsWorld {
         entity
     }
 
-    pub(super) fn alloc_object_id(&mut self) -> usize {
+    pub(super) fn alloc_object_id(&self) -> usize {
         self.world
             .run(|mut timeline: UniqueViewMut<TimelineResource>| {
                 let id = timeline.next_id;

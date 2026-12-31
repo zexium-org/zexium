@@ -11,6 +11,7 @@ use crate::surface::{Axis, Part};
 use contixion::icons::IconName;
 use contixion::widgets::view::View;
 use zexium_ecs::{EcsWorld, SceneSettings, TimelineData};
+use zexium_foundation::num;
 use zexium_media_runtime::waveform::{self, Peak};
 use zexium_object_api::{
     AUDIO_STABLE_ID, CAMERA_STABLE_ID, GROUP_CONTROL_STABLE_ID, IMAGE_STABLE_ID, LIGHT_STABLE_ID,
@@ -67,15 +68,18 @@ impl Sheet<'_, '_> {
     }
 
     fn rows(&self, count: usize) -> std::ops::Range<usize> {
-        let first = (self.scroll[1] / LAYER_H) as usize;
-        let shown = (self.grid[3] / LAYER_H) as usize + 2;
+        let first = num::floor(self.scroll[1] / LAYER_H);
+        let shown = num::floor(self.grid[3] / LAYER_H) + 2;
         first..(first + shown).min(count)
     }
 
     /// 見えているフレームの範囲。
     fn frames(&self) -> (i32, i32) {
-        let first = (self.scroll[0] / self.scale) as i32;
-        (first, first + (self.grid[2] / self.scale) as i32 + 1)
+        let first = num::trunc_i32(f64::from(self.scroll[0] / self.scale));
+        (
+            first,
+            first + num::trunc_i32(f64::from(self.grid[2] / self.scale)) + 1,
+        )
     }
 
     fn ruler(&mut self, w: f32) -> View {
@@ -97,49 +101,35 @@ impl Sheet<'_, '_> {
         if let Some((start, end)) = self.project.selection_range() {
             ruler = ruler.with(
                 View::boxed()
-                    .size((end - start) as f32 * self.scale, RULER_H)
+                    .size(num::real_signed(end - start) * self.scale, RULER_H)
                     .fill(with_alpha(style.accent(), 0.35))
-                    .at(start as f32 * self.scale, 0.0),
+                    .at(num::real_signed(start) * self.scale, 0.0),
             );
         }
         let ticks = (first / step..=last / step).map(|index| index * step);
         for frame in ticks {
-            let x = frame as f32 * self.scale;
+            let x = num::real_signed(frame) * self.scale;
             ruler = ruler.with(line(x, style.hover(), 15.0));
             ruler = if frame % fps == 0 {
                 ruler
-                    .with(
-                        style
-                            .label(clock(frame / fps), 10.0, style.text())
-                            .at(x + 3.0, 2.0),
-                    )
-                    .with(
-                        style
-                            .label(format!("{frame}f"), 8.0, style.sub())
-                            .at(x + 3.0, 17.0),
-                    )
+                    .with(Style::label(clock(frame / fps), 10.0, style.text()).at(x + 3.0, 2.0))
+                    .with(Style::label(format!("{frame}f"), 8.0, style.sub()).at(x + 3.0, 17.0))
             } else {
-                ruler.with(
-                    style
-                        .label(frame.to_string(), 10.0, style.sub())
-                        .at(x + 3.0, 9.0),
-                )
+                ruler.with(Style::label(frame.to_string(), 10.0, style.sub()).at(x + 3.0, 9.0))
             };
         }
-        ruler.with(
-            View::boxed()
-                .size(2.0, RULER_H)
-                .fill(style.accent())
-                .at(self.world.current_frame() as f32 * self.scale, 0.0),
-        )
+        ruler.with(View::boxed().size(2.0, RULER_H).fill(style.accent()).at(
+            num::real_signed(self.world.current_frame()) * self.scale,
+            0.0,
+        ))
     }
 
     fn headers(&mut self, layers: &[(bool, bool)], rows: std::ops::Range<usize>, h: f32) -> View {
         let style = self.painter.style;
         let selected = self.project.selected_layer();
         let rows = rows.map(|index| {
-            let layer = index as i32;
-            let (visible, locked) = layers[index];
+            let layer = i32::try_from(index).unwrap_or(i32::MAX);
+            let (visible, locked) = layers.get(index).copied().unwrap_or((true, false));
             let fill = if layer == selected {
                 style.accent()
             } else if locked {
@@ -158,11 +148,11 @@ impl Sheet<'_, '_> {
                 .align_center()
                 .justify_center()
                 .gap(4.0)
-                .with(style.label((index + 1).to_string(), 12.0, style.text()))
+                .with(Style::label((index + 1).to_string(), 12.0, style.text()))
                 .with_all(icon(!visible, IconName::VisibilityOff))
                 .with_all(icon(locked, IconName::Lock))
                 .target(self.painter.surface.tag(Part::Layer(layer)))
-                .at(0.0, index as f32 * LAYER_H)
+                .at(0.0, num::real(index) * LAYER_H)
         });
         View::clip()
             .size(HEADER_W, h)
@@ -186,8 +176,9 @@ impl Sheet<'_, '_> {
             .scroll(sx, sy)
             .target(self.painter.surface.tag(Part::Grid));
         for index in rows.clone() {
-            let y = index as f32 * LAYER_H;
-            let selected = index as i32 == self.project.selected_layer();
+            let y = num::real(index) * LAYER_H;
+            let selected =
+                i32::try_from(index).unwrap_or(i32::MAX) == self.project.selected_layer();
             let fill = if selected {
                 with_alpha(style.accent(), 0.08)
             } else {
@@ -249,7 +240,10 @@ impl Sheet<'_, '_> {
         let playhead = View::boxed()
             .size(2.0, extent[1].max(h))
             .fill(style.accent())
-            .at(self.world.current_frame() as f32 * self.scale, 0.0);
+            .at(
+                num::real_signed(self.world.current_frame()) * self.scale,
+                0.0,
+            );
         let marquee = draft.marquee.map(|[a, b]| {
             let corner = [
                 (a[0].min(b[0]) - gx + sx).max(0.0),
@@ -277,18 +271,20 @@ impl Sheet<'_, '_> {
         let faint = [0.5, 0.5, 0.5, 0.2];
         let interval = grid_interval(&self.scene, self.scale);
         // 線が潰れない間隔まで間引く。
-        let stride = (6.0 / (interval * self.scale)).ceil().max(1.0) as i32;
+        let stride = num::trunc_i32(f64::from((6.0 / (interval * self.scale)).ceil().max(1.0)));
         let offset = if self.scene.grid_mode == 1 {
-            self.scene.grid_offset * self.scene.fps as f32
+            self.scene.grid_offset * num::real_u32(self.scene.fps)
         } else {
             0.0
         };
         let bar = self.scene.grid_subdivision.max(1) * 4;
-        let from = (((first as f32 - offset) / interval) as i32 / stride - 1).max(0);
-        (from..)
+        let from =
+            (num::trunc_i32(f64::from((num::real_signed(first) - offset) / interval)) / stride - 1)
+                .max(0);
+        (from..i32::MAX)
             .map(|index| index * stride)
-            .map(|index| (index, (index as f32).mul_add(interval, offset)))
-            .take_while(|(_, frame)| *frame <= last as f32)
+            .map(|index| (index, num::real_signed(index).mul_add(interval, offset)))
+            .take_while(|(_, frame)| *frame <= num::real_signed(last))
             .filter(|(_, frame)| *frame >= 0.0)
             .map(|(index, frame)| {
                 let measure = self.scene.grid_mode == 1 && index % bar == 0;
@@ -311,20 +307,23 @@ impl Sheet<'_, '_> {
         Some(
             View::boxed()
                 .size(
-                    (place.end - place.start) as f32 * self.scale,
-                    (place.layer + down + 1 - top) as f32 * LAYER_H,
+                    num::real_signed(place.end - place.start) * self.scale,
+                    num::real_signed(place.layer + down + 1 - top) * LAYER_H,
                 )
                 .fill(with_alpha(style.accent(), 0.18))
                 .border(1.0, with_alpha(style.accent(), 0.55))
-                .at(place.start as f32 * self.scale, top as f32 * LAYER_H),
+                .at(
+                    num::real_signed(place.start) * self.scale,
+                    num::real_signed(top) * LAYER_H,
+                ),
         )
     }
 
     /// オブジェクトの画面上の左端と幅。
     fn span(&self, place: Placement) -> [f32; 2] {
         [
-            place.start as f32 * self.scale,
-            ((place.end - place.start) as f32 * self.scale).max(2.0),
+            num::real_signed(place.start) * self.scale,
+            (num::real_signed(place.end - place.start) * self.scale).max(2.0),
         ]
     }
 
@@ -350,12 +349,12 @@ impl Sheet<'_, '_> {
             .iter()
             .map(|&(id, object, place)| {
                 let [x, w] = self.span(place);
-                let left = (x - lift.from[0]).mul_add(shrink, lift.to[0]);
+                let lifted_x = (x - lift.from[0]).mul_add(shrink, lift.to[0]);
                 let top = row_top(place.layer) + lift.to[1] - lift.from[1]
-                    + (LAYER_H * 0.8 - LIFTED_H) / 2.0;
-                self.face(id, object, [left, (w * shrink).max(2.0), LIFTED_H])
+                    + LAYER_H.mul_add(0.8, -LIFTED_H) / 2.0;
+                self.face(id, object, [lifted_x, (w * shrink).max(2.0), LIFTED_H])
                     .opacity(LIFTED_OPACITY)
-                    .at(left, top)
+                    .at(lifted_x, top)
             })
             .collect()
     }
@@ -381,8 +380,7 @@ impl Sheet<'_, '_> {
             face = face.with_all(self.wave(peaks, [x, w, h]));
         }
         face.with(
-            style
-                .label(clip_name(self.world, id, object), 10.0, [1.0; 4])
+            Style::label(clip_name(self.world, id, object), 10.0, [1.0; 4])
                 .at(inset + 6.0, (h - 14.0) / 2.0),
         )
     }
@@ -393,7 +391,9 @@ impl Sheet<'_, '_> {
         let mut clip = self
             .face(id, object, [x, w, h])
             .target(self.painter.surface.tag(Part::Clip(id)));
-        if !locked {
+        if locked {
+            clip = clip.opacity(0.6);
+        } else {
             for (end, at) in [(false, 0.0), (true, w - EDGE_W)] {
                 clip = clip.with(
                     View::boxed()
@@ -402,8 +402,6 @@ impl Sheet<'_, '_> {
                         .at(at.max(0.0), 0.0),
                 );
             }
-        } else {
-            clip = clip.opacity(0.6);
         }
         clip.at(x, row_top(place.layer))
     }
@@ -411,12 +409,12 @@ impl Sheet<'_, '_> {
     /// 見えている範囲の波形。
     fn wave(&self, peaks: &[Peak], [x, w, h]: [f32; 3]) -> Vec<View> {
         const COLUMN: f32 = 3.0;
-        let from = ((self.scroll[0] - x).max(0.0) / COLUMN) as usize;
-        let to = ((self.scroll[0] + self.grid[2] - x).min(w) / COLUMN).max(0.0) as usize;
+        let from = num::floor((self.scroll[0] - x).max(0.0) / COLUMN);
+        let to = num::floor(((self.scroll[0] + self.grid[2] - x).min(w) / COLUMN).max(0.0));
         (from..to)
             .filter_map(|column| {
-                let left = column as f32 * COLUMN;
-                let peak = peaks.get((left / w * peaks.len() as f32) as usize)?;
+                let left = num::real(column) * COLUMN;
+                let peak = peaks.get(num::floor(left / w * num::real(peaks.len())))?;
                 let level = (peak.max - peak.min).clamp(0.0, 2.0) / 2.0 * h;
                 Some(
                     View::boxed()
@@ -455,7 +453,7 @@ impl Sheet<'_, '_> {
 
 /// レイヤーの行に置くオブジェクトの上端。
 fn row_top(layer: i32) -> f32 {
-    LAYER_H.mul_add(layer.max(0) as f32, LAYER_H * 0.1)
+    LAYER_H.mul_add(num::real_signed(layer.max(0)), LAYER_H * 0.1)
 }
 
 fn knob(style: Style, [w, h]: [f32; 2]) -> View {
@@ -475,10 +473,10 @@ pub(super) fn clock(seconds: i32) -> String {
 
 /// 目盛線の間隔 (フレーム)。
 pub(super) fn grid_interval(scene: &SceneSettings, scale: f32) -> f32 {
-    let fps = scene.fps.max(1) as f32;
+    let fps = num::real_u32(scene.fps.max(1));
     let interval = match scene.grid_mode {
-        1 => fps * 60.0 / scene.grid_bpm.max(1.0) / scene.grid_subdivision.max(1) as f32,
-        2 => scene.grid_interval as f32,
+        1 => fps * 60.0 / scene.grid_bpm.max(1.0) / num::real_signed(scene.grid_subdivision.max(1)),
+        2 => num::real_signed(scene.grid_interval),
         _ if scale < 0.5 => fps,
         _ if scale < 1.5 => 10.0,
         _ if scale < 3.0 => 5.0,
@@ -511,7 +509,7 @@ fn kind_color(kind: i32) -> Color {
     [r, g, b, 1.0]
 }
 
-pub(crate) fn clip_name(world: &EcsWorld, id: usize, object: &TimelineData) -> String {
+pub fn clip_name(world: &EcsWorld, id: usize, object: &TimelineData) -> String {
     if let Some(name) = object.media_path.as_ref().and_then(|path| path.file_name()) {
         return name.to_string_lossy().into_owned();
     }

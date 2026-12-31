@@ -1,4 +1,5 @@
-use zexium_effect_api::audio::{AudioProcessor, Block};
+use zexium_effect_api::audio::{AudioProcessor, Block, side};
+use zexium_shared_abi::num;
 
 /// 白色雑音から色付きの雑音を作る状態。
 #[derive(Default, Clone, Copy)]
@@ -16,13 +17,13 @@ impl Color {
                 .iter_mut()
                 .zip([(0.99765, 0.099_046), (0.963, 0.296_516), (0.57, 1.052_691)])
         {
-            *state = *state * pole + white * gain;
+            *state = white.mul_add(gain, *state * pole);
         }
-        let pink = (self.pink.iter().sum::<f32>() + white * 0.1848) * 0.2;
+        let pink = white.mul_add(0.1848, self.pink.iter().sum::<f32>()) * 0.2;
         match kind {
             1 => pink,
             2 => {
-                self.brown = (self.brown + white * 0.02) / 1.02;
+                self.brown = white.mul_add(0.02, self.brown) / 1.02;
                 self.brown * 3.5
             }
             3 | 4 => {
@@ -47,7 +48,7 @@ impl AudioProcessor for State {
         if self.seed == 0 {
             self.seed = 0x9E37_79B9_7F4A_7C15 ^ block.position.wrapping_add(1);
         }
-        let kind = block.param(0) as u32;
+        let kind = num::floor_u32(block.param(0));
         let amplitude = block.param(1) / 100.0;
         let wet = block.param(2) / 100.0;
         let stereo = block.param(3) > 0.5;
@@ -57,10 +58,10 @@ impl AudioProcessor for State {
                 self.seed ^= self.seed << 13;
                 self.seed ^= self.seed >> 7;
                 self.seed ^= self.seed << 17;
-                let white = (self.seed >> 40) as f32 / 8_388_608.0 - 1.0;
-                shared = self.colors[channel].shape(kind, white);
+                let white = num::narrow(num::wide(self.seed >> 40)) / 8_388_608.0 - 1.0;
+                shared = side(&mut self.colors, channel).shape(kind, white);
             }
-            x * (1.0 - wet) + shared * amplitude * wet
+            (shared * amplitude).mul_add(wet, x * (1.0 - wet))
         });
     }
 }

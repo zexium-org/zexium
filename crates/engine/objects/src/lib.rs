@@ -10,7 +10,7 @@ macro_rules! t {
     };
 }
 pub mod loader;
-#[cfg(feature = "test-support")]
+#[cfg(feature = "fixtures")]
 pub mod stub;
 
 pub use loader::{

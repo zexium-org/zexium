@@ -1,5 +1,6 @@
 use zexium_effect_api::ResourceRef;
 use zexium_effect_api::passes::{PassError, Passes, buffer, object, output};
+use zexium_shared_abi::num;
 
 /// パス番号（`step_info.x`）。
 const DILATE: f32 = 0.0;
@@ -16,7 +17,7 @@ fn dilate_square(passes: &Passes<'_>, radius: u32) -> Result<ResourceRef, PassEr
         while covered < radius {
             let step = (2 * covered + 1).min(radius - covered);
             let Some(target) = targets.next() else { break };
-            let [x, y] = axis.map(|direction: f32| direction * step as f32);
+            let [x, y] = axis.map(|direction: f32| direction * num::real_u32(step));
             passes.draw([DILATE, x, y, 0.0], input, object(), target)?;
             input = target;
             covered += step;
@@ -30,7 +31,10 @@ fn render(passes: &Passes<'_>) -> Result<(), PassError> {
     let angular = passes.param(8) > 0.5;
     // 丸い縁はぼかしを二値化する。直線の縁が距離 thickness になるのは、sigma = thickness / 2 で閾値 Φ(-2)。
     let (mask, threshold) = if angular {
-        (dilate_square(passes, thickness.round() as u32)?, false)
+        (
+            dilate_square(passes, num::floor_u32(thickness.round()))?,
+            false,
+        )
     } else if thickness > 0.0 {
         let blurred = buffer("blurred/0");
         passes.blur(object(), blurred, thickness / 2.0, false)?;

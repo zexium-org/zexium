@@ -48,13 +48,13 @@ impl Corners {
     fn gradient(&self, [change_x, change_y]: [f32; 2]) -> [f32; 2] {
         let [ax, ay, _] = self.along_x;
         let [bx, by, _] = self.along_y;
-        let determinant = ax * by - ay * bx;
+        let determinant = f32::mul_add(ay, -bx, ax * by);
         if determinant.abs() < 1e-6 {
             return [0.0; 2];
         }
         [
-            (change_x * by - change_y * ay) / determinant,
-            (change_y * ax - change_x * bx) / determinant,
+            f32::mul_add(change_y, -ay, change_x * by) / determinant,
+            f32::mul_add(change_x, -bx, change_y * ax) / determinant,
         ]
     }
 }
@@ -70,7 +70,11 @@ pub(super) fn surface(mvp: &[f32; 16], screen: [f32; 2], unit: f32) -> (f32, [f3
     let slope = corners.gradient([depth_x, depth_y]);
     let [slope_x, slope_y] = slope;
     let [width, height] = screen;
-    let depth = origin_depth + slope_x * (width * 0.5 - x) + slope_y * (height * 0.5 - y);
+    let depth = f32::mul_add(
+        slope_y,
+        f32::mul_add(height, 0.5, -y),
+        f32::mul_add(slope_x, f32::mul_add(width, 0.5, -x), origin_depth),
+    );
     (depth, slope)
 }
 
@@ -98,7 +102,8 @@ pub(super) fn velocity(
     let [second_x, second_y] = moved(new.along_y, old.along_y);
     let row_x = new.gradient([first_x, second_x]);
     let row_y = new.gradient([first_y, second_y]);
-    let at_origin = |[gx, gy]: [f32; 2], moved: f32| moved - gx * x - gy * y;
+    let at_origin =
+        |[gx, gy]: [f32; 2], moved: f32| f32::mul_add(gy, -y, f32::mul_add(gx, -x, moved));
     (
         [row_x, row_y],
         [at_origin(row_x, moved_x), at_origin(row_y, moved_y)],

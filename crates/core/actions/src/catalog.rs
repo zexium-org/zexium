@@ -64,7 +64,7 @@ impl AnyAction {
     }
 
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Command(a) => a.kind(),
             Self::Timeline(a) => a.kind(),
@@ -159,7 +159,11 @@ fn variant_value(kind: &str, args: &Value) -> Value {
     }
 }
 
-/// ツール名と引数JSONからAnyActionを復元する。
+/// `ツール名と引数JSONからAnyActionを復元する`。
+///
+/// # Errors
+///
+/// ツール名が未定義、または引数が不正な場合。
 pub fn parse_tool_call(tool: &str, args: &Value) -> Result<AnyAction, String> {
     let entry = catalog()
         .into_iter()
@@ -169,6 +173,10 @@ pub fn parse_tool_call(tool: &str, args: &Value) -> Result<AnyAction, String> {
 }
 
 /// カテゴリ・種別・引数JSONからAnyActionを復元する。
+///
+/// # Errors
+///
+/// 操作名が未定義、または引数が不正な場合。
 pub fn parse_action(
     category: ActionCategory,
     kind: &str,

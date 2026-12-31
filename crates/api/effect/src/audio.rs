@@ -4,6 +4,7 @@
 //! 再生位置が飛んだら状態を作り直すため、実装は連続した入力を前提にできる。
 
 use std::ffi::c_void;
+use zexium_shared_abi::num;
 
 mod dsp;
 #[cfg(test)]
@@ -67,13 +68,13 @@ impl Block<'_> {
 
     /// `map` の結果を `wet` の割合で原音へ混ぜる。
     pub fn mix(&mut self, wet: f32, mut f: impl FnMut(usize, f32, usize) -> f32) {
-        self.map(|channel, x, i| x + (f(channel, x, i) - x) * wet);
+        self.map(|channel, x, i| (f(channel, x, i) - x).mul_add(wet, x));
     }
 
     /// クリップ先頭からの秒数。
     #[must_use]
     pub fn seconds(&self, i: usize) -> f64 {
-        (self.position + i as u64) as f64 / f64::from(self.rate)
+        num::wide(self.position + i as u64) / f64::from(self.rate)
     }
 }
 
@@ -91,9 +92,16 @@ pub trait AudioProcessor: Default {
 /// # Safety
 /// `params` は `count` 個の初期化済み `f32`。
 #[doc(hidden)]
+#[must_use]
 pub unsafe extern "C" fn rate<T: AudioProcessor>(params: *const f32, count: u32) -> f32 {
     // Safety: 呼び出し規約による。
     T::rate(unsafe { std::slice::from_raw_parts(params, count as usize) })
+}
+
+/// ステレオの組から `channel` の側を選ぶ。偶数は左、奇数は右。
+pub const fn side<T>(pair: &mut [T; 2], channel: usize) -> &mut T {
+    let [left, right] = pair;
+    if channel & 1 == 0 { left } else { right }
 }
 
 /// 長さを変えずに音程を変える。遅延線を 2 本の窓で読み直す。
@@ -115,15 +123,15 @@ impl PitchShift {
             return;
         }
         block.map(|channel, x, _| {
-            let line = &mut self.lines[channel];
+            let line = side(&mut self.lines, channel);
             line.write(x);
-            let phase = &mut self.phase[channel];
+            let phase = side(&mut self.phase, channel);
             *phase = (*phase + step).rem_euclid(1.0);
             [0.0, 0.5]
                 .iter()
                 .map(|offset| {
                     let at = (*phase + offset).fract();
-                    line.read(1.0 + at * window) * (std::f32::consts::PI * at).sin().powi(2)
+                    line.read(at.mul_add(window, 1.0)) * (std::f32::consts::PI * at).sin().powi(2)
                 })
                 .sum()
         });
@@ -131,6 +139,7 @@ impl PitchShift {
 }
 
 #[doc(hidden)]
+#[must_use]
 pub unsafe extern "C" fn create<T: AudioProcessor>(_sample_rate: u32) -> *mut c_void {
     Box::into_raw(Box::<T>::default()).cast()
 }
@@ -152,7 +161,7 @@ pub unsafe extern "C" fn process<T: AudioProcessor>(
         state.process(&mut Block {
             left: std::slice::from_raw_parts_mut(block.left, len),
             right: std::slice::from_raw_parts_mut(block.right, len),
-            rate: block.sample_rate as f32,
+            rate: num::real_u32(block.sample_rate),
             position: block.position,
             length: block.length,
             params: std::slice::from_raw_parts(block.params, block.param_count as usize),

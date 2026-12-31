@@ -4,6 +4,7 @@ use contixion::shell::Chrome;
 use contixion::widgets::view::View;
 use zexium_ecs::EcsWorld;
 use zexium_ecs::systems::get_active_objects_system;
+use zexium_foundation::num;
 use zexium_infra::localization::tr;
 use zexium_renderer::{RenderEngine, Usage};
 use zexium_session::Workspace;
@@ -25,8 +26,8 @@ mod tests;
 
 #[cfg(test)]
 use gizmo::value;
-pub(crate) use gizmo::{Dragged, Gizmo, Held, Hit, cursor, hit, reset};
-pub(crate) use manipulator::Tool;
+pub use gizmo::{Dragged, Gizmo, Held, Hit, cursor, hit, reset};
+pub use manipulator::Tool;
 use marks::Marks;
 use outline::{Outline, outline};
 use pose::Basis;
@@ -68,7 +69,7 @@ struct Shown {
 }
 
 #[derive(Default)]
-pub(crate) struct Preview {
+pub struct Preview {
     engine: Option<RenderEngine>,
     shown: Option<Shown>,
     /// 画像を表示している矩形。
@@ -106,16 +107,21 @@ impl Preview {
                 let Some((device, queue)) = chrome.gpu() else {
                     return;
                 };
-                slot.insert(RenderEngine::new(
-                    device.clone(),
-                    queue.clone(),
-                    format.width,
-                    format.height,
-                ))
+                match RenderEngine::new(device.clone(), queue.clone(), format.width, format.height)
+                {
+                    Ok(engine) => slot.insert(engine),
+                    Err(error) => {
+                        eprintln!("[Zexium] {error}");
+                        return;
+                    }
+                }
             }
         };
-        if [engine.render_width, engine.render_height] != [format.width, format.height] {
-            engine.resize_render_target(format.width, format.height);
+        if [engine.render_width, engine.render_height] != [format.width, format.height]
+            && let Err(error) = engine.resize_render_target(format.width, format.height)
+        {
+            eprintln!("[Zexium] {error}");
+            return;
         }
         let (active, captured) = get_active_objects_system(world);
         engine.usage = usage;
@@ -153,9 +159,12 @@ impl Preview {
         let style = painter.style;
         let world = workspace.active().world();
         let format = world.get_project();
-        let size = [format.width.max(1) as f32, format.height.max(1) as f32];
-        let fit = ((w - MARGIN * 2.0) / size[0])
-            .min((h - MARGIN * 2.0) / size[1])
+        let size = [
+            num::real_u32(format.width.max(1)),
+            num::real_u32(format.height.max(1)),
+        ];
+        let fit = (MARGIN.mul_add(-2.0, w) / size[0])
+            .min(MARGIN.mul_add(-2.0, h) / size[1])
             .max(0.0);
         let [iw, ih] = size.map(|side| (side * fit).floor());
         let [ix, iy] = [((w - iw) / 2.0).floor(), ((h - ih) / 2.0).floor()];
@@ -206,7 +215,7 @@ impl Preview {
             View::row()
                 .gap(2.0)
                 .with_all(buttons)
-                .at(w - SIZE[0] * 3.0 - 12.0, 8.0),
+                .at(SIZE[0].mul_add(-3.0, w) - 12.0, 8.0),
         )
     }
 

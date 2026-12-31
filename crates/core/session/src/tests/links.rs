@@ -64,8 +64,16 @@ fn matte_source_is_hidden_and_clips_the_target() {
     matte(&mut f, target, source).unwrap();
     let (active, captured) = get_active_objects_system(f.workspace.active().world());
     assert_eq!(active.len(), 1);
-    let clip = active[0].clip_target.unwrap();
-    assert_eq!(captured[&clip.controller][0].clip_instance, source as u64);
+    let clip = active.first().unwrap().clip_target.unwrap();
+    assert_eq!(
+        captured
+            .get(&clip.controller)
+            .unwrap()
+            .first()
+            .unwrap()
+            .clip_instance,
+        source as u64
+    );
     assert!(matte(&mut f, source, target).is_err());
 }
 
@@ -80,8 +88,17 @@ fn links_follow_copies_and_drop_with_their_target() {
         .active_mut()
         .edit(|world| {
             let copies = world.duplicate_objects(&[parent, child], 200, 0);
-            assert_eq!(world.parent_of(copies[1]), Some(copies[0]));
-            assert_eq!(world.track_matte_of(copies[1]).unwrap().source, copies[0]);
+            assert_eq!(
+                world.parent_of(*copies.get(1).unwrap()),
+                Some(*copies.first().unwrap())
+            );
+            assert_eq!(
+                world
+                    .track_matte_of(*copies.get(1).unwrap())
+                    .unwrap()
+                    .source,
+                (*copies.first().unwrap())
+            );
             Ok(())
         })
         .unwrap();

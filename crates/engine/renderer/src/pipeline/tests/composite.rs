@@ -24,10 +24,7 @@ fn effect_objects_are_occluded_by_depth() {
     if built_plugins().is_none() {
         return;
     }
-    let Some(shape) = zexium_objects::loader::by_stable_id(zexium_object_api::SHAPE_STABLE_ID)
-    else {
-        panic!("図形プラグインがありません");
-    };
+    let shape = zexium_objects::loader::by_stable_id(zexium_object_api::SHAPE_STABLE_ID).unwrap();
     let mut engine = None;
     // 図形の深度を読む経路と、立体の深度を読む経路。
     for effects in [&["invert"][..], &["extrude", "flatten", "invert"]] {
@@ -39,7 +36,7 @@ fn effect_objects_are_occluded_by_depth() {
         }
         let project = world.get_project();
         let engine = engine.get_or_insert_with(|| {
-            RenderEngine::new(device.clone(), queue.clone(), project.width, project.height)
+            RenderEngine::new(device.clone(), queue.clone(), project.width, project.height).unwrap()
         });
         let [center_x, center_y] = [project.width, project.height].map(|side| side / 2);
         let at = usize::try_from((center_y * project.width + center_x) * 4).unwrap_or(0);
@@ -67,7 +64,7 @@ fn declared_effects_process_only_their_region() {
     if built_plugins().is_none() {
         return;
     }
-    let mut engine = RenderEngine::new(device, queue, SIDE, SIDE);
+    let mut engine = RenderEngine::new(device, queue, SIDE, SIDE).unwrap();
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let white = half::f16::from_f32(1.0).to_le_bytes().repeat(4 * 4 * 4);
     let layout = ngpu::api::TextureDataLayout {

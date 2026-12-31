@@ -1,8 +1,10 @@
 //! 色の選択で使う HSV と 16 進表記。
 
+use zexium_foundation::num;
+
 /// 色相 (度)、彩度、明度。
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub(crate) struct Hsv {
+pub struct Hsv {
     pub(crate) h: f32,
     pub(crate) s: f32,
     pub(crate) v: f32,
@@ -14,9 +16,9 @@ impl Hsv {
         let span = max - r.min(g).min(b);
         let sector = if span <= 0.0 {
             0.0
-        } else if max == r {
+        } else if max.total_cmp(&r).is_eq() {
             ((g - b) / span).rem_euclid(6.0)
-        } else if max == g {
+        } else if max.total_cmp(&g).is_eq() {
             (b - r) / span + 2.0
         } else {
             (r - g) / span + 4.0
@@ -31,7 +33,7 @@ impl Hsv {
     pub(crate) fn to_rgb(self) -> [f32; 3] {
         [5.0, 3.0, 1.0].map(|offset: f32| {
             let k = (offset + self.h / 60.0).rem_euclid(6.0);
-            self.v - self.v * self.s * k.min(4.0 - k).clamp(0.0, 1.0)
+            (self.v * self.s).mul_add(-k.min(4.0 - k).clamp(0.0, 1.0), self.v)
         })
     }
 
@@ -54,13 +56,13 @@ impl Hsv {
 }
 
 /// `#RRGGBBAA`。
-pub(crate) fn to_hex(color: [f32; 4]) -> String {
-    let [r, g, b, a] = color.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
+pub fn to_hex(color: [f32; 4]) -> String {
+    let [r, g, b, a] = color.map(|c| num::byte((c.clamp(0.0, 1.0) * 255.0).round()));
     format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
 }
 
 /// `RRGGBB` か `RRGGBBAA`。先頭の `#` は省ける。
-pub(crate) fn from_hex(text: &str) -> Option<[f32; 4]> {
+pub fn from_hex(text: &str) -> Option<[f32; 4]> {
     let digits = text.trim().trim_start_matches('#');
     if !matches!(digits.len(), 6 | 8) || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;

@@ -11,13 +11,13 @@ use zexium_sdk::extension::{EditSession, EffectInfo, ObjectInfo, ProjectInfo};
 use zexium_session::{Workspace, object_kind};
 
 /// 1 回の呼び出しの間の編集。変更は 1 件の履歴になる。
-pub(crate) struct Session<'a> {
+pub struct Session<'a> {
     workspace: &'a mut Workspace,
     grouped: bool,
 }
 
 impl<'a> Session<'a> {
-    pub(crate) fn new(workspace: &'a mut Workspace) -> Self {
+    pub(crate) const fn new(workspace: &'a mut Workspace) -> Self {
         Self {
             workspace,
             grouped: false,

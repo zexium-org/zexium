@@ -13,11 +13,15 @@ impl MediaCache {
             return;
         };
         let removed = {
-            let mut guard = entry.lock().unwrap();
+            let mut guard = entry
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let PathEntry::Video(video) = &mut *guard else {
                 return;
             };
-            video.instances.remove(&instance_key)
+            let removed = video.instances.remove(&instance_key);
+            drop(guard);
+            removed
         };
         drop(removed);
     }
@@ -27,22 +31,22 @@ impl MediaCache {
             "{}",
             t!("[media-cache] schedule prefetch failure path=%{arg0} reason=%{arg1}")
         );
-        super::super::runtime::handle().spawn_blocking(move || {
-            global().handle_prefetch_failure_with_reason(&path, reason);
-        });
+        if let Some(handle) = super::super::runtime::handle() {
+            handle.spawn_blocking(move || {
+                global().handle_prefetch_failure_with_reason(&path, &reason);
+            });
+        }
     }
 
-    pub fn handle_prefetch_failure_with_reason(&self, path: &Path, reason: String) {
-        let entry = {
-            let map = self.entries.lock().unwrap();
-            let Some(existing) = map.get(path) else {
-                return;
-            };
-            existing.clone()
+    pub fn handle_prefetch_failure_with_reason(&self, path: &Path, reason: &str) {
+        let Some(entry) = self.entry_existing(path) else {
+            return;
         };
 
         let (failed_plugins, old_workers) = {
-            let mut guard = entry.lock().unwrap();
+            let mut guard = entry
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let PathEntry::Video(video) = &mut *guard else {
                 return;
             };
@@ -54,10 +58,10 @@ impl MediaCache {
                 t!(
                     "[media-cache] prefetch failure path=%{arg0} plugin=%{arg1} gen=%{arg2} -> gen+1 旧worker/pending無効化 watchdog由来=%{arg3} reason=%{arg4}",
                     arg0 = format!("{}", path.display()),
-                    arg1 = video.plugin_id.to_string(),
+                    arg1 = video.plugin_id.clone(),
                     arg2 = format!("{}", video.generation),
                     arg3 = format!("{}", is_watchdog_timeout),
-                    arg4 = reason.to_string()
+                    arg4 = reason
                 )
             );
 
@@ -77,6 +81,7 @@ impl MediaCache {
             }
 
             let failed_plugins = video.failed_plugins.clone();
+            drop(guard);
             (failed_plugins, old_workers)
         };
 
@@ -86,7 +91,9 @@ impl MediaCache {
 
         let result = open_video_excluding(path, &failed_plugins);
 
-        let mut guard = entry.lock().unwrap();
+        let mut guard = entry
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let PathEntry::Video(video) = &mut *guard else {
             return;
         };
@@ -110,7 +117,7 @@ impl MediaCache {
                     "{}",
                     t!(
                         "[media-cache] fallback apply/open failed path=%{arg0} reason=%{arg1}",
-                        arg1 = err.to_string()
+                        arg1 = err
                     )
                 );
                 *guard = PathEntry::Failed(err);
@@ -170,7 +177,9 @@ impl MediaCache {
         exact: bool,
     ) -> Result<Option<Texture>, String> {
         let entry = self.entry(path);
-        let mut guard = entry.lock().unwrap();
+        let mut guard = entry
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match &mut *guard {
             PathEntry::Video(video) => {
                 let current_gen = video.generation;
@@ -183,10 +192,10 @@ impl MediaCache {
                     .entry(instance_key)
                     .or_insert_with(VideoInstance::new);
 
-                let worker_needs_refresh = match &instance.worker {
-                    None => true,
-                    Some(w) => w.generation() != current_gen,
-                };
+                let worker_needs_refresh = instance
+                    .worker
+                    .as_ref()
+                    .is_none_or(|w| w.generation() != current_gen);
                 if worker_needs_refresh {
                     if let Some(stale) = instance.worker.take() {
                         stale.stop_and_join();
@@ -199,10 +208,9 @@ impl MediaCache {
                         let (d, _) = open_video_excluding(path, &failed_plugins).map_err(|e| {
                             t!(
                                 "追加インスタンス用デコーダを開けません: %{arg0} / plugin=%{arg1}",
-                                arg0 = e.to_string(),
-                                arg1 = plugin_id.to_string()
+                                arg0 = e,
+                                arg1 = plugin_id.clone()
                             )
-                            .to_string()
                         })?;
                         d
                     };
@@ -211,10 +219,7 @@ impl MediaCache {
 
                     let redraw = self.frame_ready_notifier();
                     let on_fail = Arc::new(move |reason: String| {
-                        MediaCache::schedule_prefetch_failure_with_reason(
-                            fail_path.clone(),
-                            reason,
-                        );
+                        Self::schedule_prefetch_failure_with_reason(fail_path.clone(), reason);
                     });
 
                     instance.worker = Some(DecodeWorker::spawn(
@@ -229,7 +234,9 @@ impl MediaCache {
                     video.pending_decoder = Some(d);
                 }
 
-                let worker = instance.worker.as_ref().unwrap();
+                let Some(worker) = instance.worker.as_ref() else {
+                    return Ok(None);
+                };
                 worker.request(frame_index);
 
                 let frame = if exact {
@@ -250,15 +257,14 @@ impl MediaCache {
             }
             PathEntry::Image(image) => {
                 if image.texture.is_none() {
-                    image.texture = Some(image.decoder.texture(device, queue));
+                    image.texture = Some(image.decoder.texture(device, queue)?);
                 }
                 Ok(image.texture.clone())
             }
             PathEntry::Audio(_) => Err(t!(
                 "音声ファイルに映像フレームは存在しません: %{arg0}",
                 arg0 = format!("{}", path.display())
-            )
-            .to_string()),
+            )),
             PathEntry::Failed(err) => Err(err.clone()),
         }
     }

@@ -81,7 +81,7 @@ impl ShellApp {
         self.window = key;
     }
 
-    fn swap_pane(&mut self, pane: &mut Pane) {
+    const fn swap_pane(&mut self, pane: &mut Pane) {
         swap(&mut self.chrome, &mut pane.chrome);
         swap(&mut self.ui, &mut pane.ui);
         swap(&mut self.editing, &mut pane.editing);
@@ -97,7 +97,7 @@ impl ShellApp {
         swap(&mut self.properties, &mut pane.properties);
     }
 
-    fn dialog_key(&self) -> WindowKey {
+    const fn dialog_key(&self) -> WindowKey {
         WindowKey(DIALOGS + self.dialogs)
     }
 
@@ -206,14 +206,14 @@ impl ShellApp {
                 let world = workspace.active().world();
                 let graph_w = (w - VALUES_W).max(0.0);
                 let graph = editor.view(&mut painter, world, [0.0, 0.0, graph_w, h]);
-                let presets = workspace
+                let presets: Vec<_> = workspace
                     .curve_presets()
                     .map(|(name, curve)| (name.to_owned(), curve.to_owned()))
                     .collect();
                 let values = self.properties.view(
                     &mut painter,
                     world,
-                    Some((editor, presets)),
+                    Some((editor, &presets)),
                     [graph_w, 0.0, VALUES_W, h],
                 );
                 View::boxed().size(w, h).with(graph).with(values)

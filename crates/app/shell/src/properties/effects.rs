@@ -7,6 +7,7 @@ use crate::dialog::DialogKind;
 use contixion::icons::IconName;
 use contixion::widgets::view::View;
 use zexium_actions::TrackRef;
+use zexium_foundation::num;
 use zexium_foundation::types::{EffectInstance, Value};
 use zexium_infra::localization::{effect_name, effect_param_label, tr};
 use zexium_shared_abi::{COLOR_SUFFIXES, ParamKind, ParamRowOwned};
@@ -27,7 +28,7 @@ impl Rows<'_, '_> {
                 .with(p.toggle(param(to), enabled, [ROW, ROW]))
                 .with(
                     View::clip()
-                        .size(w - ROW * 2.0, ROW)
+                        .size(ROW.mul_add(-2.0, w), ROW)
                         .with(p.disclosure(section, name, open, color)),
                 )
                 .with(p.icon(IconName::More, menu, [ROW, ROW], false))
@@ -116,7 +117,7 @@ impl Rows<'_, '_> {
                         index,
                         key: row.key.clone(),
                     };
-                    self.animated(track, label, row.min, row.max);
+                    self.animated(&track, &label, row.min, row.max);
                 }
                 ParamKind::Bool | ParamKind::CheckSection => {
                     let on = match value {
@@ -134,7 +135,7 @@ impl Rows<'_, '_> {
                             .collect(),
                         selected: match value {
                             Some(Value::Enum(index)) => *index as usize,
-                            _ => row.default_float as usize,
+                            _ => num::floor(row.default_float),
                         },
                     };
                     self.labeled(label, |p, size| p.choice(to(false), choice, size));
@@ -204,7 +205,7 @@ impl Rows<'_, '_> {
                     max: info.max,
                     decimals: 3,
                 };
-                self.labeled(info.name.clone(), |p, size| p.number(target, spec, size));
+                self.labeled(info.name.clone(), |p, size| p.number(target, &spec, size));
             }
         }
         self.row(ROW, |p, w| {

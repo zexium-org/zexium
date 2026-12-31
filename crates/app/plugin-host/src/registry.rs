@@ -90,8 +90,7 @@ fn blocklist_path() -> PathBuf {
 fn unix_timestamp() -> String {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs().to_string())
-        .unwrap_or_default()
+        .map_or_default(|d| d.as_secs().to_string())
 }
 
 fn block_vst3_bundle(bundle_path: &str, error: &str) {
@@ -126,9 +125,9 @@ fn block_vst3_bundle(bundle_path: &str, error: &str) {
 fn last_scanning_vst3_bundle(stderr: &str) -> Option<String> {
     const MARKER: &str = "scanning VST3 plugin bundle: ";
     let start = stderr.rfind(MARKER)? + MARKER.len();
-    let rest = &stderr[start..];
+    let rest = stderr.get(start..)?;
     let end = rest.find('\n').unwrap_or(rest.len());
-    let path = rest[..end].trim();
+    let path = rest.get(..end)?.trim();
     if path.is_empty() {
         None
     } else {
@@ -209,12 +208,11 @@ fn run_scan_process_ex(
         }
     };
 
-    let captured_stderr = stderr_reader
+    let output_log = stderr_reader
         .and_then(|handle| handle.join().ok())
         .unwrap_or_default();
-    if !capture_stderr {
-    } else {
-        eprint!("{captured_stderr}");
+    if capture_stderr {
+        eprint!("{output_log}");
     }
 
     let result = match final_status {
@@ -232,7 +230,7 @@ fn run_scan_process_ex(
     };
 
     let _ = std::fs::remove_file(&out_path);
-    (result, final_status, captured_stderr)
+    (result, final_status, output_log)
 }
 
 fn run_scan_process(format_tag: &str) -> Option<String> {
@@ -342,7 +340,7 @@ fn scan_lv2_system() -> Vec<PluginCatalogEntry> {
     Vec::new()
 }
 
-fn format_extension(format: PluginFormat) -> &'static str {
+const fn format_extension(format: PluginFormat) -> &'static str {
     match format {
         PluginFormat::Vst3 => "vst3",
         PluginFormat::Clap => "clap",
@@ -389,6 +387,7 @@ fn collect_from_dir(
     }
 }
 
+#[must_use]
 pub fn scan_directories(format: PluginFormat, dirs: &[PathBuf]) -> Vec<PluginCatalogEntry> {
     let ext = format_extension(format);
     if ext.is_empty() {

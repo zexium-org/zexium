@@ -2,6 +2,11 @@
 name = "zexium-extensions"
 version = "0.8.11"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 libloading.workspace = true
@@ -15,5 +20,5 @@ zexium-sdk.workspace = true
 zexium-session.workspace = true
 
 [dev-dependencies]
-zexium-objects = { workspace = true, features = ["test-support"] }
+zexium-objects = { workspace = true, features = ["fixtures"] }
 tempfile.workspace = true

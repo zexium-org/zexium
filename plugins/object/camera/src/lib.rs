@@ -20,7 +20,7 @@ static PARAM_SCHEMA: &[ParamSchema] = &[
         label: StrRef::from_str("近クリップ"),
         kind: ParamKind::Float,
         min: 0.1,
-        max: 100000.0,
+        max: 100_000.0,
         step: 1.0,
         default_float: 1.0,
         enum_options: StrRef::from_str(""),
@@ -30,7 +30,7 @@ static PARAM_SCHEMA: &[ParamSchema] = &[
         label: StrRef::from_str("遠クリップ"),
         kind: ParamKind::Float,
         min: 1.0,
-        max: 1000000.0,
+        max: 1_000_000.0,
         step: 10.0,
         default_float: 50000.0,
         enum_options: StrRef::from_str(""),
@@ -75,19 +75,19 @@ unsafe extern "C" fn meta() -> *const ObjectMeta {
     &raw const META
 }
 
-unsafe extern "C" fn vertex_count() -> u32 {
+const unsafe extern "C" fn vertex_count() -> u32 {
     0
 }
 
-unsafe extern "C" fn slang() -> SlangSource {
+const unsafe extern "C" fn slang() -> SlangSource {
     SlangSource {
         ptr: std::ptr::null(),
         len: 0,
     }
 }
 
-unsafe extern "C" fn render(_ctx: *const RenderContext) {}
-unsafe extern "C" fn setup_accelerator(
+const unsafe extern "C" fn render(_ctx: *const RenderContext) {}
+const unsafe extern "C" fn setup_accelerator(
     accelerator: *const zexium_object_api::AcceleratorHandleV2,
 ) -> u32 {
     if accelerator.is_null() {

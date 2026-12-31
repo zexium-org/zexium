@@ -2,7 +2,6 @@
 
 use super::bind_layouts::NGPU_READBACK_BINDINGS;
 use super::frame::Scope;
-use super::textures::{create_effect_texture, create_render_target, create_texture};
 use super::{ComposeCacheKey, RenderEngine};
 use ngpu::api::{
     Access, BufferDesc, BufferFlags, BufferKind, ResourceAccess, ResourceUse, Texture,
@@ -103,6 +102,10 @@ impl RenderEngine {
         if let Some(cached) = self.scene_texture_cache.get(&cache_key) {
             return Some(cached.clone());
         }
+        let (target, texture, effects) = self
+            .create_targets("Composed Texture", width, height)
+            .inspect_err(|error| eprintln!("[Zexium] {error}"))
+            .ok()?;
         let saved_size = [self.render_width, self.render_height];
         let saved_target = self.target.clone();
         let saved_texture = self.texture.clone();
@@ -110,10 +113,9 @@ impl RenderEngine {
         let saved_pool = std::mem::take(&mut self.effect_object_pool);
 
         [self.render_width, self.render_height] = [width, height];
-        self.target = create_render_target(&self.device, width, height);
-        self.texture = create_texture(&self.device, "Composed Texture", width, height);
-        self.effect_ping = create_effect_texture(&self.device, width, height);
-        self.effect_pong = create_effect_texture(&self.device, width, height);
+        self.target = target;
+        self.texture = texture;
+        [self.effect_ping, self.effect_pong] = effects;
 
         let project = scope.world.get_project();
         self.render_at(scope, objects, &project);

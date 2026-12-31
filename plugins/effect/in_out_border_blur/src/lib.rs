@@ -1,4 +1,5 @@
 use zexium_effect_api::passes::{PassError, Passes, buffer, ease, in_out_rate, object, output};
+use zexium_shared_abi::num;
 
 fn render(passes: &Passes<'_>) -> Result<(), PassError> {
     let rate = in_out_rate(
@@ -7,7 +8,11 @@ fn render(passes: &Passes<'_>) -> Result<(), PassError> {
         passes.param(2) > 0.5,
         passes.param(3),
     );
-    let eased = ease(passes.param(4) as u32, passes.param(5) as u32, rate);
+    let eased = ease(
+        num::floor_u32(passes.param(4)),
+        num::floor_u32(passes.param(5)),
+        rate,
+    );
     let sigma = (passes.param(0) * (1.0 - eased)).max(0.0);
     let blurred = buffer("blurred/0");
     passes.blur(object(), blurred, sigma, false)?;

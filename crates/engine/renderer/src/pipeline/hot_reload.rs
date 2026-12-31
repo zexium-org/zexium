@@ -27,7 +27,10 @@ impl RenderEngine {
             return;
         }
         // 標準オブジェクトは内蔵shapeシェーダのため、頂点数表だけ更新する。
-        self.pipelines = build_standard_pipelines(&self.device);
+        match build_standard_pipelines(&self.device) {
+            Ok(pipelines) => self.pipelines = pipelines,
+            Err(error) => eprintln!("[Zexium] {error}"),
+        }
     }
 
     fn apply_effect_reload(&mut self, path: &std::path::Path) {

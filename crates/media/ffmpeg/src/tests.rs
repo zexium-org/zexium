@@ -63,7 +63,7 @@ fn assert_frame(decoder: &mut UniquePtr<ffi::VideoDecoder>, index: i64) {
     let mut pixels = vec![0; (WIDTH * HEIGHT * 3 / 2) as usize];
     decoder.pin_mut().copy_pixels(&mut pixels).expect("pixels");
     let expected = 16 + i32::from(gray_of(index)) * 219 / 255;
-    let actual = i32::from(pixels[0]);
+    let actual = i32::from(*pixels.first().unwrap());
     assert!(
         (actual - expected).abs() <= 3,
         "frame {index}: {actual} != {expected}"

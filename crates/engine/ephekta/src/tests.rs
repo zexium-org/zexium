@@ -5,9 +5,13 @@ use crate::{is_host_effect, is_passthrough};
 #[test]
 fn curve_passes_through_its_points() {
     let points = [0.1, 0.5, 0.6, 0.9];
-    let [a, b, c, d] = cubic(points);
+    let [cube, square, linear, constant] = cubic(points);
     for (x, expected) in [0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0].into_iter().zip(points) {
-        let y = ((a * x + b) * x + c) * x + d;
+        let y = f32::mul_add(
+            f32::mul_add(f32::mul_add(cube, x, square), x, linear),
+            x,
+            constant,
+        );
         assert!((y - expected).abs() < 1e-5, "{x}: {y} != {expected}");
     }
     let identity = cubic([0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0]);

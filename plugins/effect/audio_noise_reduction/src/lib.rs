@@ -1,4 +1,4 @@
-use zexium_effect_api::audio::{AudioProcessor, Block, Spectral, from_db};
+use zexium_effect_api::audio::{AudioProcessor, Block, Spectral, from_db, side};
 
 #[derive(Default)]
 struct State {
@@ -12,8 +12,8 @@ impl AudioProcessor for State {
         let floor = from_db(block.param(0));
         let sensitivity = block.param(1) / 100.0;
         block.map(|channel, x, _| {
-            let noise = &mut self.noise[channel];
-            self.frames[channel].run(x, |re, im| {
+            let noise = side(&mut self.noise, channel);
+            side(&mut self.frames, channel).run(x, |re, im| {
                 noise.resize(re.len(), f32::MAX);
                 for ((re, im), noise) in re.iter_mut().zip(im.iter_mut()).zip(noise.iter_mut()) {
                     let level = re.hypot(*im);

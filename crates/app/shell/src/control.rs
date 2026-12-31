@@ -1,6 +1,7 @@
 //! 値の欄。プロパティとダイアログが同じ部品で値を表示・編集する。
 
 use std::ops::Range;
+use zexium_foundation::num;
 
 use contixion::core::Reducer;
 use contixion::icons::IconName;
@@ -25,8 +26,8 @@ use zexium_easing_standard::Side;
 const HUE_LENGTH: f32 = 192.0;
 
 /// 欄が編集する値。
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Target {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
     /// オブジェクトの値。`end` は区間の終了値。
     Param {
         param: Param,
@@ -41,8 +42,8 @@ pub(crate) enum Target {
 }
 
 /// 曲線の編集画面の欄。`usize` の軸は 0 が横、1 が縦。
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum CurveField {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CurveField {
     At(usize),
     Handle(Side, usize),
     Joint,
@@ -60,7 +61,7 @@ pub(crate) enum CurveField {
 
 /// 欄へ入れる新しい値。
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Setting {
+pub enum Setting {
     Number(f64),
     Toggle(bool),
     Choice(usize),
@@ -69,7 +70,7 @@ pub(crate) enum Setting {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct NumberSpec {
+pub struct NumberSpec {
     pub(crate) value: f64,
     pub(crate) min: f64,
     pub(crate) max: f64,
@@ -77,11 +78,11 @@ pub(crate) struct NumberSpec {
 }
 
 impl NumberSpec {
-    pub(crate) const fn integer(value: i64, min: i64, max: i64) -> Self {
+    pub(crate) fn integer(value: i64, min: i64, max: i64) -> Self {
         Self {
-            value: value as f64,
-            min: min as f64,
-            max: max as f64,
+            value: num::wide_signed(value),
+            min: num::wide_signed(min),
+            max: num::wide_signed(max),
             decimals: 0,
         }
     }
@@ -107,24 +108,24 @@ impl NumberSpec {
         if span <= 0.0 {
             return 0.0;
         }
-        ((self.value - self.min) / span).clamp(0.0, 1.0) as f32
+        num::narrow(((self.value - self.min) / span).clamp(0.0, 1.0))
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Choice {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
     pub(crate) options: Vec<String>,
     pub(crate) selected: usize,
 }
 
 /// 文字入力中の欄。
-pub(crate) struct EditingField<'a> {
+pub struct EditingField<'a> {
     pub(crate) target: Option<&'a Target>,
     pub(crate) view: &'a View,
 }
 
 /// 選択中の複数行欄。1 度に 1 つだけを編集する。
-pub(crate) struct EditingArea<'a> {
+pub struct EditingArea<'a> {
     pub(crate) param: Option<&'a Param>,
     pub(crate) view: &'a View,
 }
@@ -137,7 +138,7 @@ impl EditingField<'_> {
 
 /// 編集中の複数行欄と、その対象。
 #[derive(Default)]
-pub(crate) struct AreaField {
+pub struct AreaField {
     pub(crate) state: TextAreaState,
     pub(crate) param: Option<Param>,
     /// `state` が最後に一致していた値。違いは利用者の入力か、外からの変更を表す。
@@ -183,7 +184,7 @@ fn area_state(text: String, height: f32) -> TextAreaState {
 }
 
 /// 描画に共通の材料。
-pub(crate) struct Painter<'a> {
+pub struct Painter<'a> {
     pub(crate) style: Style,
     pub(crate) surface: &'a mut Surface,
     pub(crate) widgets: &'a mut Widgets,
@@ -204,7 +205,7 @@ impl Painter<'_> {
     pub(crate) fn number(
         &mut self,
         target: Target,
-        spec: NumberSpec,
+        spec: &NumberSpec,
         size @ [w, h]: [f32; 2],
     ) -> View {
         if self.editing.replaces(&target) {
@@ -466,7 +467,7 @@ impl Painter<'_> {
     }
 
     pub(crate) fn caption(&self, text: impl Into<String>, size: [f32; 2]) -> View {
-        self.style.cell(text, size, self.style.sub())
+        Style::cell(text, size, self.style.sub())
     }
 }
 

@@ -83,6 +83,6 @@ fn dragging_an_anchor_writes_the_curve_to_the_keyframe() {
     workspace.apply(moved).unwrap();
 
     let path = editor.path(workspace.active().world()).unwrap();
-    let at = path.nodes()[1].at;
+    let at = path.nodes().get(1).unwrap().at;
     assert!((at[0] - 0.25).abs() < 1e-3 && (at[1] - 0.8).abs() < 1e-3);
 }

@@ -262,13 +262,11 @@ impl RenderQueue {
                 };
                 if let Err(error) = host.activate_session(&next.project_dir) {
                     eprintln!("[Zexium][export] キュージョブをスキップ: {error}");
-                    let mut q = lock(&inner);
-                    q.current = None;
+                    lock(&inner).current = None;
                     continue;
                 }
                 let _ = run(host.as_ref(), next.job);
-                let mut q = lock(&inner);
-                q.current = None;
+                lock(&inner).current = None;
             }
         });
     }

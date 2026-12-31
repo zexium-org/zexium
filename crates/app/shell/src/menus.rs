@@ -3,13 +3,14 @@
 use contixion::icons::IconName;
 use zexium_actions::{AnyAction, CommandId, PropertyAction, SettingsAction, TimelineAction};
 use zexium_ecs::EcsWorld;
+use zexium_foundation::num;
 use zexium_infra::localization::{object_name, tr};
 use zexium_object_api::{AUDIO_STABLE_ID, IMAGE_STABLE_ID, VIDEO_STABLE_ID};
 use zexium_session::Workspace;
 
 mod easing;
 
-pub(crate) use easing::{easing, key};
+pub use easing::{easing, key};
 
 use crate::command::{Command, Entry, Pick};
 use crate::control::{Setting, Target};
@@ -18,11 +19,11 @@ use crate::properties::{number_actions, object_track};
 use crate::shortcuts;
 use crate::timeline::{zoom_percent, zoom_scale};
 
-fn timeline(action: TimelineAction) -> Command {
+const fn timeline(action: TimelineAction) -> Command {
     Command::Act(AnyAction::Timeline(action))
 }
 
-fn property(action: PropertyAction) -> Command {
+const fn property(action: PropertyAction) -> Command {
     Command::Act(AnyAction::Property(action))
 }
 
@@ -34,157 +35,160 @@ fn item(workspace: &Workspace, label: &str, icon: IconName, id: CommandId) -> En
 
 /// 表示中のパネル。
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Shown {
+pub struct Shown {
     pub(crate) timeline: bool,
     pub(crate) properties: bool,
 }
 
-pub(crate) fn bar(ws: &Workspace, shown: Shown) -> Vec<(String, Vec<Entry>)> {
+fn file_entries(ws: &Workspace) -> Vec<Entry> {
+    vec![
+        item(
+            ws,
+            "新規プロジェクト",
+            IconName::FileAdd,
+            CommandId::NewProject,
+        ),
+        item(
+            ws,
+            "プロジェクトを開く",
+            IconName::FolderOpen,
+            CommandId::OpenProject,
+        ),
+        Entry::Line,
+        item(
+            ws,
+            "上書き保存",
+            IconName::SaveFloppy,
+            CommandId::SaveProject,
+        ),
+        item(
+            ws,
+            "名前を付けて保存",
+            IconName::SaveFloppy,
+            CommandId::SaveProjectAs,
+        ),
+        Entry::Line,
+        item(
+            ws,
+            "メディアの書き出し",
+            IconName::Export,
+            CommandId::ExportMedia,
+        ),
+        Entry::Line,
+        item(
+            ws,
+            "プロジェクトを閉じる",
+            IconName::Close,
+            CommandId::CloseProjectTab,
+        ),
+        item(ws, "終了", IconName::Close, CommandId::Quit),
+    ]
+}
+
+fn edit_entries(ws: &Workspace) -> Vec<Entry> {
     let project = ws.active();
     let selected = !project.selection().is_empty();
     let range = project.selection_range().is_some();
+    vec![
+        item(ws, "元に戻す", IconName::Undo, CommandId::Undo).enabled(project.can_undo()),
+        item(ws, "やり直す", IconName::Redo, CommandId::Redo).enabled(project.can_redo()),
+        Entry::Line,
+        item(ws, "切り取り", IconName::Cut, CommandId::Cut).enabled(selected),
+        item(ws, "コピー", IconName::Copy, CommandId::Copy).enabled(selected),
+        item(ws, "貼り付け", IconName::Paste, CommandId::Paste).enabled(ws.can_paste()),
+        item(ws, "複製", IconName::Duplicate, CommandId::Duplicate).enabled(selected),
+        item(ws, "削除", IconName::Delete, CommandId::DeleteSelected).enabled(selected),
+        Entry::new(tr("すべて選択"), Command::SelectAll).shortcut(Some("Ctrl+A".to_owned())),
+        Entry::Line,
+        item(
+            ws,
+            "再生位置で分割",
+            IconName::Cut,
+            CommandId::SplitAtPlayhead,
+        ),
+        item(ws, "範囲を削除", IconName::Delete, CommandId::CutRange).enabled(range),
+        item(
+            ws,
+            "範囲を削除して詰める",
+            IconName::Delete,
+            CommandId::CutRangeAndPack,
+        )
+        .enabled(range),
+        item(
+            ws,
+            "リップル編集",
+            IconName::Layers,
+            CommandId::ToggleRipple,
+        )
+        .checked(ws.ripple()),
+    ]
+}
+
+fn settings_entries(ws: &Workspace) -> Vec<Entry> {
+    vec![
+        item(
+            ws,
+            "プロジェクト設定",
+            IconName::Properties,
+            CommandId::ShowProjectSettings,
+        ),
+        item(
+            ws,
+            "シーン設定",
+            IconName::MovieCamera,
+            CommandId::ShowSceneSettings,
+        ),
+        Entry::Line,
+        item(
+            ws,
+            "環境設定",
+            IconName::Settings,
+            CommandId::ShowSystemSettings,
+        ),
+        item(
+            ws,
+            "ショートカット",
+            IconName::Keyboard,
+            CommandId::ShowKeybindings,
+        ),
+    ]
+}
+
+fn view_entries(ws: &Workspace, shown: Shown) -> Vec<Entry> {
+    vec![
+        item(
+            ws,
+            "タイムライン",
+            IconName::Layers,
+            CommandId::ShowTimeline,
+        )
+        .checked(shown.timeline),
+        item(
+            ws,
+            "オブジェクト設定",
+            IconName::Properties,
+            CommandId::ShowProperties,
+        )
+        .checked(shown.properties),
+        item(
+            ws,
+            "プレビューのみ",
+            IconName::Video,
+            CommandId::ShowPreview,
+        )
+        .checked(!shown.timeline && !shown.properties),
+        Entry::Line,
+        item(ws, "拡大", IconName::ZoomIn, CommandId::ZoomIn),
+        item(ws, "縮小", IconName::ZoomOut, CommandId::ZoomOut),
+    ]
+}
+
+pub fn bar(ws: &Workspace, shown: Shown) -> Vec<(String, Vec<Entry>)> {
     let menus = [
-        (
-            "ファイル",
-            vec![
-                item(
-                    ws,
-                    "新規プロジェクト",
-                    IconName::FileAdd,
-                    CommandId::NewProject,
-                ),
-                item(
-                    ws,
-                    "プロジェクトを開く",
-                    IconName::FolderOpen,
-                    CommandId::OpenProject,
-                ),
-                Entry::Line,
-                item(
-                    ws,
-                    "上書き保存",
-                    IconName::SaveFloppy,
-                    CommandId::SaveProject,
-                ),
-                item(
-                    ws,
-                    "名前を付けて保存",
-                    IconName::SaveFloppy,
-                    CommandId::SaveProjectAs,
-                ),
-                Entry::Line,
-                item(
-                    ws,
-                    "メディアの書き出し",
-                    IconName::Export,
-                    CommandId::ExportMedia,
-                ),
-                Entry::Line,
-                item(
-                    ws,
-                    "プロジェクトを閉じる",
-                    IconName::Close,
-                    CommandId::CloseProjectTab,
-                ),
-                item(ws, "終了", IconName::Close, CommandId::Quit),
-            ],
-        ),
-        (
-            "編集",
-            vec![
-                item(ws, "元に戻す", IconName::Undo, CommandId::Undo).enabled(project.can_undo()),
-                item(ws, "やり直す", IconName::Redo, CommandId::Redo).enabled(project.can_redo()),
-                Entry::Line,
-                item(ws, "切り取り", IconName::Cut, CommandId::Cut).enabled(selected),
-                item(ws, "コピー", IconName::Copy, CommandId::Copy).enabled(selected),
-                item(ws, "貼り付け", IconName::Paste, CommandId::Paste).enabled(ws.can_paste()),
-                item(ws, "複製", IconName::Duplicate, CommandId::Duplicate).enabled(selected),
-                item(ws, "削除", IconName::Delete, CommandId::DeleteSelected).enabled(selected),
-                Entry::new(tr("すべて選択"), Command::SelectAll)
-                    .shortcut(Some("Ctrl+A".to_owned())),
-                Entry::Line,
-                item(
-                    ws,
-                    "再生位置で分割",
-                    IconName::Cut,
-                    CommandId::SplitAtPlayhead,
-                ),
-                item(ws, "範囲を削除", IconName::Delete, CommandId::CutRange).enabled(range),
-                item(
-                    ws,
-                    "範囲を削除して詰める",
-                    IconName::Delete,
-                    CommandId::CutRangeAndPack,
-                )
-                .enabled(range),
-                item(
-                    ws,
-                    "リップル編集",
-                    IconName::Layers,
-                    CommandId::ToggleRipple,
-                )
-                .checked(ws.ripple()),
-            ],
-        ),
-        (
-            "設定",
-            vec![
-                item(
-                    ws,
-                    "プロジェクト設定",
-                    IconName::Properties,
-                    CommandId::ShowProjectSettings,
-                ),
-                item(
-                    ws,
-                    "シーン設定",
-                    IconName::MovieCamera,
-                    CommandId::ShowSceneSettings,
-                ),
-                Entry::Line,
-                item(
-                    ws,
-                    "環境設定",
-                    IconName::Settings,
-                    CommandId::ShowSystemSettings,
-                ),
-                item(
-                    ws,
-                    "ショートカット",
-                    IconName::Keyboard,
-                    CommandId::ShowKeybindings,
-                ),
-            ],
-        ),
-        (
-            "表示",
-            vec![
-                item(
-                    ws,
-                    "タイムライン",
-                    IconName::Layers,
-                    CommandId::ShowTimeline,
-                )
-                .checked(shown.timeline),
-                item(
-                    ws,
-                    "オブジェクト設定",
-                    IconName::Properties,
-                    CommandId::ShowProperties,
-                )
-                .checked(shown.properties),
-                item(
-                    ws,
-                    "プレビューのみ",
-                    IconName::Video,
-                    CommandId::ShowPreview,
-                )
-                .checked(!shown.timeline && !shown.properties),
-                Entry::Line,
-                item(ws, "拡大", IconName::ZoomIn, CommandId::ZoomIn),
-                item(ws, "縮小", IconName::ZoomOut, CommandId::ZoomOut),
-            ],
-        ),
+        ("ファイル", file_entries(ws)),
+        ("編集", edit_entries(ws)),
+        ("設定", settings_entries(ws)),
+        ("表示", view_entries(ws, shown)),
         (
             "ヘルプ",
             vec![
@@ -231,7 +235,7 @@ fn add_object(frame: i32, layer: i32) -> Entry {
     .icon(IconName::Add)
 }
 
-pub(crate) fn grid(ws: &Workspace, frame: i32, layer: i32) -> Vec<Entry> {
+pub fn grid(ws: &Workspace, frame: i32, layer: i32) -> Vec<Entry> {
     let project = ws.active();
     let scene = project.world().active_scene();
     vec![
@@ -250,7 +254,7 @@ pub(crate) fn grid(ws: &Workspace, frame: i32, layer: i32) -> Vec<Entry> {
     ]
 }
 
-pub(crate) fn clip(ws: &Workspace, id: usize) -> Vec<Entry> {
+pub fn clip(ws: &Workspace, id: usize) -> Vec<Entry> {
     let project = ws.active();
     let world = project.world();
     let ids = project.selection();
@@ -307,7 +311,7 @@ pub(crate) fn clip(ws: &Workspace, id: usize) -> Vec<Entry> {
     entries
 }
 
-pub(crate) fn layer(world: &EcsWorld, layer: i32) -> Vec<Entry> {
+pub fn layer(world: &EcsWorld, layer: i32) -> Vec<Entry> {
     let (visible, locked) = usize::try_from(layer)
         .ok()
         .and_then(|index| world.layer_states().get(index).copied())
@@ -356,7 +360,7 @@ pub(crate) fn layer(world: &EcsWorld, layer: i32) -> Vec<Entry> {
     ]
 }
 
-pub(crate) fn scene(world: &EcsWorld, id: i32) -> Vec<Entry> {
+pub fn scene(world: &EcsWorld, id: i32) -> Vec<Entry> {
     vec![
         Entry::new(
             tr("シーン設定"),
@@ -372,7 +376,7 @@ pub(crate) fn scene(world: &EcsWorld, id: i32) -> Vec<Entry> {
     ]
 }
 
-pub(crate) fn zoom(world: &EcsWorld) -> Vec<Entry> {
+pub fn zoom(world: &EcsWorld) -> Vec<Entry> {
     let current = zoom_percent(world.zoom());
     [10, 25, 50, 75, 100, 150, 200, 300, 400]
         .into_iter()
@@ -387,9 +391,11 @@ pub(crate) fn zoom(world: &EcsWorld) -> Vec<Entry> {
 }
 
 /// `percent` 表示の倍率へ変える編集。
-pub(crate) fn set_zoom(percent: f64) -> TimelineAction {
+pub fn set_zoom(percent: f64) -> TimelineAction {
     TimelineAction::SetZoom {
-        percent: (zoom_scale(percent as i32) * 100.0).round() as i32,
+        percent: num::round_i32(f64::from(
+            (zoom_scale(num::trunc_i32(percent)) * 100.0).round(),
+        )),
     }
 }
 
@@ -436,13 +442,7 @@ fn presets(ws: &Workspace, id: usize, index: usize) -> Option<Entry> {
     Some(Entry::sub(tr("プリセット"), entries))
 }
 
-pub(crate) fn stack(
-    ws: &Workspace,
-    id: usize,
-    index: usize,
-    count: usize,
-    plugin: bool,
-) -> Vec<Entry> {
+pub fn stack(ws: &Workspace, id: usize, index: usize, count: usize, plugin: bool) -> Vec<Entry> {
     let reorder = |to| {
         let from = index;
         property(if plugin {
@@ -472,7 +472,7 @@ pub(crate) fn stack(
     entries
 }
 
-pub(crate) fn preview(world: &EcsWorld, id: usize) -> Vec<Entry> {
+pub fn preview(world: &EcsWorld, id: usize) -> Vec<Entry> {
     let reset = |label: &str, values: &[(&str, f32)]| {
         let actions = values
             .iter()

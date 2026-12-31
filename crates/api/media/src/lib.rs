@@ -18,13 +18,19 @@ pub trait VideoSource: Send {
     /// 単独で復号できるフレームの番号。昇順。
     fn keyframes(&self) -> Vec<i64>;
     /// `index` 番目のフレームを RGBA テクスチャにする。
+    ///
+    /// # Errors
+    ///
+    /// デコードまたは GPU への転送に失敗した場合。
     fn frame(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String>;
 }
 
 pub trait ImageSource: Send {
     fn width(&self) -> u32;
     fn height(&self) -> u32;
-    fn texture(&self, device: &Device, queue: &Queue) -> Texture;
+    /// # Errors
+    /// GPU のテクスチャを作れない場合。
+    fn texture(&self, device: &Device, queue: &Queue) -> Result<Texture, String>;
 }
 
 pub struct AudioBuffer {
@@ -34,10 +40,12 @@ pub struct AudioBuffer {
 }
 
 impl AudioBuffer {
+    #[must_use]
     pub fn frame_count(&self) -> usize {
         self.samples.len() / self.channels.max(1) as usize
     }
 
+    #[must_use]
     pub fn range(&self, start_sample: usize, sample_count: usize) -> &[f32] {
         let channels = self.channels.max(1) as usize;
         let start = start_sample
@@ -46,7 +54,7 @@ impl AudioBuffer {
         let end = (start_sample + sample_count)
             .saturating_mul(channels)
             .min(self.samples.len());
-        &self.samples[start..end]
+        self.samples.get(start..end).unwrap_or_default()
     }
 }
 
@@ -107,6 +115,9 @@ pub struct EncodedChunk {
 }
 
 pub trait VideoEncoder: Send {
+    /// # Errors
+    ///
+    /// エンコードに失敗した場合。
     fn encode_rgba(
         &mut self,
         rgba: &Texture,
@@ -115,6 +126,9 @@ pub trait VideoEncoder: Send {
         pts: i64,
         force_keyframe: bool,
     ) -> Result<Vec<EncodedChunk>, String>;
+    /// # Errors
+    ///
+    /// エンコーダの終端処理に失敗した場合。
     fn flush(&mut self) -> Result<Vec<EncodedChunk>, String>;
 }
 

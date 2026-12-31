@@ -6,6 +6,7 @@ mod playback;
 mod presets;
 mod preview;
 mod project;
+mod projects;
 mod property;
 mod session;
 mod settings;
@@ -29,6 +30,7 @@ use export::ExportProgress;
 use playback::Playback;
 use presets::Presets;
 pub use project::{Project, load_world};
+pub use projects::Projects;
 
 /// 表示中の画面。ダイアログを伴うコマンドは対象画面の切替のみを行う。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -49,7 +51,7 @@ pub enum Panel {
 /// 全プロジェクトと共有状態。`projects`は常に1件以上、`active`は常に範囲内。
 pub struct Workspace {
     data_dir: PathBuf,
-    projects: Vec<Project>,
+    projects: Projects,
     active: usize,
     clipboard: Vec<ObjectDoc>,
     exports: RenderQueue,
@@ -72,7 +74,7 @@ impl Workspace {
         let keymap = settings::load_keymap(&data_dir);
         let presets = Presets::load(data_dir.join("settings"));
         Self {
-            projects: vec![Project::untitled(None, &settings)],
+            projects: Projects::new(Project::untitled(None, &settings)),
             data_dir,
             active: 0,
             clipboard: Vec::new(),
@@ -116,7 +118,9 @@ impl Workspace {
     /// 再生中なら`now`まで再生を進める。末尾で停止する。
     pub fn tick(&mut self, now: Instant) {
         if self.playing {
-            self.playing = self.playback.advance(&mut self.projects[self.active], now);
+            self.playing = self
+                .playback
+                .advance(self.projects.at_mut(self.active), now);
             if !self.playing {
                 self.playback.stop();
             }
@@ -124,7 +128,7 @@ impl Workspace {
     }
 
     #[must_use]
-    pub fn projects(&self) -> &[Project] {
+    pub const fn projects(&self) -> &Projects {
         &self.projects
     }
 
@@ -180,11 +184,11 @@ impl Workspace {
 
     #[must_use]
     pub fn active(&self) -> &Project {
-        &self.projects[self.active]
+        self.projects.at(self.active)
     }
 
     fn active_mut(&mut self) -> &mut Project {
-        &mut self.projects[self.active]
+        self.projects.at_mut(self.active)
     }
 
     #[must_use]
@@ -238,7 +242,7 @@ impl Workspace {
                 .collect::<Vec<_>>(),
             "effect_ids": zexium_effects::loader::registry()
                 .iter()
-                .map(|effect| effect.id.to_owned())
+                .map(|effect| effect.id.clone())
                 .collect::<Vec<_>>(),
         })
     }

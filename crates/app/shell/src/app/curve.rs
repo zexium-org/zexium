@@ -4,6 +4,8 @@ use contixion::input::PointerButton;
 use zexium_actions::{AnyAction, KeyBinding, SettingsAction, TrackRef};
 use zexium_easing_standard::{CurvePath, EasingPayload, Joint, Modifier, Shape};
 use zexium_ecs::EcsWorld;
+use zexium_foundation::lane;
+use zexium_foundation::num;
 
 use super::ShellApp;
 use crate::command::{CurveCommand, Entry};
@@ -143,7 +145,7 @@ impl ShellApp {
     /// 曲線の欄へ入れた値を反映する。
     pub(super) fn set_curve(&mut self, field: &CurveField, setting: Setting) {
         let number = match setting {
-            Setting::Number(value) => value as f32,
+            Setting::Number(value) => num::narrow(value),
             _ => 0.0,
         };
         let choice = match setting {
@@ -160,7 +162,9 @@ impl ShellApp {
                     return;
                 };
                 let mut delta = [0.0; 2];
-                delta[axis.min(1)] = number - node.at[axis.min(1)];
+                if let Some(value) = delta.get_mut(axis.min(1)) {
+                    *value = number - lane::of2(node.at, axis);
+                }
                 path.translate(&[index].into(), delta);
             }),
             (&CurveField::Handle(side, axis), Some(index)) => self.reshape(|path, _| {
@@ -168,7 +172,9 @@ impl ShellApp {
                     return;
                 };
                 let mut offset = node.handle(side);
-                offset[axis.min(1)] = number;
+                if let Some(value) = offset.get_mut(axis.min(1)) {
+                    *value = number;
+                }
                 path.set_handle(index, side, offset, false);
             }),
             (CurveField::Joint, _) => {
@@ -279,10 +285,11 @@ impl ShellApp {
                 });
             }
             (PointerButton::Primary, Some(Hit::Node(index))) if clicks == 2 => {
-                let joint = match path.nodes()[index].joint {
-                    Joint::Corner => Joint::Smooth,
-                    Joint::Smooth | Joint::Symmetric => Joint::Corner,
-                };
+                let corner = path
+                    .nodes()
+                    .get(index)
+                    .is_some_and(|node| node.joint == Joint::Corner);
+                let joint = if corner { Joint::Smooth } else { Joint::Corner };
                 editor.selected = [index].into();
                 self.join(joint);
             }
@@ -306,9 +313,9 @@ impl ShellApp {
                 let keep = if held.shift {
                     editor.selected.clone()
                 } else {
-                    Default::default()
+                    std::collections::BTreeSet::default()
                 };
-                editor.selected = keep.clone();
+                editor.selected.clone_from(&keep);
                 editor.drag = Some(CurveDrag::Marquee {
                     from: at,
                     to: at,

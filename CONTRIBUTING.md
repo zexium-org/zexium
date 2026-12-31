@@ -94,7 +94,7 @@ cargo fmt --all
 ```
 
 ```sh
-cargo clippy --all-targets -- -D warnings
+just clippy
 ```
 
 ```sh

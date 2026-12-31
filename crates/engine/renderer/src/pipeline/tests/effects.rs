@@ -34,7 +34,7 @@ fn bundled_effects_run_on_gpu() {
         return;
     }
     zexium_effects::loader::load_all(&effects_dir);
-    let mut engine = RenderEngine::new(device, queue, 32, 32);
+    let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let context = super::super::plugin_effect::EffectContext {
         span: zexium_ecs::systems::ClipSpan::default(),
@@ -66,7 +66,7 @@ fn effect_context_reaches_the_shader() {
         return;
     }
     zexium_effects::loader::load_all(&effects_dir.join("effects"));
-    let mut engine = RenderEngine::new(device, queue, 4, 4);
+    let mut engine = RenderEngine::new(device, queue, 4, 4).unwrap();
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let white: Vec<u8> = half::f16::from_f32(1.0).to_le_bytes().repeat(4 * 4 * 4);
     let layout = ngpu::api::TextureDataLayout {
@@ -117,7 +117,7 @@ fn transform_effects_move_the_expected_pixels() {
         return;
     }
     zexium_effects::loader::load_all(&effects_dir.join("effects"));
-    let mut engine = RenderEngine::new(device, queue, 4, 4);
+    let mut engine = RenderEngine::new(device, queue, 4, 4).unwrap();
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     // (0, 1) の1画素だけを不透明にする。
     let one = half::f16::from_f32(1.0).to_le_bytes();
@@ -182,7 +182,7 @@ fn blur_based_effects_keep_their_sizes() {
         return;
     }
     zexium_effects::loader::load_all(&root.join("effects"));
-    let mut engine = RenderEngine::new(device, queue, SIDE, SIDE);
+    let mut engine = RenderEngine::new(device, queue, SIDE, SIDE).unwrap();
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let context = super::super::plugin_effect::EffectContext {
         span: zexium_ecs::systems::ClipSpan::default(),
@@ -281,7 +281,7 @@ fn every_plugin_effect_runs() {
         return;
     }
     zexium_effects::loader::load_all(&built.join("effects"));
-    let mut engine = RenderEngine::new(device, queue, SIDE, SIDE);
+    let mut engine = RenderEngine::new(device, queue, SIDE, SIDE).unwrap();
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let context = super::super::plugin_effect::EffectContext {
         span: zexium_ecs::systems::ClipSpan::default(),
@@ -354,7 +354,7 @@ fn image_file_effect_samples_the_file() {
     std::fs::write(&path, bmp).expect("bmp");
 
     let n = u32::from(N);
-    let mut engine = RenderEngine::new(device, queue, n, n);
+    let mut engine = RenderEngine::new(device, queue, n, n).unwrap();
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let white = half::f16::from_f32(1.0).to_le_bytes();
     let pixels = vec![[white; 4].concat(); usize::from(N) * usize::from(N)].concat();
@@ -402,7 +402,7 @@ fn preview_only_and_user_shader_change_the_output() {
         return;
     }
     zexium_effects::loader::load_all(&effects_dir.join("effects"));
-    let mut engine = RenderEngine::new(device, queue, 4, 4);
+    let mut engine = RenderEngine::new(device, queue, 4, 4).unwrap();
     let (src, dst) = (engine.effect_ping.clone(), engine.effect_pong.clone());
     let white: Vec<u8> = half::f16::from_f32(1.0).to_le_bytes().repeat(4 * 4 * 4);
     let layout = ngpu::api::TextureDataLayout {

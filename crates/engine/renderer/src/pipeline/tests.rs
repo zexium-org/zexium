@@ -26,7 +26,7 @@ fn render_engine_new_succeeds() {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
     };
-    let engine = RenderEngine::new(device, queue, 64, 64);
+    let engine = RenderEngine::new(device, queue, 64, 64).unwrap();
     assert_eq!(engine.render_width, 64);
     assert_eq!(engine.render_height, 64);
 }
@@ -55,7 +55,7 @@ fn render_empty_scene_clears_target() {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
     };
-    let mut engine = RenderEngine::new(device, queue, 32, 32);
+    let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
     let project = ProjectResource::new();
     let world = zexium_ecs::EcsWorld::new();
     let captured = std::collections::HashMap::new();
@@ -100,7 +100,7 @@ fn effect_chain_does_not_leak_to_adjacent_object() {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
     };
-    let mut engine = RenderEngine::new(device, queue, 32, 32);
+    let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
     let project = ProjectResource::new();
     let world = zexium_ecs::EcsWorld::new();
 
@@ -122,7 +122,7 @@ fn distinct_effect_chains_render_independently() {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
     };
-    let mut engine = RenderEngine::new(device, queue, 32, 32);
+    let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
     let project = ProjectResource::new();
     let world = zexium_ecs::EcsWorld::new();
 
@@ -141,8 +141,8 @@ fn resize_render_target_updates_dimensions_and_survives_render() {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
     };
-    let mut engine = RenderEngine::new(device, queue, 64, 64);
-    engine.resize_render_target(128, 72);
+    let mut engine = RenderEngine::new(device, queue, 64, 64).unwrap();
+    engine.resize_render_target(128, 72).unwrap();
     assert_eq!(engine.render_width, 128);
     assert_eq!(engine.render_height, 72);
 
@@ -168,19 +168,21 @@ fn test_reconfigure_accelerator_rebinds_and_renders() {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
     };
-    let mut engine = RenderEngine::new(device, queue, 64, 64);
+    let mut engine = RenderEngine::new(device, queue, 64, 64).unwrap();
 
     let Some((new_device, new_queue)) = headless_device() else {
         eprintln!("{}", t!("[test] 2個目のGPUアダプタ非検出、テストskip"));
         return;
     };
 
-    engine.reconfigure_accelerator(
-        new_device,
-        new_queue,
-        zexium_shared_abi::AcceleratorBackend::Mock,
-        0,
-    );
+    engine
+        .reconfigure_accelerator(
+            new_device,
+            new_queue,
+            zexium_shared_abi::AcceleratorBackend::Mock,
+            0,
+        )
+        .unwrap();
 
     assert!(!is_device_lost());
 
@@ -220,7 +222,7 @@ fn shape_figures_draw() {
     else {
         return;
     };
-    let mut engine = RenderEngine::new(device, queue, N, N);
+    let mut engine = RenderEngine::new(device, queue, N, N).unwrap();
     let mut draw = |figure: u8, stroke_width: f32| {
         let mut object = make_active_object(shape.kind_id, Vec::new());
         // 集中線は直径 2000 画素のため、縮小して画面に収める。
@@ -292,7 +294,7 @@ fn text_object_is_drawn_over_the_background() {
         Some(zexium_foundation::components::TextContent::default()),
     );
     let project = world.get_project();
-    let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    let mut engine = RenderEngine::new(device, queue, project.width, project.height).unwrap();
     let (active, captured) = zexium_ecs::systems::get_active_objects_system(&world);
     engine.render(&world, &active, &captured, &project);
     let pixels = engine.read_frame_rgba8();
@@ -312,7 +314,7 @@ fn media_bindings_match_the_shader() {
         eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
         return;
     };
-    let engine = RenderEngine::new(device, queue, 4, 4);
+    let engine = RenderEngine::new(device, queue, 4, 4).unwrap();
     let texture = engine.effect_ping.clone();
     let mut encoder = engine.device.create_command_encoder(Some("Binding Test"));
     {

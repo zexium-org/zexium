@@ -62,10 +62,10 @@ pub(super) fn blend_state_for(mode: BlendMode) -> BlendState {
     BlendState { color, alpha }
 }
 
-pub(super) fn blend_variants<T, F: Fn(usize, BlendState) -> T>(
-    build: F,
-) -> [T; BLEND_VARIANT_COUNT] {
-    std::array::from_fn(|i| {
+fn blend_variants<T>(
+    build: impl Fn(BlendState) -> Result<T, String>,
+) -> Result<[T; BLEND_VARIANT_COUNT], String> {
+    let variants: [Result<T, String>; BLEND_VARIANT_COUNT] = std::array::from_fn(|i| {
         let mode = match i {
             0 => BlendMode::Normal,
             1 => BlendMode::Add,
@@ -77,24 +77,29 @@ pub(super) fn blend_variants<T, F: Fn(usize, BlendState) -> T>(
             7 => BlendMode::Difference,
             _ => BlendMode::Exclusion,
         };
-        build(i, blend_state_for(mode))
-    })
+        build(blend_state_for(mode))
+    });
+    let variants = variants.into_iter().collect::<Result<Vec<_>, _>>()?;
+    variants
+        .try_into()
+        .map_err(|_| "ブレンドの種類数が一致しません".to_owned())
 }
 
-fn create_shader(device: &ngpu::api::Device, label: &str, source: &str) -> ShaderModule {
+fn create_shader(
+    device: &ngpu::api::Device,
+    label: &str,
+    source: &str,
+) -> Result<ShaderModule, String> {
     device
         .create_shader(&ShaderDesc {
             label: Some(label),
             source,
             gpu_types: &[],
         })
-        .unwrap_or_else(|err| {
-            panic!(
-                "{}",
-                t!(
-                    "[Zexium] シェーダ生成失敗: %{arg0}",
-                    arg0 = format!("{label}: {err}")
-                )
+        .map_err(|err| {
+            t!(
+                "[Zexium] シェーダ生成失敗: %{arg0}",
+                arg0 = format!("{label}: {err}")
             )
         })
 }
@@ -104,7 +109,7 @@ fn build_render_pipeline(
     shader: &ShaderModule,
     blend: Option<BlendState>,
     depth_write: bool,
-) -> RenderPipeline {
+) -> Result<RenderPipeline, String> {
     device
         .create_render_pipeline(&RenderPipelineDesc {
             vertex: shader,
@@ -123,7 +128,7 @@ fn build_render_pipeline(
             }),
             sample_count: SampleCount::X1,
         })
-        .expect(&t!("レンダーパイプライン生成失敗"))
+        .map_err(|error| format!("{}: {error}", t!("レンダーパイプライン生成失敗")))
 }
 
 fn build_blend_pipelines(
@@ -131,18 +136,18 @@ fn build_blend_pipelines(
     label: &str,
     source: &str,
     depth_write: bool,
-) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
-    let shader = create_shader(device, label, source);
-    blend_variants(|_, blend| build_render_pipeline(device, &shader, Some(blend), depth_write))
+) -> Result<[RenderPipeline; BLEND_VARIANT_COUNT], String> {
+    let shader = create_shader(device, label, source)?;
+    blend_variants(|blend| build_render_pipeline(device, &shader, Some(blend), depth_write))
 }
 
 /// 標準オブジェクト（shape）パイプライン。プラグインSlangの代替として
 /// 内蔵shapeシェーダを使う。頂点数はプラグイン申告値を保持する。
 pub(super) fn build_standard_pipelines(
     device: &ngpu::api::Device,
-) -> HashMap<u32, ([RenderPipeline; BLEND_VARIANT_COUNT], u32)> {
-    let fallback = build_blend_pipelines(device, "Standard Object", STANDARD_SLANG, true);
-    registry()
+) -> Result<HashMap<u32, ([RenderPipeline; BLEND_VARIANT_COUNT], u32)>, String> {
+    let fallback = build_blend_pipelines(device, "Standard Object", STANDARD_SLANG, true)?;
+    Ok(registry()
         .iter()
         .filter_map(|plugin| {
             let vertex_count = unsafe { (plugin.vtable.vertex_count)() };
@@ -152,59 +157,56 @@ pub(super) fn build_standard_pipelines(
             // ABI v2: プラグイン公開Slangがあればそれをコンパイルする。
             let slang = unsafe { (plugin.vtable.slang)() };
             let slang = unsafe { slang.as_slice() };
+            // プラグインの Slang が使えなければ、内蔵の図形で描く。
             let pipelines = if slang.is_empty() {
                 fallback.clone()
             } else {
                 let source = String::from_utf8_lossy(slang).into_owned();
                 let wrapped = super::plugin_effect::wrap_object_slang(&source);
-                match device.create_shader(&ShaderDesc {
-                    label: Some(&plugin.stable_id),
-                    source: &wrapped,
-                    gpu_types: &[],
-                }) {
-                    Ok(shader) => blend_variants(|_, blend| {
-                        build_render_pipeline(device, &shader, Some(blend), true)
-                    }),
-                    Err(err) => {
-                        eprintln!(
-                            "[Zexium] オブジェクトSlang生成失敗 {}: {err}",
-                            plugin.stable_id
-                        );
+                create_shader(device, &plugin.stable_id, &wrapped)
+                    .and_then(|shader| {
+                        blend_variants(|blend| {
+                            build_render_pipeline(device, &shader, Some(blend), true)
+                        })
+                    })
+                    .unwrap_or_else(|error| {
+                        eprintln!("{error}");
                         fallback.clone()
-                    }
-                }
+                    })
             };
             Some((plugin.kind_id, (pipelines, vertex_count)))
         })
-        .collect()
+        .collect())
 }
 
 pub(super) fn build_media_pipelines(
     device: &ngpu::api::Device,
-) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
+) -> Result<[RenderPipeline; BLEND_VARIANT_COUNT], String> {
     build_blend_pipelines(device, "Media Object", MEDIA_SLANG, false)
 }
 
 pub(super) fn build_composite_pipelines(
     device: &ngpu::api::Device,
-) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
+) -> Result<[RenderPipeline; BLEND_VARIANT_COUNT], String> {
     build_blend_pipelines(device, "Composite", COMPOSITE_SLANG, true)
 }
 
 pub(super) fn build_clip_composite_pipelines(
     device: &ngpu::api::Device,
-) -> [RenderPipeline; BLEND_VARIANT_COUNT] {
+) -> Result<[RenderPipeline; BLEND_VARIANT_COUNT], String> {
     build_blend_pipelines(device, "Clip Composite", CLIP_COMPOSITE_SLANG, true)
 }
 
-pub(super) fn build_readback_pipeline(device: &ngpu::api::Device) -> ComputePipeline {
-    let shader = create_shader(device, "Texture Readback", READBACK_SLANG);
+pub(super) fn build_readback_pipeline(
+    device: &ngpu::api::Device,
+) -> Result<ComputePipeline, String> {
+    let shader = create_shader(device, "Texture Readback", READBACK_SLANG)?;
     device
         .create_compute_pipeline(&ComputePipelineDesc {
             label: Some("Texture Readback"),
             shader: &shader,
         })
-        .expect(&t!("computeパイプライン生成失敗"))
+        .map_err(|error| format!("{}: {error}", t!("computeパイプライン生成失敗")))
 }
 
 pub(super) enum EffectObjectDrawKind<'a> {
@@ -225,13 +227,16 @@ pub(super) enum EffectObjectDrawKind<'a> {
 }
 
 /// 押し出しのパイプライン。乗算済みアルファの色と、奥行きを同時に描く。
-pub(super) fn build_extrude_pipeline(device: &ngpu::api::Device, source: &str) -> RenderPipeline {
+pub(super) fn build_extrude_pipeline(
+    device: &ngpu::api::Device,
+    source: &str,
+) -> Result<RenderPipeline, String> {
     let over = BlendComponent {
         src_factor: BlendFactor::One,
         dst_factor: BlendFactor::OneMinusSrcAlpha,
         op: BlendOp::Add,
     };
-    let shader = create_shader(device, "Extrude", source);
+    let shader = create_shader(device, "Extrude", source)?;
     let target = |format, blend| ColorTargetState {
         format,
         blend,
@@ -260,5 +265,5 @@ pub(super) fn build_extrude_pipeline(device: &ngpu::api::Device, source: &str) -
             }),
             sample_count: SampleCount::X1,
         })
-        .expect(&t!("レンダーパイプライン生成失敗"))
+        .map_err(|error| format!("{}: {error}", t!("レンダーパイプライン生成失敗")))
 }

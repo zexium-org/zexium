@@ -4,7 +4,7 @@ use zexium_foundation::components::{GroupControl, KeyframeTracks, ParamAccess};
 use zexium_foundation::types::Keyframe;
 
 impl EcsWorld {
-    pub(super) fn sync_constant_tracks(&mut self, object_id: usize, params: &impl ParamAccess) {
+    pub(super) fn sync_constant_tracks(&self, object_id: usize, params: &impl ParamAccess) {
         let Some(entity) = self.find_entity(object_id) else {
             return;
         };

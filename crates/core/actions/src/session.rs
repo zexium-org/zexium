@@ -27,7 +27,7 @@ pub struct ExportSettings {
 }
 
 /// セッション操作。
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SessionAction {
     /// プロジェクトタブ切替（添字指定）。
     SwitchProjectTab { index: usize },

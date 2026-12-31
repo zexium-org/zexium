@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use prost::Message;
-use zexium_actions::{CommandId, SettingsAction, ShortcutScope, SystemSettingValue};
+use zexium_actions::{CommandId, KeyBinding, SettingsAction, ShortcutScope, SystemSettingValue};
 use zexium_ecs::SceneSettings;
 use zexium_ecs::resources::SystemSettingsResource;
 use zexium_foundation::schema::{decode_schema, encode_schema};
@@ -36,13 +36,13 @@ fn store(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .map_err(|e| format!("設定保存失敗 {}: {e}", path.display()))
 }
 
-pub(crate) fn load_system_settings(data_dir: &Path) -> SystemSettingsResource {
+pub fn load_system_settings(data_dir: &Path) -> SystemSettingsResource {
     let settings = load(&system_settings_path(data_dir), decode_schema).unwrap_or_default();
     apply_to_runtime(&settings);
     settings
 }
 
-pub(crate) fn load_keymap(data_dir: &Path) -> KeymapResource {
+pub fn load_keymap(data_dir: &Path) -> KeymapResource {
     load(&keymap_path(data_dir), |bytes| {
         KeymapResource::decode(bytes).map_err(|e| e.to_string())
     })
@@ -116,38 +116,13 @@ impl Workspace {
                 command,
                 scope,
                 binding,
-            } => {
-                if scope == ShortcutScope::Unspecified {
-                    return Err("スコープが未指定です".to_owned());
-                }
-                let mut keymap = without_override(&self.keymap, command);
-                keymap.overrides.push(Override {
-                    command: command as i32,
-                    scope: scope as i32,
-                    binding: Some(OwnedBinding {
-                        ctrl: binding.ctrl,
-                        shift: binding.shift,
-                        alt: binding.alt,
-                        key: binding.key,
-                    }),
-                });
-                self.replace_keymap(keymap)
-            }
+            } => self.set_keybinding(command, scope, binding),
             SettingsAction::ResetKeybinding { command } => {
                 self.replace_keymap(without_override(&self.keymap, command))
             }
             SettingsAction::ResetAllKeybindings => self.replace_keymap(KeymapResource::default()),
             SettingsAction::SaveEffectPreset { id, index, name } => {
-                let stack = self.projects[self.active].world().effect_stack_of(id);
-                let effect = stack
-                    .get(index)
-                    .ok_or_else(|| format!("オブジェクト{id}にエフェクトがありません: {index}"))?;
-                let values = effect
-                    .params
-                    .iter()
-                    .map(|(key, param)| (key.clone(), param.static_value.clone()))
-                    .collect();
-                self.presets.save_effect(&effect.effect_id, &name, values)
+                self.save_effect_preset(id, index, &name)
             }
             SettingsAction::DeleteEffectPreset { effect_id, name } => {
                 self.presets.delete_effect(&effect_id, &name)
@@ -163,6 +138,42 @@ impl Workspace {
         }
     }
 
+    fn set_keybinding(
+        &mut self,
+        command: CommandId,
+        scope: ShortcutScope,
+        binding: KeyBinding,
+    ) -> Result<(), String> {
+        if scope == ShortcutScope::Unspecified {
+            return Err("スコープが未指定です".to_owned());
+        }
+        let mut keymap = without_override(&self.keymap, command);
+        keymap.overrides.push(Override {
+            command: command as i32,
+            scope: scope as i32,
+            binding: Some(OwnedBinding {
+                ctrl: binding.ctrl,
+                shift: binding.shift,
+                alt: binding.alt,
+                key: binding.key,
+            }),
+        });
+        self.replace_keymap(keymap)
+    }
+
+    fn save_effect_preset(&mut self, id: usize, index: usize, name: &str) -> Result<(), String> {
+        let stack = self.projects.at(self.active).world().effect_stack_of(id);
+        let effect = stack
+            .get(index)
+            .ok_or_else(|| format!("オブジェクト{id}にエフェクトがありません: {index}"))?;
+        let values = effect
+            .params
+            .iter()
+            .map(|(key, param)| (key.clone(), param.static_value.clone()))
+            .collect();
+        self.presets.save_effect(&effect.effect_id, name, values)
+    }
+
     fn set_system_setting(&mut self, key: &str, value: SystemSettingValue) -> Result<(), String> {
         let mut settings = self.settings.clone();
         assign(&mut settings, key, value)?;
@@ -171,7 +182,7 @@ impl Workspace {
             &encode_schema(&settings),
         )?;
         apply_to_runtime(&settings);
-        for project in &mut self.projects {
+        for project in self.projects.iter_mut() {
             project.world.set_system_settings(settings.clone());
         }
         self.settings = settings;

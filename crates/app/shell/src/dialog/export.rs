@@ -9,7 +9,7 @@ use super::open::{export_presets, preset_choice};
 use super::{Dialog, FieldValue};
 
 pub(super) const PRESET: usize = 0;
-pub(crate) const OUTPUT: usize = 1;
+pub const OUTPUT: usize = 1;
 const CODEC: usize = 2;
 const BACKEND: usize = 3;
 const AVERAGE: usize = 4;
@@ -28,8 +28,8 @@ const BACKENDS: [EncoderBackendKind; 3] = [
 impl Dialog {
     fn export_settings(&self) -> ExportSettings {
         ExportSettings {
-            codec: CODECS[self.selected(CODEC)],
-            backend: BACKENDS[self.selected(BACKEND)],
+            codec: *CODECS.get(self.selected(CODEC)).unwrap_or(&CODECS[0]),
+            backend: *BACKENDS.get(self.selected(BACKEND)).unwrap_or(&BACKENDS[0]),
             average_bitrate: self.unsigned(AVERAGE) * 1000,
             max_bitrate: self.unsigned(MAX) * 1000,
         }

@@ -3,14 +3,14 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use tokio::runtime::Runtime;
 
 static WORKER_THREADS_SETTING: AtomicI32 = AtomicI32::new(0);
-static RUNTIME: OnceLock<Runtime> = OnceLock::new();
+static RUNTIME: OnceLock<Option<Runtime>> = OnceLock::new();
 
 fn effective_thread_count() -> usize {
     let configured = WORKER_THREADS_SETTING.load(Ordering::Acquire);
     if configured > 0 {
-        configured as usize
+        usize::try_from(configured).unwrap_or(0)
     } else {
-        std::thread::available_parallelism().map_or(4, |n| n.get())
+        std::thread::available_parallelism().map_or(4, std::num::NonZero::get)
     }
 }
 
@@ -18,7 +18,9 @@ pub fn set_worker_threads(worker_threads: i32) {
     WORKER_THREADS_SETTING.store(worker_threads, Ordering::Release);
 }
 
-pub fn handle() -> tokio::runtime::Handle {
+/// 作れなければ `None`。
+#[must_use]
+pub fn handle() -> Option<tokio::runtime::Handle> {
     RUNTIME
         .get_or_init(|| {
             let threads = effective_thread_count();
@@ -27,8 +29,9 @@ pub fn handle() -> tokio::runtime::Handle {
                 .worker_threads(threads)
                 .thread_name("zexium-decode")
                 .build()
-                .expect("デコードランタイム構築失敗")
+                .inspect_err(|error| eprintln!("[media-runtime] ランタイム構築失敗: {error}"))
+                .ok()
         })
-        .handle()
-        .clone()
+        .as_ref()
+        .map(|runtime| runtime.handle().clone())
 }

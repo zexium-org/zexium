@@ -53,7 +53,7 @@ fn edit_placement(world: &mut EcsWorld, action: PreviewAction) -> Result<(), Str
         } => {
             require_editable(world, id, &["center_x", "center_y"])?;
             update_transform(world, id, |t| {
-                (t.center_x, t.center_y) = (center_x, center_y)
+                (t.center_x, t.center_y) = (center_x, center_y);
             });
         }
         PreviewAction::SetCamera { id, camera } => {

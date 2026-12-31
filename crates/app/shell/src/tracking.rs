@@ -1,6 +1,7 @@
 //! モーショントラッキングの解析。画面の画素から矩形の移動と拡大を追う。
 
 use std::collections::HashMap;
+use zexium_foundation::num;
 
 use contixion::gpu::{Device, Queue};
 use zexium_actions::{AnyAction, PropertyAction, TrackRef};
@@ -14,7 +15,7 @@ use crate::timeline::Placement;
 /// クリップの全フレームを描いて追跡し、結果をキーフレームにする編集を返す。
 ///
 /// 追跡対象は、下のレイヤーの画面かオブジェクト自身。描き終わるまで戻らない。
-pub(crate) fn analyze(
+pub fn analyze(
     (device, queue): (Device, Queue),
     world: &EcsWorld,
     id: usize,
@@ -35,13 +36,19 @@ pub(crate) fn analyze(
     let [width, height] = [project.width as usize, project.height as usize];
     let area = Area {
         center: [
-            project.width as f32 / 2.0 + get("rect_x", 0.0),
-            project.height as f32 / 2.0 + get("rect_y", 0.0),
+            num::real_u32(project.width) / 2.0 + get("rect_x", 0.0),
+            num::real_u32(project.height) / 2.0 + get("rect_y", 0.0),
         ],
         size: [get("rect_width", 100.0), get("rect_height", 100.0)].map(|v| v.max(1.0)),
     };
     let own = get("target", 0.0) > 0.5;
-    let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    let mut engine = match RenderEngine::new(device, queue, project.width, project.height) {
+        Ok(engine) => engine,
+        Err(error) => {
+            eprintln!("[Zexium] {error}");
+            return Vec::new();
+        }
+    };
     engine.wait_for_media = true;
     let scene = world.active_scene();
     let mut tracker: Option<Tracker> = None;
@@ -58,12 +65,11 @@ pub(crate) fn analyze(
         });
         engine.render(world, &active, &captured, &project);
         let image = Gray::from_rgba8(&engine.read_frame_rgba8(), width, height);
-        let (center, scale) = match &mut tracker {
-            Some(tracker) => tracker.advance(&image),
-            None => {
-                tracker = Some(Tracker::new(&image, area));
-                (area.center, 1.0)
-            }
+        let (center, scale) = if let Some(tracker) = &mut tracker {
+            tracker.advance(&image)
+        } else {
+            tracker = Some(Tracker::new(&image, area));
+            (area.center, 1.0)
         };
         let found = [
             center[0] - area.center[0],
@@ -74,7 +80,7 @@ pub(crate) fn analyze(
             track.push(value);
         }
     }
-    let radius = get("smooth", 0.0).max(0.0) as usize;
+    let radius = num::floor(get("smooth", 0.0).max(0.0));
     ["x", "y", "zoom"]
         .into_iter()
         .zip(tracks)
@@ -99,7 +105,7 @@ pub(crate) fn analyze(
 }
 
 /// 1 画素を明るさにした画像。
-pub(crate) struct Gray {
+pub struct Gray {
     width: usize,
     height: usize,
     values: Vec<f32>,
@@ -111,7 +117,12 @@ impl Gray {
             .as_chunks::<4>()
             .0
             .iter()
-            .map(|p| 0.299 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.114 * f32::from(p[2]))
+            .map(|p| {
+                0.114f32.mul_add(
+                    f32::from(p[2]),
+                    0.587f32.mul_add(f32::from(p[1]), 0.299 * f32::from(p[0])),
+                )
+            })
             .collect();
         Self {
             width,
@@ -122,7 +133,7 @@ impl Gray {
 
     /// 範囲外は端の値。
     fn at(&self, x: f32, y: f32) -> f32 {
-        let clamp = |v: f32, size: usize| (v.max(0.0) as usize).min(size.saturating_sub(1));
+        let clamp = |v: f32, size: usize| num::floor(v.max(0.0)).min(size.saturating_sub(1));
         let index = clamp(y, self.height) * self.width + clamp(x, self.width);
         self.values.get(index).copied().unwrap_or(0.0)
     }
@@ -130,7 +141,7 @@ impl Gray {
 
 /// 追跡する矩形。中心と寸法は画像の画素。
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Area {
+pub struct Area {
     pub(crate) center: [f32; 2],
     pub(crate) size: [f32; 2],
 }
@@ -140,17 +151,19 @@ const GRID: usize = 32;
 
 /// 矩形を格子で標本化し、平均を引いた値。
 fn sample(image: &Gray, [cx, cy]: [f32; 2], [w, h]: [f32; 2]) -> Vec<f32> {
-    let offset = |i: usize, size: f32| ((i as f32 + 0.5) / GRID as f32 - 0.5) * size;
+    let offset = |i: usize, size: f32| ((num::real(i) + 0.5) / num::real(GRID) - 0.5) * size;
     let mut values: Vec<f32> = (0..GRID * GRID)
         .map(|i| image.at(cx + offset(i % GRID, w), cy + offset(i / GRID, h)))
         .collect();
-    let mean = values.iter().sum::<f32>() / values.len() as f32;
-    values.iter_mut().for_each(|v| *v -= mean);
+    let mean = values.iter().sum::<f32>() / num::real(values.len());
+    for value in &mut values {
+        *value -= mean;
+    }
     values
 }
 
 /// 最初の矩形の見た目を、続く画像で探し続ける。
-pub(crate) struct Tracker {
+pub struct Tracker {
     template: Vec<f32>,
     size: [f32; 2],
     center: [f32; 2],
@@ -180,18 +193,24 @@ impl Tracker {
                 .map(|(a, b)| (a - b).abs())
                 .sum();
             let moved = (center[0] - self.center[0]).hypot(center[1] - self.center[1]);
-            difference + moved * 0.01 + (scale / self.scale - 1.0).abs()
+            moved.mul_add(0.01, difference) + (scale / self.scale - 1.0).abs()
         };
         let mut best = (score(self.center, self.scale), self.center, self.scale);
-        let mut step = (reach / 8.0).max(1.0);
+        let first_step = (reach / 8.0).max(1.0);
         let mut radius = reach;
-        while step >= 0.5 {
+        // 刻みを 1/4 にしながら、0.5 画素まで絞り込む。
+        for step in std::iter::successors(Some(first_step), |step| Some(step / 4.0))
+            .take_while(|step| *step >= 0.5)
+        {
             let origin = best;
-            let count = (radius / step).ceil() as i32;
+            let count = num::trunc_i32(f64::from((radius / step).ceil()));
             for scale in [0.97, 1.0, 1.03].map(|s| origin.2 * s) {
                 for y in -count..=count {
                     for x in -count..=count {
-                        let center = [origin.1[0] + x as f32 * step, origin.1[1] + y as f32 * step];
+                        let center = [
+                            num::real_signed(x).mul_add(step, origin.1[0]),
+                            num::real_signed(y).mul_add(step, origin.1[1]),
+                        ];
                         let value = score(center, scale);
                         if value < best.0 {
                             best = (value, center, scale);
@@ -200,7 +219,6 @@ impl Tracker {
                 }
             }
             radius = step;
-            step /= 4.0;
         }
         (self.center, self.scale) = (best.1, best.2);
         (self.center, self.scale)
@@ -208,11 +226,12 @@ impl Tracker {
 }
 
 /// 前後 `radius` 個の移動平均。
-pub(crate) fn smooth(values: &[f32], radius: usize) -> Vec<f32> {
+pub fn smooth(values: &[f32], radius: usize) -> Vec<f32> {
     (0..values.len())
         .map(|i| {
-            let around = &values[i.saturating_sub(radius)..(i + radius + 1).min(values.len())];
-            around.iter().sum::<f32>() / around.len() as f32
+            let range = i.saturating_sub(radius)..(i + radius + 1).min(values.len());
+            let around = values.get(range).unwrap_or_default();
+            around.iter().sum::<f32>() / num::real(around.len())
         })
         .collect()
 }
@@ -228,7 +247,7 @@ mod tests {
                 let (x, y) = (i % width, i / width);
                 let inside = x.abs_diff(cx) < 10 && y.abs_diff(cy) < 10;
                 let value = if inside {
-                    120 + ((x + 200 - cx) * 7 % 100) as u8
+                    120 + u8::try_from((x + 200 - cx) * 7 % 100).unwrap_or(u8::MAX)
                 } else {
                     20
                 };

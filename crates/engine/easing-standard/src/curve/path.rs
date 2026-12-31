@@ -120,7 +120,8 @@ impl Node {
         }
     }
 
-    pub fn handle(&self, side: Side) -> [f32; 2] {
+    #[must_use]
+    pub const fn handle(&self, side: Side) -> [f32; 2] {
         match side {
             Side::Arrive => self.arrive,
             Side::Leave => self.leave,
@@ -137,7 +138,10 @@ fn sub(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
 }
 
 fn lerp(a: [f32; 2], b: [f32; 2], t: f32) -> [f32; 2] {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    [
+        (b[0] - a[0]).mul_add(t, a[0]),
+        (b[1] - a[1]).mul_add(t, a[1]),
+    ]
 }
 
 /// 横が `x` となる 3 次ベジェの媒介変数。制御点の横位置は両端の間にあり、単調に増える。
@@ -181,7 +185,10 @@ impl TryFrom<RawPath> for CurvePath {
     fn try_from(RawPath { nodes }: RawPath) -> Result<Self, Self::Error> {
         let ends = nodes.first().map(|n| n.at) == Some([0.0, 0.0])
             && nodes.last().map(|n| n.at) == Some([1.0, 1.0]);
-        let ordered = nodes.windows(2).all(|pair| pair[0].at[0] < pair[1].at[0]);
+        let ordered = nodes
+            .iter()
+            .zip(nodes.iter().skip(1))
+            .all(|(before, after)| before.at[0] < after.at[0]);
         if ends && ordered {
             Ok(Self { nodes })
         } else {
@@ -210,6 +217,7 @@ impl CurvePath {
     }
 
     /// どの種類の曲線も、同じ形のパスにする。
+    #[must_use]
     pub fn from_kind(kind: &CurveKind) -> Self {
         match kind {
             CurveKind::Linear => Self::single(Shape::Linear),
@@ -218,8 +226,10 @@ impl CurvePath {
                 handle_right,
             } => {
                 let mut path = Self::single(Shape::Bezier);
-                path.nodes[0].leave = *handle_left;
-                path.nodes[1].arrive = sub(*handle_right, [1.0, 1.0]);
+                if let [first, second] = path.nodes.as_mut_slice() {
+                    first.leave = *handle_left;
+                    second.arrive = sub(*handle_right, [1.0, 1.0]);
+                }
                 path
             }
             CurveKind::Bounce {
@@ -247,15 +257,17 @@ impl CurvePath {
         }
     }
 
+    #[must_use]
     pub fn nodes(&self) -> &[Node] {
         &self.nodes
     }
 
-    fn interior(&self, index: usize) -> bool {
+    const fn interior(&self, index: usize) -> bool {
         index > 0 && index + 1 < self.nodes.len()
     }
 
     /// `segment` 番目の区間の制御点。ハンドルの横位置は区間内に収める。
+    #[must_use]
     pub fn controls(&self, segment: usize) -> Option<[[f32; 2]; 4]> {
         let [from, to] = [self.nodes.get(segment)?, self.nodes.get(segment + 1)?];
         let inside = |[x, y]: [f32; 2]| [x.clamp(from.at[0], to.at[0].max(from.at[0])), y];
@@ -274,18 +286,21 @@ impl CurvePath {
             - 1
     }
 
+    #[must_use]
     pub fn evaluate(&self, t: f32) -> f32 {
         let segment = self.segment_at(t);
         let Some(points) = self.controls(segment) else {
             return t;
         };
         let [from, _, _, to] = points;
-        let shape = &self.nodes[segment].shape;
+        let Some(shape) = self.nodes.get(segment).map(|node| &node.shape) else {
+            return t;
+        };
         if *shape == Shape::Bezier {
             return split(&points, solve(&points, t)).3[1];
         }
         let local = ((t - from[0]) / (to[0] - from[0]).max(1e-6)).clamp(0.0, 1.0);
-        from[1] + (to[1] - from[1]) * shape.ratio(local)
+        f32::mul_add(to[1] - from[1], shape.ratio(local), from[1])
     }
 
     /// 横位置 `x` へアンカーを足す。ベジェ区間は形を変えずに分ける。
@@ -296,7 +311,7 @@ impl CurvePath {
         if x < from[0] + GAP || x > to[0] - GAP {
             return None;
         }
-        let shape = self.nodes[segment].shape.clone();
+        let shape = self.nodes.get(segment)?.shape.clone();
         let mut node = Node {
             at: [x, self.evaluate(x)],
             joint: Joint::Smooth,
@@ -308,12 +323,14 @@ impl CurvePath {
             node.at = [x, on[1]];
             node.arrive = sub(r0, on);
             node.leave = sub(r1, on);
-            self.nodes[segment].leave = sub(q0, from);
-            self.nodes[segment + 1].arrive = sub(q2, to);
-            // 片側のハンドルが縮むため、長さは揃わなくなる。
-            for index in [segment, segment + 1] {
-                if self.nodes[index].joint == Joint::Symmetric {
-                    self.nodes[index].joint = Joint::Smooth;
+            if let Some([before, after, ..]) = self.nodes.get_mut(segment..) {
+                before.leave = sub(q0, from);
+                after.arrive = sub(q2, to);
+                // 片側のハンドルが縮むため、長さは揃わなくなる。
+                for node in [before, after] {
+                    if node.joint == Joint::Symmetric {
+                        node.joint = Joint::Smooth;
+                    }
                 }
             }
         }
@@ -343,12 +360,15 @@ impl CurvePath {
         let [mut low, mut high] = [f32::NEG_INFINITY, f32::INFINITY];
         let [mut down, mut up] = [f32::NEG_INFINITY, f32::INFINITY];
         for &index in &moving {
-            let [x, y] = self.nodes[index].at;
+            let Some([before, node, after, ..]) = self.nodes.get(index - 1..) else {
+                continue;
+            };
+            let [x, y] = node.at;
             if !held(index - 1) {
-                low = low.max(self.nodes[index - 1].at[0] + GAP - x);
+                low = low.max(before.at[0] + GAP - x);
             }
             if !held(index + 1) {
-                high = high.min(self.nodes[index + 1].at[0] - GAP - x);
+                high = high.min(after.at[0] - GAP - x);
             }
             down = down.max(Y_RANGE[0] - y);
             up = up.min(Y_RANGE[1] - y);
@@ -356,8 +376,9 @@ impl CurvePath {
         let dx = dx.max(low).min(high);
         let dy = dy.max(down).min(up);
         for index in moving {
-            let at = &mut self.nodes[index].at;
-            *at = add(*at, [dx, dy]);
+            if let Some(node) = self.nodes.get_mut(index) {
+                node.at = add(node.at, [dx, dy]);
+            }
         }
     }
 
@@ -380,12 +401,11 @@ impl CurvePath {
         };
         let length = offset[0].hypot(offset[1]);
         match node.joint {
-            Joint::Corner => {}
             Joint::Smooth if length > 1e-6 => {
                 let scale = -other[0].hypot(other[1]) / length;
                 *other = [offset[0] * scale, offset[1] * scale];
             }
-            Joint::Smooth => {}
+            Joint::Corner | Joint::Smooth => {}
             Joint::Symmetric => *other = [-offset[0], -offset[1]],
         }
         match side {
@@ -423,39 +443,40 @@ impl CurvePath {
     /// `selected` から始まる区間の形を変える。ハンドルの無いベジェには直線と同じハンドルを置く。
     pub fn set_shape(&mut self, selected: &BTreeSet<usize>, shape: &Shape) {
         for &index in selected {
-            if index + 1 >= self.nodes.len() {
+            let Some([node, next, ..]) = self.nodes.get_mut(index..) else {
                 continue;
-            }
-            self.nodes[index].shape = shape.clone();
+            };
+            node.shape = shape.clone();
             if *shape != Shape::Bezier {
                 continue;
             }
-            let third = sub(self.nodes[index + 1].at, self.nodes[index].at).map(|v| v / 3.0);
-            if self.nodes[index].leave == [0.0; 2] {
-                self.nodes[index].leave = third;
+            let third = sub(next.at, node.at).map(|v| v / 3.0);
+            if node.leave.iter().all(|&v| v == 0.0) {
+                node.leave = third;
             }
-            if self.nodes[index + 1].arrive == [0.0; 2] {
-                self.nodes[index + 1].arrive = third.map(|v| -v);
+            if next.arrive.iter().all(|&v| v == 0.0) {
+                next.arrive = third.map(|v| -v);
             }
         }
     }
 
     /// 時間と値の両方を反転する。加速で始まる曲線は減速で終わる曲線になる。
     pub fn reverse(&mut self) {
-        let shapes: Vec<Shape> = self
+        // 区間の形は、末尾のアンカーを除く並びを逆順に割り当てる。
+        let segments = self.nodes.len().saturating_sub(1);
+        let mut shapes: Vec<Shape> = self
             .nodes
             .iter()
-            .take(self.nodes.len() - 1)
+            .take(segments)
             .map(|node| node.shape.reversed())
             .collect();
         let flipped = |[x, y]: [f32; 2]| [-x, -y];
         self.nodes.reverse();
-        let mut shapes = shapes.into_iter().rev();
         for node in &mut self.nodes {
             node.at = node.at.map(|v| 1.0 - v);
             // 点対称に写すと、相対位置は符号が変わり、前後が入れ替わる。
             (node.arrive, node.leave) = (flipped(node.leave), flipped(node.arrive));
-            node.shape = shapes.next().unwrap_or_default();
+            node.shape = shapes.pop().unwrap_or_default();
         }
     }
 }

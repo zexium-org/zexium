@@ -13,7 +13,7 @@ use crate::command::Command;
 use crate::control::{Choice, NumberSpec, Target};
 
 /// 部品の並びと、番号ごとの操作。描画のたびに割り当て直す。
-pub(crate) struct Bank<W, P = Command> {
+pub struct Bank<W, P = Command> {
     pub(crate) pool: Pool<W>,
     payloads: Vec<P>,
 }
@@ -61,14 +61,14 @@ impl<W: contixion::widget::Widget, P: Clone> Bank<W, P> {
 
 /// ドラッグで色を選ぶ部品が持つ値。
 #[derive(Debug, Clone)]
-pub(crate) struct ColorDrag {
+pub struct ColorDrag {
     pub(crate) target: Target,
     pub(crate) hsv: Hsv,
     pub(crate) alpha: f32,
 }
 
 #[derive(Default)]
-pub(crate) struct Widgets {
+pub struct Widgets {
     pub(crate) buttons: Bank<ButtonState>,
     pub(crate) actions: Bank<ActionButtonState>,
     pub(crate) checks: Bank<CheckboxState>,

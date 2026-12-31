@@ -1,4 +1,4 @@
-use zexium_effect_api::audio::{AudioProcessor, Block, Spectral};
+use zexium_effect_api::audio::{AudioProcessor, Block, Spectral, side};
 
 #[derive(Default)]
 struct State {
@@ -10,7 +10,7 @@ impl AudioProcessor for State {
         let wet = block.param(0) / 100.0;
         // 位相を揃えると、窓の間隔で決まる高さの声になる。
         block.mix(wet, |channel, x, _| {
-            self.frames[channel].run(x, |re, im| {
+            side(&mut self.frames, channel).run(x, |re, im| {
                 for (re, im) in re.iter_mut().zip(im.iter_mut()) {
                     (*re, *im) = (re.hypot(*im), 0.0);
                 }

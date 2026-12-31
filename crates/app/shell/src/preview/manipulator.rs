@@ -5,6 +5,7 @@ use super::pose::Basis;
 use super::space::{Stage, Vector, add, cross, dot, minus, normalize, scaled, segment_distance};
 use super::{HANDLE_RADIUS, Point, length, sub};
 use zexium_ecs::EcsWorld;
+use zexium_foundation::lane;
 
 /// 画面上の大きさ。カメラからの距離によらない。
 const ARROW_PX: f32 = 80.0;
@@ -17,7 +18,7 @@ const CENTER_PX: f32 = 12.0;
 
 /// 編集に使う操作子の種類。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum Tool {
+pub enum Tool {
     /// 枠の拡大と回転。
     #[default]
     Frame,
@@ -91,10 +92,14 @@ pub(super) fn pick(
     let distance = |axis: usize| match tool {
         Tool::Frame => f32::MAX,
         Tool::Move => segment_distance(at, arrow(stage, shape, basis, axis).line),
-        Tool::Rotate => ring(stage, shape, basis.rotation_axes(world, id)[axis])
-            .into_iter()
-            .map(|segment| segment_distance(at, segment))
-            .fold(f32::MAX, f32::min),
+        Tool::Rotate => ring(
+            stage,
+            shape,
+            lane::of3(basis.rotation_axes(world, id), axis),
+        )
+        .into_iter()
+        .map(|segment| segment_distance(at, segment))
+        .fold(f32::MAX, f32::min),
     };
     (0..3)
         .map(|axis| (axis, distance(axis)))

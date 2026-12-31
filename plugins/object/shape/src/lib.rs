@@ -4,7 +4,7 @@ use zexium_object_api::{
     SlangSource, StrRef,
 };
 
-static SHAPE_SPV: &[u8] = include_str!(concat!(env!("OUT_DIR"), "/shape.slang")).as_bytes();
+static SHAPE_SPV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/shape.slang"));
 
 static PARAM_SCHEMA: &[ParamSchema] = &[
     ParamSchema {
@@ -94,7 +94,7 @@ static VTABLE: OnceLock<ObjectVTable> = OnceLock::new();
 unsafe extern "C" fn meta() -> *const ObjectMeta {
     &raw const META
 }
-unsafe extern "C" fn vertex_count() -> u32 {
+const unsafe extern "C" fn vertex_count() -> u32 {
     32 * 2 * 3
 }
 unsafe extern "C" fn slang() -> SlangSource {
@@ -103,8 +103,8 @@ unsafe extern "C" fn slang() -> SlangSource {
         len: SHAPE_SPV.len(),
     }
 }
-unsafe extern "C" fn render(_ctx: *const RenderContext) {}
-unsafe extern "C" fn setup_accelerator(
+const unsafe extern "C" fn render(_ctx: *const RenderContext) {}
+const unsafe extern "C" fn setup_accelerator(
     accelerator: *const zexium_object_api::AcceleratorHandleV2,
 ) -> u32 {
     if accelerator.is_null() {

@@ -1,4 +1,5 @@
 # 0.1.0
+
 - [x] 設定ダイアログの標準描画を実装（ParamSchema駆動。Transform座標範囲は解像度連動化済、型別UI生成自体は未着手）
 - [x] オブジェクト読込機構の完全モジュール化を実装
 - [x] ビルド・配置パイプラインを実装（xtask: crates/objects/*・crates/effects/*両方を動的検出・ビルド・target/{profile}/{objects,effects}/配置）
@@ -24,12 +25,13 @@
   - VideoSource::prefetch/frame_gpu契約。
   - prefetchは背景スレッドがパケット読出しのみ実行、frame_gpuはUIスレッドがデコード・GPUアップロードまで直結実行。gpuvideo-decoderはSlint WGPUConfiguration::Manual注入によるホスト単一wgpu::Device上でH.264をゼロコピー描画。
   - GStreamer/ffmpeg経路はNV12/RGBA8バイト列を各decoderクレート内でテクスチャ化する互換フォールバックとして存続、新規動画は拡張子競合時id昇順でgpuvideo-decoderが優先採用される
-  -  NV12→RGBA変換段のcreate_input_bind_group/create_viewがsnatchable_lock.read()を経由しpresent()のwrite()と有界のRwLock競合を起こしうる。
+  - NV12→RGBA変換段のcreate_input_bind_group/create_viewがsnatchable_lock.read()を経由しpresent()のwrite()と有界のRwLock競合を起こしうる。
 - [x] 設定ダイアログの拡張
 - [x] レンダリングパイプラインのエラー処理を実装（GPUデバイスロスト・シェーダコンパイル失敗時のフォールバック）
 - [x] 単体・結合テスト基盤を整備（ECS system・RenderEngine・project.rsシリアライズ）
 
 # 0.2.0
+
 - [x] 設定・プロジェクトの保存機能を実装（DocumentModel構造のシリアライズ。project.yamlにobjects一覧を含め全オブジェクト永続化。旧形式ファイルはobjects省略時空Vec補完で後方互換）
 - [x] パラメータ変更（ドラッグ・スライダー連続操作）のUndo対応（ドラッグ確定時点のみスナップショットするコミット単位化。properties.slint側のpress開始/終了検知が必要）
 - [x] 中間点の概念を実装
@@ -43,6 +45,7 @@
   - 正直あまり意味がないのでスキップ
 
 # 0.3.0
+
 - [x] 音声ミキサー機能を実装（audio_mixer相当）
 - [x] 音声プラグインホスト機能を実装
 - [x] エンコード機能を実装（gpuvideo-encoder: Vulkan HW H.264/H.265。gstreamer-encoder: encodebin2によるH.264/H.265/VP9/ProResソフトウェア・HW自動選択エンコード＋mux_encoded()による事前エンコード済みビットストリームの再エンコード無しmux。src/export.rsがRenderEngine/EcsWorld/AudioMixerを接続し、gpuvideo-encoder初期化・エンコード失敗時はgstreamer-encoder全体経路へ自動縮退）
@@ -52,18 +55,21 @@
 - [x] 波形表示（オーディオクリップ上のウェーブフォーム描画）を実装
 
 # 0.4.0
+
 - [x] シーン機能の本格実装（ネスト・SceneObject・シーンタブUI。ECS側のシーン境界は実装済）
 - [x] Lua拡張の仕組みを実装
 - [x] ショートカットキー機能を実装
 - [x] プラグインのホットリロード機構を実装（開発時の再起動不要化）
 
 # 0.5.0
+
 - [x] 多言語化対応（エフェクトメタデータ含む）
 - [x] アップデート通知機能を実装
 - [x] 複数プロジェクトを同時に開く機能に対応
 - [x] クラッシュレポート送信機構を実装
 
 # 0.6.0
+
 - [x] テーマ機構を実装（配色・ダークモード切替）
 - [x] 各UIの操作性を検証・修正
   - プレビューウィンドウを綺麗にしたい
@@ -76,6 +82,7 @@
   - 今は要らないと思うのでスキップ
 
 # 0.7.0
+
 - [x] グループ制御オブジェクトを実装
 - [x] フレームバッファオブジェクトを実装
 - [x] ディスプレイスメントマップエフェクトを実装
@@ -86,6 +93,7 @@
   - ソースコードの分割を進める
 
 # 0.8.0
+
 - [x] カメラ機能を拡充
   - 特定オブジェクトを向く、みたいな機能は未実装
 - [x] プラグインAPIを整理
@@ -93,6 +101,7 @@
 - [x] プラグイン開発者向けSDKドキュメントを整備
 
 # 0.9.0
+
 - [ ] 様々なオブジェクト・エフェクトを拡充・実装
 - [x] GPU API を ngpu に移行
 - [x] GUI を contixion に移行
@@ -100,6 +109,7 @@
 - [ ] プラグインリポジトリ・署名検証機構を実装
 
 # 1.0.0
+
 - [ ] 全機能の安定化・後方互換性を伴うプロジェクトファイル形式の確定
 - [ ] パフォーマンス最適化（4K/8K・多レイヤー編集時のフレームレート検証）
 - [ ] マイグレーションガイド・エンドユーザー向けドキュメントの整備

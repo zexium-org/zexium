@@ -13,12 +13,13 @@ pub struct Placement {
 }
 
 impl Placement {
-    fn overlaps(self, other: Self) -> bool {
-        self.layer == other.layer && self.start < other.end && other.start < self.end
+    const fn overlaps(self, other: Self) -> bool {
+        let Self { start, end, .. } = other;
+        self.layer == other.layer && self.start < end && start < self.end
     }
 
     #[must_use]
-    pub fn shifted(self, frames: i32) -> Self {
+    pub const fn shifted(self, frames: i32) -> Self {
         Self {
             start: self.start.saturating_add(frames),
             end: self.end.saturating_add(frames),

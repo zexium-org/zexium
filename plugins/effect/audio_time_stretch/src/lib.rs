@@ -12,7 +12,7 @@ impl AudioProcessor for State {
     }
 
     fn rate(params: &[f32]) -> f32 {
-        params[0] / 100.0
+        params.first().map_or(1.0, |rate| rate / 100.0)
     }
 }
 

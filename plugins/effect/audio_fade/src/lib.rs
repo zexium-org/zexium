@@ -1,4 +1,5 @@
 use zexium_effect_api::audio::{AudioProcessor, Block};
+use zexium_shared_abi::num;
 
 #[derive(Default)]
 struct State;
@@ -8,29 +9,29 @@ impl AudioProcessor for State {
         let (fade_in, fade_out) = (block.param(0) > 0.5, block.param(1) > 0.5);
         let time = f64::from(block.param(2)).max(1e-4) * f64::from(block.rate);
         let floor = block.param(3) / 100.0;
-        let easing = block.param(4) as u32;
+        let easing = num::floor_u32(block.param(4));
         let (start, length) = (block.position, block.length);
         block.map(|_, x, i| {
             let at = start + i as u64;
-            let rise = if fade_in { at as f64 / time } else { 1.0 };
+            let rise = if fade_in { num::wide(at) / time } else { 1.0 };
             let fall = if fade_out {
-                length.saturating_sub(at) as f64 / time
+                num::wide(length.saturating_sub(at)) / time
             } else {
                 1.0
             };
-            let t = rise.min(fall).clamp(0.0, 1.0) as f32;
+            let t = num::narrow(rise.min(fall).clamp(0.0, 1.0));
             // 両端を緩める補間。
             let eased = match easing {
-                1 => 0.5 - 0.5 * (t * std::f32::consts::PI).cos(),
+                1 => 0.5f32.mul_add(-(t * std::f32::consts::PI).cos(), 0.5),
                 2 | 3 => {
-                    let power = easing as i32;
+                    let power = easing.cast_signed();
                     let half = if t < 0.5 { t } else { 1.0 - t };
                     let y = 0.5 * (2.0 * half).powi(power);
                     if t < 0.5 { y } else { 1.0 - y }
                 }
                 _ => t,
             };
-            x * (floor + (1.0 - floor) * eased)
+            x * (1.0 - floor).mul_add(eased, floor)
         });
     }
 }

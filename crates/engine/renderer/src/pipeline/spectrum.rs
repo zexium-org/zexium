@@ -31,7 +31,7 @@ fn timeline_window(world: &EcsWorld, frame: i32, len: usize) -> Vec<[f32; 2]> {
         let step = f64::from(buffer.sample_rate) / f64::from(RATE);
         for (i, out) in mix.iter_mut().enumerate() {
             let back = f64::from(real(len.saturating_sub(i)));
-            let Ok(at) = Duration::try_from_secs_f64(end - back * step) else {
+            let Ok(at) = Duration::try_from_secs_f64(f64::mul_add(back, -step, end)) else {
                 continue;
             };
             let at = usize::try_from(at.as_secs()).unwrap_or(usize::MAX);
@@ -39,7 +39,7 @@ fn timeline_window(world: &EcsWorld, frame: i32, len: usize) -> Vec<[f32; 2]> {
             for (channel, value) in out.iter_mut().enumerate() {
                 let offset = channel.min(channels.saturating_sub(1));
                 let sample = buffer.samples.get(base.saturating_add(offset));
-                *value += sample.copied().unwrap_or(0.0) * entity.audio.volume;
+                *value = f32::mul_add(sample.copied().unwrap_or(0.0), entity.audio.volume, *value);
             }
         }
     }
@@ -108,7 +108,7 @@ fn values(shape: &ShapeParams, window: &[[f32; 2]]) -> Vec<f32> {
         .map(|(i, v)| {
             // Hann 窓。
             let phase = real(i) / real(FFT_SIZE) * std::f32::consts::TAU;
-            v * (0.5 - 0.5 * phase.cos())
+            v * 0.5f32.mul_add(-phase.cos(), 0.5)
         })
         .collect();
     re.resize(FFT_SIZE, 0.0);
@@ -163,7 +163,7 @@ enum Mark {
 }
 
 impl Mark {
-    fn parts(&self) -> ([f32; 2], [f32; 2], f32, bool) {
+    const fn parts(&self) -> ([f32; 2], [f32; 2], f32, bool) {
         match *self {
             Self::Bar(a, b, half) => (a, b, half, false),
             Self::Stroke(a, b, half) => (a, b, half, true),
@@ -206,8 +206,8 @@ impl Mark {
                 .skip(columns.start)
             {
                 let p = [real(x) + 0.5 - cx - ax, real(y) + 0.5 - cy - ay];
-                let t = p[0] * ux + p[1] * uy;
-                let across = (p[1] * ux - p[0] * uy).abs();
+                let t = p[1].mul_add(uy, p[0] * ux);
+                let across = p[0].mul_add(-uy, p[1] * ux).abs();
                 let distance = if round {
                     (t - t.clamp(0.0, length)).hypot(across) - half
                 } else {
@@ -238,11 +238,11 @@ impl Axis {
             let (sin, cos) = (std::f32::consts::TAU * i / self.count).sin_cos();
             [sin * (radius + d), -cos * (radius + d)]
         } else {
-            [-self.width / 2.0 + self.pitch * (i + 0.5), -d]
+            [self.pitch.mul_add(i + 0.5, -self.width / 2.0), -d]
         }
     }
 
-    fn sides(&self) -> &'static [f32] {
+    const fn sides(&self) -> &'static [f32] {
         match self.direction {
             1 => &[-1.0],
             2 => &[1.0, -1.0],
@@ -280,7 +280,7 @@ fn block_marks(axis: &Axis, values: &[f32], style: &Style<'_>, marks: &mut Vec<M
             0
         };
         for block in first..lit {
-            let low = real(block) * cell + (cell - size) / 2.0;
+            let low = real(block).mul_add(cell, (cell - size) / 2.0);
             for side in axis.sides() {
                 marks.push(Mark::Bar(
                     axis.point(real(i), side * low),
@@ -306,10 +306,11 @@ fn curve_marks(axis: &Axis, values: &[f32], style: &Style<'_>, marks: &mut Vec<M
         let after = at(i.saturating_add(2)).unwrap_or(next);
         // Catmull-Rom で帯の先端を滑らかに結ぶ。
         let curve = |t: f32| {
-            0.5 * (2.0 * value
-                + (next - before) * t
-                + (2.0 * before - 5.0 * value + 4.0 * next - after) * t * t
-                + (3.0 * value - before - 3.0 * next + after) * t * t * t)
+            0.5 * ((3.0f32.mul_add(-next, 3.0f32.mul_add(value, -before)) + after) * t * t).mul_add(
+                t,
+                ((4.0f32.mul_add(next, 5.0f32.mul_add(-value, 2.0 * before)) - after) * t)
+                    .mul_add(t, f32::mul_add(next - before, t, 2.0 * value)),
+            )
         };
         for step in 0..STEPS {
             let [t0, t1] = [step, step.saturating_add(1)].map(|s| real(s) / real(STEPS));
@@ -358,7 +359,7 @@ fn marks(shape: &ShapeParams, values: &[f32]) -> (Vec<Mark>, [f32; 2]) {
     }
     let reach = height + thickness;
     let size = if circular {
-        [(width + 2.0 * reach).min(MAX_SIDE); 2]
+        [2.0f32.mul_add(reach, width).min(MAX_SIDE); 2]
     } else {
         [width, (2.0 * reach).min(MAX_SIDE)]
     };

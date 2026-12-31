@@ -214,7 +214,7 @@ const DEFAULTS: &[(CommandId, ShortcutScope, Binding)] = &[
     ),
 ];
 
-pub(crate) const fn label(id: CommandId) -> &'static str {
+pub const fn label(id: CommandId) -> &'static str {
     match id {
         CommandId::NewProject => "新規プロジェクト",
         CommandId::OpenProject => "プロジェクトを開く",
@@ -258,7 +258,7 @@ pub(crate) const fn label(id: CommandId) -> &'static str {
 }
 
 /// 入力が表すキー。文字入力は修飾なしの 1 文字だけを受ける。
-pub(crate) fn pressed(input: &Input) -> Option<KeyBinding> {
+pub fn pressed(input: &Input) -> Option<KeyBinding> {
     let (key, modifiers) = match input {
         Input::Key { key, modifiers } => (key_name(*key), *modifiers),
         Input::Text(text) if text == " " => ("Space".to_owned(), Modifiers::default()),
@@ -305,7 +305,7 @@ fn same(a: &KeyBinding, b: &KeyBinding) -> bool {
 }
 
 /// `command` の現在の割当。利用者の上書きがあればそれだけを使う。
-pub(crate) fn bindings(workspace: &Workspace, command: CommandId) -> Vec<KeyBinding> {
+pub fn bindings(workspace: &Workspace, command: CommandId) -> Vec<KeyBinding> {
     let custom = workspace
         .keymap()
         .overrides
@@ -332,7 +332,7 @@ pub(crate) fn bindings(workspace: &Workspace, command: CommandId) -> Vec<KeyBind
         .collect()
 }
 
-pub(crate) fn scope(command: CommandId) -> ShortcutScope {
+pub fn scope(command: CommandId) -> ShortcutScope {
     DEFAULTS
         .iter()
         .find(|(id, ..)| *id == command)
@@ -340,14 +340,14 @@ pub(crate) fn scope(command: CommandId) -> ShortcutScope {
 }
 
 /// `key` に割り当てたコマンド。
-pub(crate) fn find(workspace: &Workspace, key: &KeyBinding) -> Option<CommandId> {
+pub fn find(workspace: &Workspace, key: &KeyBinding) -> Option<CommandId> {
     zexium_actions::ALL_COMMANDS
         .iter()
         .copied()
         .find(|&id| bindings(workspace, id).iter().any(|bound| same(bound, key)))
 }
 
-pub(crate) fn describe(binding: &KeyBinding) -> String {
+pub fn describe(binding: &KeyBinding) -> String {
     let key = match binding.key.as_str() {
         key if key.chars().count() == 1 => key.to_uppercase(),
         key => key.to_owned(),
@@ -365,7 +365,7 @@ pub(crate) fn describe(binding: &KeyBinding) -> String {
 }
 
 /// メニューに表示する `command` の割当。
-pub(crate) fn hint(workspace: &Workspace, command: CommandId) -> Option<String> {
+pub fn hint(workspace: &Workspace, command: CommandId) -> Option<String> {
     bindings(workspace, command).first().map(describe)
 }
 

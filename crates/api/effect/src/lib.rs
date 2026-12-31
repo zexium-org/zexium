@@ -27,7 +27,7 @@ unsafe impl Send for EffectMeta {}
 unsafe impl Sync for EffectMeta {}
 
 /// フィルタ処理中に呼び出せるGPUリソースアクセス関数群。
-/// AviUtl2の `exec_pixelshader_data` / `exec_computeshader_data` / `get_image_resource_*` /
+/// `AviUtl2の` `exec_pixelshader_data` / `exec_computeshader_data` / `get_image_resource_*` /
 /// `set_image_resource_data` に相当する。CPU転送はRGBA8、GPU target/storageはRGBA16F。すべて戻り値は成功時0、失敗時非0。
 #[repr(C)]
 pub struct EffectRenderContext {
@@ -163,6 +163,7 @@ pub struct EffectVTable {
 pub const ENTRY_SYMBOL: &[u8] = b"zexium_effect_entry_abi2\0";
 pub type EntryFn = unsafe extern "C" fn() -> *const EffectVTable;
 
+#[must_use]
 pub const fn uniform_size_std(count: u32) -> u32 {
     count.div_ceil(4) * 16
 }
@@ -175,7 +176,7 @@ pub const fn uniform_size_std(count: u32) -> u32 {
 /// `out_ptr` must point to a writable buffer of at least
 /// `uniform_size_std(count)` bytes. The source and destination must be valid
 /// for the duration of this call and must not overlap.
-pub unsafe fn pack_uniform_std(params_ptr: *const f32, count: u32, out_ptr: *mut u8) {
+pub const unsafe fn pack_uniform_std(params_ptr: *const f32, count: u32, out_ptr: *mut u8) {
     let total = uniform_size_std(count) as usize;
     if total == 0 {
         return;
@@ -183,7 +184,7 @@ pub unsafe fn pack_uniform_std(params_ptr: *const f32, count: u32, out_ptr: *mut
     unsafe {
         std::ptr::write_bytes(out_ptr, 0, total);
         let params = std::slice::from_raw_parts(params_ptr, count as usize);
-        std::ptr::copy_nonoverlapping(params.as_ptr() as *const u8, out_ptr, params.len() * 4);
+        std::ptr::copy_nonoverlapping(params.as_ptr().cast::<u8>(), out_ptr, params.len() * 4);
     }
 }
 
@@ -241,6 +242,7 @@ macro_rules! param_row {
 /// # Safety
 ///
 /// ポインタを読まないため、どの引数でも安全。`EffectVTable::calc_roi` の型に合わせて `unsafe`。
+#[must_use]
 pub const unsafe extern "C" fn keep_bounds(
     bounds: Roi,
     _params: *const f32,
@@ -433,7 +435,7 @@ mod tests {
 
         let handle = AcceleratorHandleV2::new(AcceleratorBackend::Vulkan, 1);
         let f = vtable.setup_accelerator.unwrap();
-        assert_eq!(unsafe { f(&handle as *const _) }, 0);
+        assert_eq!(unsafe { f(&raw const handle) }, 0);
         assert_eq!(unsafe { f(std::ptr::null()) }, 1);
     }
 }

@@ -22,6 +22,7 @@ pub struct PluginHost {
 }
 
 impl PluginHost {
+    #[must_use]
     pub fn new(binary_path: PathBuf, sample_rate: f64, buffer_size: usize) -> Self {
         Self {
             binary_path,
@@ -32,10 +33,13 @@ impl PluginHost {
         }
     }
 
-    pub fn set_sample_rate(&mut self, sample_rate: f64) {
+    pub const fn set_sample_rate(&mut self, sample_rate: f64) {
         self.sample_rate = sample_rate;
     }
 
+    /// # Errors
+    ///
+    /// プラグインの起動に失敗した場合。
     pub fn add_plugin(
         &mut self,
         format: PluginFormat,
@@ -46,7 +50,7 @@ impl PluginHost {
         }
         let id = self.next_id;
         let instance_id = id.to_string();
-        let process = PluginProcess::spawn(SpawnConfig {
+        let process = PluginProcess::spawn(&SpawnConfig {
             binary_path: &self.binary_path,
             format,
             plugin_spec,
@@ -61,6 +65,9 @@ impl PluginHost {
         Ok(id)
     }
 
+    /// # Errors
+    ///
+    /// `id` のプラグインがない場合。
     pub fn remove_plugin(&mut self, id: u32) -> Result<(), HostError> {
         self.instances
             .remove(&id)
@@ -75,12 +82,14 @@ impl PluginHost {
     }
 
     pub fn full_param_info_list(&mut self, id: u32) -> Vec<PluginParamInfo> {
-        match self.instances.get(&id) {
-            Some(p) => p.full_param_info_list().unwrap_or_default(),
-            None => Vec::new(),
-        }
+        self.instances
+            .get(&id)
+            .map_or_else(Vec::new, |p| p.full_param_info_list().unwrap_or_default())
     }
 
+    /// # Errors
+    ///
+    /// `id` のプラグインがない、または処理に失敗した場合。
     pub fn process_stereo(
         &mut self,
         id: u32,

@@ -14,7 +14,7 @@ fn test_expression_parser_and_evaluation() {
 
     let expr2 = CompiledExpression::parse("sin(time) * 100").unwrap();
     let val2 = expr2.evaluate(&ctx, None);
-    assert!((val2 - (2.5f32.sin() * 100.0)).abs() < 1e-5);
+    assert!(2.5f32.sin().mul_add(-100.0, val2).abs() < 1e-5);
 
     let expr3 = CompiledExpression::parse("clamp(value + 10, 0, 50)").unwrap();
     let ctx3 = ExpressionEvalContext {
@@ -72,7 +72,7 @@ fn test_vtable_and_host_binding() {
         current_value: 0.0,
     };
 
-    let res = unsafe { (STANDARD_EXPRESSION_ENGINE_VTABLE.evaluate)(handle, &ctx) };
+    let res = unsafe { (STANDARD_EXPRESSION_ENGINE_VTABLE.evaluate)(handle, &raw const ctx) };
     // 123.4 * 2 + 3.0 = 246.8 + 3.0 = 249.8
     assert!((res - 249.8).abs() < 1e-4);
 

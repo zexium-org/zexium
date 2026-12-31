@@ -2,11 +2,17 @@
 name    = "zexium-effect-audio-wahwah"
 version = "0.0.0"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 name       = "zexium_effect_audio_wahwah"
 crate-type = ["cdylib"]
 
 [dependencies]
+zexium-shared-abi.workspace = true
 rust-i18n.workspace = true
 zexium-effect-api.workspace = true

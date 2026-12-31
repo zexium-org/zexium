@@ -26,7 +26,7 @@ pub struct KeyBinding {
 }
 
 /// システム設定値。
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SystemSettingValue {
     Bool(bool),
     Int(i32),
@@ -45,7 +45,7 @@ pub enum SettingsAction {
         audio_sample_rate: u32,
         audio_channels: u32,
     },
-    /// シーン設定確定。scene_idがNoneなら新規作成して切替。
+    /// `シーン設定確定。scene_idがNoneなら新規作成して切替`。
     SetSceneSettings {
         scene_id: Option<i32>,
         name: String,

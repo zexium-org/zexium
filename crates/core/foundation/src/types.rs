@@ -163,7 +163,7 @@ impl TryFrom<&zexium_schema::EffectParam> for EffectParam {
 
 impl EffectParam {
     #[must_use]
-    pub fn new(static_value: Value) -> Self {
+    pub const fn new(static_value: Value) -> Self {
         Self {
             static_value,
             keyframes: Vec::new(),
@@ -224,14 +224,14 @@ impl EffectParam {
     }
 
     #[must_use]
-    pub fn split_at(&mut self, split_frame: i32) -> EffectParam {
+    pub fn split_at(&mut self, split_frame: i32) -> Self {
         let fallback = match self.static_value {
             Value::Number(base) => base,
             _ => 0.0,
         };
         let second_value = self.evaluate(split_frame);
         let keyframes = self.keyframes.split_at_frame(split_frame, fallback);
-        EffectParam {
+        Self {
             static_value: second_value,
             keyframes,
         }

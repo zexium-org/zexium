@@ -1,18 +1,19 @@
 use zexium_effect_api::audio::{AudioProcessor, Block, sine};
+use zexium_shared_abi::num;
 
 #[derive(Default)]
 struct State;
 
 impl AudioProcessor for State {
     fn process(&mut self, block: &mut Block<'_>) {
-        let kind = block.param(0) as u32;
+        let kind = num::floor_u32(block.param(0));
         let amplitude = block.param(1) / 100.0;
         let wet = block.param(2) / 100.0;
         let hz = block.param(3).max(0.0);
         let (rate, start) = (f64::from(block.rate), block.position);
         block.map(|_, x, i| {
-            let t = (start + i as u64) as f64 / rate;
-            let phase = (t * f64::from(hz)).fract() as f32;
+            let t = num::wide(start + i as u64) / rate;
+            let phase = num::narrow((t * f64::from(hz)).fract());
             let wave = match kind {
                 1 => {
                     if phase < 0.5 {
@@ -21,11 +22,11 @@ impl AudioProcessor for State {
                         1.0
                     }
                 }
-                2 => 1.0 - 4.0 * ((phase + 0.75).fract() - 0.5).abs(),
-                3 => phase * 2.0 - 1.0,
+                2 => 4.0f32.mul_add(-((phase + 0.75).fract() - 0.5).abs(), 1.0),
+                3 => phase.mul_add(2.0, -1.0),
                 _ => sine(t, hz),
             };
-            x * (1.0 - wet) + wave * amplitude * wet
+            (wave * amplitude).mul_add(wet, x * (1.0 - wet))
         });
     }
 }

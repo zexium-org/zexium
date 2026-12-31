@@ -6,6 +6,8 @@ use crate::properties;
 use crate::style::Rect;
 use zexium_ecs::EcsWorld;
 use zexium_ecs::systems::{ActiveObject, parent_matrix, resolve_object_camera};
+use zexium_foundation::lane;
+use zexium_foundation::num;
 use zexium_foundation::transform::{
     Projection, compute_chained_matrix, compute_global_matrix, compute_mvp,
 };
@@ -16,7 +18,7 @@ const ROTATE_GAP: f32 = 24.0;
 const EDGE_MIN: f32 = 36.0;
 
 /// 拡大のつまみの向き。各軸は -1, 0, 1 で、y は上が正。
-pub(crate) type Direction = [i8; 2];
+pub type Direction = [i8; 2];
 
 pub(super) const DIRECTIONS: [Direction; 8] = [
     [-1, 1],
@@ -47,13 +49,14 @@ pub(super) struct Outline {
 impl Outline {
     /// 枠の上の、`direction` の位置。
     pub(super) fn at(&self, [x, y]: Direction) -> Point {
-        let u = (f32::from(x) + 1.0) / 2.0;
-        let v = (1.0 - f32::from(y)) / 2.0;
-        let [a, b, c, d] = self.corners;
+        let across = f32::midpoint(f32::from(x), 1.0);
+        let down = (1.0 - f32::from(y)) / 2.0;
         std::array::from_fn(|axis| {
-            let top = (b[axis] - a[axis]).mul_add(u, a[axis]);
-            let bottom = (c[axis] - d[axis]).mul_add(u, d[axis]);
-            (bottom - top).mul_add(v, top)
+            let [top_left, top_right, bottom_right, bottom_left] =
+                self.corners.map(|corner| lane::of2(corner, axis));
+            let top = (top_right - top_left).mul_add(across, top_left);
+            let bottom = (bottom_right - bottom_left).mul_add(across, bottom_left);
+            (bottom - top).mul_add(down, top)
         })
     }
 
@@ -87,8 +90,9 @@ impl Outline {
 
     pub(super) fn contains(&self, p: Point) -> bool {
         let side = |index: usize| {
-            let (a, b) = (self.corners[index], self.corners[(index + 1) % 4]);
-            (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0.0
+            let a = lane::of4(self.corners, index);
+            let b = lane::of4(self.corners, (index + 1) % 4);
+            f32::mul_add(b[1] - a[1], -(p[0] - a[0]), (b[0] - a[0]) * (p[1] - a[1])) > 0.0
         };
         (1..4).all(|index| side(index) == side(0))
     }
@@ -112,8 +116,8 @@ fn matrix(world: &EcsWorld, active: &[ActiveObject], id: usize) -> Option<([f32;
     let mvp = compute_mvp(
         &compute_chained_matrix(parent_matrix(world, id).as_slice(), &own),
         &camera,
-        project.width.max(1) as f32,
-        project.height.max(1) as f32,
+        num::real_u32(project.width.max(1)),
+        num::real_u32(project.height.max(1)),
         Projection::Perspective {
             fov_deg: camera.fov_deg,
         },
@@ -133,11 +137,12 @@ pub(super) fn outline(
         .current_transform(id)
         .map_or([0.0; 3], |t| [t.center_x, t.center_y, t.center_z]);
     let matrix = stage.world_matrix(&mvp)?;
-    let [x, y, z, w] = transform(&matrix, [center[0], center[1], center[2], 1.0]);
-    if w.abs() < 1e-6 {
+    let [clip_x, clip_y, clip_z, clip_w] =
+        transform(&matrix, [center[0], center[1], center[2], 1.0]);
+    if clip_w.abs() < 1e-6 {
         return None;
     }
-    let center = [x / w, y / w, z / w];
+    let center = [clip_x / clip_w, clip_y / clip_w, clip_z / clip_w];
     let [a, b, c, d] = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]];
     Some(Outline {
         pivot: stage.project(center)?,
@@ -149,6 +154,9 @@ pub(super) fn outline(
         ],
         drawn,
         center,
-        sides: [0, 1].map(|column| std::array::from_fn(|i| matrix[column * 4 + i])),
+        sides: {
+            let [ax, ay, az, _, bx, by, bz, ..] = matrix;
+            [[ax, ay, az], [bx, by, bz]]
+        },
     })
 }

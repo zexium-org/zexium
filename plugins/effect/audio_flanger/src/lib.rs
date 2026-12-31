@@ -1,4 +1,5 @@
-use zexium_effect_api::audio::{AudioProcessor, Block, Delay, sine};
+use zexium_effect_api::audio::{AudioProcessor, Block, Delay, side, sine};
+use zexium_shared_abi::num;
 
 #[derive(Default)]
 struct State {
@@ -14,11 +15,11 @@ impl AudioProcessor for State {
         let feedback = block.param(4) / 100.0;
         let (rate, start) = (f64::from(block.rate), block.position);
         block.mix(wet, |channel, x, i| {
-            let lfo = 0.5 + 0.5 * sine((start + i as u64) as f64 / rate, hz);
-            let line = &mut self.lines[channel];
-            let delayed = line.read(1.0 + width * lfo);
-            line.write(x + feedback * delayed);
-            x + depth * delayed
+            let lfo = 0.5f32.mul_add(sine(num::wide(start + i as u64) / rate, hz), 0.5);
+            let line = side(&mut self.lines, channel);
+            let delayed = line.read(width.mul_add(lfo, 1.0));
+            line.write(feedback.mul_add(delayed, x));
+            depth.mul_add(delayed, x)
         });
     }
 }
@@ -31,7 +32,7 @@ zexium_effect_api::audio_effect! {
     params: [
         ("strength", "強さ", Float, 0.0, 100.0, 0.1, 100.0),
         ("lfo_frequency", "揺れの速さ", Float, 0.0, 100.0, 0.01, 1.0),
-        ("width", "揺れ幅(ms)", Float, 0.0, 100000.0, 0.1, 3.0),
+        ("width", "揺れ幅(ms)", Float, 0.0, 100_000.0, 0.1, 3.0),
         ("depth", "深さ", Float, 0.0, 100.0, 0.1, 50.0),
         ("feedback", "帰還", Float, 0.0, 100.0, 0.1, 0.0),
         ("inverted", "位相反転", Bool, 0.0, 1.0, 1.0, 0.0),

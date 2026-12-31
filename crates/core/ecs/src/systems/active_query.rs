@@ -67,7 +67,7 @@ fn clip_span(range: Option<&TimeRange>, frame: i32) -> ClipSpan {
     })
 }
 
-pub fn is_active_at(range: TimeRange, scene: SceneId, active_scene: i32, frame: i32) -> bool {
+pub const fn is_active_at(range: TimeRange, scene: SceneId, active_scene: i32, frame: i32) -> bool {
     scene.0 == active_scene && frame >= range.start_frame && frame < range.end_frame
 }
 

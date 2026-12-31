@@ -1,8 +1,9 @@
-//! パラメータ x, y, z と rot_x, rot_y, rot_z が場面内で指す向き。
+//! パラメータ x, y, z と `rot_x`, `rot_y`, `rot_z` が場面内で指す向き。
 
 use super::space::{Vector, cross, dot, normalize};
 use zexium_ecs::EcsWorld;
 use zexium_ecs::systems::parent_matrix;
+use zexium_foundation::lane;
 
 /// 親の座標系の 3 本の軸。長さはパラメータ 1 あたりの場面の長さ。
 #[derive(Debug, Clone, Copy)]
@@ -13,16 +14,19 @@ impl Basis {
         parent_matrix(world, id).map_or(
             Self([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
             |m| {
-                Self(std::array::from_fn(|i| {
-                    [m.0[i * 4], m.0[i * 4 + 1], m.0[i * 4 + 2]]
-                }))
+                let [ax, ay, az, _, bx, by, bz, _, cx, cy, cz, ..] = m.0;
+                Self([[ax, ay, az], [bx, by, bz], [cx, cy, cz]])
             },
         )
     }
 
-    fn apply(&self, [x, y, z]: Vector) -> Vector {
-        let [a, b, c] = self.0;
-        std::array::from_fn(|i| a[i] * x + b[i] * y + c[i] * z)
+    fn apply(&self, vector: Vector) -> Vector {
+        std::array::from_fn(|i| {
+            let columns = self.0.iter().zip(vector);
+            columns
+                .map(|(column, value)| lane::of3(*column, i) * value)
+                .sum()
+        })
     }
 
     /// 場面内の移動量を、パラメータの移動量にする。軸が潰れていれば `None`。
@@ -33,7 +37,7 @@ impl Basis {
         (determinant.abs() > 1e-6).then(|| rows.map(|row| dot(row, delta) / determinant))
     }
 
-    /// rot_x, rot_y, rot_z の回転軸。回転は z, y, x の順に外側から掛かる。
+    /// `rot_x`, `rot_y`, `rot_z` の回転軸。回転は z, y, x の順に外側から掛かる。
     pub(super) fn rotation_axes(&self, world: &EcsWorld, id: usize) -> [Vector; 3] {
         let (ry, rz) = world
             .current_transform(id)
@@ -46,6 +50,6 @@ impl Basis {
 
     /// `axis` 軸の単位ベクトル。
     pub(super) fn unit(&self, axis: usize) -> Vector {
-        normalize(self.0[axis])
+        normalize(lane::of3(self.0, axis))
     }
 }

@@ -18,7 +18,7 @@ type Effects = BTreeMap<String, BTreeMap<String, HashMap<String, Value>>>;
 /// プリセット名と、曲線の JSON。
 type Curves = BTreeMap<String, String>;
 
-pub(crate) struct Presets {
+pub struct Presets {
     dir: PathBuf,
     effects: Effects,
     curves: Curves,
@@ -197,14 +197,14 @@ impl Presets {
     }
 }
 
-pub(crate) const fn codec(kind: ExportCodecKind) -> ExportCodec {
+pub const fn codec(kind: ExportCodecKind) -> ExportCodec {
     match kind {
         ExportCodecKind::H264 => ExportCodec::H264,
         ExportCodecKind::H265 => ExportCodec::H265,
     }
 }
 
-pub(crate) const fn backend(kind: EncoderBackendKind) -> EncoderBackend {
+pub const fn backend(kind: EncoderBackendKind) -> EncoderBackend {
     match kind {
         EncoderBackendKind::Auto => EncoderBackend::Auto,
         EncoderBackendKind::GpuVideo => EncoderBackend::GpuVideo,

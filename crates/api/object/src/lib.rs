@@ -23,7 +23,9 @@ pub struct ObjectMeta {
 unsafe impl Send for ObjectMeta {}
 unsafe impl Sync for ObjectMeta {}
 
-/// Render hook context (ABI v2). The host calls this immediately after
+/// Render hook context (ABI v2).
+///
+/// The host calls this immediately after
 /// standard drawing. Raw backend pointers are gone: drawing itself is
 /// declared through the plugin Slang source, and this context only
 /// carries per-draw values. `version` is 2.
@@ -122,7 +124,7 @@ mod tests {
 
         let handle = AcceleratorHandleV2::new(AcceleratorBackend::Metal, 1);
         let f = vtable.setup_accelerator.unwrap();
-        assert_eq!(unsafe { f(&handle as *const _) }, 0);
+        assert_eq!(unsafe { f(&raw const handle) }, 0);
         assert_eq!(unsafe { f(std::ptr::null()) }, 1);
     }
 }

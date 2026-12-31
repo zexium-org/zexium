@@ -11,15 +11,15 @@ use crate::command::{Command, CurveCommand};
 use crate::control::{Choice, CurveField, NumberSpec, Target};
 use crate::curve::{CurveEditor, has_handle};
 
-pub(crate) const JOINTS: [Joint; 3] = [Joint::Corner, Joint::Smooth, Joint::Symmetric];
-pub(crate) const APPLY_MODES: [ApplyMode; 3] = [
+pub const JOINTS: [Joint; 3] = [Joint::Corner, Joint::Smooth, Joint::Symmetric];
+pub const APPLY_MODES: [ApplyMode; 3] = [
     ApplyMode::Normal,
     ApplyMode::IgnoreMidPoint,
     ApplyMode::Interpolate,
 ];
 
 /// 関数の名前の一覧。`CurveField::ShapeName` の番号に対応する。
-pub(crate) fn function_names() -> impl Iterator<Item = String> {
+pub fn function_names() -> impl Iterator<Item = String> {
     WAYS.iter().flat_map(|way| {
         FAMILIES
             .iter()
@@ -53,7 +53,7 @@ fn param_label(key: &str) -> &'static str {
     }
 }
 
-fn modifier_label(modifier: &Modifier) -> &'static str {
+const fn modifier_label(modifier: &Modifier) -> &'static str {
     match modifier {
         Modifier::Discretization { .. } => "階段化",
         Modifier::Noise { .. } => "ノイズ",
@@ -84,7 +84,7 @@ impl Rows<'_, '_> {
             decimals: param.decimals,
         };
         self.labeled(tr(param_label(param.key)), |p, size| {
-            p.number(Target::Curve(field), spec, size)
+            p.number(Target::Curve(field), &spec, size)
         });
     }
 
@@ -100,8 +100,8 @@ impl Rows<'_, '_> {
         self.row(ROW, |p, w| {
             let half = [(w - NAME_W) / 2.0 - 2.0, ROW];
             let [x, y] = fields;
-            let x = p.number(Target::Curve(x), spec(value[0]), half);
-            let y = p.number(Target::Curve(y), spec(value[1]), half);
+            let x = p.number(Target::Curve(x), &spec(value[0]), half);
+            let y = p.number(Target::Curve(y), &spec(value[1]), half);
             View::row()
                 .size(w, ROW)
                 .gap(4.0)
@@ -129,7 +129,9 @@ impl Rows<'_, '_> {
         let Some(&first) = selected.first() else {
             return;
         };
-        let node = &path.nodes()[first];
+        let Some(node) = path.nodes().get(first) else {
+            return;
+        };
         let single = selected.len() == 1;
         if self.header("curve-anchor", tr("アンカー")) {
             if single && first > 0 && first + 1 < path.nodes().len() {

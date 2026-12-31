@@ -9,7 +9,7 @@ impl EcsWorld {
             .run(|texts: View<TextContent>| texts.get(entity).ok().cloned())
     }
 
-    fn sync_text_tracks(&mut self, object_id: usize) {
+    fn sync_text_tracks(&self, object_id: usize) {
         if let Some(text) = self.get_text(object_id) {
             self.sync_constant_tracks(object_id, &text);
         }

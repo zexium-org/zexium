@@ -1,3 +1,4 @@
+use std::process::ExitCode;
 use std::{env, fs, path::PathBuf, process::Command};
 
 mod dxc;
@@ -12,48 +13,61 @@ use build::{
 };
 use translations::generate_japanese_i18n;
 
-fn workspace_root() -> PathBuf {
+fn workspace_root() -> Result<PathBuf, String> {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .nth(2)
-        .expect("workspace root解決失敗")
-        .to_path_buf()
+        .map(PathBuf::from)
+        .ok_or_else(|| "workspace root解決失敗".to_owned())
 }
 
-fn main() {
-    let args: Vec<String> = env::args().skip(1).collect();
-    let mut release = false;
-    let mut offline = false;
-    let mut task = "run".to_string();
-    let mut target: Option<String> = None;
+struct Options {
+    release: bool,
+    offline: bool,
+    task: String,
+    target: Option<String>,
+}
 
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--release" => release = true,
-            "--offline" => offline = true,
-            "build" | "run" | "lint" => task = args[i].clone(),
-            "--target" => {
-                i += 1;
-                target = args.get(i).cloned();
-            }
+fn parse_options(args: impl IntoIterator<Item = String>) -> Options {
+    let mut options = Options {
+        release: false,
+        offline: false,
+        task: "run".to_owned(),
+        target: None,
+    };
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--release" => options.release = true,
+            "--offline" => options.offline = true,
+            "build" | "run" | "lint" => options.task = arg,
+            "--target" => options.target = args.next(),
             _ => {}
         }
-        i += 1;
     }
+    options
+}
+
+fn run() -> Result<ExitCode, String> {
+    let Options {
+        release,
+        offline,
+        task,
+        target,
+    } = parse_options(env::args().skip(1));
     let profile = if release { "release" } else { "debug" };
     let target = target.as_deref();
 
-    let root = workspace_root();
+    let root = workspace_root()?;
 
     if task == "lint" {
-        std::process::exit(if lint::run(&root) { 0 } else { 1 });
+        return Ok(ExitCode::from(u8::from(!lint::run(&root))));
     }
 
-    generate_japanese_i18n(&root);
+    generate_japanese_i18n(&root)?;
 
-    slang::ensure_installed(&root, offline);
-    dxc::ensure_installed(&root, offline);
+    slang::ensure_installed(&root, offline)?;
+    dxc::ensure_installed(&root, offline)?;
     let objects = discover_crates(&root, "plugins/object");
     let effects = discover_crates(&root, "plugins/effect");
     let decoders = discover_crates(&root, "plugins/decoder");
@@ -68,25 +82,32 @@ fn main() {
             ("decoders", decoders.as_slice()),
         ],
         &["zexium-shell", "zexium-mcp"],
-    );
+    )?;
 
-    stage_plugin_host(&root, profile, target, offline);
-    stage_crates(&root, profile, target, "objects", &objects);
-    stage_crates(&root, profile, target, "effects", &effects);
-    stage_crates(&root, profile, target, "decoders", &decoders);
+    stage_plugin_host(&root, profile, target, offline)?;
+    stage_crates(&root, profile, target, "objects", &objects)?;
+    stage_crates(&root, profile, target, "effects", &effects)?;
+    stage_crates(&root, profile, target, "decoders", &decoders)?;
     fs::create_dir_all(target_dir(&root, profile, target).join("easings"))
-        .expect("easings配置先ディレクトリ作成失敗");
+        .map_err(|err| format!("easings配置先ディレクトリ作成失敗: {err}"))?;
 
     if task != "run" {
-        return;
+        return Ok(ExitCode::SUCCESS);
     }
 
     let bin_path = target_dir(&root, profile, target).join(exe_filename("Zexium"));
     let status = Command::new(&bin_path)
         .current_dir(&root)
         .status()
-        .unwrap_or_else(|e| panic!("[xtask] バイナリ起動失敗 ({}): {e}", bin_path.display()));
-    if !status.success() {
-        std::process::exit(status.code().unwrap_or(1));
-    }
+        .map_err(|err| format!("[xtask] バイナリ起動失敗 ({}): {err}", bin_path.display()))?;
+    Ok(status.code().map_or(ExitCode::FAILURE, |code| {
+        u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from)
+    }))
+}
+
+fn main() -> ExitCode {
+    run().unwrap_or_else(|err| {
+        eprintln!("{err}");
+        ExitCode::FAILURE
+    })
 }

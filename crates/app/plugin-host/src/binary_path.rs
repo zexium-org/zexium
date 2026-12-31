@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+#[must_use]
 pub fn default_binary_path() -> PathBuf {
     let exe_name = if cfg!(windows) {
         "maolan-plugin-host.exe"

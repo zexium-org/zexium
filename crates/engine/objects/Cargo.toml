@@ -2,10 +2,15 @@
 name = "zexium-objects"
 version = "0.8.11"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [features]
 # 試験用の仮オブジェクトを公開する。dev-dependencies だけで有効にする。
-test-support = []
+fixtures = []
 
 [dependencies]
 zexium-infra.workspace = true

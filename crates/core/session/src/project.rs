@@ -26,8 +26,8 @@ pub struct Project {
 
 impl Project {
     fn with_world(mut world: EcsWorld, settings: &SystemSettingsResource) -> Self {
-        world.set_system_settings(settings.clone());
         static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+        world.set_system_settings(settings.clone());
         Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             world,
@@ -265,7 +265,7 @@ impl Project {
 }
 
 /// アクティブシーンの映像形式を変更する。文書へ保存される形式はシーンが持つ。
-pub(crate) fn set_scene_format(world: &mut EcsWorld, width: u32, height: u32, fps: u32) {
+pub fn set_scene_format(world: &mut EcsWorld, width: u32, height: u32, fps: u32) {
     let id = world.active_scene();
     if let Some(mut scene) = world.get_scene(id) {
         scene.width = width.max(1);

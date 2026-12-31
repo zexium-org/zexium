@@ -28,7 +28,7 @@ impl ProjectResource {
     pub const DEFAULT_HEIGHT: u32 = config::PROJECT_DEFAULT_HEIGHT;
 
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             name: String::new(),
             dir: None,
@@ -246,7 +246,7 @@ impl SystemSettingsResource {
     }
 }
 
-fn plugin_format_to_i32(format: PluginFormat) -> i32 {
+const fn plugin_format_to_i32(format: PluginFormat) -> i32 {
     match format {
         PluginFormat::Vst3 => 0,
         PluginFormat::Clap => 1,
@@ -260,7 +260,7 @@ fn plugin_format_to_i32(format: PluginFormat) -> i32 {
     }
 }
 
-fn plugin_format_from_i32(value: i32) -> PluginFormat {
+const fn plugin_format_from_i32(value: i32) -> PluginFormat {
     match value {
         0 => PluginFormat::Vst3,
         1 => PluginFormat::Clap,

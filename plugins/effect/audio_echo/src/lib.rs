@@ -1,4 +1,4 @@
-use zexium_effect_api::audio::{AudioProcessor, Block, Delay};
+use zexium_effect_api::audio::{AudioProcessor, Block, Delay, side};
 
 #[derive(Default)]
 struct State {
@@ -11,8 +11,8 @@ impl AudioProcessor for State {
         let delay = block.param(1) / 1000.0 * block.rate;
         let feedback = block.param(2) / 100.0;
         block.mix(wet, |channel, x, _| {
-            let line = &mut self.lines[channel];
-            let y = x + feedback * line.read(delay);
+            let line = side(&mut self.lines, channel);
+            let y = feedback.mul_add(line.read(delay), x);
             line.write(y);
             y
         });
@@ -26,7 +26,7 @@ zexium_effect_api::audio_effect! {
     processor: State,
     params: [
         ("strength", "強さ", Float, 0.0, 100.0, 0.1, 100.0),
-        ("delay", "遅延(ms)", Float, 0.0, 100000.0, 0.1, 100.0),
+        ("delay", "遅延(ms)", Float, 0.0, 100_000.0, 0.1, 100.0),
         ("feedback", "減衰率", Float, 0.0, 100.0, 0.1, 50.0),
     ],
 }

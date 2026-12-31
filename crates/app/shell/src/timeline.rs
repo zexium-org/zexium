@@ -1,6 +1,8 @@
 //! タイムラインの座標と描画。
 
 use std::collections::HashMap;
+use zexium_foundation::lane;
+use zexium_foundation::num;
 
 use contixion::widgets::view::View;
 use zexium_ecs::EcsWorld;
@@ -12,7 +14,7 @@ use crate::surface::Axis;
 
 mod sheet;
 
-pub(crate) use sheet::clip_name;
+pub use sheet::clip_name;
 #[cfg(test)]
 mod tests;
 
@@ -20,7 +22,7 @@ mod tests;
 use sheet::clock;
 use sheet::{Sheet, grid_interval};
 
-pub(crate) const LAYER_H: f32 = 30.0;
+pub const LAYER_H: f32 = 30.0;
 const RULER_H: f32 = 32.0;
 const HEADER_W: f32 = 60.0;
 const BAR: f32 = 14.0;
@@ -31,23 +33,23 @@ const SCROLL_MARGIN: [f32; 2] = [48.0, 30.0];
 const SCROLL_SPEED: [(f32, f32); 2] = [(90.0, 1100.0), (60.0, 360.0)];
 /// 描画の間隔が空いた後に、一度に大きく送らないための上限 (秒)。
 const SCROLL_STEP: f32 = 0.05;
-pub(crate) const MIN_DURATION: i32 = 5;
+pub const MIN_DURATION: i32 = 5;
 const BPM_LINE: Color = [0.5, 0.8, 1.0, 0.5];
 const LOCKED: Color = [0.6, 0.3, 0.3, 1.0];
 
 /// 倍率 (1 フレームあたりの px) を、表示する百分率へ変える。
-pub(crate) fn zoom_percent(scale: f32) -> i32 {
+pub fn zoom_percent(scale: f32) -> i32 {
     let percent = if scale <= 1.0 {
         scale * 100.0
     } else {
         (scale - 1.0).mul_add(300.0 / 9.0, 100.0)
     };
-    percent.round() as i32
+    num::round_i32(f64::from(percent.round()))
 }
 
 /// 表示する百分率を倍率へ変える。
-pub(crate) fn zoom_scale(percent: i32) -> f32 {
-    let percent = percent as f32;
+pub fn zoom_scale(percent: i32) -> f32 {
+    let percent = num::real_signed(percent);
     if percent <= 100.0 {
         percent / 100.0
     } else {
@@ -55,11 +57,11 @@ pub(crate) fn zoom_scale(percent: i32) -> f32 {
     }
 }
 
-pub(crate) use zexium_ecs::Placement;
+pub use zexium_ecs::Placement;
 
 /// ポインタに付いて動くオブジェクト。座標はタイムラインの内容の座標。
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Lift {
+pub struct Lift {
     /// つかんだオブジェクト。
     pub(crate) grabbed: usize,
     pub(crate) from: [f32; 2],
@@ -68,7 +70,7 @@ pub(crate) struct Lift {
 
 /// 確定前の表示。
 #[derive(Default)]
-pub(crate) struct Draft {
+pub struct Draft {
     pub(crate) clips: HashMap<usize, Placement>,
     /// 移動中なら、`clips` は落ちる位置を示す。
     pub(crate) lift: Option<Lift>,
@@ -78,7 +80,7 @@ pub(crate) struct Draft {
 
 /// 表示位置。
 #[derive(Default)]
-pub(crate) struct Timeline {
+pub struct Timeline {
     scroll: [f32; 2],
     grid: Rect,
     /// 全体の幅と高さ (px)。
@@ -88,7 +90,7 @@ pub(crate) struct Timeline {
 impl Timeline {
     pub(crate) fn frame_at(&self, scale: f32, x: f32) -> i32 {
         let frame = (x - self.grid[0] + self.scroll[0]) / scale;
-        (frame.round() as i32).max(0)
+        num::round_i32(f64::from(frame.round())).max(0)
     }
 
     /// 中間点や時刻の目盛を描く領域。
@@ -97,15 +99,17 @@ impl Timeline {
     }
 
     pub(crate) fn x_of(&self, scale: f32, frame: i32) -> f32 {
-        self.grid[0] + frame as f32 * scale - self.scroll[0]
+        num::real_signed(frame).mul_add(scale, self.grid[0]) - self.scroll[0]
     }
 
     pub(crate) fn y_of(&self, layer: i32) -> f32 {
-        self.grid[1] + layer as f32 * LAYER_H - self.scroll[1]
+        num::real_signed(layer).mul_add(LAYER_H, self.grid[1]) - self.scroll[1]
     }
 
     pub(crate) fn layer_at(&self, y: f32) -> i32 {
-        ((y - self.grid[1] + self.scroll[1]) / LAYER_H).floor() as i32
+        num::trunc_i32(f64::from(
+            ((y - self.grid[1] + self.scroll[1]) / LAYER_H).floor(),
+        ))
     }
 
     /// 画面の座標を、送りによらない内容の座標にする。
@@ -150,14 +154,14 @@ impl Timeline {
         let [left, top, w, h] = self.grid;
         let step = seconds.min(SCROLL_STEP);
         let push = |axis: usize, from: f32, size: f32| {
-            let margin = SCROLL_MARGIN[axis].min(size / 3.0);
-            let near = (from + margin - at[axis]).max(0.0);
-            let far = (at[axis] - (from + size - margin)).max(0.0);
+            let margin = lane::of2(SCROLL_MARGIN, axis).min(size / 3.0);
+            let near = (from + margin - lane::of2(at, axis)).max(0.0);
+            let far = (lane::of2(at, axis) - (from + size - margin)).max(0.0);
             let depth = (near.max(far) / margin.max(1.0)).min(1.0);
             if depth <= 0.0 {
                 return 0.0;
             }
-            let (slow, fast) = SCROLL_SPEED[axis];
+            let (slow, fast) = lane::of2(SCROLL_SPEED, axis);
             let speed = (depth * depth).mul_add(fast - slow, slow);
             speed * step * if near > 0.0 { -1.0 } else { 1.0 }
         };
@@ -166,12 +170,12 @@ impl Timeline {
         let dy = if vertical { push(1, top, h) } else { 0.0 };
         self.extent[0] = self.extent[0].max(self.scroll[0] + dx + w);
         self.scroll_by(dx, dy);
-        self.scroll != before
+        self.scroll.map(f32::to_bits) != before.map(f32::to_bits)
     }
 
     /// 再生位置が見えるページへ送る。
     pub(crate) fn follow(&mut self, scale: f32, frame: i32) {
-        let x = frame as f32 * scale;
+        let x = num::real_signed(frame) * scale;
         if x < self.scroll[0] || x > self.scroll[0] + self.grid[2] {
             self.scroll[0] = x;
         }
@@ -224,8 +228,8 @@ impl Timeline {
             self.scroll[0] + self.grid[2]
         };
         self.extent = [
-            (frames as f32 * scale).max(reached),
-            layers.len() as f32 * LAYER_H,
+            (num::real_signed(frames) * scale).max(reached),
+            num::real(layers.len()) * LAYER_H,
         ];
         self.scroll_by(0.0, 0.0);
         let scene = world.get_scene(world.active_scene()).unwrap_or_default();
@@ -255,13 +259,15 @@ const fn tick_step(scale: f32) -> i32 {
 }
 
 /// `frames` のいずれかを近くの端・再生位置・目盛へ吸着させる移動量。
-pub(crate) fn snap(world: &EcsWorld, moving: &[usize], frames: &[i32]) -> i32 {
+pub fn snap(world: &EcsWorld, moving: &[usize], frames: &[i32]) -> i32 {
     let scene = world.get_scene(world.active_scene()).unwrap_or_default();
     if !scene.enable_snap {
         return 0;
     }
     let scale = world.zoom();
-    let reach = (scene.magnetic_snap_range as f32 / scale) as i32;
+    let reach = num::trunc_i32(f64::from(
+        num::real_signed(scene.magnetic_snap_range) / scale,
+    ));
     let edges: Vec<i32> = world
         .get_timeline_objects()
         .iter()
@@ -271,13 +277,13 @@ pub(crate) fn snap(world: &EcsWorld, moving: &[usize], frames: &[i32]) -> i32 {
         .collect();
     let interval = grid_interval(&scene, scale);
     let offset = if scene.grid_mode == 1 {
-        scene.grid_offset * scene.fps as f32
+        scene.grid_offset * num::real_u32(scene.fps)
     } else {
         0.0
     };
     let nearest_line = |frame: i32| {
-        let line = ((frame as f32 - offset) / interval).round();
-        line.mul_add(interval, offset).round() as i32
+        let line = ((num::real_signed(frame) - offset) / interval).round();
+        num::round_i32(f64::from(line.mul_add(interval, offset).round()))
     };
     frames
         .iter()

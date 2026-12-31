@@ -251,7 +251,7 @@ fn outlined(
             let rest = under * (1.0 - above);
             let total = above + rest;
             if total > 0.0 {
-                let mix = |top: f32, bottom: f32| (top * above + bottom * rest) / total;
+                let mix = |top: f32, bottom: f32| bottom.mul_add(rest, top * above) / total;
                 *below = [mix(r, br), mix(g, bg), mix(b, bb), total];
             }
         }

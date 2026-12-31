@@ -79,13 +79,16 @@ impl MediaCache {
     fn redraw_handle(&self) -> Arc<dyn Fn() + Send + Sync> {
         self.redraw
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
             .unwrap_or_else(|| Arc::new(|| {}))
     }
 
     pub fn set_redraw_handle(&self, handle: Arc<dyn Fn() + Send + Sync>) {
-        *self.redraw.lock().unwrap() = Some(handle);
+        *self
+            .redraw
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(handle);
     }
 
     fn frame_ready_notifier(&self) -> Arc<dyn Fn() + Send + Sync> {
@@ -98,7 +101,10 @@ impl MediaCache {
 
     fn entry(&self, path: &Path) -> Arc<Mutex<PathEntry>> {
         {
-            let map = self.entries.lock().unwrap();
+            let map = self
+                .entries
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(existing) = map.get(path) {
                 return existing.clone();
             }
@@ -115,9 +121,8 @@ impl MediaCache {
                 let err = t!(
                     "未対応の拡張子（対応デコーダプラグイン未検出）: %{arg0}",
                     arg0 = format!("{}", path.display())
-                )
-                .to_string();
-                eprintln!("{}", t!("[media-cache] %{arg0}", arg0 = err.to_string()));
+                );
+                eprintln!("{}", t!("[media-cache] %{arg0}", arg0 = err));
                 PathEntry::Failed(err)
             }
             Some(MediaKind::Video) => match open_video(path) {
@@ -138,7 +143,7 @@ impl MediaCache {
                         t!(
                             "[media-cache] load失敗: %{arg0} 理由=%{arg1}",
                             arg0 = format!("{}", path.display()),
-                            arg1 = err.to_string()
+                            arg1 = err
                         )
                     );
                     PathEntry::Failed(err)
@@ -155,7 +160,7 @@ impl MediaCache {
                         t!(
                             "[media-cache] load失敗: %{arg0} 理由=%{arg1}",
                             arg0 = format!("{}", path.display()),
-                            arg1 = err.to_string()
+                            arg1 = err
                         )
                     );
                     PathEntry::Failed(err)
@@ -169,7 +174,7 @@ impl MediaCache {
                         t!(
                             "[media-cache] load失敗: %{arg0} 理由=%{arg1}",
                             arg0 = format!("{}", path.display()),
-                            arg1 = err.to_string()
+                            arg1 = err
                         )
                     );
                     PathEntry::Failed(err)
@@ -179,35 +184,47 @@ impl MediaCache {
         let arc = Arc::new(Mutex::new(built));
         self.entries
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry(path.to_path_buf())
             .or_insert(arc)
             .clone()
     }
 
     fn entry_existing(&self, path: &Path) -> Option<Arc<Mutex<PathEntry>>> {
-        let map = self.entries.lock().unwrap();
+        let map = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         map.get(path).cloned()
     }
 
+    /// # Errors
+    ///
+    /// ファイルを開けない、または解析できない場合。
     pub fn dimensions(&self, path: &Path) -> Result<(u32, u32), String> {
         let entry = self.entry(path);
-        let guard = entry.lock().unwrap();
+        let guard = entry
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match &*guard {
             PathEntry::Video(video) => Ok((video.width, video.height)),
             PathEntry::Image(image) => Ok((image.decoder.width(), image.decoder.height())),
             PathEntry::Audio(_) => Err(t!(
                 "音声ファイルに映像寸法は存在しません: %{arg0}",
                 arg0 = format!("{}", path.display())
-            )
-            .to_string()),
+            )),
             PathEntry::Failed(err) => Err(err.clone()),
         }
     }
 
+    /// # Errors
+    ///
+    /// ファイルを開けない、または解析できない場合。
     pub fn source_fps(&self, path: &Path) -> Result<f64, String> {
         let entry = self.entry(path);
-        let guard = entry.lock().unwrap();
+        let guard = entry
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         match &*guard {
             PathEntry::Video(video) => Ok(video.fps),
@@ -215,32 +232,37 @@ impl MediaCache {
             PathEntry::Audio(_) => Err(t!(
                 "音声ファイルにFPSは存在しません: %{arg0}",
                 arg0 = format!("{}", path.display())
-            )
-            .to_string()),
+            )),
             PathEntry::Failed(err) => Err(err.clone()),
         }
     }
 
+    /// # Errors
+    ///
+    /// 音声のデコードに失敗した場合。
     pub fn audio(&self, path: &Path) -> Result<Arc<AudioBuffer>, String> {
         let entry = self.entry_existing(path).ok_or_else(|| {
             t!(
                 "メディアがまだロードされていません: %{arg0}",
                 arg0 = format!("{}", path.display())
             )
-            .to_string()
         })?;
-        let guard = entry.lock().unwrap();
+        let guard = entry
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match &*guard {
             PathEntry::Audio(buffer) => Ok(buffer.clone()),
             PathEntry::Failed(err) => Err(err.clone()),
             _ => Err(t!(
                 "音声トラックが見つかりません: %{arg0}",
                 arg0 = format!("{}", path.display())
-            )
-            .to_string()),
+            )),
         }
     }
 
+    /// # Errors
+    ///
+    /// 音声のデコードに失敗した場合。
     pub fn load_audio(&self, path: &Path) -> Result<Arc<AudioBuffer>, String> {
         let _ = self.entry(path);
         self.audio(path)

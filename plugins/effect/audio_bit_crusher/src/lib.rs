@@ -6,7 +6,7 @@ struct State;
 impl AudioProcessor for State {
     fn process(&mut self, block: &mut Block<'_>) {
         let wet = block.param(0) / 100.0;
-        let step = 2.0 / 2f32.powf(block.param(1));
+        let step = 2.0 / block.param(1).exp2();
         block.mix(wet, |_, x, _| (x / step).round() * step);
     }
 }

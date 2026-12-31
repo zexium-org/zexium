@@ -39,7 +39,7 @@ pub enum CurveKind {
 
 impl CurveKind {
     pub fn standard(name: impl Into<String>) -> Self {
-        CurveKind::Standard { name: name.into() }
+        Self::Standard { name: name.into() }
     }
 }
 
@@ -51,10 +51,11 @@ pub enum ApplyMode {
     Interpolate,
 }
 
-fn default_true() -> bool {
+const fn default_true() -> bool {
     true
 }
 
+#[must_use]
 pub fn evaluate_kind(kind: &CurveKind, t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     match kind {
@@ -97,7 +98,7 @@ fn bounce_out(x: f32) -> f32 {
     } else {
         (2.625 / D, 0.984_375)
     };
-    N * (x - center) * (x - center) + floor
+    (N * (x - center)).mul_add(x - center, floor)
 }
 
 fn evaluate_standard(name: &str, t: f32) -> f32 {
@@ -112,26 +113,27 @@ fn evaluate_standard(name: &str, t: f32) -> f32 {
         "Quart" => x.powi(4),
         "Quint" => x.powi(5),
         "Expo" if x <= 0.0 => 0.0,
-        "Expo" => (10.0 * x - 10.0).exp2(),
-        "Circ" => 1.0 - (1.0 - x * x).max(0.0).sqrt(),
+        "Expo" => 10.0f32.mul_add(x, -10.0).exp2(),
+        "Circ" => 1.0 - x.mul_add(-x, 1.0).max(0.0).sqrt(),
         "Elastic" if x <= 0.0 || x >= 1.0 => x.clamp(0.0, 1.0),
         "Elastic" => {
-            -(10.0 * x - 10.0).exp2() * ((x * 10.0 - 10.75) * std::f32::consts::TAU / 3.0).sin()
+            -10.0f32.mul_add(x, -10.0).exp2()
+                * (x.mul_add(10.0, -10.75) * std::f32::consts::TAU / 3.0).sin()
         }
         "Bounce" => 1.0 - bounce_out(1.0 - x),
-        _ => 2.70158 * x * x * x - 1.70158 * x * x,
+        _ => (1.70158 * x).mul_add(-x, 2.70158 * x * x * x),
     };
     if name.starts_with("easeInOut") {
         if t < 0.5 {
             base(t * 2.0) / 2.0
         } else {
-            1.0 - base(2.0 - 2.0 * t) / 2.0
+            1.0 - base(2.0f32.mul_add(-t, 2.0)) / 2.0
         }
     } else if name.starts_with("easeOutIn") {
         if t < 0.5 {
-            (1.0 - base(1.0 - 2.0 * t)) / 2.0
+            (1.0 - base(2.0f32.mul_add(-t, 1.0))) / 2.0
         } else {
-            base(2.0 * t - 1.0) / 2.0 + 0.5
+            base(2.0f32.mul_add(t, -1.0)) / 2.0 + 0.5
         }
     } else if name.starts_with("easeOut") {
         1.0 - base(1.0 - t)
@@ -140,6 +142,7 @@ fn evaluate_standard(name: &str, t: f32) -> f32 {
     }
 }
 
+#[must_use]
 pub fn evaluate_kind_with_modifiers(kind: &CurveKind, mods: &[Modifier], t: f32) -> f32 {
     apply_modifiers(|u| evaluate_kind(kind, u), mods)(t.clamp(0.0, 1.0))
 }

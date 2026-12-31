@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 const RELEASES_API_URL: &str = "https://api.github.com/repos/shader-slang/slang/releases/latest";
 const VERSION_MARKER_FILENAME: &str = ".slang-version";
 
-fn slangc_filename() -> &'static str {
+const fn slangc_filename() -> &'static str {
     if cfg!(target_os = "windows") {
         "slangc.exe"
     } else {
@@ -79,7 +79,7 @@ fn platform_tag() -> &'static str {
         ("macos", "aarch64") => "macos-aarch64",
         ("linux", "x86_64") => "linux-x86_64",
         ("linux", "aarch64") => "linux-aarch64",
-        _ => unreachable!("未対応OS/CPUアーキテクチャ組合せ"),
+        _ => "unsupported",
     }
 }
 
@@ -166,7 +166,7 @@ fn extract_zip(bytes: &[u8], slang_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn ensure_installed(workspace_root: &Path, offline: bool) {
+pub fn ensure_installed(workspace_root: &Path, offline: bool) -> Result<(), String> {
     let slang_dir = install_dir(workspace_root);
     let installed_tag = read_installed_tag(&slang_dir);
     let local_installed = installed_tag.is_some() && slang_dir.is_dir();
@@ -175,19 +175,19 @@ pub fn ensure_installed(workspace_root: &Path, offline: bool) {
         if local_installed {
             let tag = installed_tag.as_deref().unwrap_or("");
             eprintln!("[xtask][slang] --offline指定のため更新確認をスキップ: 導入済み {tag}");
-            return;
+            return Ok(());
         }
         if let Some(system_slangc) = find_system_slangc() {
             eprintln!(
                 "[xtask][slang] --offline指定のため更新確認をスキップ: システム導入済みslangcを利用 ({})",
                 system_slangc.display()
             );
-            return;
+            return Ok(());
         }
-        panic!(
+        return Err(format!(
             "[xtask][slang] --offline指定だがSlang未導入（{}が存在せず、PATH上にもslangcが見つかりません）",
             slang_dir.display()
-        );
+        ));
     }
 
     let platform = platform_tag();
@@ -199,31 +199,31 @@ pub fn ensure_installed(workspace_root: &Path, offline: bool) {
                 eprintln!(
                     "[xtask][slang] 更新確認をスキップ（{err}）。導入済みのSlangを継続利用します"
                 );
-                return;
+                return Ok(());
             }
             if let Some(system_slangc) = find_system_slangc() {
                 eprintln!(
                     "[xtask][slang] 更新確認失敗（{err}）。システム導入済みslangcを利用します ({})",
                     system_slangc.display()
                 );
-                return;
+                return Ok(());
             }
-            panic!(
+            return Err(format!(
                 "[xtask][slang] Slang未導入（project_root/slang・システムPATH双方とも見つからず）かつ取得失敗のためビルド続行不可: {err}"
-            );
+            ));
         }
     };
 
     if installed_tag.as_deref() == Some(release.tag_name.as_str()) && slang_dir.is_dir() {
         eprintln!("[xtask][slang] 最新版導入済み: {}", release.tag_name);
-        return;
+        return Ok(());
     }
 
     let Some(asset) = select_asset(&release.assets, platform) else {
-        panic!(
+        return Err(format!(
             "[xtask][slang] リリース{}に対応アセットなし（platform={platform}）",
             release.tag_name
-        );
+        ));
     };
 
     eprintln!(
@@ -231,10 +231,11 @@ pub fn ensure_installed(workspace_root: &Path, offline: bool) {
         release.tag_name, asset.browser_download_url
     );
     let bytes = download_asset_bytes(&asset.browser_download_url)
-        .unwrap_or_else(|err| panic!("[xtask][slang] ダウンロード失敗: {err}"));
-    extract_zip(&bytes, &slang_dir).unwrap_or_else(|err| panic!("[xtask][slang] 展開失敗: {err}"));
+        .map_err(|err| format!("[xtask][slang] ダウンロード失敗: {err}"))?;
+    extract_zip(&bytes, &slang_dir).map_err(|err| format!("[xtask][slang] 展開失敗: {err}"))?;
     write_installed_tag(&slang_dir, &release.tag_name);
     eprintln!("[xtask][slang] 導入完了: {}", slang_dir.display());
+    Ok(())
 }
 
 pub fn slangc_path(workspace_root: &Path) -> PathBuf {

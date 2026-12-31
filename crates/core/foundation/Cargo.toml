@@ -2,6 +2,11 @@
 name = "zexium-foundation"
 version = "0.8.11"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 zexium-easings.workspace = true

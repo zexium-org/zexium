@@ -29,7 +29,11 @@ pub(super) fn homography(from: &[f32; 16], to: &[f32; 16]) -> Option<[[f32; 3]; 
     let (source, target) = (plane(from), plane(to));
     let [first, second, third] = target;
     let cross = |[ux, uy, uz]: [f32; 3], [vx, vy, vz]: [f32; 3]| {
-        [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
+        [
+            f32::mul_add(uz, -vy, uy * vz),
+            f32::mul_add(ux, -vz, uz * vx),
+            f32::mul_add(uy, -vx, ux * vy),
+        ]
     };
     let dot = |u: [f32; 3], v: [f32; 3]| u.iter().zip(v).map(|(u, v)| u * v).sum::<f32>();
     // 逆行列の列は、他の 2 行の外積を行列式で割ったもの。
@@ -78,7 +82,7 @@ mod tests {
         let m = homography(&from, &to).expect("invertible");
         let [[xx, _, x0], _, [_, _, ww]] = m;
         // to の (0.5, 0) は from の原点。
-        assert!((xx * 0.5 + x0).abs() < 1e-6);
+        assert!(f32::mul_add(xx, 0.5, x0).abs() < 1e-6);
         assert!((xx - 0.5).abs() < 1e-6 && (ww - 1.0).abs() < 1e-6);
     }
 }

@@ -78,7 +78,7 @@ pub fn ensure_expression_host_bound() {
 }
 
 /// 式から参照できる、現在の値の一覧。
-fn host_context(world: &mut World, frame: i32, fps: f32, time_seconds: f64) -> HostContextData {
+fn host_context(world: &World, frame: i32, fps: f32, time_seconds: f64) -> HostContextData {
     let mut ctx_data = HostContextData {
         frame,
         fps,

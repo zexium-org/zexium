@@ -4,6 +4,7 @@ pub use curve::{
     ApplyMode, CurveKind, CurvePath, FAMILIES, Joint, Modifier, Node, Param, Shape, Side, WAYS,
     Y_RANGE, evaluate_kind_with_modifiers,
 };
+use zexium_shared_abi::num;
 
 use serde::{Deserialize, Serialize};
 use std::ffi::c_void;
@@ -21,7 +22,8 @@ pub struct EasingPayload {
 }
 
 impl EasingPayload {
-    pub fn linear() -> Self {
+    #[must_use]
+    pub const fn linear() -> Self {
         Self {
             kind: CurveKind::Linear,
             modifiers: Vec::new(),
@@ -30,10 +32,12 @@ impl EasingPayload {
     }
 }
 
+#[must_use]
 pub fn ease(payload: &EasingPayload, t: f32) -> f32 {
     evaluate_kind_with_modifiers(&payload.kind, &payload.modifiers, t)
 }
 
+#[must_use]
 pub fn parse_payload(slice: &[u8]) -> EasingPayload {
     if slice.is_empty() {
         return EasingPayload::linear();
@@ -45,6 +49,7 @@ pub fn parse_payload(slice: &[u8]) -> EasingPayload {
     EasingPayload::linear()
 }
 
+#[must_use]
 pub fn encode_payload(payload: &EasingPayload) -> Vec<u8> {
     serde_json::to_vec(payload).unwrap_or_default()
 }
@@ -78,31 +83,35 @@ unsafe fn decode_keyframes(keyframes_ptr: *const KeyframeC, count: usize) -> Vec
 }
 
 fn resolve_effective_values(points: &[DecodedKeyframe]) -> Vec<f32> {
-    let mut values: Vec<f32> = points.iter().map(|p| p.value).collect();
-    for i in 0..points.len() {
-        if points[i].easing.apply_mode != ApplyMode::Interpolate {
-            continue;
-        }
-        let prev = (0..i)
-            .rev()
-            .find(|&j| points[j].easing.apply_mode != ApplyMode::Interpolate);
-        let next =
-            (i + 1..points.len()).find(|&j| points[j].easing.apply_mode != ApplyMode::Interpolate);
-        if let (Some(p), Some(n)) = (prev, next) {
-            let span = (points[n].frame - points[p].frame).max(1) as f32;
-            let t = (points[i].frame - points[p].frame) as f32 / span;
-            values[i] = values[p] + (values[n] - values[p]) * t;
-        }
-    }
-    values
+    let solid = |point: &&DecodedKeyframe| point.easing.apply_mode != ApplyMode::Interpolate;
+    points
+        .iter()
+        .enumerate()
+        .map(|(i, point)| {
+            if point.easing.apply_mode != ApplyMode::Interpolate {
+                return point.value;
+            }
+            let previous = points.iter().take(i).rev().find(solid);
+            let next = points.iter().skip(i + 1).find(solid);
+            let (Some(p), Some(n)) = (previous, next) else {
+                return point.value;
+            };
+            let span = num::real_signed((n.frame - p.frame).max(1));
+            let t = num::real_signed(point.frame - p.frame) / span;
+            (n.value - p.value).mul_add(t, p.value)
+        })
+        .collect()
 }
 
 fn effective_indices(points: &[DecodedKeyframe]) -> Vec<usize> {
-    let last = points.len() - 1;
-    (0..points.len())
-        .filter(|&i| {
-            i == 0 || i == last || points[i].easing.apply_mode != ApplyMode::IgnoreMidPoint
+    let last = points.len().saturating_sub(1);
+    points
+        .iter()
+        .enumerate()
+        .filter(|&(i, point)| {
+            i == 0 || i == last || point.easing.apply_mode != ApplyMode::IgnoreMidPoint
         })
+        .map(|(i, _)| i)
         .collect()
 }
 
@@ -110,9 +119,7 @@ fn evaluate_track(points: &[DecodedKeyframe], frame: i32, fallback: f32) -> f32 
     match points {
         [] => fallback,
         [only] => only.value,
-        _ => {
-            let first = &points[0];
-            let last = &points[points.len() - 1];
+        [first, .., last] => {
             if frame <= first.frame {
                 return first.value;
             }
@@ -120,13 +127,18 @@ fn evaluate_track(points: &[DecodedKeyframe], frame: i32, fallback: f32) -> f32 
                 return last.value;
             }
             let values = resolve_effective_values(points);
-            let effective = effective_indices(points);
-            let pos = effective.partition_point(|&i| points[i].frame <= frame);
-            let pos = pos.clamp(1, effective.len() - 1);
-            let (ia, ib) = (effective[pos - 1], effective[pos]);
-            let span = (points[ib].frame - points[ia].frame).max(1) as f32;
-            let t = (frame - points[ia].frame) as f32 / span;
-            values[ia] + (values[ib] - values[ia]) * ease(&points[ia].easing, t)
+            let keys: Vec<(&DecodedKeyframe, f32)> = effective_indices(points)
+                .into_iter()
+                .filter_map(|i| points.get(i).zip(values.get(i).copied()))
+                .collect();
+            let pos = keys.partition_point(|(point, _)| point.frame <= frame);
+            let pos = pos.clamp(1, keys.len().saturating_sub(1).max(1));
+            let Some(&[(a, from), (b, to)]) = keys.get(pos - 1..=pos) else {
+                return fallback;
+            };
+            let span = num::real_signed((b.frame - a.frame).max(1));
+            let t = num::real_signed(frame - a.frame) / span;
+            (to - from).mul_add(ease(&a.easing, t), from)
         }
     }
 }
@@ -137,7 +149,7 @@ static META: EasingEngineMeta = EasingEngineMeta {
 };
 
 unsafe extern "C" fn meta() -> *const EasingEngineMeta {
-    &META
+    &raw const META
 }
 
 unsafe extern "C" fn evaluate_c(
@@ -165,7 +177,7 @@ unsafe extern "C" fn open_editor_window_c(
                 keyframes_ptr: std::ptr::null_mut(),
                 count: 0,
             },
-        )
+        );
     };
 }
 
@@ -254,7 +266,7 @@ unsafe extern "C" fn free_keyframes_c(ptr: *mut KeyframeC, count: usize) {
             for item in &mut *slice {
                 if !item.payload_ptr.is_null() && item.payload_len > 0 {
                     let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(
-                        item.payload_ptr as *mut u8,
+                        item.payload_ptr.cast_mut(),
                         item.payload_len,
                     ));
                 }
@@ -283,5 +295,5 @@ static VTABLE: EasingEngineVTable = EasingEngineVTable {
 /// treated as immutable. The caller must not free or mutate the pointed-to
 /// vtable.
 pub unsafe extern "C" fn zexium_easing_engine_entry() -> *const EasingEngineVTable {
-    &VTABLE
+    &raw const VTABLE
 }

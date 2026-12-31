@@ -4,8 +4,7 @@ use zexium_effect_api::{
     pack_uniform_std, uniform_size_std,
 };
 
-static FRAGMENT_SPV: &[u8] =
-    include_str!(concat!(env!("OUT_DIR"), "/diffuse_light.slang")).as_bytes();
+static FRAGMENT_SPV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/diffuse_light.slang"));
 
 static PARAM_SCHEMA: &[EffectParamSchema] = &[
     EffectParamSchema {
@@ -54,13 +53,13 @@ unsafe extern "C" fn slang() -> SlangSource {
     }
 }
 unsafe extern "C" fn uniform_size() -> u32 {
-    uniform_size_std(PARAM_SCHEMA.len() as u32)
+    uniform_size_std(u32::try_from(PARAM_SCHEMA.len()).unwrap_or(u32::MAX))
 }
-unsafe extern "C" fn pack_uniform(params_ptr: *const f32, count: u32, out_ptr: *mut u8) {
+const unsafe extern "C" fn pack_uniform(params_ptr: *const f32, count: u32, out_ptr: *mut u8) {
     unsafe { pack_uniform_std(params_ptr, count, out_ptr) }
 }
 
-unsafe extern "C" fn setup_accelerator(
+const unsafe extern "C" fn setup_accelerator(
     accelerator: *const zexium_effect_api::AcceleratorHandleV2,
 ) -> u32 {
     if accelerator.is_null() {

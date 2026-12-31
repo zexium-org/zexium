@@ -2,12 +2,18 @@
 name    = "zexium-effect-in-out-border-blur"
 version = "0.0.0"
 edition = "2024"
+description.workspace = true
+repository.workspace = true
+license-file.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 name       = "zexium_effect_in_out_border_blur"
 crate-type = ["cdylib"]
 
 [dependencies]
+zexium-shared-abi.workspace = true
 rust-i18n.workspace = true
 zexium-effect-api.workspace = true
 

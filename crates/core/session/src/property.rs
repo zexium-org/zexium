@@ -21,12 +21,19 @@ const STANDARD_EASING: &str = "zexium-easing-standard";
 impl Workspace {
     pub(crate) fn property(&mut self, action: PropertyAction) -> Result<(), String> {
         let presets = &self.presets;
-        self.projects[self.active].edit(|world| {
+        self.projects.at_mut(self.active).edit(|world| {
             require_object(world, action.object_id())?;
             match action {
                 PropertyAction::ApplyEffectPreset { id, index, name } => {
                     require_effect(world, id, index)?;
-                    let effect_id = world.effect_stack_of(id)[index].effect_id.clone();
+                    let effect_id = world
+                        .effect_stack_of(id)
+                        .get(index)
+                        .ok_or_else(|| {
+                            format!("オブジェクト{id}にエフェクトがありません: {index}")
+                        })?
+                        .effect_id
+                        .clone();
                     let values = presets.effect(&effect_id, &name)?.clone();
                     apply_values(world, id, index, values)
                 }
@@ -38,7 +45,7 @@ impl Workspace {
 
 /// `key`を持つ対象か、かつアニメーション中でないかを確認する。
 /// 2点以上のトラックは静的値を上書きするため、静的値の変更は無効になる。
-pub(crate) fn require_static(
+pub fn require_static(
     world: &EcsWorld,
     id: usize,
     key: &str,
@@ -70,7 +77,11 @@ fn require_effect_param(
     key: &str,
 ) -> Result<(), String> {
     require_effect(world, id, index)?;
-    if world.effect_stack_of(id)[index].params.contains_key(key) {
+    if world
+        .effect_stack_of(id)
+        .get(index)
+        .is_some_and(|effect| effect.params.contains_key(key))
+    {
         Ok(())
     } else {
         Err(format!("エフェクト{index}にパラメータがありません: {key}"))
@@ -251,6 +262,41 @@ fn apply_values(
 
 fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), String> {
     match action {
+        action @ (PropertyAction::SetTransformParam { .. }
+        | PropertyAction::SetText { .. }
+        | PropertyAction::SetTextParam { .. }
+        | PropertyAction::SetTextFontStack { .. }
+        | PropertyAction::SetShapeParam { .. }
+        | PropertyAction::SetAudioParams { .. }
+        | PropertyAction::SetGroupControlParam { .. }
+        | PropertyAction::SetClipTargetParam { .. }
+        | PropertyAction::SetBlendMode { .. }
+        | PropertyAction::SetTimeRemap { .. }
+        | PropertyAction::SetParent { .. }
+        | PropertyAction::SetTrackMatte { .. }) => edit_content(world, action),
+        action @ (PropertyAction::SetKeyframe { .. }
+        | PropertyAction::RemoveKeyframe { .. }
+        | PropertyAction::SeedKeyframeTrack { .. }
+        | PropertyAction::InsertKeyframePoint { .. }
+        | PropertyAction::DragKeyframeTrack { .. }
+        | PropertyAction::EqualizeKeyframeTrack { .. }) => edit_keyframes(world, action),
+        action @ (PropertyAction::AddEffect { .. }
+        | PropertyAction::RemoveEffect { .. }
+        | PropertyAction::ReorderEffect { .. }
+        | PropertyAction::ApplyEffectPreset { .. }
+        | PropertyAction::SetEffectEnabled { .. }
+        | PropertyAction::SetEffectParam { .. }
+        | PropertyAction::AddAudioPlugin { .. }
+        | PropertyAction::RemoveAudioPlugin { .. }
+        | PropertyAction::ReorderAudioPlugin { .. }
+        | PropertyAction::SetAudioPluginBypass { .. }
+        | PropertyAction::SetAudioPluginParam { .. }) => edit_stack(world, action),
+    }
+}
+
+/// オブジェクトの値と関係。ほかの操作は扱わない。
+fn edit_content(world: &mut EcsWorld, action: PropertyAction) -> Result<(), String> {
+    match action {
         PropertyAction::SetTransformParam { id, key, value } => {
             require_static(world, id, &key, world.get_transform(id))?;
             world.set_transform_param(id, &key, value);
@@ -306,6 +352,36 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
             freeze_frame,
             keyframes,
         } => set_time_remap(world, id, freeze_frame, keyframes),
+        PropertyAction::SetParent { id, parent } => {
+            if let Some(parent) = parent
+                && !world.parent_candidates(id).contains(&parent)
+            {
+                return Err(format!("オブジェクト{parent}は親にできません"));
+            }
+            world.set_parent(id, parent);
+        }
+        PropertyAction::SetTrackMatte { id, source, mode } => {
+            if let Some(source) = source
+                && !world.matte_candidates(id).contains(&source)
+            {
+                return Err(format!("オブジェクト{source}は型にできません"));
+            }
+            let mode = match mode {
+                MatteMode::Alpha => ClipMode::Alpha,
+                MatteMode::AlphaInvert => ClipMode::AlphaInvert,
+                MatteMode::Luminance => ClipMode::Luminance,
+                MatteMode::LuminanceInvert => ClipMode::LuminanceInvert,
+            };
+            world.set_track_matte(id, source.map(|source| TrackMatte { source, mode }));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// 中間点。ほかの操作は扱わない。
+fn edit_keyframes(world: &mut EcsWorld, action: PropertyAction) -> Result<(), String> {
+    match action {
         PropertyAction::SetKeyframe {
             target,
             frame,
@@ -360,6 +436,14 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
         PropertyAction::EqualizeKeyframeTrack { target } => {
             edit_tracks(world, &target, Track::equalize)?;
         }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// エフェクトと音声プラグイン。ほかの操作は扱わない。
+fn edit_stack(world: &mut EcsWorld, action: PropertyAction) -> Result<(), String> {
+    match action {
         PropertyAction::AddEffect { id, effect_id } => add_effect(world, id, &effect_id)?,
         PropertyAction::RemoveEffect { id, index } => {
             require_effect(world, id, index)?;
@@ -369,28 +453,6 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
             require_effect(world, id, from)?;
             require_effect(world, id, to)?;
             world.reorder_effect(id, from, to)?;
-        }
-        PropertyAction::SetParent { id, parent } => {
-            if let Some(parent) = parent
-                && !world.parent_candidates(id).contains(&parent)
-            {
-                return Err(format!("オブジェクト{parent}は親にできません"));
-            }
-            world.set_parent(id, parent);
-        }
-        PropertyAction::SetTrackMatte { id, source, mode } => {
-            if let Some(source) = source
-                && !world.matte_candidates(id).contains(&source)
-            {
-                return Err(format!("オブジェクト{source}は型にできません"));
-            }
-            let mode = match mode {
-                MatteMode::Alpha => ClipMode::Alpha,
-                MatteMode::AlphaInvert => ClipMode::AlphaInvert,
-                MatteMode::Luminance => ClipMode::Luminance,
-                MatteMode::LuminanceInvert => ClipMode::LuminanceInvert,
-            };
-            world.set_track_matte(id, source.map(|source| TrackMatte { source, mode }));
         }
         PropertyAction::ApplyEffectPreset { .. } => {
             return Err("プリセットの適用は保存先を持つ呼び出し元が行います".to_owned());
@@ -448,6 +510,7 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
             require_audio_plugin(world, id, index)?;
             world.set_audio_plugin_param(id, index, param_id, value);
         }
+        _ => {}
     }
     Ok(())
 }
@@ -488,7 +551,7 @@ fn set_time_remap(
                 return Keyframe::new(frame, value, STANDARD_EASING.to_owned(), Vec::new());
             };
             let mut key = existing.clone();
-            if key.value != value {
+            if key.value.to_bits() != value.to_bits() {
                 key.value = value;
                 key.edit_seq = next_edit_seq();
             }

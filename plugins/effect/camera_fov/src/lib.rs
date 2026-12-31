@@ -1,6 +1,9 @@
 use zexium_effect_api::placement::Placement;
 
 fn apply(out: &mut Placement, params: &[f32]) {
+    let Some(params) = params.first_chunk::<2>() else {
+        return;
+    };
     out.fov_deg = params[1].clamp(0.1, 179.9);
     out.keep_size = u32::from(params[0] < 0.5);
 }

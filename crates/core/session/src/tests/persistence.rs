@@ -3,6 +3,7 @@
 use super::Fixture;
 use crate::Workspace;
 use serde_json::Value;
+use std::fmt::Write as _;
 use std::path::PathBuf;
 use zexium_actions::{
     AnyAction, CommandId, EffectValue, EncoderBackendKind, ExportCodecKind, ExportSettings,
@@ -15,15 +16,17 @@ fn clipboard_accepts_encoded_documents() {
     let mut f = Fixture::new();
     let id = f.text(0);
     let docs = f.workspace.active().world().copy_objects(&[id]);
-    let hex = encode_schema(&docs[0])
+    let hex = encode_schema(docs.first().unwrap())
         .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+        .fold(String::new(), |mut hex, byte| {
+            let _ = write!(hex, "{byte:02x}");
+            hex
+        });
     f.session(SessionAction::SetClipboard {
         docs_json: vec![hex],
     })
     .unwrap();
-    assert_eq!(f.command(CommandId::Paste)["objects"], 2);
+    assert_eq!((*f.command(CommandId::Paste).get("objects").unwrap()), 2);
     for invalid in ["0", "zz", "あ"] {
         let action = SessionAction::SetClipboard {
             docs_json: vec![invalid.into()],
@@ -45,7 +48,10 @@ fn project_settings_survive_save_and_reopen() {
     })
     .unwrap();
     f.text(0);
-    assert_eq!(f.command(CommandId::SaveProject)["dirty"], false);
+    assert_eq!(
+        (*f.command(CommandId::SaveProject).get("dirty").unwrap()),
+        false
+    );
     let dir = f.workspace.active().dir().unwrap();
     assert_eq!(dir, f.dir.path().join("projects").join("Movie"));
 
@@ -56,8 +62,8 @@ fn project_settings_survive_save_and_reopen() {
         dir: dir.to_string_lossy().into_owned(),
     };
     let summary = f.session(open.clone()).unwrap();
-    assert_eq!(summary["projects"], 2);
-    assert_eq!(summary["objects"], 1);
+    assert_eq!((*summary.get("projects").unwrap()), 2);
+    assert_eq!((*summary.get("objects").unwrap()), 1);
     let project = f.workspace.active().world().get_project();
     assert_eq!(project.name, "Movie");
     assert_eq!(
@@ -68,7 +74,7 @@ fn project_settings_survive_save_and_reopen() {
         (project.audio_sample_rate, project.audio_channels),
         (44_100, 1)
     );
-    assert_eq!(f.session(open).unwrap()["projects"], 2);
+    assert_eq!((*f.session(open).unwrap().get("projects").unwrap()), 2);
 
     f.session(SessionAction::SaveProjectAs {
         name: "Movie".into(),
@@ -108,16 +114,21 @@ fn settings_and_keymap_persist_across_workspaces() {
     }
     f.workspace = Workspace::new(f.dir.path().to_path_buf());
     let state = f.workspace.describe();
-    assert_eq!(state["system_settings"]["default_snap"], false);
-    let overrides = state["keymap"]["overrides"].as_array().unwrap();
+    assert_eq!(state.get("system_settings").unwrap()["default_snap"], false);
+    let overrides = state.get("keymap").unwrap()["overrides"]
+        .as_array()
+        .unwrap();
     assert_eq!(overrides.len(), 1);
-    assert_eq!(overrides[0]["binding"]["key"], "b");
+    assert_eq!(
+        (*overrides.first().unwrap()["binding"].get("key").unwrap()),
+        "b"
+    );
     f.settings(SettingsAction::ResetKeybinding {
         command: CommandId::Undo,
     })
     .unwrap();
     assert_eq!(
-        f.workspace.describe()["keymap"]["overrides"],
+        f.workspace.describe().get("keymap").unwrap()["overrides"],
         Value::Array(vec![])
     );
 }
@@ -137,7 +148,10 @@ fn export_requires_a_saved_project() {
     assert!(f.session(job(90)).is_err());
     f.command(CommandId::SaveProject);
     assert!(f.session(job(-1)).is_err());
-    assert_eq!(f.session(job(90)).unwrap()["export_queue"], 1);
+    assert_eq!(
+        (*f.session(job(90)).unwrap().get("export_queue").unwrap()),
+        1
+    );
     assert!(f.session(SessionAction::CancelExport).is_err());
 }
 
@@ -165,7 +179,7 @@ fn autosave_writes_a_recovery_that_reopens() {
             dir: dir.to_string_lossy().into_owned(),
         }))
         .unwrap();
-    assert_eq!(summary["objects"], 1);
+    assert_eq!((*summary.get("objects").unwrap()), 1);
 }
 
 #[test]
@@ -234,7 +248,15 @@ fn effect_preset_restores_saved_values() {
         .unwrap();
     };
     let current = |f: &Fixture| {
-        f.workspace.active().world().effect_stack_of(id)[0].params[&row.key]
+        f.workspace
+            .active()
+            .world()
+            .effect_stack_of(id)
+            .first()
+            .unwrap()
+            .params
+            .get(&row.key)
+            .unwrap()
             .static_value
             .clone()
     };

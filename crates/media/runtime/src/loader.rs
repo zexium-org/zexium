@@ -81,18 +81,20 @@ pub fn load_all(decoders_dir: &Path) {
             "{}",
             t!(
                 "[Zexium] デコーダ登録: %{arg0} (%{arg1})",
-                arg0 = plugin.id.to_string(),
-                arg1 = plugin.name.to_string()
+                arg0 = plugin.id.clone(),
+                arg1 = plugin.name.clone()
             )
         );
     }
     registry_swap().store(Arc::new(plugins.into_iter().map(Arc::new).collect()));
 }
 
+#[must_use]
 pub fn registry() -> Arc<Vec<Arc<MediaPlugin>>> {
     registry_swap().load_full()
 }
 
+#[must_use]
 pub fn find_by_extension(ext: &str) -> Option<Arc<MediaPlugin>> {
     registry()
         .iter()
@@ -100,6 +102,7 @@ pub fn find_by_extension(ext: &str) -> Option<Arc<MediaPlugin>> {
         .cloned()
 }
 
+#[must_use]
 pub fn find_all_by_extension(ext: &str) -> Vec<Arc<MediaPlugin>> {
     registry()
         .iter()
@@ -108,31 +111,31 @@ pub fn find_all_by_extension(ext: &str) -> Vec<Arc<MediaPlugin>> {
         .collect()
 }
 
+/// # Errors
+///
+/// 対応するデコーダがない、またはデコードに失敗した場合。
 pub fn decode_audio(path: &Path) -> Result<AudioBuffer, String> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
         .map(str::to_ascii_lowercase)
-        .ok_or_else(|| {
-            t!("拡張子なし: %{arg0}", arg0 = format!("{}", path.display())).to_string()
-        })?;
+        .ok_or_else(|| t!("拡張子なし: %{arg0}", arg0 = format!("{}", path.display())))?;
     let plugin = find_by_extension(&ext).ok_or_else(|| {
         t!(
             "音声デコーダ未登録: %{arg0}",
             arg0 = format!("{}", path.display())
         )
-        .to_string()
     })?;
     let decode_fn = plugin.vtable.decode_audio.ok_or_else(|| {
         t!(
             "プラグイン%{arg0}はdecode_audio未実装",
-            arg0 = plugin.id.to_string()
+            arg0 = plugin.id.clone()
         )
-        .to_string()
     })?;
     decode_fn(path)
 }
 
+#[must_use]
 pub fn default_decoders_dir() -> PathBuf {
     let Some(exe_dir) = std::env::current_exe()
         .ok()

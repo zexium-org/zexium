@@ -1,6 +1,9 @@
 use zexium_effect_api::placement::{BILLBOARD_CYLINDRICAL, BILLBOARD_SPHERICAL, Placement};
 
 fn apply(out: &mut Placement, params: &[f32]) {
+    let Some(params) = params.first_chunk::<1>() else {
+        return;
+    };
     out.billboard = if params[0] > 0.5 {
         BILLBOARD_CYLINDRICAL
     } else {

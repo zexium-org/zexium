@@ -1,8 +1,9 @@
 //! グラフの描画。
 
 use contixion::widgets::view::View;
-use zexium_easing_standard::{EasingPayload, Side, ease};
+use zexium_easing_standard::{Side, ease};
 use zexium_ecs::EcsWorld;
+use zexium_foundation::num;
 use zexium_infra::localization::tr;
 
 use super::{CurveDrag, CurveEditor, Viewport, handle_tip};
@@ -39,8 +40,10 @@ fn grid(style: Style, viewport: &Viewport, rect: Rect) -> Vec<View> {
     let mut lines = Vec::new();
     for (axis, range) in [viewport.x, viewport.y].into_iter().enumerate() {
         let step = tick(range[1] - range[0]);
-        let mut at = (range[0] / step).ceil() * step;
-        while at <= range[1] {
+        let start = (range[0] / step).ceil() * step;
+        for at in std::iter::successors(Some(start), |at| Some(at + step))
+            .take_while(|at| *at <= range[1])
+        {
             let edge = at.abs() < step / 2.0 || (at - 1.0).abs() < step / 2.0;
             let color = if edge {
                 with_alpha(style.sub(), 0.7)
@@ -59,7 +62,6 @@ fn grid(style: Style, viewport: &Viewport, rect: Rect) -> Vec<View> {
                     .fill(color)
                     .at(0.0, point[1] - rect[1])
             });
-            at += step;
         }
     }
     lines
@@ -75,7 +77,7 @@ fn polyline(
     let [from, to] =
         [[left, top], [left + w, top]].map(|p| viewport.curve(rect, p)[0].clamp(0.0, 1.0));
     let width = viewport.screen(rect, [to, 0.0])[0] - viewport.screen(rect, [from, 0.0])[0];
-    let steps = (width / STEP).ceil().max(1.0) as u16;
+    let steps = u16::try_from(num::floor((width / STEP).ceil().max(1.0))).unwrap_or(u16::MAX);
     let at = |i: u16| {
         let t = from + (to - from) * f32::from(i) / f32::from(steps);
         let [x, y] = viewport.screen(rect, [t, value(t)]);
@@ -143,22 +145,16 @@ impl CurveEditor {
         // 目盛りの 0 と 1 が指す実際の値と、区間の両端のフレーム。
         for (at, value) in [(0.0, start.value), (1.0, end.value)] {
             let [_, y] = local([0.0, at]);
-            views.push(
-                style
-                    .label(format!("{value:.2}"), 11.0, style.sub())
-                    .at(4.0, y - 14.0),
-            );
+            views.push(Style::label(format!("{value:.2}"), 11.0, style.sub()).at(4.0, y - 14.0));
         }
         for (at, frame) in [(0.0, start.frame), (1.0, end.frame)] {
             let [x, _] = local([at, 0.0]);
             views.push(
-                style
-                    .label(format!("{frame}f"), 11.0, style.sub())
-                    .at(x + 3.0, height - 16.0),
+                Style::label(format!("{frame}f"), 11.0, style.sub()).at(x + 3.0, height - 16.0),
             );
         }
-        let span = (end.frame - start.frame).max(1) as f32;
-        let now = (world.current_frame() - start.frame) as f32 / span;
+        let span = num::real_signed((end.frame - start.frame).max(1));
+        let now = num::real_signed(world.current_frame() - start.frame) / span;
         if (0.0..=1.0).contains(&now) {
             views.push(
                 View::boxed()
@@ -169,7 +165,7 @@ impl CurveEditor {
         }
         // 加工がある場合は、加工後の曲線を重ねて示す。
         if !payload.modifiers.is_empty() {
-            let applied = EasingPayload { ..payload };
+            let applied = payload;
             views.extend(polyline(&viewport, rect, style.sub(), |t| {
                 ease(&applied, t)
             }));

@@ -38,7 +38,7 @@ impl SharedGpu {
     }
 
     #[must_use]
-    pub fn host_table_id(&self) -> u64 {
+    pub const fn host_table_id(&self) -> u64 {
         self.host_table_id
     }
 }

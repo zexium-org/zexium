@@ -43,7 +43,7 @@ fn captured_objects_are_lit_by_the_controller_effects() {
     world.add_group_control_object(0, 1, ray_tracing, 0, controller);
     world.add_object(0, 1, text, 1, Some(TextContent::default()));
     let project = world.get_project();
-    let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    let mut engine = RenderEngine::new(device, queue, project.width, project.height).unwrap();
     let (mut active, captured) = zexium_ecs::systems::get_active_objects_system(&world);
     assert_eq!((active.len(), captured.len()), (1, 1));
 
@@ -106,7 +106,7 @@ fn extruded_objects_show_their_sides() {
     let mut world = zexium_ecs::EcsWorld::new();
     let id = world.add_object(0, 1, text.kind_id, 0, Some(TextContent::default()));
     let project = world.get_project();
-    let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    let mut engine = RenderEngine::new(device, queue, project.width, project.height).unwrap();
     let mut draw = |world: &zexium_ecs::EcsWorld| {
         let (active, captured) = zexium_ecs::systems::get_active_objects_system(world);
         engine.render(world, &active, &captured, &project);
@@ -156,7 +156,7 @@ fn extruded_objects_stay_solid_under_ray_tracing() {
     let id = world.add_object(0, 1, text, 1, Some(TextContent::default()));
     world.set_transform_param(id, "rot_y", 60.0);
     let project = world.get_project();
-    let mut engine = RenderEngine::new(device, queue, project.width, project.height);
+    let mut engine = RenderEngine::new(device, queue, project.width, project.height).unwrap();
     // 側面まで照らす白い環境光。
     let ambient = HashMap::from(
         [

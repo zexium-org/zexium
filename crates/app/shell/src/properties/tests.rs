@@ -5,7 +5,7 @@ use zexium_actions::{AnyAction, PropertyAction};
 use zexium_session::Workspace;
 
 fn apply(workspace: &mut Workspace, actions: Vec<AnyAction>) {
-    assert!(!actions.is_empty());
+    assert_ne!(actions, [] as [zexium_actions::AnyAction; 0]);
     for action in actions {
         workspace.apply(action).unwrap();
     }
@@ -70,7 +70,10 @@ fn color_channels_share_keyframes_and_easing() {
                 .collect::<Vec<_>>()
         })
     };
-    let first = keys(workspace.active().world(), &red)[0].clone();
+    let first = keys(workspace.active().world(), &red)
+        .first()
+        .unwrap()
+        .clone();
     apply(
         &mut workspace,
         vec![AnyAction::Property(PropertyAction::SetKeyframe {
@@ -83,13 +86,13 @@ fn color_channels_share_keyframes_and_easing() {
     );
     let [r, g, b, a] = points(&workspace);
     assert!(r == g && g == b && b == a);
-    assert_eq!(r[0].1, vec![1, 2, 3]);
+    assert_eq!(r.first().unwrap().1, vec![1, 2, 3]);
     assert_eq!(
         color_ends(workspace.active().world(), &red),
         Some((from, Some(to)))
     );
 
-    let end = r[1].0;
+    let end = r.get(1).unwrap().0;
     apply(
         &mut workspace,
         vec![AnyAction::Property(PropertyAction::RemoveKeyframe {

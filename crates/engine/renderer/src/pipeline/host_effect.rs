@@ -22,7 +22,7 @@ impl RenderEngine {
     /// ephekta実行器。初回に生成する。
     pub(super) fn compositor(&mut self) -> Result<&mut Compositor, String> {
         if self.compositor.is_none() {
-            self.compositor = Some(Compositor::new(self.device.clone(), self.queue.clone())?);
+            self.compositor = Some(Compositor::new(self.device.clone(), &self.queue)?);
         }
         self.compositor
             .as_mut()

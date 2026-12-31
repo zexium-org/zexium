@@ -4,6 +4,7 @@ use zexium_actions::{
     ALL_COMMANDS, AnyAction, CommandId, ExportSettings, PropertyAction, SessionAction,
     SettingsAction, SystemSettingValue, TimelineAction,
 };
+use zexium_foundation::num;
 use zexium_infra::localization::{effect_category, effect_name, tr};
 use zexium_project::ProjectMeta;
 use zexium_session::Workspace;
@@ -12,7 +13,7 @@ use crate::command::Command;
 use crate::control::{Choice, NumberSpec, Setting};
 use crate::shortcuts;
 
-pub(crate) mod export;
+pub mod export;
 mod open;
 #[cfg(test)]
 mod tests;
@@ -25,13 +26,13 @@ const LABEL_W: f32 = 210.0;
 
 /// 保存確認の後に続ける操作。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum After {
+pub enum After {
     CloseTab(usize),
     Quit,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum DialogKind {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DialogKind {
     Project,
     /// `None` は新しいシーン。
     Scene(Option<i32>),
@@ -76,7 +77,7 @@ struct Item {
     command: Command,
 }
 
-pub(crate) struct Dialog {
+pub struct Dialog {
     pub(crate) kind: DialogKind,
     title: String,
     fields: Vec<Field>,
@@ -165,11 +166,11 @@ impl Dialog {
     }
 
     fn unsigned(&self, index: usize) -> u32 {
-        self.number(index) as u32
+        num::unsigned(self.number(index))
     }
 
     fn integer(&self, index: usize) -> i32 {
-        self.number(index) as i32
+        num::trunc_i32(self.number(index))
     }
 
     fn selected(&self, index: usize) -> usize {
@@ -215,12 +216,15 @@ impl Dialog {
                     width: self.unsigned(1),
                     height: self.unsigned(2),
                     fps: self.unsigned(3),
-                    grid_mode: self.selected(4) as i32,
-                    grid_bpm: self.number(5) as f32,
-                    grid_offset: self.number(6) as f32,
+                    grid_mode: i32::try_from(self.selected(4)).unwrap_or(i32::MAX),
+                    grid_bpm: num::narrow(self.number(5)),
+                    grid_offset: num::narrow(self.number(6)),
                     grid_interval: self.integer(7),
                     grid_subdivision: self.integer(8),
-                    enable_snap: self.fields[9].value == FieldValue::Toggle(true),
+                    enable_snap: self
+                        .fields
+                        .get(9)
+                        .is_some_and(|field| field.value == FieldValue::Toggle(true)),
                     magnetic_snap_range: self.integer(10),
                 })]
             }
@@ -230,11 +234,13 @@ impl Dialog {
                 .filter(|((_, old), new)| old.value != new.value)
                 .filter_map(|((key, _), new)| {
                     let value = match &new.value {
-                        FieldValue::Number(spec) => SystemSettingValue::Int(spec.value as i32),
-                        FieldValue::Toggle(on) => SystemSettingValue::Bool(*on),
-                        FieldValue::Choice(choice) => {
-                            SystemSettingValue::Int(choice.selected as i32)
+                        FieldValue::Number(spec) => {
+                            SystemSettingValue::Int(num::trunc_i32(spec.value))
                         }
+                        FieldValue::Toggle(on) => SystemSettingValue::Bool(*on),
+                        FieldValue::Choice(choice) => SystemSettingValue::Int(
+                            i32::try_from(choice.selected).unwrap_or(i32::MAX),
+                        ),
                         FieldValue::Text(_) | FieldValue::Output(_) => return None,
                     };
                     Some(AnyAction::Settings(SettingsAction::SetSystemSetting {
@@ -355,6 +361,6 @@ impl Dialog {
     }
 }
 
-fn shift_layers(first: i32, last: i32, delta: i32) -> AnyAction {
+const fn shift_layers(first: i32, last: i32, delta: i32) -> AnyAction {
     AnyAction::Timeline(TimelineAction::ShiftLayers { first, last, delta })
 }

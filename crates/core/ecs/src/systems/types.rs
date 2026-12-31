@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use zexium_foundation::components::{BlendMode, ClipMode, MediaSource, ShapeParams, TextContent};
 use zexium_foundation::types::Value;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameBufferKind {
     Group,
 }
@@ -57,7 +57,7 @@ impl Anchor {
         }
         let [x, y] = [0, 1].map(|axis| {
             let pick = |v: [f32; 2]| v.into_iter().nth(axis).unwrap_or(0.0);
-            let offset = pick(self.unit) * pick(size) + pick(self.px);
+            let offset = f32::mul_add(pick(self.unit), pick(size), pick(self.px));
             (offset, offset / pick(size).max(1.0))
         });
         let keep = f32::from(u8::from(self.keep_position));
@@ -71,7 +71,11 @@ impl Anchor {
             .zip(view_x)
             .zip(view_rest)
         {
-            *moved += keep * (px * x.0 + py * y.0) - (ax * x.1 + ay * y.1);
+            *moved += f32::mul_add(
+                keep,
+                f32::mul_add(py, y.0, px * x.0),
+                -f32::mul_add(ay, y.1, ax * x.1),
+            );
         }
     }
 }

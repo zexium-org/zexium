@@ -4,13 +4,13 @@ use std::path::Path;
 
 use crate::Compositor;
 
-pub(crate) struct Lut {
+pub struct Lut {
     pub(crate) size: u32,
     /// 赤が最も速く変わる順。
     pub(crate) data: Vec<[f32; 3]>,
 }
 
-pub(crate) fn parse(text: &str) -> Result<Lut, String> {
+pub fn parse(text: &str) -> Result<Lut, String> {
     let mut size = 0u32;
     let mut data = Vec::new();
     for line in text.lines().map(str::trim) {

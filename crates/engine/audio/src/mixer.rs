@@ -38,8 +38,6 @@ pub struct AudioMixer {
     plugin_host: PluginHost,
 }
 
-unsafe impl Send for AudioMixer {}
-
 struct CachedPlugin {
     path: PathBuf,
     plugin_id: String,
@@ -120,10 +118,7 @@ impl AudioMixer {
             Err(err) => {
                 eprintln!(
                     "{}",
-                    t!(
-                        "[Zexium] audio_mixer: 出力再構築失敗: %{arg0}",
-                        arg0 = err.clone()
-                    )
+                    t!("[Zexium] audio_mixer: 出力再構築失敗: %{arg0}", arg0 = err)
                 );
                 self.output = None;
             }
@@ -141,7 +136,7 @@ impl AudioMixer {
             .clear();
     }
 
-    pub fn play(&self) {}
+    pub const fn play(&self) {}
 
     pub fn process_frame(&mut self, world: &EcsWorld, current_frame: i32, speed: f64) {
         if speed <= 0.0 {
@@ -248,7 +243,7 @@ impl AudioMixer {
                 entity.clip_frame
             };
             let frames = |n| f64::from(u32::try_from(n).unwrap_or(0));
-            (frames(trim) + frames(elapsed) * rate.abs()) * f64::from(buffer.sample_rate)
+            f64::mul_add(frames(elapsed), rate.abs(), frames(trim)) * f64::from(buffer.sample_rate)
                 / entity.fps
         };
 
@@ -354,7 +349,7 @@ fn lerp_sample(samples: &[f32], frame_idx: usize, channels: usize, ch: usize, fr
         .get(at(frame_idx.saturating_add(1)))
         .copied()
         .unwrap_or(a);
-    a + (b - a) * frac
+    f32::mul_add(b - a, frac, a)
 }
 
 fn build_output(

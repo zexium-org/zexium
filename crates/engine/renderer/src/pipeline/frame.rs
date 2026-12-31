@@ -26,7 +26,7 @@ pub(super) struct Scope<'a> {
 }
 
 impl Scope<'_> {
-    pub(super) fn nested(self) -> Self {
+    pub(super) const fn nested(self) -> Self {
         Self {
             depth: self.depth.saturating_add(1),
             ..self
@@ -34,7 +34,7 @@ impl Scope<'_> {
     }
 
     /// 画面は背景色で、入れ子の合成は透明で消す。
-    fn clear_color(&self) -> Color {
+    const fn clear_color(&self) -> Color {
         let [r, g, b, a] = if self.depth == 0 {
             [0.05, 0.05, 0.07, 1.0]
         } else {
@@ -161,7 +161,12 @@ impl RenderEngine {
             return false;
         };
 
-        let pool_tex = self.ensure_effect_object_target(pool);
+        let Ok(pool_tex) = self
+            .ensure_effect_object_target(pool)
+            .inspect_err(|error| eprintln!("[Zexium] {error}"))
+        else {
+            return false;
+        };
         self.render_effect_object_offscreen(pool, &draw_kind);
         let (placed, per_pixel) = self.apply_object_effects(item, pool, &pool_tex, fps);
         let Some(target) = self.effect_object_pool.get(pool) else {
@@ -209,9 +214,11 @@ impl RenderEngine {
             }
             return (drawn_mvp, item.standard.is_some());
         };
-        let placed = |base: [f32; 16]| match item.raster {
-            Some(draw) => anchored(obj, text_mvp(base, draw.size), draw.size),
-            None => anchored(obj, base, frame_size(item.frame.as_ref())),
+        let placed = |base: [f32; 16]| {
+            item.raster.map_or_else(
+                || anchored(obj, base, frame_size(item.frame.as_ref())),
+                |draw| anchored(obj, text_mvp(base, draw.size), draw.size),
+            )
         };
         let (baked, last) = (placed(lazy.baked), placed(obj.mvp));
         let (before, after) = obj.effects.split_at(lazy.at.min(obj.effects.len()));

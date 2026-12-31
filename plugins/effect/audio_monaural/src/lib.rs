@@ -7,7 +7,7 @@ impl AudioProcessor for State {
     fn process(&mut self, block: &mut Block<'_>) {
         let ratio = block.param(0) / 100.0;
         for (l, r) in block.left.iter_mut().zip(block.right.iter_mut()) {
-            let mono = (*l * (1.0 - ratio) + *r * (1.0 + ratio)) / 2.0;
+            let mono = f32::mul_add(*r, 1.0 + ratio, *l * (1.0 - ratio)) / 2.0;
             (*l, *r) = (mono, mono);
         }
     }

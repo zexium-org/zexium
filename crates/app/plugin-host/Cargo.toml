@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 description = "Zexium adapter over maolan-plugin-host out-of-process CLAP/VST3/LV2 hosting"
 license = "BSD-2-Clause"
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 maolan-plugin-host = "0.1.3"

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use zexium_expression_api::{CompiledExpression, STANDARD_EXPRESSION_ENGINE_VTABLE};
 use zexium_shared_abi::StrRef;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpressionBinding {
     pub script: String,
     pub enabled: bool,

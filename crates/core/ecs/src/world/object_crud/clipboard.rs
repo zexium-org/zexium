@@ -190,13 +190,10 @@ impl EcsWorld {
             text,
             shape,
         };
-        let (keyframes_first, keyframes_second) = match keyframes {
-            Some(mut tracks) => {
-                let second = values.split(&mut tracks, split_frame);
-                (Some(tracks), Some(second))
-            }
-            None => (None, None),
-        };
+        let (keyframes_first, keyframes_second) = keyframes.map_or((None, None), |mut tracks| {
+            let second = values.split(&mut tracks, split_frame);
+            (Some(tracks), Some(second))
+        });
         let SplitValues {
             transform: first_transform,
             audio: first_audio,

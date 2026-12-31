@@ -1,10 +1,9 @@
-//! 動画エンコーダ。候補の選択と FFmpeg の呼び出しは C++ 側（`cpp/encoder.cc`）にある。
+//! 動画エンコーダ。候補の選択と `FFmpeg` の呼び出しは C++ 側（`cpp/encoder.cc`）にある。
 
 use std::path::Path;
 
-use cxx::UniquePtr;
-
 use crate::bridge::ffi;
+use crate::owned::Owned;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EncoderCodec {
@@ -31,11 +30,7 @@ pub struct EncoderConfig {
     pub backend: EncoderBackend,
 }
 
-pub struct VideoEncoder(UniquePtr<ffi::VideoEncoder>);
-
-// SAFETY: C++ の `VideoEncoder` はスレッド固有の状態を持たない。単独所有し、
-// 変更は `&mut self` 経由なので、同時アクセスは発生しない。
-unsafe impl Send for VideoEncoder {}
+pub struct VideoEncoder(Owned<ffi::VideoEncoder>);
 
 impl VideoEncoder {
     /// # Errors
@@ -52,18 +47,19 @@ impl VideoEncoder {
             software: config.backend != EncoderBackend::Hardware,
         };
         ffi::open_encoder(&path.to_string_lossy(), &settings)
-            .map(Self)
             .map_err(|e| e.to_string())
+            .and_then(Owned::new)
+            .map(Self)
     }
 
     #[must_use]
     pub fn name(&self) -> String {
-        self.0.name()
+        self.0.get().name()
     }
 
     #[must_use]
     pub fn is_hardware(&self) -> bool {
-        self.0.is_hardware()
+        self.0.get().is_hardware()
     }
 
     /// # Errors

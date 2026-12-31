@@ -4,8 +4,8 @@ zexium_effect_api::fragment_effect! {
     category: "Utility",
     shader: "draw_position",
     params: [
-        ("x", "X", Float, -100000.0, 100000.0, 0.1, 0.0),
-        ("y", "Y", Float, -100000.0, 100000.0, 0.1, 0.0),
+        ("x", "X", Float, -100_000.0, 100_000.0, 0.1, 0.0),
+        ("y", "Y", Float, -100_000.0, 100_000.0, 0.1, 0.0),
     ],
 }
 

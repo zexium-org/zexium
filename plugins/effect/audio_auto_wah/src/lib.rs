@@ -1,4 +1,4 @@
-use zexium_effect_api::audio::{AudioProcessor, Block, Follower, Swept, smoothing};
+use zexium_effect_api::audio::{AudioProcessor, Block, Follower, Swept, side, smoothing};
 
 #[derive(Default)]
 struct State {
@@ -15,8 +15,8 @@ impl AudioProcessor for State {
         let release = smoothing(block.param(5), rate);
         block.mix(wet, |channel, x, _| {
             let level = self.follower.run(channel, x, attack, release).min(1.0);
-            self.filters[channel]
-                .run(x, min + (max - min) * level, q, rate)
+            side(&mut self.filters, channel)
+                .run(x, f32::mul_add(max - min, level, min), q, rate)
                 .0
         });
     }
@@ -29,9 +29,9 @@ zexium_effect_api::audio_effect! {
     processor: State,
     params: [
         ("strength", "強さ", Float, 0.0, 100.0, 0.1, 100.0),
-        ("min_frequency", "最低周波数", Float, 0.0, 192000.0, 0.1, 30.0),
-        ("max_frequency", "最高周波数", Float, 0.0, 192000.0, 0.1, 2000.0),
-        ("q", "Q", Float, 0.0, 100000.0, 0.01, 0.5),
+        ("min_frequency", "最低周波数", Float, 0.0, 192_000.0, 0.1, 30.0),
+        ("max_frequency", "最高周波数", Float, 0.0, 192_000.0, 0.1, 2000.0),
+        ("q", "Q", Float, 0.0, 100_000.0, 0.01, 0.5),
         ("attack", "立ち上がり(秒)", Float, 0.01, 5.0, 0.01, 0.01),
         ("release", "戻り(秒)", Float, 0.01, 5.0, 0.01, 0.05),
     ],
