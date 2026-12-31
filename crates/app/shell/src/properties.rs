@@ -77,6 +77,9 @@ pub enum Param {
     /// 優先順の書体名。`,` 区切り。
     Fonts(usize),
     Freeze(usize),
+    /// 素材ファイルの場所。
+    MediaPath(usize),
+    SceneTarget(usize),
     Remap {
         id: usize,
         frame: i32,
@@ -141,7 +144,11 @@ impl Param {
     pub(crate) const fn is_numeric(&self) -> bool {
         !matches!(
             self,
-            Self::Fonts(_) | Self::Body(_) | Self::Effect { .. } | Self::Color(_)
+            Self::Fonts(_)
+                | Self::MediaPath(_)
+                | Self::Body(_)
+                | Self::Effect { .. }
+                | Self::Color(_)
         )
     }
 }

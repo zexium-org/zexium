@@ -5,6 +5,7 @@ use crate::Placement;
 use crate::effects::EffectStack;
 use crate::object_query_views::ObjectQueryViews;
 use crate::resolve_stable_id;
+use crate::world::source::source_offset;
 use shipyard::{EntityId, Get, IntoIter, ViewMut};
 use std::collections::HashMap;
 use zexium_foundation::components::ParamAccess;
@@ -243,9 +244,10 @@ impl EcsWorld {
             self.world.add_component(new_entity, p);
         }
         if let Some(mut m) = media {
-            m.trim_in_frame = m
-                .trim_in_frame
-                .saturating_add(i64::from(split_frame.saturating_sub(range.start_frame)));
+            let fps = f64::from(self.get_project().fps.max(1));
+            // 音声の開始位置はタイムラインのフレーム。
+            let offset = source_offset(&m, split_frame.saturating_sub(range.start_frame), fps);
+            m.trim_in_frame = m.trim_in_frame.saturating_add(offset);
             self.world.add_component(new_entity, m);
         }
         if let Some(kf) = keyframes_second.filter(|kt| !kt.0.is_empty()) {

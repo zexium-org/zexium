@@ -149,6 +149,8 @@ impl Project {
     ) -> Result<T, String> {
         let before = (self.group != Some(true)).then(|| self.world.to_document());
         let value = f(&mut self.world)?;
+        // 参照先や再生速度の変更で素材より長くなった分は、同じ履歴で戻す。
+        self.world.clamp_to_sources();
         if let Some(before) = before {
             self.undo.push(before);
             if self.undo.len() > UNDO_HISTORY_LIMIT {

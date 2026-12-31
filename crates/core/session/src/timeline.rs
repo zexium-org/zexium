@@ -86,7 +86,9 @@ impl Workspace {
                 kind,
                 duration,
             } => {
-                let duration = duration.unwrap_or(DEFAULT_DURATION).max(1);
+                let length = scene_target(&project.world, kind)
+                    .and_then(|target| project.world.scene_length(target));
+                let duration = clip_duration(duration, length);
                 let place = free_place(&project.world, frame, layer, duration);
                 let id = project.edit(|world| add_object(world, place, kind))?;
                 project.world.select_id(id, true);
@@ -97,9 +99,11 @@ impl Workspace {
                 path,
                 duration,
             } => {
-                let duration = duration.unwrap_or(DEFAULT_DURATION).max(1);
+                let media = media_source(path.into())?;
+                let length = project.world.media_length(&media, 1.0);
+                let duration = clip_duration(duration, length);
                 let place = free_place(&project.world, frame, layer, duration);
-                let id = project.edit(|world| add_media(world, place, path.into()))?;
+                let id = project.edit(|world| add_media(world, place, media))?;
                 project.world.select_id(id, true);
             }
             TimelineAction::DeleteRange { start, end, pack } => {
@@ -322,6 +326,34 @@ fn shift_layers(world: &mut EcsWorld, first: i32, last: i32, delta: i32) -> Resu
     Ok(())
 }
 
+/// 指定が無ければ素材の長さ。素材より長くはしない。
+fn clip_duration(requested: Option<i32>, source: Option<i32>) -> i32 {
+    requested
+        .or(source)
+        .unwrap_or(DEFAULT_DURATION)
+        .min(source.unwrap_or(i32::MAX))
+        .max(1)
+}
+
+/// シーンオブジェクトを追加するときの参照先。
+fn scene_target(world: &EcsWorld, kind: i32) -> Option<i32> {
+    let registry = zexium_objects::registry();
+    let plugin = registry.get(usize::try_from(kind).ok()?)?;
+    (plugin.stable_id == SCENE_STABLE_ID)
+        .then(|| placeable_scene(world))
+        .flatten()
+}
+
+/// アクティブシーンに置いても循環しない、最初のシーン。
+fn placeable_scene(world: &EcsWorld) -> Option<i32> {
+    let host = world.active_scene();
+    world
+        .scenes()
+        .iter()
+        .map(|scene| scene.id)
+        .find(|&id| !world.would_create_scene_cycle(host, id))
+}
+
 /// 追加先。埋まっていれば、同じレイヤーの最も近い空き。
 fn free_place(world: &EcsWorld, frame: i32, layer: i32, duration: i32) -> Placement {
     let start = frame.max(0);
@@ -356,13 +388,7 @@ fn add_object(world: &mut EcsWorld, place: Placement, kind: i32) -> Result<usize
             world.add_shape_object(start, duration, kind_id, layer, ShapeParams::default())
         }
         SCENE_STABLE_ID => {
-            let host = world.active_scene();
-            let target = world
-                .scenes()
-                .iter()
-                .map(|scene| scene.id)
-                .find(|&id| !world.would_create_scene_cycle(host, id))
-                .ok_or("配置可能なシーンがありません")?;
+            let target = placeable_scene(world).ok_or("配置可能なシーンがありません")?;
             world.add_scene_object(start, duration, kind_id, layer, target)
         }
         GROUP_CONTROL_STABLE_ID => {
@@ -390,13 +416,22 @@ fn add_object(world: &mut EcsWorld, place: Placement, kind: i32) -> Result<usize
     })
 }
 
-fn add_media(world: &mut EcsWorld, place: Placement, path: PathBuf) -> Result<usize, String> {
+/// `path` を開ける素材として扱う。
+pub fn media_source(path: PathBuf) -> Result<MediaSource, String> {
     if !path.is_file() {
         return Err(format!("ファイルがありません: {}", path.display()));
     }
     let kind = zexium_media_runtime::detect_kind(&path)
         .ok_or_else(|| format!("未対応のメディア形式です: {}", path.display()))?;
-    let stable_id = match kind {
+    Ok(MediaSource {
+        path,
+        kind,
+        trim_in_frame: 0,
+    })
+}
+
+fn add_media(world: &mut EcsWorld, place: Placement, media: MediaSource) -> Result<usize, String> {
+    let stable_id = match media.kind {
         MediaKind::Video => VIDEO_STABLE_ID,
         MediaKind::Image => IMAGE_STABLE_ID,
         MediaKind::Audio => AUDIO_STABLE_ID,
@@ -404,11 +439,6 @@ fn add_media(world: &mut EcsWorld, place: Placement, path: PathBuf) -> Result<us
     let kind_id = zexium_objects::loader::by_stable_id(stable_id)
         .ok_or_else(|| format!("プラグイン未登録です: {stable_id}"))?
         .kind_id;
-    let media = MediaSource {
-        path,
-        kind,
-        trim_in_frame: 0,
-    };
     let duration = place.end - place.start;
     Ok(world.add_media_object(place.start, duration, kind_id, place.layer, media))
 }

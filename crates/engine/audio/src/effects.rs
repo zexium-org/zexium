@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::sync::Arc;
 
+use zexium_ecs::effects::param_values;
 use zexium_effect_api::audio::{AudioBlock, AudioVTable};
 use zexium_effects::loader::{self, EffectPlugin};
 use zexium_foundation::types::Value;
@@ -48,21 +49,6 @@ impl AudioEffects {
         self.instances.retain(|key, _| clips.contains(&key.0));
     }
 
-    /// エフェクト全体で素材を読み進める速さの倍率。
-    pub(crate) fn rate(effects: &[(String, HashMap<String, Value>)]) -> f32 {
-        effects
-            .iter()
-            .filter_map(|(id, params)| {
-                let source = loader::by_id(id)?;
-                let table = source.audio()?;
-                let values = values(&source, params);
-                let count = u32::try_from(values.len()).unwrap_or(u32::MAX);
-                // Safety: `values` は `count` 個の値を持つ。
-                Some(unsafe { (table.rate)(values.as_ptr(), count) })
-            })
-            .product()
-    }
-
     /// `left` `right`（同じ長さ）へ、エフェクトを順に適用する。
     pub(crate) fn apply(
         &mut self,
@@ -77,7 +63,7 @@ impl AudioEffects {
             let Some(instance) = self.instance((clip, index, id.clone()), span.sample_rate) else {
                 continue;
             };
-            let values = values(&instance.source, params);
+            let values = param_values(&instance.source, params);
             let block = AudioBlock {
                 left: left.as_mut_ptr(),
                 right: right.as_mut_ptr(),
@@ -113,16 +99,6 @@ impl AudioEffects {
             }
         }
     }
-}
-
-/// `params` をスキーマ順の値にする。
-fn values(source: &EffectPlugin, params: &HashMap<String, Value>) -> Vec<f32> {
-    let params = zexium_ecs::systems::numeric_params(params);
-    source
-        .param_schema()
-        .iter()
-        .map(|row| params.get(&row.key).copied().unwrap_or(row.default_float))
-        .collect()
 }
 
 #[cfg(test)]
@@ -233,6 +209,6 @@ mod tests {
             rate("audio_playback_rate", -200.0),
             rate("audio_time_stretch", 50.0),
         ];
-        assert!((AudioEffects::rate(&chain) + 1.0).abs() < 1e-6);
+        assert!((zexium_ecs::effects::playback_rate(&chain) + 1.0).abs() < 1e-6);
     }
 }

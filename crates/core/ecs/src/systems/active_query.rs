@@ -8,13 +8,14 @@ use super::types::{
 use crate::effects::{EffectStack, compute_effect_params_at};
 use crate::resources::source_size_cache;
 use crate::resources::{ProjectResource, SceneResource, SystemSettingsResource, TimelineResource};
+use crate::world::source::source_offset;
 use shipyard::{EntityId, Get, IntoIter, UniqueView, View};
 use std::collections::HashMap;
 use zexium_foundation::components::{
     AudioParams, BlendMode, ClipTarget, GroupControl, KeyframeTracks, KindId, Layer, MediaSource,
     ObjectId, SceneId, SceneObject, ShapeParams, TextContent, TimeRange, TimeRemap,
 };
-use zexium_foundation::num::{nearest, real_signed, real_u32};
+use zexium_foundation::num::{real_signed, real_u32};
 use zexium_foundation::transform::{
     Camera, GlobalMatrix, Transform, compute_chained_matrix, compute_global_matrix,
     rescale_for_source, scale_to_pixels,
@@ -225,16 +226,8 @@ impl Resolver<'_, '_> {
     /// クリップの先頭から `frames` 進んだときの、素材のフレーム。
     fn source_frame(&self, media: Option<&MediaSource>, frames: i32) -> i64 {
         media.map_or(0, |m| {
-            let source_fps = matches!(m.kind, MediaKind::Video)
-                .then(|| {
-                    zexium_media_runtime::cache::global()
-                        .source_fps(&m.path)
-                        .ok()
-                })
-                .flatten();
-            let ratio = source_fps.map_or(1.0, |fps| fps / self.fps);
             m.trim_in_frame
-                .saturating_add(nearest(f64::from(frames) * ratio))
+                .saturating_add(source_offset(m, frames, self.fps))
         })
     }
 

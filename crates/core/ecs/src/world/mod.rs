@@ -9,6 +9,7 @@ mod object_crud;
 mod scene;
 mod serialize;
 mod settings;
+pub mod source;
 mod text_shape;
 mod timeline;
 mod transform;

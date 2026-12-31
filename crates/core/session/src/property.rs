@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+
+use crate::timeline::media_source;
 use std::collections::HashMap;
 
 use zexium_actions::{EffectValue, MatteMode, PropertyAction, TrackRef};
@@ -272,6 +275,8 @@ fn edit_property(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Str
         | PropertyAction::SetClipTargetParam { .. }
         | PropertyAction::SetBlendMode { .. }
         | PropertyAction::SetTimeRemap { .. }
+        | PropertyAction::SetMediaSource { .. }
+        | PropertyAction::SetSceneSource { .. }
         | PropertyAction::SetParent { .. }
         | PropertyAction::SetTrackMatte { .. }) => edit_content(world, action),
         action @ (PropertyAction::SetKeyframe { .. }
@@ -352,6 +357,8 @@ fn edit_content(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Stri
             freeze_frame,
             keyframes,
         } => set_time_remap(world, id, freeze_frame, keyframes),
+        PropertyAction::SetMediaSource { id, path } => set_media_path(world, id, path.into())?,
+        PropertyAction::SetSceneSource { id, scene_id } => set_scene_target(world, id, scene_id)?,
         PropertyAction::SetParent { id, parent } => {
             if let Some(parent) = parent
                 && !world.parent_candidates(id).contains(&parent)
@@ -376,6 +383,33 @@ fn edit_content(world: &mut EcsWorld, action: PropertyAction) -> Result<(), Stri
         }
         _ => {}
     }
+    Ok(())
+}
+
+/// 素材の種類はオブジェクトの種類を決めるため、同じ種類にだけ変える。
+fn set_media_path(world: &mut EcsWorld, id: usize, path: PathBuf) -> Result<(), String> {
+    let current = world
+        .media_source_of(id)
+        .ok_or_else(|| format!("素材を持つオブジェクトではありません: {id}"))?;
+    let media = media_source(path)?;
+    if media.kind != current.kind {
+        return Err("種類の異なるファイルには変更できません".to_owned());
+    }
+    world.set_media_path(id, media.path);
+    Ok(())
+}
+
+fn set_scene_target(world: &mut EcsWorld, id: usize, scene_id: i32) -> Result<(), String> {
+    world
+        .scene_target_of(id)
+        .ok_or_else(|| format!("シーンオブジェクトではありません: {id}"))?;
+    if world.get_scene(scene_id).is_none() {
+        return Err(format!("存在しないシーンです: {scene_id}"));
+    }
+    if world.would_create_scene_cycle(world.active_scene(), scene_id) {
+        return Err("循環するシーンは参照できません".to_owned());
+    }
+    world.set_scene_target(id, scene_id);
     Ok(())
 }
 

@@ -195,6 +195,31 @@ fn effect_value(setting: Setting, value: f32, path: bool) -> Option<EffectValue>
 }
 
 /// `param` へ `setting` を入れる編集。
+/// アクティブシーンに置いても循環しないシーン。参照先の選択肢の順。
+pub fn scene_candidates(world: &EcsWorld) -> Vec<i32> {
+    let host = world.active_scene();
+    world
+        .scenes()
+        .into_iter()
+        .map(|scene| scene.id)
+        .filter(|&id| !world.would_create_scene_cycle(host, id))
+        .collect()
+}
+
+/// 素材ファイルか参照シーンの変更。
+fn source_action(world: &EcsWorld, param: &Param, setting: Setting) -> Vec<AnyAction> {
+    let action = match (param, setting) {
+        (&Param::MediaPath(id), Setting::Text(path)) => {
+            Some(PropertyAction::SetMediaSource { id, path })
+        }
+        (&Param::SceneTarget(id), setting) => scene_candidates(world)
+            .get(num::index(as_number(&setting)))
+            .map(|&scene_id| PropertyAction::SetSceneSource { id, scene_id }),
+        _ => None,
+    };
+    action.into_iter().map(AnyAction::Property).collect()
+}
+
 pub fn set_actions(world: &EcsWorld, param: &Param, end: bool, setting: Setting) -> Vec<AnyAction> {
     let number = as_number(&setting);
     let value = num::narrow(number);
@@ -252,6 +277,9 @@ pub fn set_actions(world: &EcsWorld, param: &Param, end: bool, setting: Setting)
                 text,
                 font_size: content.font_size,
             }
+        }
+        source @ (Param::MediaPath(_) | Param::SceneTarget(_)) => {
+            return source_action(world, &source, setting);
         }
         Param::Freeze(id) => PropertyAction::SetTimeRemap {
             id,

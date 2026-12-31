@@ -96,7 +96,7 @@ impl EcsWorld {
         }
     }
 
-    /// `object_id` の長さを変える先を、同じレイヤーの隣で止めた区間。
+    /// `object_id` の長さを変える先を、同じレイヤーの隣と素材の長さで止めた区間。
     #[must_use]
     pub fn bounded_span(&self, object_id: usize, start: i32, end: i32) -> (i32, i32) {
         let Some(current) = self.placement_of(object_id) else {
@@ -120,7 +120,18 @@ impl EcsWorld {
             .min()
             .unwrap_or(i32::MAX);
         let start = start.max(lower).min(upper.saturating_sub(1));
-        (start, end.min(upper).max(start.saturating_add(1)))
+        let end = end.min(upper).max(start.saturating_add(1));
+        match self.source_length(object_id) {
+            // 先頭を引き伸ばした場合は先頭を、他は末尾を戻す。
+            Some(length) if end.saturating_sub(start) > length => {
+                if start != current.start && end == current.end {
+                    (end.saturating_sub(length), end)
+                } else {
+                    (start, start.saturating_add(length))
+                }
+            }
+            _ => (start, end),
+        }
     }
 
     /// `object_id` と、同じレイヤーで `from` 以降に始まる他のオブジェクト。

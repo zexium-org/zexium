@@ -190,6 +190,39 @@ impl EffectStack {
     }
 }
 
+/// `params` をスキーマ順の値にする。
+#[must_use]
+pub fn param_values<S: std::hash::BuildHasher>(
+    source: &zexium_effects::loader::EffectPlugin,
+    params: &std::collections::HashMap<String, Value, S>,
+) -> Vec<f32> {
+    let params = crate::systems::numeric_params(params);
+    source
+        .param_schema()
+        .iter()
+        .map(|row| params.get(&row.key).copied().unwrap_or(row.default_float))
+        .collect()
+}
+
+/// 音声エフェクト全体で素材を読み進める速さの倍率。
+#[must_use]
+pub fn playback_rate<S: std::hash::BuildHasher>(
+    effects: &[(String, std::collections::HashMap<String, Value, S>)],
+) -> f32 {
+    effects
+        .iter()
+        .filter_map(|(id, params)| {
+            let source = zexium_effects::loader::by_id(id)?;
+            let table = source.audio()?;
+            let values = param_values(&source, params);
+            let count = u32::try_from(values.len()).unwrap_or(u32::MAX);
+            // Safety: `values` は `count` 個の値を持ち、呼び出しの間有効。`table` は `source` が
+            // 生きる間有効。
+            Some(unsafe { (table.rate)(values.as_ptr(), count) })
+        })
+        .product()
+}
+
 pub fn compute_effect_params_at(
     stack: &EffectStack,
     frame: i32,

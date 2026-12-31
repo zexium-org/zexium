@@ -419,6 +419,8 @@ impl ShellApp {
         // 後続を連れて伸びる場合は、隣で止めない。
         if !(end && self.workspace().ripple()) {
             (place.start, place.end) = world.bounded_span(id, place.start, place.end);
+        } else if let Some(length) = world.source_length(id) {
+            place.end = place.end.min(place.start.saturating_add(length));
         }
         place
     }

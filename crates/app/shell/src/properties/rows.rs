@@ -1,5 +1,6 @@
 //! 行の組み立てと、オブジェクトの項目。
 
+use super::write::scene_candidates;
 use super::{
     BLEND_MODES, BODY_H, GAP, HEADER, NAME_W, PICKER_H, Param, ROW, Rows, channels, color_ends,
     keys, object_track, owner, param, span, spec,
@@ -62,6 +63,7 @@ impl Rows<'_, '_> {
         let world = self.world;
         let project = world.get_project();
         let stage = [num::real_u32(project.width), num::real_u32(project.height)];
+        self.source(id);
         if world.get_transform(id).is_some() && self.header("transform", tr("変形")) {
             self.schema(id, TRANSFORM_SCHEMA, stage);
         }
@@ -131,6 +133,35 @@ impl Rows<'_, '_> {
         self.effects(id);
         if world.is_audio_object(id) {
             self.plugins(id);
+        }
+    }
+
+    /// 素材ファイルか参照シーン。
+    fn source(&mut self, id: usize) {
+        let world = self.world;
+        let media = world.media_source_of(id);
+        let scene = world.scene_target_of(id);
+        if (media.is_none() && scene.is_none()) || !self.header("source", tr("ソース")) {
+            return;
+        }
+        if let Some(media) = media {
+            let path = media.path.display().to_string();
+            self.labeled(tr("ファイル"), |p, size| {
+                p.file(param(Param::MediaPath(id)), path, false, size)
+            });
+        }
+        if let Some(target) = scene {
+            let candidates = scene_candidates(world);
+            let choice = Choice {
+                options: candidates
+                    .iter()
+                    .filter_map(|&id| world.get_scene(id).map(|scene| scene.name))
+                    .collect(),
+                selected: candidates.iter().position(|&id| id == target).unwrap_or(0),
+            };
+            self.labeled(tr("シーン"), |p, size| {
+                p.choice(param(Param::SceneTarget(id)), choice, size)
+            });
         }
     }
 

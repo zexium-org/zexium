@@ -120,6 +120,15 @@ pub enum PropertyAction {
         id: usize,
         mode: String,
     },
+    // source（長さは素材に合わせる）
+    SetMediaSource {
+        id: usize,
+        path: String,
+    },
+    SetSceneSource {
+        id: usize,
+        scene_id: i32,
+    },
     // time_remap（keyframesは(frame, value)列）
     SetTimeRemap {
         id: usize,
@@ -214,7 +223,7 @@ pub enum PropertyAction {
     },
 }
 
-/// 全PropertyAction種別名（29件）。
+/// 全PropertyAction種別名（31件）。
 pub const ALL_PROPERTY_ACTION_KINDS: &[&str] = &[
     "SetTransformParam",
     "SetText",
@@ -228,6 +237,8 @@ pub const ALL_PROPERTY_ACTION_KINDS: &[&str] = &[
     "SetTrackMatte",
     "SetBlendMode",
     "SetTimeRemap",
+    "SetMediaSource",
+    "SetSceneSource",
     "SetKeyframe",
     "RemoveKeyframe",
     "SeedKeyframeTrack",
@@ -263,6 +274,8 @@ impl PropertyAction {
             Self::SetTrackMatte { .. } => "SetTrackMatte",
             Self::SetBlendMode { .. } => "SetBlendMode",
             Self::SetTimeRemap { .. } => "SetTimeRemap",
+            Self::SetMediaSource { .. } => "SetMediaSource",
+            Self::SetSceneSource { .. } => "SetSceneSource",
             Self::SetKeyframe { .. } => "SetKeyframe",
             Self::RemoveKeyframe { .. } => "RemoveKeyframe",
             Self::SeedKeyframeTrack { .. } => "SeedKeyframeTrack",
@@ -299,6 +312,8 @@ impl PropertyAction {
             | Self::SetTrackMatte { id, .. }
             | Self::SetBlendMode { id, .. }
             | Self::SetTimeRemap { id, .. }
+            | Self::SetMediaSource { id, .. }
+            | Self::SetSceneSource { id, .. }
             | Self::AddEffect { id, .. }
             | Self::RemoveEffect { id, .. }
             | Self::ReorderEffect { id, .. }
@@ -392,6 +407,11 @@ mod tests {
                 freeze_frame: Some(0),
                 keyframes: vec![(0, 0.0)],
             },
+            PropertyAction::SetMediaSource {
+                id: 1,
+                path: "clip.mp4".into(),
+            },
+            PropertyAction::SetSceneSource { id: 1, scene_id: 2 },
         ]
     }
 

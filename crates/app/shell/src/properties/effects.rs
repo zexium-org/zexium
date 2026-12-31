@@ -1,7 +1,7 @@
 //! エフェクトとプラグインの行。
 
 use super::{CODE_H, Param, ROW, Rows, param};
-use crate::command::{Command, Pick};
+use crate::command::Command;
 use crate::control::{Choice, NumberSpec};
 use crate::dialog::DialogKind;
 use contixion::icons::IconName;
@@ -151,16 +151,8 @@ impl Rows<'_, '_> {
                     self.row(CODE_H, |p, w| p.multiline(code, text, [w, CODE_H]));
                 }
                 ParamKind::FilePath | ParamKind::Folder => {
-                    self.labeled(label, |p, [w, h]| {
-                        let pick = Command::Pick(Pick::Path {
-                            target: to(true),
-                            folder: row.kind == ParamKind::Folder,
-                        });
-                        View::row()
-                            .size(w, h)
-                            .with(p.text(to(true), text, [w - h, h]))
-                            .with(p.icon(IconName::FolderOpen, pick, [h, h], false))
-                    });
+                    let folder = row.kind == ParamKind::Folder;
+                    self.labeled(label, |p, size| p.file(to(true), text, folder, size));
                 }
                 ParamKind::Button if row.key == "analyze" => {
                     let analyze = Command::Track { id, index };

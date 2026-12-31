@@ -232,7 +232,7 @@ impl AudioMixer {
             now.saturating_duration_since(*last).as_secs_f64() < CONTINUITY_GAP_SECONDS
         });
         // 再生速度のエフェクトは、素材を読み進める速さを変える。負は素材を逆にたどる。
-        let rate = f64::from(AudioEffects::rate(&entity.effects));
+        let rate = f64::from(zexium_ecs::effects::playback_rate(&entity.effects));
         let mut phase = if continuous {
             *self.clip_phase.get(&entity.id).unwrap_or(&0.0)
         } else {

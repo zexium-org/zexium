@@ -239,7 +239,7 @@ impl EcsWorld {
         self.write_span(object_id, new_start, new_end);
     }
 
-    fn write_span(&mut self, object_id: usize, new_start: i32, new_end: i32) {
+    pub(super) fn write_span(&mut self, object_id: usize, new_start: i32, new_end: i32) {
         self.world.run(
             |object_ids: View<ObjectId>,
              mut time_ranges: ViewMut<TimeRange>,
@@ -329,8 +329,12 @@ impl EcsWorld {
         let Some(layer) = self.object_layer(object_id) else {
             return;
         };
+        let longest = self
+            .source_length(object_id)
+            .map_or(i32::MAX, |length| old_start.saturating_add(length));
         let snapped_end = self
             .snap_magnetic(new_end, layer, object_id)
+            .min(longest)
             .max(old_start.saturating_add(1));
         let delta = snapped_end.saturating_sub(old_end);
         // 後続を退かす前なので、隣で止めずに書き込む。

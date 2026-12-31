@@ -237,6 +237,24 @@ impl MediaCache {
         }
     }
 
+    /// 動画と音声の秒数。静止画と、開けない素材は `None`。
+    pub fn duration(&self, path: &Path) -> Option<f64> {
+        let entry = self.entry(path);
+        let guard = entry
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (frames, rate) = match &*guard {
+            PathEntry::Video(video) => (u64::try_from(video.total_frames).ok()?, video.fps),
+            PathEntry::Audio(buffer) => (
+                u64::try_from(buffer.frame_count()).ok()?,
+                f64::from(buffer.sample_rate),
+            ),
+            PathEntry::Image(_) | PathEntry::Failed(_) => return None,
+        };
+        drop(guard);
+        (frames > 0 && rate > 0.0).then(|| zexium_shared_abi::num::wide(frames) / rate)
+    }
+
     /// # Errors
     ///
     /// 音声のデコードに失敗した場合。

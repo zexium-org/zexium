@@ -15,7 +15,7 @@ use contixion::widgets_core::Size;
 
 use crate::app::Slot;
 use crate::color::Hsv;
-use crate::command::Command;
+use crate::command::{Command, Pick};
 use crate::properties::Param;
 use crate::style::{Style, with_alpha};
 use crate::surface::{Part, Surface};
@@ -245,6 +245,24 @@ impl Painter<'_> {
                     .with(level)
             },
         )
+    }
+
+    /// パスの欄と、OS の選択画面を開くボタン。
+    pub(crate) fn file(
+        &mut self,
+        target: Target,
+        path: String,
+        folder: bool,
+        [w, h]: [f32; 2],
+    ) -> View {
+        let pick = Command::Pick(Pick::Path {
+            target: target.clone(),
+            folder,
+        });
+        View::row()
+            .size(w, h)
+            .with(self.text(target, path, [w - h, h]))
+            .with(self.icon(IconName::FolderOpen, pick, [h, h], false))
     }
 
     pub(crate) fn text(&mut self, target: Target, value: String, size: [f32; 2]) -> View {
