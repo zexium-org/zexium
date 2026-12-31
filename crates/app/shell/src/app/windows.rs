@@ -10,15 +10,19 @@ use contixion::text::FontSystem;
 use contixion::widget::Widgets as _;
 use contixion::widgets::view::View;
 use contixion::widgets::{
-    ContextMenuState, ListViewState, NumberFieldState, SelectionMode, TextFieldState,
+    ContextMenuState, ListViewState, MenuBarState, NumberFieldState, SelectionMode, SliderState,
+    TabsState, TextFieldState,
 };
 use zexium_infra::localization::tr;
 
 use super::extensions::{self, Call};
+use super::panels::{shell_key, shell_of};
 use super::{Event, ShellApp, Slot};
 use crate::command::Entry;
 use crate::control::{AreaField, EditingArea, EditingField, Painter, Target};
+use crate::dock::Panel;
 use crate::properties::Properties;
+use crate::style::Rect;
 use crate::surface::Surface;
 use crate::widgets;
 
@@ -46,6 +50,12 @@ pub(super) struct Pane {
     pub(super) widgets: widgets::Widgets,
     pub(super) dialog_list: ListViewState,
     pub(super) properties: Properties,
+    pub(super) menu_bar: MenuBarState,
+    pub(super) menu_entries: Vec<(String, Vec<Entry>)>,
+    pub(super) project_tabs: TabsState,
+    pub(super) scene_tabs: TabsState,
+    pub(super) seek: SliderState,
+    pub(super) panels: Vec<(Panel, Rect)>,
 }
 
 impl Pane {
@@ -64,6 +74,12 @@ impl Pane {
             widgets: widgets::Widgets::default(),
             dialog_list: ListViewState::new(0, SelectionMode::None),
             properties: Properties::default(),
+            menu_bar: MenuBarState::new(),
+            menu_entries: Vec::new(),
+            project_tabs: TabsState::new().with_compact(true).with_quiet(true),
+            scene_tabs: TabsState::new().with_compact(true).with_quiet(true),
+            seek: SliderState::default(),
+            panels: Vec::new(),
         }
     }
 }
@@ -95,6 +111,12 @@ impl ShellApp {
         swap(&mut self.widgets, &mut pane.widgets);
         swap(&mut self.dialog_list, &mut pane.dialog_list);
         swap(&mut self.properties, &mut pane.properties);
+        swap(&mut self.menu_bar, &mut pane.menu_bar);
+        swap(&mut self.menu_entries, &mut pane.menu_entries);
+        swap(&mut self.project_tabs, &mut pane.project_tabs);
+        swap(&mut self.scene_tabs, &mut pane.scene_tabs);
+        swap(&mut self.seek, &mut pane.seek);
+        swap(&mut self.panels, &mut pane.panels);
     }
 
     const fn dialog_key(&self) -> WindowKey {
@@ -103,13 +125,29 @@ impl ShellApp {
 
     pub(super) fn child_windows(&mut self) -> Vec<ChildWindow> {
         self.sync_curve();
-        let mut children = Vec::new();
+        let title = format!("{} - Zexium", self.workspace().active().name());
+        let mut children: Vec<ChildWindow> = self
+            .layout
+            .shells()
+            .iter()
+            .filter(|shell| shell.id != 0)
+            .map(|shell| ChildWindow {
+                key: shell_key(shell.id),
+                title: title.clone(),
+                size: shell.size,
+                modal: false,
+                owned: false,
+                position: shell.position,
+            })
+            .collect();
         if self.curve.is_some() {
             children.push(ChildWindow {
                 key: CURVE,
                 title: tr("曲線"),
                 size: CURVE_SIZE,
                 modal: false,
+                owned: true,
+                position: None,
             });
         }
         for panel in self.store.state().extensions.borrow().open_panels() {
@@ -120,6 +158,8 @@ impl ShellApp {
                 title: panel.title.to_owned(),
                 size: extensions::panel_size(panel.buttons.len()),
                 modal: false,
+                owned: true,
+                position: None,
             });
         }
         if let Some(dialog) = &self.dialog {
@@ -128,6 +168,8 @@ impl ShellApp {
                 title: dialog.title().to_owned(),
                 size: dialog.size(),
                 modal: true,
+                owned: true,
+                position: None,
             });
         }
         children.retain(|child| self.prepare_pane(child.key));
@@ -152,7 +194,10 @@ impl ShellApp {
     }
 
     pub(super) fn close_child(&mut self, key: WindowKey) {
-        if key == CURVE {
+        if let Some(id) = shell_of(key) {
+            self.layout.remove_shell(id);
+            self.save_layout();
+        } else if key == CURVE {
             self.close_curve();
         } else if key == self.dialog_key() {
             self.dialog = None;
@@ -167,6 +212,7 @@ impl ShellApp {
             self.switch_window(WindowKey::MAIN);
         }
         self.parked.remove(&key);
+        self.preview.forget(key);
     }
 
     /// 曲線の編集画面が選ばれているか。
@@ -237,6 +283,14 @@ impl ShellApp {
                 .map(|(id, _)| extensions::panel(&mut painter, model, id, w))
         };
         self.surface = surface;
+        self.panels = if self.window == CURVE {
+            vec![(
+                Panel::Properties,
+                [(w - VALUES_W).max(0.0), 0.0, VALUES_W, h],
+            )]
+        } else {
+            Vec::new()
+        };
         View::boxed()
             .size(w, h)
             .fill(style.panel())

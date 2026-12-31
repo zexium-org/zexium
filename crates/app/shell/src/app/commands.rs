@@ -4,6 +4,7 @@ use super::Slot;
 use super::{Event, MENU_MAX_H, ShellApp, menu_of};
 use crate::command::{Command, Entry};
 use crate::dialog::{After, Dialog, DialogKind};
+use crate::dock::Panel;
 use crate::export::Exporter;
 use crate::menus;
 use crate::tracking;
@@ -35,6 +36,7 @@ impl ShellApp {
         match command {
             Command::Act(AnyAction::Command(action)) => self.command(window, action),
             Command::Extension(call) => self.send(Event::Extension(call)),
+            Command::Dock(command) => self.dock(command),
             Command::Act(action) => {
                 let opened = matches!(
                     action,
@@ -162,20 +164,9 @@ impl ShellApp {
                 let index = self.workspace().active_index();
                 return self.run(window, Command::CloseProject(index));
             }
-            CommandId::ShowTimeline => {
-                self.shown.timeline = !self.shown.timeline;
-                return;
-            }
-            CommandId::ShowProperties => {
-                self.shown.properties = !self.shown.properties;
-                return;
-            }
-            CommandId::ShowPreview => {
-                let show = !self.shown.timeline && !self.shown.properties;
-                self.shown.timeline = show;
-                self.shown.properties = show;
-                return;
-            }
+            CommandId::ShowTimeline => return self.toggle_panel(Panel::Timeline),
+            CommandId::ShowProperties => return self.toggle_panel(Panel::Properties),
+            CommandId::ShowPreview => return self.toggle_panel(Panel::Preview),
             CommandId::DeleteSelected
             | CommandId::Cut
             | CommandId::SplitAtPlayhead
@@ -236,13 +227,18 @@ impl ShellApp {
             let dialog = Dialog::new(DialogKind::Unsaved(After::Quit), self.workspace());
             self.show_dialog(dialog);
         } else {
-            self.quit = true;
+            self.quit_now();
         }
+    }
+
+    fn quit_now(&mut self) {
+        self.save_layout();
+        self.quit = true;
     }
 
     fn finish(&mut self, after: After) {
         match after {
-            After::Quit => self.quit = true,
+            After::Quit => self.quit_now(),
             After::CloseTab(index) if self.workspace().projects().len() == 1 => {
                 // タブは 1 つ以上必要なため、空のものと入れ替える。
                 if self.act(AnyAction::Command(CommandId::NewProject)) {

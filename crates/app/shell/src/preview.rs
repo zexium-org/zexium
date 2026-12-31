@@ -1,5 +1,6 @@
 //! 実描画の表示と、画面上での直接操作。
 
+use contixion::platform::WindowKey;
 use contixion::shell::Chrome;
 use contixion::widgets::view::View;
 use zexium_ecs::EcsWorld;
@@ -78,11 +79,33 @@ pub struct Preview {
     pub(crate) hover: Option<Hit>,
     pub(crate) tool: Tool,
     feedback: Option<Feedback>,
+    /// `engine` の GPU を持つウィンドウ。
+    window: Option<WindowKey>,
 }
 
 impl Preview {
+    /// 描画面を手放したウィンドウの資源を使わない。
+    pub(crate) fn forget(&mut self, window: WindowKey) {
+        if self.window == Some(window) {
+            self.window = None;
+            self.engine = None;
+            self.shown = None;
+        }
+    }
+
     /// 状態が変わっていれば描き直す。
-    pub(crate) fn refresh(&mut self, chrome: &mut Chrome, workspace: &Workspace) {
+    pub(crate) fn refresh(
+        &mut self,
+        chrome: &mut Chrome,
+        workspace: &Workspace,
+        window: WindowKey,
+    ) {
+        if let Some(previous) = self.window
+            && previous != window
+        {
+            self.forget(previous);
+        }
+        self.window = Some(window);
         let project = workspace.active();
         let usage = if workspace.playing() {
             Usage::Playing

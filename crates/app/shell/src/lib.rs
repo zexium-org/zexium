@@ -9,9 +9,11 @@ mod command;
 mod control;
 mod curve;
 mod dialog;
+mod dock;
 mod export;
 #[cfg(test)]
 mod fixture;
+mod logo;
 mod menus;
 mod preview;
 mod properties;
@@ -34,14 +36,19 @@ use zexium_session::Workspace;
 /// フォント初期化またはウィンドウ実行に失敗した場合。
 pub fn run_shell() -> Result<(), Box<dyn std::error::Error>> {
     let fonts = FontSystem::system()?;
+    let workspace = Workspace::beside_executable();
+    let layout = app::load_layout(workspace.data_dir());
+    let main = layout.shell(0).map(|shell| (shell.size, shell.position));
+    let (size, position) = main.unwrap_or(([1440, 900], None));
     run(
         WindowConfig {
             title: "Zexium".to_owned(),
-            size: [1440, 900],
+            size,
+            position,
         },
         move |waker| {
             let extensions = Extensions::load(&plugins_dir());
-            app::ShellApp::new(fonts, Workspace::beside_executable(), extensions, waker)
+            app::ShellApp::new(fonts, workspace, layout, extensions, waker)
         },
     )?;
     Ok(())

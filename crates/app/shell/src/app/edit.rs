@@ -6,6 +6,7 @@ use crate::color::Hsv;
 use crate::command::{Command, Pick, Picked};
 use crate::control::{CurveField, Setting, Target};
 use crate::dialog::export;
+use crate::dock::Panel;
 use crate::menus;
 use crate::preview::Held;
 use crate::properties::{Param, set_actions};
@@ -165,7 +166,10 @@ impl ShellApp {
         let from = self.workspace().active().world().zoom();
         self.timeline_act(action);
         let to = self.workspace().active().world().zoom();
-        let x = x.unwrap_or(self.viewport[0] / 2.0);
+        let x = x.unwrap_or_else(|| {
+            self.panel_rect(Panel::Timeline)
+                .map_or(0.0, |[left, _, width, _]| left + width / 2.0)
+        });
         self.timeline.rescale(from, to, x);
     }
 

@@ -18,6 +18,10 @@ message SystemSettings {
   bool check_update_on_startup = 14;
   bool crash_reporting_enabled = 15;
   int32 max_group_chain_depth = 16;
+  // バーの配置。画面が持つ一覧の、既定からのずれ。
+  int32 menu_bar_place = 20;
+  int32 project_tabs_place = 21;
+  int32 scene_tabs_place = 22;
 }
 
 message AudioPluginCatalogEntry {

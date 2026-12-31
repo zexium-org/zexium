@@ -12,9 +12,10 @@ mod easing;
 
 pub use easing::{easing, key};
 
-use crate::command::{Command, Entry, Pick};
+use crate::command::{Command, DockCommand, Entry, Pick};
 use crate::control::{Setting, Target};
 use crate::dialog::DialogKind;
+use crate::dock::{Direction, Layout, Panel};
 use crate::properties::{number_actions, object_track};
 use crate::shortcuts;
 use crate::timeline::{zoom_percent, zoom_scale};
@@ -31,13 +32,6 @@ fn item(workspace: &Workspace, label: &str, icon: IconName, id: CommandId) -> En
     Entry::new(tr(label), Command::action(id))
         .icon(icon)
         .shortcut(shortcuts::hint(workspace, id))
-}
-
-/// 表示中のパネル。
-#[derive(Debug, Clone, Copy)]
-pub struct Shown {
-    pub(crate) timeline: bool,
-    pub(crate) properties: bool,
 }
 
 fn file_entries(ws: &Workspace) -> Vec<Entry> {
@@ -154,41 +148,89 @@ fn settings_entries(ws: &Workspace) -> Vec<Entry> {
     ]
 }
 
-fn view_entries(ws: &Workspace, shown: Shown) -> Vec<Entry> {
-    vec![
-        item(
-            ws,
-            "タイムライン",
-            IconName::Layers,
-            CommandId::ShowTimeline,
-        )
-        .checked(shown.timeline),
-        item(
-            ws,
-            "オブジェクト設定",
-            IconName::Properties,
-            CommandId::ShowProperties,
-        )
-        .checked(shown.properties),
-        item(
-            ws,
-            "プレビューのみ",
-            IconName::Video,
-            CommandId::ShowPreview,
-        )
-        .checked(!shown.timeline && !shown.properties),
-        Entry::Line,
-        item(ws, "拡大", IconName::ZoomIn, CommandId::ZoomIn),
-        item(ws, "縮小", IconName::ZoomOut, CommandId::ZoomOut),
-    ]
+const fn panel_command(panel: Panel) -> CommandId {
+    match panel {
+        Panel::Timeline => CommandId::ShowTimeline,
+        Panel::Preview => CommandId::ShowPreview,
+        Panel::Properties => CommandId::ShowProperties,
+    }
 }
 
-pub fn bar(ws: &Workspace, shown: Shown) -> Vec<(String, Vec<Entry>)> {
+const fn panel_icon(panel: Panel) -> IconName {
+    match panel {
+        Panel::Timeline => IconName::Layers,
+        Panel::Preview => IconName::Video,
+        Panel::Properties => IconName::Properties,
+    }
+}
+
+fn view_entries(ws: &Workspace, layout: &Layout) -> Vec<Entry> {
+    Panel::ALL
+        .into_iter()
+        .map(|panel| {
+            item(ws, panel.label(), panel_icon(panel), panel_command(panel))
+                .checked(layout.contains(panel))
+        })
+        .chain([
+            Entry::Line,
+            item(ws, "拡大", IconName::ZoomIn, CommandId::ZoomIn),
+            item(ws, "縮小", IconName::ZoomOut, CommandId::ZoomOut),
+        ])
+        .collect()
+}
+
+/// 領域の操作。`tabs` はその領域が持つパネル。
+pub fn region(path: &[bool], tabs: &[Panel]) -> Vec<Entry> {
+    let split = |label: &str, direction| {
+        Entry::new(
+            tr(label),
+            Command::Dock(DockCommand::Split {
+                path: path.to_vec(),
+                direction,
+            }),
+        )
+    };
+    let panels = Panel::ALL.into_iter().map(|panel| {
+        Entry::new(
+            tr(panel.label()),
+            Command::Dock(DockCommand::Show {
+                path: path.to_vec(),
+                panel,
+            }),
+        )
+        .icon(panel_icon(panel))
+        .checked(tabs.contains(&panel))
+    });
+    [
+        split("左右に分割", Direction::Row),
+        split("上下に分割", Direction::Column),
+        Entry::Line,
+    ]
+    .into_iter()
+    .chain(panels)
+    .chain([
+        Entry::Line,
+        Entry::new(tr("新規ウィンドウ"), Command::Dock(DockCommand::NewShell)),
+    ])
+    .collect()
+}
+
+/// 区切りの操作。
+pub fn divider(path: &[bool]) -> Vec<Entry> {
+    vec![Entry::new(
+        tr("境界を削除"),
+        Command::Dock(DockCommand::Merge {
+            path: path.to_vec(),
+        }),
+    )]
+}
+
+pub fn bar(ws: &Workspace, layout: &Layout) -> Vec<(String, Vec<Entry>)> {
     let menus = [
         ("ファイル", file_entries(ws)),
         ("編集", edit_entries(ws)),
         ("設定", settings_entries(ws)),
-        ("表示", view_entries(ws, shown)),
+        ("表示", view_entries(ws, layout)),
         (
             "ヘルプ",
             vec![

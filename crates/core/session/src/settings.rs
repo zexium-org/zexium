@@ -227,6 +227,9 @@ fn assign(
         ("check_update_on_startup", Bool(v)) => s.network.check_update_on_startup = v,
         ("crash_reporting_enabled", Bool(v)) => s.network.crash_reporting_enabled = v,
         ("max_group_chain_depth", Int(v)) => s.max_group_chain_depth = v,
+        ("menu_bar_place", Int(v)) => s.menu_bar_place = v,
+        ("project_tabs_place", Int(v)) => s.project_tabs_place = v,
+        ("scene_tabs_place", Int(v)) => s.scene_tabs_place = v,
         (key, value) => return Err(format!("設定項目または型が不正です: {key} = {value:?}")),
     }
     Ok(())

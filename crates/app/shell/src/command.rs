@@ -10,6 +10,7 @@ use zexium_easing_standard::{Joint, Shape};
 use crate::app::extensions::Call;
 use crate::control::{Setting, Target};
 use crate::dialog::{After, DialogKind};
+use crate::dock::{Direction, Panel, Path};
 
 /// OS のファイル選択で決めるもの。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +37,8 @@ pub enum Pick {
 pub enum Command {
     Act(AnyAction),
     Extension(Call),
+    /// 選んでいるウィンドウの配置の変更。
+    Dock(DockCommand),
     /// 1 件の履歴にまとめる編集。
     Group(Vec<AnyAction>),
     Set(Target, Setting),
@@ -82,6 +85,15 @@ pub enum Command {
     /// ショートカットの割当待ちを始める。
     Capture(CommandId),
     SelectAll,
+}
+
+/// 領域の操作。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DockCommand {
+    Split { path: Path, direction: Direction },
+    Show { path: Path, panel: Panel },
+    Merge { path: Path },
+    NewShell,
 }
 
 /// 曲線の編集画面の操作。

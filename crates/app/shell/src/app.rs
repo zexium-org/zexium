@@ -16,8 +16,8 @@ use contixion::text::FontSystem;
 use contixion::tokens::{Scale, Theme};
 use contixion::widget::ScrollHost;
 use contixion::widgets::{
-    ContextMenuState, ListViewState, MenuBarState, NumberFieldState, SliderState, SplitViewState,
-    TabsState, TextFieldState,
+    ContextMenuState, ListViewState, MenuBarState, NumberFieldState, SliderState, TabsState,
+    TextFieldState,
 };
 use zexium_actions::{AnyAction, SessionAction, TrackRef};
 use zexium_easing_standard::CurvePath;
@@ -28,10 +28,10 @@ use crate::command::{Entry, Picked};
 use crate::control::{AreaField, Target};
 use crate::curve::CurveEditor;
 use crate::dialog::Dialog;
-use crate::menus;
+use crate::dock::{Direction, Layout, Panel, Path};
 use crate::preview::{Gizmo, Preview};
 use crate::properties::Properties;
-use crate::style::Style;
+use crate::style::{Rect, Style};
 use crate::surface::{Axis, Surface};
 use crate::timeline::{Draft, Placement, Timeline};
 use crate::widgets;
@@ -41,10 +41,12 @@ mod curve;
 mod edit;
 pub mod extensions;
 mod host;
+mod panels;
 mod pointer;
 mod screen;
 mod windows;
 
+pub use panels::load_layout;
 use screen::{menu_of, tab_of};
 use windows::Pane;
 
@@ -54,7 +56,6 @@ const TAB_H: f32 = 36.0;
 const TRANSPORT_FIXED: f32 = 480.0;
 const TRANSPORT_H: f32 = 38.0;
 const STATUS_H: f32 = 22.0;
-const SPLIT: f32 = 5.0;
 /// クリックとドラッグを分ける距離。
 const DRAG_START: f32 = 3.0;
 const MARQUEE_START: f32 = 6.0;
@@ -163,6 +164,12 @@ enum Drag {
         frame: i32,
     },
     Gizmo(Box<Gizmo>),
+    /// 領域の区切り。
+    Divider {
+        path: Path,
+        bounds: Rect,
+        direction: Direction,
+    },
 }
 
 pub struct ShellApp {
@@ -202,13 +209,10 @@ pub struct ShellApp {
     timeline: Timeline,
     preview: Preview,
     properties: Properties,
-    shown: menus::Shown,
-    timeline_h: f32,
-    properties_w: f32,
+    layout: Layout,
+    /// 選んでいるウィンドウに表示中のパネルと、その内容の矩形。
+    panels: Vec<(Panel, Rect)>,
     seek: SliderState,
-    rows: SplitViewState,
-    columns: SplitViewState,
-    viewport: [f32; 2],
     /// 再生中に再生位置を追うか。手動の送りで止まる。
     follow: bool,
     waker: Waker,
@@ -243,8 +247,6 @@ contixion::widget_slots!(ShellApp, ui, pub enum Slot {
     PropertiesScroll => properties.scroll,
     DialogList => dialog_list [Virtual],
     Seek => seek [Drag],
-    Rows => rows [Drag],
-    Columns => columns [Drag],
 }
 menus {
     Choices => widgets.choice_menu,
@@ -259,6 +261,7 @@ impl ShellApp {
     pub fn new(
         fonts: FontSystem,
         workspace: Workspace,
+        layout: Layout,
         extensions: Extensions,
         waker: Waker,
     ) -> Self {
@@ -283,6 +286,12 @@ impl ShellApp {
             widgets,
             dialog_list,
             properties,
+            menu_bar,
+            menu_entries,
+            project_tabs,
+            scene_tabs,
+            seek,
+            panels,
         } = Pane::new(fonts);
         Self {
             scale: Scale::Desktop,
@@ -294,8 +303,8 @@ impl ShellApp {
             panel_keys: HashMap::new(),
             dialogs: 0,
             store: Store::new(Apply, model, Arc::new(Inline)),
-            menu_bar: MenuBarState::new(),
-            menu_entries: Vec::new(),
+            menu_bar,
+            menu_entries,
             popup,
             popup_entries,
             field,
@@ -304,8 +313,8 @@ impl ShellApp {
             area,
             surface,
             widgets,
-            project_tabs: TabsState::new().with_compact(true).with_quiet(true),
-            scene_tabs: TabsState::new().with_compact(true).with_quiet(true),
+            project_tabs,
+            scene_tabs,
             drag: None,
             curve: None,
             curve_clipboard: None,
@@ -315,16 +324,9 @@ impl ShellApp {
             timeline: Timeline::default(),
             preview: Preview::default(),
             properties,
-            shown: menus::Shown {
-                timeline: true,
-                properties: true,
-            },
-            timeline_h: 320.0,
-            properties_w: 360.0,
-            seek: SliderState::default(),
-            rows: SplitViewState::default(),
-            columns: SplitViewState::default().with_horizontal(false),
-            viewport: [0.0; 2],
+            layout,
+            panels,
+            seek,
             follow: true,
             waker,
             scrubbing: false,

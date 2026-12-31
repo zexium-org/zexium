@@ -67,6 +67,12 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    /// プロジェクトと設定の保存先。
+    #[must_use]
+    pub fn data_dir(&self) -> &std::path::Path {
+        &self.data_dir
+    }
+
     /// `data_dir`配下の`projects/`と`settings/`を保存先とする。
     #[must_use]
     pub fn new(data_dir: PathBuf) -> Self {

@@ -147,6 +147,9 @@ pub struct SystemSettingsResource {
     pub magnetic_snap_range: i32,
     pub network: NetworkConsent,
     pub max_group_chain_depth: i32,
+    pub menu_bar_place: i32,
+    pub project_tabs_place: i32,
+    pub scene_tabs_place: i32,
 }
 
 impl From<&SystemSettingsResource> for zexium_schema::SystemSettings {
@@ -165,6 +168,9 @@ impl From<&SystemSettingsResource> for zexium_schema::SystemSettings {
             check_update_on_startup: value.network.check_update_on_startup,
             crash_reporting_enabled: value.network.crash_reporting_enabled,
             max_group_chain_depth: value.max_group_chain_depth,
+            menu_bar_place: value.menu_bar_place,
+            project_tabs_place: value.project_tabs_place,
+            scene_tabs_place: value.scene_tabs_place,
         }
     }
 }
@@ -189,6 +195,9 @@ impl TryFrom<&zexium_schema::SystemSettings> for SystemSettingsResource {
                 crash_reporting_enabled: value.crash_reporting_enabled,
             },
             max_group_chain_depth: value.max_group_chain_depth,
+            menu_bar_place: value.menu_bar_place,
+            project_tabs_place: value.project_tabs_place,
+            scene_tabs_place: value.scene_tabs_place,
         })
     }
 }
@@ -242,6 +251,9 @@ impl SystemSettingsResource {
                 crash_reporting_enabled: config::SYSTEM_DEFAULT_CRASH_REPORTING_ENABLED,
             },
             max_group_chain_depth: config::SYSTEM_DEFAULT_MAX_GROUP_CHAIN_DEPTH,
+            menu_bar_place: 0,
+            project_tabs_place: 0,
+            scene_tabs_place: 0,
         }
     }
 }

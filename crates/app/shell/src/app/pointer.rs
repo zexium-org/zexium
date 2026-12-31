@@ -2,6 +2,7 @@
 
 use super::Slot;
 use super::{DRAG_START, Drag, MARQUEE_START, ShellApp};
+use crate::dock::{DIVIDER, Direction, Panel};
 use crate::menus;
 use crate::preview::{self, Gizmo};
 use crate::surface::{Axis, Part};
@@ -66,7 +67,9 @@ impl ShellApp {
                 None
             }
             Part::Clip(_) if clicks == 2 => {
-                self.shown.properties = true;
+                self.layout
+                    .reveal_beside(Panel::Properties, Panel::Timeline);
+                self.save_layout();
                 None
             }
             Part::Clip(id) => self.press_clip(id, at),
@@ -95,7 +98,28 @@ impl ShellApp {
                 }));
                 None
             }
-            Part::CurveGraph | Part::Pane | Part::PropertiesBody | Part::Track { .. } => None,
+            Part::Tab { path, index } => {
+                if let Some(id) = self.shell_id() {
+                    self.layout.activate(id, &path, index);
+                    self.save_layout();
+                }
+                None
+            }
+            Part::CloseTab { panel, .. } => {
+                self.layout.close(panel);
+                self.save_layout();
+                None
+            }
+            Part::Divider {
+                path,
+                bounds,
+                direction,
+            } => Some(Drag::Divider {
+                path,
+                bounds,
+                direction,
+            }),
+            Part::CurveGraph | Part::Region(_) | Part::PropertiesBody | Part::Track { .. } => None,
         };
         if matches!(self.drag, Some(Drag::Gizmo(_))) {
             self.begin_group();
@@ -227,6 +251,11 @@ impl ShellApp {
                     _ => Vec::new(),
                 }
             }
+            Part::Region(path) | Part::Tab { path, .. } | Part::CloseTab { path, .. } => {
+                let tabs = self.tabs_at(&path);
+                menus::region(&path, &tabs)
+            }
+            Part::Divider { path, .. } => menus::divider(&path),
             _ => Vec::new(),
         };
         self.open_popup(entries);
@@ -243,6 +272,21 @@ impl ShellApp {
         let shift = self.ui.modifiers.shift;
         match &mut drag {
             Drag::Key { .. } => {}
+            Drag::Divider {
+                path,
+                bounds,
+                direction,
+            } => {
+                if let Some(id) = self.shell_id() {
+                    let [x, y, w, h] = *bounds;
+                    let (offset, length) = match direction {
+                        Direction::Row => (at[0] - x, w),
+                        Direction::Column => (at[1] - y, h),
+                    };
+                    let ratio = (offset - DIVIDER / 2.0) / (length - DIVIDER).max(1.0);
+                    self.layout.set_ratio(id, path, ratio);
+                }
+            }
             Drag::Ruler => {
                 let world = self.workspace().active().world();
                 let frame = self.timeline.frame_at(world.zoom(), at[0]);
@@ -391,6 +435,7 @@ impl ShellApp {
         self.draft.lift = None;
         let ripple = self.workspace().ripple();
         match drag {
+            Drag::Divider { .. } => self.save_layout(),
             Drag::Gizmo(_) => {
                 self.preview.drag_ended();
                 self.end_group();
@@ -507,11 +552,11 @@ impl ShellApp {
             _ if self.dialog.is_some() => {}
             Some(Part::CurveGraph) => self.curve_wheel(at, [dx, dy]),
             Some(Part::Ruler) => self.zoom_wheel(at[0], dy),
-            _ if self.timeline.contains(at) && (held.ctrl || held.alt) => {
+            _ if self.in_grid(at) && (held.ctrl || held.alt) => {
                 self.zoom_wheel(at[0], dy);
             }
             Some(Part::Layer(_)) => self.timeline.scroll_by(0.0, -dy),
-            _ if self.timeline.contains(at) => {
+            _ if self.in_grid(at) => {
                 self.follow = false;
                 if held.shift {
                     self.timeline.scroll_by(0.0, -dy - dx);
@@ -523,7 +568,7 @@ impl ShellApp {
                 let frame = world.current_frame() - num::trunc_i32(f64::from(dy.signum()));
                 self.timeline_act(TimelineAction::Seek { frame });
             }
-            _ if at[0] >= self.viewport[0] - self.properties_w => {
+            _ if self.over(Panel::Properties, at) => {
                 self.send_scroll(
                     Slot::PropertiesScroll,
                     ScrollViewAction::Wheel { dx: 0.0, dy },
@@ -546,7 +591,20 @@ impl ShellApp {
     }
 
     fn properties_x(&self) -> f32 {
-        self.viewport[0] - self.properties_w
+        self.panel_rect(Panel::Properties)
+            .map_or(0.0, |rect| rect[0])
+    }
+
+    /// 選んでいるウィンドウの領域 `path` にあるパネル。
+    fn tabs_at(&self, path: &[bool]) -> Vec<Panel> {
+        let Some(shell) = self.shell_id().and_then(|id| self.layout.shell(id)) else {
+            return Vec::new();
+        };
+        let (areas, _) = shell.root.arrange([0.0; 4]);
+        areas
+            .into_iter()
+            .find(|area| area.path == path)
+            .map_or_else(Vec::new, |area| area.tabs.to_vec())
     }
 }
 

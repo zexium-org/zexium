@@ -5,7 +5,9 @@ use zexium_actions::TrackRef;
 
 use crate::app::Slot;
 use crate::control::Target;
+use crate::dock::{Direction, Panel, Path};
 use crate::properties::Param;
+use crate::style::Rect;
 
 /// 描画面の項目が表すもの。
 #[derive(Debug, Clone, PartialEq)]
@@ -28,8 +30,21 @@ pub enum Part {
         end: bool,
     },
     TimelineBar(Axis),
-    /// 区切った区画の内容のない位置。
-    Pane,
+    /// 領域の、パネルの内容がない位置。
+    Region(Path),
+    Tab {
+        path: Path,
+        index: usize,
+    },
+    CloseTab {
+        path: Path,
+        panel: Panel,
+    },
+    Divider {
+        path: Path,
+        bounds: Rect,
+        direction: Direction,
+    },
     PropertiesBody,
     /// 中間点の帯。矩形は `[x, 幅]`。
     Track {

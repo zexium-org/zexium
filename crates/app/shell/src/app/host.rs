@@ -6,6 +6,7 @@ use super::{Drag, Event, ShellApp, tab_of};
 use crate::command::{Command, command_at};
 use crate::control::Setting;
 use crate::dialog::DialogKind;
+use crate::dock::{Direction, Panel};
 use crate::preview::{self, Tool};
 use crate::properties::Param;
 use crate::shortcuts;
@@ -29,12 +30,14 @@ impl Shell for ShellApp {
         if let Some((target, index)) = self.widgets.sync_choices() {
             self.set(&target, Setting::Choice(index));
         }
-        if self.window == WindowKey::MAIN {
+        if self.shell_id().is_some() {
             self.sync_menu();
-            self.preview
-                .refresh(&mut self.chrome, &self.store.state().workspace);
-            if self.ui.hot != Some(Slot::Surface) {
-                self.preview.hover = None;
+            if self.panel_rect(Panel::Preview).is_some() {
+                self.preview
+                    .refresh(&mut self.chrome, &self.store.state().workspace, self.window);
+                if self.ui.hot != Some(Slot::Surface) {
+                    self.preview.hover = None;
+                }
             }
         }
         let content = self.screen(size);
@@ -56,13 +59,16 @@ impl Shell for ShellApp {
         self.project_tabs.tick(lap.elapsed);
         self.scene_tabs.tick(lap.elapsed);
         self.send(Event::Tick(Instant::now()));
-        if self.window != WindowKey::MAIN {
+        if self.shell_id().is_none() {
             return;
         }
         self.sync_area();
         self.load_waves();
         let world = self.workspace().active().world();
         let (scale, frame) = (world.zoom(), world.current_frame());
+        if self.panel_rect(Panel::Timeline).is_none() {
+            return;
+        }
         if self.workspace().playing() && self.follow {
             self.timeline.follow(scale, frame);
         }
@@ -167,10 +173,6 @@ impl Shell for ShellApp {
                 let frame = num::round_i32(frame.round());
                 self.timeline_act(TimelineAction::Seek { frame });
             }
-            return;
-        }
-        if matches!(hit.slot, Slot::Rows | Slot::Columns) {
-            self.resize_panes(hit.slot);
             return;
         }
         if matches!(hit.slot, Slot::ColorAreas | Slot::Hues) {
@@ -359,13 +361,13 @@ impl Shell for ShellApp {
             Some(Drag::Clips { moved: true, .. }) => return Cursor::Grabbing,
             Some(Drag::Trim { .. }) => return Cursor::ResizeHorizontal,
             Some(Drag::Gizmo(gizmo)) => return gizmo.cursor(),
+            Some(Drag::Divider { direction, .. }) => return divider_cursor(*direction),
             _ if self.scrubbing => return Cursor::ResizeHorizontal,
             _ => {}
         }
         match self.ui.hot {
             Some(Slot::Field | Slot::Number | Slot::Area) => Cursor::Text,
-            Some(Slot::Numbers | Slot::Columns) => Cursor::ResizeHorizontal,
-            Some(Slot::Rows) => Cursor::ResizeVertical,
+            Some(Slot::Numbers) => Cursor::ResizeHorizontal,
             Some(
                 Slot::Buttons
                 | Slot::Actions
@@ -376,10 +378,13 @@ impl Shell for ShellApp {
                 | Slot::SceneTabs,
             ) => Cursor::Pointer,
             Some(Slot::Surface) => match self.surface.part(self.ui.hot_item) {
-                Some(Part::Key { .. }) => Cursor::Pointer,
+                Some(Part::Key { .. } | Part::Tab { .. } | Part::CloseTab { .. }) => {
+                    Cursor::Pointer
+                }
                 Some(Part::ClipEdge { .. }) => Cursor::ResizeHorizontal,
                 Some(Part::Text { .. }) => Cursor::Text,
                 Some(Part::Clip(_)) => Cursor::Grab,
+                Some(Part::Divider { direction, .. }) => divider_cursor(*direction),
                 Some(Part::Preview) => self.preview.hover.map_or(Cursor::Default, |hit| {
                     let world = self.workspace().active().world();
                     preview::cursor(world, self.preview.image, hit)
@@ -406,13 +411,17 @@ impl Shell for ShellApp {
         self.drop_pane(window);
     }
 
+    fn moved(&mut self, window: &Window) {
+        self.record_position(window);
+    }
+
     fn accept_files(&mut self, paths: &[PathBuf]) {
-        if self.window != WindowKey::MAIN {
+        if self.shell_id().is_none() {
             return;
         }
         let world = self.workspace().active().world();
         let at = self.ui.pointer_at();
-        let (frame, layer) = if self.timeline.contains(at) {
+        let (frame, layer) = if self.in_grid(at) {
             (
                 self.timeline.frame_at(world.zoom(), at[0]),
                 self.timeline.layer_at(at[1]),
@@ -434,12 +443,20 @@ impl Shell for ShellApp {
     }
 
     fn close_requested(&mut self) -> bool {
+        self.save_layout();
         self.ask_quit();
         self.quit
     }
 
     fn finished(&self) -> bool {
         self.quit
+    }
+}
+
+const fn divider_cursor(direction: Direction) -> Cursor {
+    match direction {
+        Direction::Row => Cursor::ResizeHorizontal,
+        Direction::Column => Cursor::ResizeVertical,
     }
 }
 

@@ -2,6 +2,7 @@
 
 use super::{Dialog, DialogKind, Field, FieldValue, choice, number, text, toggle};
 use crate::control::Choice;
+use crate::dock::Bar;
 use zexium_actions::ExportSettings;
 use zexium_ecs::EcsWorld;
 use zexium_ecs::resources::SystemSettingsResource;
@@ -25,6 +26,26 @@ pub(super) fn system_fields(s: &SystemSettingsResource) -> Vec<(&'static str, Fi
             ),
         ),
         ("theme_dark", toggle("ダークテーマ", s.theme_dark)),
+        (
+            "menu_bar_place",
+            choice("メニューバーの位置", &Bar::Menu.choices(), s.menu_bar_place),
+        ),
+        (
+            "project_tabs_place",
+            choice(
+                "プロジェクトのタブの位置",
+                &Bar::ProjectTabs.choices(),
+                s.project_tabs_place,
+            ),
+        ),
+        (
+            "scene_tabs_place",
+            choice(
+                "シーンのタブの位置",
+                &Bar::SceneTabs.choices(),
+                s.scene_tabs_place,
+            ),
+        ),
         (
             "worker_threads",
             number(

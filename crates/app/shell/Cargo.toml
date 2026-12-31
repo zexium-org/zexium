@@ -17,6 +17,7 @@ default = ["runtime-init"]
 runtime-init = ["dep:zexium-foundation"]
 
 [dependencies]
+serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 contixion = { git = "https://github.com/zexium-org/contixion", features = ["gpu", "platform"] }
 rfd = "0.18"
