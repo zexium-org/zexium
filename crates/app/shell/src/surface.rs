@@ -6,6 +6,7 @@ use zexium_actions::TrackRef;
 use crate::app::Slot;
 use crate::control::Target;
 use crate::dock::{Direction, Panel, Path};
+use crate::preview::Tool;
 use crate::properties::Param;
 use crate::style::Rect;
 
@@ -19,6 +20,8 @@ pub enum Part {
     /// 選択していない複数行の欄。
     Area(Param),
     Preview,
+    /// 操作子の切り替え。値は押した後の操作子。
+    Tool(Tool),
     /// 曲線の編集画面のグラフ。
     CurveGraph,
     Ruler,

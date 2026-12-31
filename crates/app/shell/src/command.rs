@@ -58,8 +58,6 @@ pub enum Command {
     },
     SceneMenu(i32),
     ZoomMenu,
-    /// プレビューの操作子を切り替える。
-    Tool(crate::preview::Tool),
     ToggleSection(String),
     EasingMenu(TrackRef),
     /// 区間の曲線の編集画面を開く。

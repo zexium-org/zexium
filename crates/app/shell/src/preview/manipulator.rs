@@ -28,6 +28,16 @@ pub enum Tool {
     Rotate,
 }
 
+impl Tool {
+    pub(crate) const fn next(self) -> Self {
+        match self {
+            Self::Frame => Self::Move,
+            Self::Move => Self::Rotate,
+            Self::Rotate => Self::Frame,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Arrow {
     pub(super) line: [Point; 2],

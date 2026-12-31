@@ -1,7 +1,9 @@
 //! 実描画の表示と、画面上での直接操作。
 
+use contixion::icons::IconName;
 use contixion::platform::WindowKey;
 use contixion::shell::Chrome;
+use contixion::widgets::FloatingActionButtonState;
 use contixion::widgets::view::View;
 use zexium_ecs::EcsWorld;
 use zexium_ecs::systems::get_active_objects_system;
@@ -10,7 +12,6 @@ use zexium_infra::localization::tr;
 use zexium_renderer::{RenderEngine, Usage};
 use zexium_session::Workspace;
 
-use crate::command::Command;
 use crate::control::Painter;
 use crate::style::Rect;
 use crate::surface::Part;
@@ -217,7 +218,8 @@ impl Preview {
         workspace: &Workspace,
         [w, _]: [f32; 2],
     ) -> Option<View> {
-        const SIZE: [f32; 2] = [52.0, 24.0];
+        /// FloatingActionButton の直径。
+        const DIAMETER: f32 = 56.0;
         let world = workspace.active().world();
         let movable = world
             .selected_ids()
@@ -226,19 +228,17 @@ impl Preview {
         if workspace.playing() || !movable {
             return None;
         }
-        let buttons = [
-            (Tool::Frame, "枠"),
-            (Tool::Move, "移動"),
-            (Tool::Rotate, "回転"),
-        ]
-        .map(|(tool, label)| {
-            painter.segment(&tr(label), Command::Tool(tool), SIZE, self.tool == tool)
-        });
+        let (icon, label) = match self.tool {
+            Tool::Frame => (IconName::Resize, "枠"),
+            Tool::Move => (IconName::Move, "移動"),
+            Tool::Rotate => (IconName::RotateCW, "回転"),
+        };
+        let style = painter.style;
         Some(
-            View::row()
-                .gap(2.0)
-                .with_all(buttons)
-                .at(SIZE[0].mul_add(-3.0, w) - 12.0, 8.0),
+            FloatingActionButtonState::new(icon, tr(label))
+                .view(style.theme, style.scale)
+                .target(painter.surface.tag(Part::Tool(self.tool.next())))
+                .at(w - DIAMETER - 12.0, 8.0),
         )
     }
 

@@ -51,6 +51,10 @@ impl ShellApp {
                 let hit = preview::hit(world, self.preview.image, at, self.handles());
                 self.press_preview(hit, at, clicks)
             }
+            Part::Tool(tool) => {
+                self.preview.tool = tool;
+                None
+            }
             Part::Ruler if event.modifiers.shift => {
                 Some(Drag::Range(self.timeline.frame_at(scale, at[0])))
             }
