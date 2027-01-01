@@ -5,6 +5,7 @@ use super::{DRAG_START, Drag, MARQUEE_START, ShellApp};
 use crate::dock::{DIVIDER, Direction, Panel};
 use crate::menus;
 use crate::preview::{self, Gizmo};
+use crate::properties::Param;
 use crate::surface::{Axis, Part};
 use crate::timeline::{Lift, MIN_DURATION, Placement, snap};
 use contixion::canvas::CanvasEvent;
@@ -38,15 +39,7 @@ impl ShellApp {
                 self.edit(window, target, value);
                 None
             }
-            Part::Area(param) => {
-                // 先に欄を離れ、前の欄の入力を反映する。
-                self.focus(window, None);
-                if let Some(value) = param.area_value(self.workspace().active().world()) {
-                    self.area.load(param, value);
-                    self.focus(window, Some(Slot::Area));
-                }
-                None
-            }
+            Part::Area(param) => self.press_area(window, param),
             Part::Preview => {
                 let hit = preview::hit(world, self.preview.image, at, self.handles());
                 self.press_preview(hit, at, clicks)
@@ -129,6 +122,16 @@ impl ShellApp {
             self.begin_group();
         }
         self.drag_to(at);
+    }
+
+    fn press_area(&mut self, window: &Window, param: Param) -> Option<Drag> {
+        // 先に欄を離れ、前の欄の入力を反映する。
+        self.focus(window, None);
+        if let Some(value) = param.area_value(self.workspace().active().world()) {
+            self.area.load(param, value);
+            self.focus(window, Some(Slot::Area));
+        }
+        None
     }
 
     fn select(&mut self, id: usize, toggle: bool) {

@@ -218,7 +218,7 @@ impl Preview {
         workspace: &Workspace,
         [w, _]: [f32; 2],
     ) -> Option<View> {
-        /// FloatingActionButton の直径。
+        /// `FloatingActionButton` の直径。
         const DIAMETER: f32 = 56.0;
         let world = workspace.active().world();
         let movable = world
