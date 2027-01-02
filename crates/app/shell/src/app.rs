@@ -259,7 +259,7 @@ scrolls [
     ScrollHost::window(Slot::DialogList),
 ]);
 
-impl<'d> ShellApp<'d> {
+impl ShellApp<'_> {
     #[must_use]
     pub fn new(
         fonts: FontSystem,
