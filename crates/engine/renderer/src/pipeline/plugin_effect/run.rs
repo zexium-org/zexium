@@ -1,9 +1,9 @@
 //! プラグインのパイプライン生成と実行。
 
 use super::super::{
-    Buffer, BufferUse, Color, ColorAttachment, ComputePipeline, LoadOp, PushWords, RenderEngine,
-    RenderPassDesc, RenderPipeline, ResourceAccess, ResourceUse, StoreOp, Texture, TextureUse,
-    Value, create_render_target, create_scattered_buffer, effects, encoder,
+    Buffer, BufferUse, Color, ColorAttachment, CommandEncoder, ComputePipeline, LoadOp, PushWords,
+    RenderEngine, RenderPassDesc, RenderPipeline, ResourceAccess, ResourceUse, StoreOp, Target,
+    Texture, TextureUse, Value, create_render_target, create_scattered_buffer, effects, encoder,
 };
 use super::PixelRect;
 use super::{
@@ -18,7 +18,7 @@ use ngpu::api::pipeline::{
     DepthWrite, PrimitiveTopology, RenderPipelineDesc, SampleCount, VertexBufferLayout,
 };
 use ngpu::api::resource::{
-    CompareFunction, DepthFormat, RenderFormat, TextureDataLayout, TextureRegion,
+    CompareFunction, DepthFormat, FrameBindlessId, RenderFormat, TextureDataLayout, TextureRegion,
 };
 use ngpu::api::shader::{ComputeStage, FragmentStage, ShaderDesc, VertexStage};
 use std::collections::HashMap;
@@ -163,7 +163,7 @@ impl<'d> RenderEngine<'d> {
             let mut ids = Vec::new();
             if let (Some(input), Some(sampler)) = (
                 src.bindless_id(ResourceAccess::Read, 0),
-                self.sampler.bindless_id().map(|id| id.erase_kind()),
+                self.sampler.bindless_id().map(FrameBindlessId::erase_kind),
             ) {
                 ids.push(input);
                 ids.push(sampler);
@@ -183,28 +183,42 @@ impl<'d> RenderEngine<'d> {
                 pass.draw(DrawRange::count(3), DrawRange::ONE);
             }
         }
-        if region == whole {
-            encoder.copy_render_target_to_texture(&target, dst);
-        } else {
-            let Ok(drawn) = target.texture(0) else {
-                return false;
-            };
-            let layout = TextureDataLayout {
-                mip_level: 0,
-                x: region.x,
-                y: region.y,
-                width: region.width,
-                height: region.height,
-            };
-            let (Ok(src_region), Ok(dst_region)) = (
-                TextureRegion::new(&drawn, layout),
-                TextureRegion::new(dst, layout),
-            ) else {
-                return false;
-            };
-            encoder.copy_texture_to_texture(&src_region, &dst_region);
+        if !Self::copy_plugin_output(&mut encoder, &target, dst, region, whole) {
+            return false;
         }
         self.submit(encoder);
+        true
+    }
+
+    /// 描いた結果を書き込み先へ写す。矩形指定時はその範囲だけ写す。
+    fn copy_plugin_output(
+        encoder: &mut CommandEncoder<'d>,
+        target: &Target<'d>,
+        dst: &Texture<'d>,
+        region: PixelRect,
+        whole: PixelRect,
+    ) -> bool {
+        if region == whole {
+            encoder.copy_render_target_to_texture(target, dst);
+            return true;
+        }
+        let Ok(drawn) = target.texture(0) else {
+            return false;
+        };
+        let layout = TextureDataLayout {
+            mip_level: 0,
+            x: region.x,
+            y: region.y,
+            width: region.width,
+            height: region.height,
+        };
+        let (Ok(src_region), Ok(dst_region)) = (
+            TextureRegion::new(&drawn, layout),
+            TextureRegion::new(dst, layout),
+        ) else {
+            return false;
+        };
+        encoder.copy_texture_to_texture(&src_region, &dst_region);
         true
     }
 
@@ -263,7 +277,7 @@ impl<'d> RenderEngine<'d> {
             if let (Some(target), Some(input), Some(sampler)) = (
                 dst.bindless_id(ResourceAccess::ReadWrite, 0),
                 src.bindless_id(ResourceAccess::Read, 0),
-                self.sampler.bindless_id().map(|id| id.erase_kind()),
+                self.sampler.bindless_id().map(FrameBindlessId::erase_kind),
             ) {
                 let mut ids = vec![target, input, sampler];
                 ids.extend(uniforms.bindless_id(ResourceAccess::Read));
@@ -284,7 +298,7 @@ impl<'d> RenderEngine<'d> {
                     |d| (d.group_count_x, d.group_count_y, d.group_count_z),
                 );
                 let groups = |count: u32| {
-                    WorkgroupCount::from_u32(count.max(1).min(WorkgroupCount::MAX))
+                    WorkgroupCount::from_u32(count.clamp(1, WorkgroupCount::MAX))
                         .unwrap_or(WorkgroupCount::ONE)
                 };
                 pass.dispatch_workgroups(groups(gx), groups(gy), groups(gz));

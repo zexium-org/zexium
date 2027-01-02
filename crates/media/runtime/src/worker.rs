@@ -560,7 +560,9 @@ mod tests {
         // 返すこと（固まった復号を待たないこと）を確認する。
         lock(&worker.shared).inflight = Some((
             0,
-            Instant::now() - DECODE_WATCHDOG_TIMEOUT - Duration::from_millis(1),
+            Instant::now()
+                .checked_sub(DECODE_WATCHDOG_TIMEOUT + Duration::from_millis(1))
+                .expect("watchdog期限より前の時刻"),
         ));
         let started = Instant::now();
         // Device / Queue は転送にしか使わないため、ここでは到達前に

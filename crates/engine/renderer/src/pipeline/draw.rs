@@ -13,7 +13,7 @@ use super::{
     ResourceAccess, ResourceUse, StoreOp, Texture, TextureUse, Value, by_kind_id, effects, encoder,
 };
 use ngpu::api::encoder::DrawRange;
-use ngpu::api::resource::BufferSlice;
+use ngpu::api::resource::{BufferSlice, FrameBindlessId};
 use zexium_foundation::components::BlendMode;
 
 /// 合成モードに対応するパイプライン。
@@ -158,7 +158,7 @@ impl<'d> RenderEngine<'d> {
         let Some(uniforms) = self.media_uniform_buffer.bindless_id(ResourceAccess::Read) else {
             return pass;
         };
-        let Some(sampler) = self.sampler.bindless_id().map(|id| id.erase_kind()) else {
+        let Some(sampler) = self.sampler.bindless_id().map(FrameBindlessId::erase_kind) else {
             return pass;
         };
         let Some(pipeline) = variant(&self.media_pipeline, blend_mode) else {

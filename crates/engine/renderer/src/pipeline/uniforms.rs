@@ -20,7 +20,7 @@ fn put(data: &mut [u8], at: usize, bytes: &[u8]) {
     }
 }
 
-impl<'d> RenderEngine<'d> {
+impl RenderEngine<'_> {
     pub(super) fn write_standard_uniform(&self, index: u32, obj: &ActiveObject, mvp: &[f32; 16]) {
         let mut data = [0u8; STANDARD_UNIFORM_BYTES];
         put(&mut data, 0, bytemuck::cast_slice(mvp));

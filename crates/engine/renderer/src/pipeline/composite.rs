@@ -9,6 +9,7 @@ use super::{
 };
 use ngpu::api::device::Device;
 use ngpu::api::encoder::DrawRange;
+use ngpu::api::resource::FrameBindlessId;
 use zexium_ecs::systems::ClipTargetInfo;
 use zexium_foundation::components::BlendMode;
 
@@ -93,7 +94,7 @@ impl<'d> RenderEngine<'d> {
                 .set_pipeline(pipeline);
             if let (Some(src), Some(sampler), Some(pixels)) = (
                 pool_tex.bindless_id(ResourceAccess::Read, 0),
-                self.sampler.bindless_id().map(|id| id.erase_kind()),
+                self.sampler.bindless_id().map(FrameBindlessId::erase_kind),
                 depth.pixels.bindless_id(ResourceAccess::Read),
             ) {
                 pass.declare_uses(&[
@@ -128,7 +129,7 @@ impl<'d> RenderEngine<'d> {
             if let (Some(content), Some(mold), Some(sampler), Some(pixels)) = (
                 content_pool_tex.bindless_id(ResourceAccess::Read, 0),
                 mold_pool_tex.bindless_id(ResourceAccess::Read, 0),
-                self.sampler.bindless_id().map(|id| id.erase_kind()),
+                self.sampler.bindless_id().map(FrameBindlessId::erase_kind),
                 depth.pixels.bindless_id(ResourceAccess::Read),
             ) {
                 pass.declare_uses(&[

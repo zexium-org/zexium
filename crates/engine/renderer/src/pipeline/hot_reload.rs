@@ -1,6 +1,6 @@
 use super::{ReloadEvent, RenderEngine, build_standard_pipelines};
 
-impl<'d> RenderEngine<'d> {
+impl RenderEngine<'_> {
     pub(super) fn drain_hot_reload_events(&mut self) {
         let Some(rx) = &self.hot_reload_rx else {
             return;

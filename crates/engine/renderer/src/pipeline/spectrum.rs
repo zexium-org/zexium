@@ -380,7 +380,7 @@ fn rasterize(shape: &ShapeParams, values: &[f32]) -> (u32, u32, Vec<[f32; 4]>) {
     (side(width), side(height), pixels)
 }
 
-impl<'d> RenderEngine<'d> {
+impl RenderEngine<'_> {
     /// このフレームのスペクトラムを描き、画像の寸法を返す。
     pub(super) fn render_spectrum_target(
         &mut self,
