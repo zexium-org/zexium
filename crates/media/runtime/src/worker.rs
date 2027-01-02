@@ -97,7 +97,7 @@ struct Shared {
 }
 
 impl Shared {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             want: None,
             cached: BTreeSet::new(),
@@ -151,15 +151,15 @@ fn lock(shared: &SharedState) -> std::sync::MutexGuard<'_, Shared> {
 fn decode_loop(
     mut decoder: Box<dyn VideoDecoder>,
     total_frames: i64,
-    keyframes: Vec<i64>,
-    shared: SharedState,
-    tx: mpsc::SyncSender<Msg>,
-    on_ready: Arc<dyn Fn() + Send + Sync>,
+    keyframes: &[i64],
+    shared: &SharedState,
+    tx: &mpsc::SyncSender<Msg>,
+    on_ready: &Arc<dyn Fn() + Send + Sync>,
 ) {
     loop {
         // 次に復号するコマを決める。無ければ要求を待つ。
         let index = {
-            let mut state = lock(&shared);
+            let mut state = lock(shared);
             loop {
                 if state.stop {
                     return;
@@ -189,7 +189,7 @@ fn decode_loop(
         // 前フレームの面解放待ちは復号時間に数えない。
         decoder.wait_released();
         let zero_copy = {
-            let mut state = lock(&shared);
+            let mut state = lock(shared);
             if state.stop {
                 return;
             }
@@ -200,7 +200,7 @@ fn decode_loop(
         match result {
             Ok(frame) => {
                 {
-                    let mut state = lock(&shared);
+                    let mut state = lock(shared);
                     state.inflight = None;
                     state.position = Some(index);
                     state.failures = 0;
@@ -212,13 +212,13 @@ fn decode_loop(
                 if tx.send(Msg::Frame(index, frame)).is_err() {
                     return;
                 }
-                on_ready();
+                (**on_ready)();
             }
             Err(error) => {
                 let msg = format!("decode(frame={index}) failed: {error}");
                 eprintln!("[decode-worker] {msg}");
                 {
-                    let mut state = lock(&shared);
+                    let mut state = lock(shared);
                     state.inflight = None;
                     state.position = None;
                     state.failed = true;
@@ -229,7 +229,7 @@ fn decode_loop(
                     }
                 }
                 let _ = tx.try_send(Msg::Wake);
-                on_ready();
+                (**on_ready)();
             }
         }
     }
@@ -266,10 +266,10 @@ impl<'d> DecodeWorker<'d> {
             decode_loop(
                 decoder,
                 total_frames,
-                keyframes,
-                thread_shared,
-                tx,
-                on_ready,
+                &keyframes,
+                &thread_shared,
+                &tx,
+                &on_ready,
             );
         });
         Self {

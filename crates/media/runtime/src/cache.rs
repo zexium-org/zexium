@@ -4,7 +4,7 @@
 //! 静的領域に置けないため、所有を2層に分ける。復号側はブランド
 //! 無しで、ワーカーの別スレッドが所有する。
 //!
-//! - [`MediaCache<'d>`]: ブランド内所有。描画器が持ち、フレーム取得は
+//! - [`MediaCache<'d>`][]: ブランド内所有。描画器が持ち、フレーム取得は
 //!   ここから行う。同じブランドでも描画器ごとに別キャッシュになる。
 //! - [`global()`] の [`SharedCache`]: ブランド無し情報だけを持つ。
 //!   メタ（寸法・fps・長さ）、音声、再描画通知、インスタンス解放の
@@ -38,7 +38,7 @@ struct VideoInstance<'d> {
 }
 
 impl VideoInstance<'_> {
-    fn new(release_seq: u64) -> Self {
+    const fn new(release_seq: u64) -> Self {
         Self {
             pending: None,
             worker: None,

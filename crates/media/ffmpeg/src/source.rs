@@ -51,7 +51,7 @@ impl FfmpegDecoder {
     }
 
     #[cfg(target_os = "linux")]
-    fn surface(&mut self, size: [u32; 2]) -> Result<Surface, String> {
+    fn surface(&self, size: [u32; 2]) -> Result<Surface, String> {
         use std::os::fd::{FromRawFd, OwnedFd};
 
         let buffer = self.decoder.get().dma_buf().map_err(|e| e.to_string())?;
@@ -77,7 +77,7 @@ impl FfmpegDecoder {
     }
 
     #[cfg(target_os = "macos")]
-    fn surface(&mut self, size: [u32; 2]) -> Result<Surface, String> {
+    fn surface(&self, size: [u32; 2]) -> Result<Surface, String> {
         let surface = self.decoder.get().io_surface().map_err(|e| e.to_string())?;
         NativeHandle::new(surface)
             .map(|handle| (ExternalHandle::IoSurface(handle), size))
@@ -100,7 +100,7 @@ impl FfmpegDecoder {
     }
 
     #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
-    fn surface(&mut self, _size: [u32; 2]) -> Result<Surface, String> {
+    fn surface(&self, _size: [u32; 2]) -> Result<Surface, String> {
         Err("この OS はゼロコピー非対応".to_owned())
     }
 }
