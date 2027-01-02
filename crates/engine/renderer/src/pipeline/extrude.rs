@@ -160,7 +160,7 @@ impl<'d> RenderEngine<'d> {
         {
             return Ok(target.clone());
         }
-        let side =
+        let nonzero =
             |value: u32| std::num::NonZeroU32::new(value).unwrap_or(std::num::NonZeroU32::MIN);
         let target = self
             .device
@@ -168,7 +168,7 @@ impl<'d> RenderEngine<'d> {
                 SlotPolicy::Wait,
                 &RenderTargetDesc {
                     label: Some("Extrude Target"),
-                    extent: Extent2D::new(side(size[0]), side(size[1])),
+                    extent: Extent2D::new(nonzero(size[0]), nonzero(size[1])),
                     color_formats: [RenderFormat::Rgba16Float, RenderFormat::R32Float],
                     depth: Some(DepthFormat::Depth32Float),
                     sample_count: SampleCount::X1,

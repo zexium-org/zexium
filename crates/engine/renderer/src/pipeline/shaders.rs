@@ -267,8 +267,8 @@ pub(super) fn build_extrude_pipeline<'d>(
             None,
             &RenderPipelineDesc {
                 label: Some("Extrude"),
-                vertex,
-                fragment,
+                vertex: &vertex,
+                fragment: &fragment,
                 vertex_layout: VertexBufferLayout::empty(),
                 topology: PrimitiveTopology::TriangleList,
                 targets: [

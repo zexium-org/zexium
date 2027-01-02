@@ -304,6 +304,7 @@ mod tests {
     #[ignore = "HW デコーダと dma-buf を取り込める GPU を持つ実機が必要"]
     fn hardware_frames_are_imported_without_copy() {
         use crate::{EncoderBackend, EncoderCodec, EncoderConfig, VideoEncoder};
+        use ngpu::api::device::{AdapterRequestDesc, Instance, RuntimeDesc};
 
         let path = std::env::temp_dir().join(format!("zexium-zerocopy-{}.mp4", std::process::id()));
         for (width, height) in [(640, 360), (1920, 1080)] {
@@ -323,7 +324,6 @@ mod tests {
             }
             encoder.finish().expect("finish");
 
-            use ngpu::api::device::{AdapterRequestDesc, Instance, RuntimeDesc};
             let instance = Instance::new().expect("instance");
             let runtime = instance
                 .request_adapter(&AdapterRequestDesc::default())

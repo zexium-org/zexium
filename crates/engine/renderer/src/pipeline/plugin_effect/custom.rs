@@ -39,8 +39,9 @@ fn with_custom<'d, R>(
         let state = guard.as_mut()?;
         // Safety: 格納中の状態は現在の `run_custom_render` のブランド
         // `'d` のもので、コールバックはその同期呼び出し中だけに来る。
-        let state: &mut CustomState<'d> =
-            unsafe { &mut *std::ptr::from_mut::<CustomState<'static>>(state) };
+        let state: &mut CustomState<'d> = unsafe {
+            &mut *std::ptr::from_mut::<CustomState<'static>>(state).cast::<CustomState<'d>>()
+        };
         let engine = unsafe { &mut *state.engine };
         Some(f(state, engine))
     })

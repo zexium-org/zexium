@@ -39,10 +39,10 @@ use bind_layouts::{
     NGPU_CLIP_COMPOSITE_BINDINGS, NGPU_COMPOSITE_BINDINGS, NGPU_MEDIA_BINDINGS,
     NGPU_STANDARD_BINDINGS,
 };
-use ngpu::api::device::{CommandEncoderDesc, Device, Queue, SlotPolicy};
+use ngpu::api::device::{Device, Queue, SlotPolicy};
 use ngpu::api::encoder::{
-    BoundDraw, BufferUse, Color, ColorAttachment, CommandEncoder, LoadOp, NoPipeline, PushWords,
-    Raster, RenderPass, RenderPassDesc, ResourceUse, StoreOp, TextureUse,
+    BoundDraw, BufferUse, Color, ColorAttachment, CommandEncoder, CommandEncoderDesc, LoadOp,
+    NoPipeline, PushWords, Raster, RenderPass, RenderPassDesc, ResourceUse, StoreOp, TextureUse,
 };
 use ngpu::api::pipeline::{AnySignature, RenderTarget};
 use ngpu::api::resource::{
