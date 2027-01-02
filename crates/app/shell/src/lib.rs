@@ -46,9 +46,11 @@ pub fn run_shell() -> Result<(), Box<dyn std::error::Error>> {
             size,
             position,
         },
-        move |waker| {
-            let extensions = Extensions::load(&plugins_dir());
-            app::ShellApp::new(fonts, workspace, layout, extensions, waker)
+        move |_gpu, launch| {
+            launch.run(move |waker| {
+                let extensions = Extensions::load(&plugins_dir());
+                app::ShellApp::new(fonts, workspace, layout, extensions, waker)
+            })
         },
     )?;
     Ok(())

@@ -17,7 +17,7 @@ use zexium_actions::{AnyAction, PropertyAction, TimelineAction, TrackDragKind};
 use zexium_foundation::num;
 use zexium_sdk::extension::MenuLocation;
 
-impl ShellApp {
+impl ShellApp<'_> {
     pub(super) fn press(
         &mut self,
         window: &Window,

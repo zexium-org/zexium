@@ -10,16 +10,15 @@ use crate::menus;
 use crate::tracking;
 use contixion::editing::Editor;
 use contixion::gpu::{Device, Queue};
-use contixion::platform::{Window, WindowKey};
+use contixion::platform::Window;
 use contixion::widget::Widgets;
 use contixion::widgets::{ContextMenuState, ListViewState, SelectionMode};
 use std::path::PathBuf;
-use std::sync::Arc;
 use zexium_actions::{AnyAction, CommandId, PropertyAction, SessionAction, TimelineAction};
 use zexium_infra::localization::tr;
 use zexium_sdk::extension::MenuLocation;
 
-impl ShellApp {
+impl<'d> ShellApp<'d> {
     pub(super) fn open_popup(&mut self, entries: Vec<Entry>) {
         if entries.is_empty() {
             return;
@@ -222,16 +221,10 @@ impl ShellApp {
         self.dialog = Some(dialog);
     }
 
-    /// 主ウィンドウの描画面の GPU。書き出しと追跡は、閉じるウィンドウの GPU を使わない。
-    fn main_gpu(&self) -> Option<(Device, Queue)> {
-        let chrome = if self.window == WindowKey::MAIN {
-            &self.chrome
-        } else {
-            &self.parked.get(&WindowKey::MAIN)?.chrome
-        };
-        chrome
-            .gpu()
-            .map(|(device, queue)| (device.clone(), queue.clone()))
+    /// 描画面の GPU。書き出しと追跡が使う。全ウィンドウで同じデバイスのため、
+    /// `configure_gfx` で受け取ったものを保持する。
+    fn main_gpu(&self) -> Option<(Device<'d>, Queue<'d>)> {
+        self.gpu.clone()
     }
 
     pub(super) fn ask_quit(&mut self) {
@@ -303,9 +296,20 @@ impl ShellApp {
         match result {
             Ok(()) => {
                 self.dialog = None;
-                if export && let Some((device, queue)) = self.main_gpu() {
-                    let host = Exporter::new(device, queue);
-                    self.workspace().start_exports(Arc::new(host));
+                if export && let Some((device, _queue)) = self.main_gpu() {
+                    // 書き出しは専用スレッドで、その内側で開いた
+                    // ブランドのホストで回す。画面側のブランド資源は
+                    // スレッドへ渡さない。
+                    let runtime = device.runtime().clone();
+                    let exports = self.workspace().export_queue();
+                    std::thread::spawn(move || {
+                        let result = Device::with(runtime, |device, queue| {
+                            exports.drain(&Exporter::new(device, queue));
+                        });
+                        if let Err(error) = result {
+                            eprintln!("[Zexium][export] デバイス生成失敗: {error}");
+                        }
+                    });
                 }
             }
             Err(error) => {

@@ -15,5 +15,4 @@ zexium-media-ffmpeg.workspace = true
 ab_glyph.workspace = true
 arc-swap.workspace = true
 libloading.workspace = true
-tokio.workspace = true
 rust-i18n.workspace = true

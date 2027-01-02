@@ -1,12 +1,28 @@
-//! `VideoSource` の実装。C++ の復号フレームを ephekta で RGBA テクスチャにする。
-//! HW 面は共有ハンドルでゼロコピー、それ以外は NV12 / P010 をアップロードする。
+//! `VideoDecoder` / `FrameUploader` の実装。
+//!
+//! 復号（[`FfmpegDecoder`]）はブランド無しで別スレッドに置く。HW 面は
+//! 共有ハンドルでゼロコピー、それ以外は NV12 / P010 の平面画素を返す。
+//! 転送（[`FfmpegUploader`]）はブランド `'d` の内側で ephekta により
+//! RGBA テクスチャ化する。
+//!
+//! HW 面は次の復号まで C++ が保持し再利用しうるため、外部ハンドルの
+//! フレームは解放通知付きで返し、転送完了まで次の復号を止める
+//! （[`VideoDecoder::wait_released`]）。
 
 use std::path::Path;
+use std::sync::mpsc;
 
+use ngpu::api::device::{Device, Queue};
+#[cfg(target_os = "linux")]
+use ngpu::api::resource::DmaBufPlane;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use ngpu::api::resource::NativeHandle;
 use ngpu::api::video::{PlanarVideoFrame, VideoFormat};
-use ngpu::api::{Device, Queue, Texture};
-use zexium_ephekta::{Compositor, ExternalHandle};
-use zexium_media_api::{MediaKind, MediaMeta, MediaVTable, VideoSource};
+use zexium_ephekta::{Compositor, ExternalHandle, Texture};
+use zexium_media_api::{
+    DecodedFrame, DecodedPayload, FrameUploader, MediaKind, MediaMeta, MediaVTable, UploadError,
+    VideoDecoder, VideoParts,
+};
 
 use crate::bridge::ffi;
 use crate::owned::Owned;
@@ -14,27 +30,28 @@ use crate::owned::Owned;
 /// 共有ハンドルと、それが指す面全体の寸法。
 type Surface = (ExternalHandle, [u32; 2]);
 
-struct FfmpegVideoSource {
+/// ブランド無しの復号側。GPU 資源を持たないため別スレッドへ渡せる。
+struct FfmpegDecoder {
     decoder: Owned<ffi::VideoDecoder>,
-    compositor: Option<Compositor>,
-    /// import に失敗した後は CPU 経由にする。
+    /// ハンドル取得に失敗した後は CPU 経由にする。import 失敗による
+    /// 切り替えは呼び出し側が `allow_zero_copy` で伝える。
     zero_copy: bool,
-    pixels: Vec<u8>,
+    /// 前回返した外部ハンドルフレームの解放通知。
+    pending_release: Option<mpsc::Receiver<()>>,
 }
 
-impl FfmpegVideoSource {
+impl FfmpegDecoder {
     fn open(path: &Path) -> Result<Self, String> {
         let decoder = ffi::open_decoder(&path.to_string_lossy()).map_err(|e| e.to_string())?;
         Ok(Self {
             decoder: Owned::new(decoder)?,
-            compositor: None,
             zero_copy: true,
-            pixels: Vec::new(),
+            pending_release: None,
         })
     }
 
     #[cfg(target_os = "linux")]
-    fn surface(&self, size: [u32; 2]) -> Result<Surface, String> {
+    fn surface(&mut self, size: [u32; 2]) -> Result<Surface, String> {
         use std::os::fd::{FromRawFd, OwnedFd};
 
         let buffer = self.decoder.get().dma_buf().map_err(|e| e.to_string())?;
@@ -49,7 +66,7 @@ impl FfmpegVideoSource {
             planes: buffer
                 .planes
                 .into_iter()
-                .map(|p| ngpu::api::DmaBufPlane {
+                .map(|p| DmaBufPlane {
                     fd_index: p.fd_index,
                     offset: p.offset,
                     row_pitch: p.row_pitch,
@@ -60,9 +77,9 @@ impl FfmpegVideoSource {
     }
 
     #[cfg(target_os = "macos")]
-    fn surface(&self, size: [u32; 2]) -> Result<Surface, String> {
+    fn surface(&mut self, size: [u32; 2]) -> Result<Surface, String> {
         let surface = self.decoder.get().io_surface().map_err(|e| e.to_string())?;
-        ngpu::api::NativeHandle::new(surface)
+        NativeHandle::new(surface)
             .map(|handle| (ExternalHandle::IoSurface(handle), size))
             .ok_or_else(|| "IOSurface が null".to_owned())
     }
@@ -74,7 +91,7 @@ impl FfmpegVideoSource {
             .pin_mut()
             .shared_surface()
             .map_err(|e| e.to_string())?;
-        ngpu::api::NativeHandle::new(surface.handle)
+        NativeHandle::new(surface.handle)
             .map(|handle| {
                 let size = [surface.width, surface.height];
                 (ExternalHandle::Win32Shared(handle), size)
@@ -86,61 +103,9 @@ impl FfmpegVideoSource {
     fn surface(&mut self, _size: [u32; 2]) -> Result<Surface, String> {
         Err("この OS はゼロコピー非対応".to_owned())
     }
-
-    fn compositor(&mut self, device: &Device, queue: &Queue) -> Result<&mut Compositor, String> {
-        Ok(match &mut self.compositor {
-            Some(compositor) => compositor,
-            empty => empty.insert(Compositor::new(device.clone(), queue)?),
-        })
-    }
-
-    fn render(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String> {
-        let info = self
-            .decoder
-            .pin_mut()
-            .decode(index)
-            .map_err(|e| e.to_string())?;
-        let format = if info.ten_bit {
-            VideoFormat::P010
-        } else {
-            VideoFormat::Nv12
-        };
-        let size = [info.width, info.height];
-        let meta = zexium_ephekta::video_color_meta(info.color_matrix, info.full_range);
-
-        if info.shareable && self.zero_copy {
-            // 面は次の decode まで C++ が保持する。合成は GPU の完了を待って返る。
-            let imported = self.surface(size).and_then(|(handle, surface)| {
-                self.compositor(device, queue)?
-                    .composite_imported(format, surface, size, meta, &handle)
-            });
-            match imported {
-                Ok(texture) => return Ok(texture),
-                Err(err) => {
-                    eprintln!("[ffmpeg] ゼロコピー不可、CPU 経由に切り替える: {err}");
-                    self.zero_copy = false;
-                    return self.render(index, device, queue);
-                }
-            }
-        }
-
-        let row = info.width as usize * if info.ten_bit { 2 } else { 1 };
-        let luma = row * info.height as usize;
-        self.pixels.resize(luma * 3 / 2, 0);
-        self.decoder
-            .pin_mut()
-            .copy_pixels(&mut self.pixels)
-            .map_err(|e| e.to_string())?;
-        let frame = PlanarVideoFrame::new(device, format, info.width, info.height)
-            .map_err(|e| e.to_string())?;
-        let planes: [&[u8]; 2] = self.pixels.split_at(luma).into();
-        frame.upload(queue, &planes).map_err(|e| e.to_string())?;
-        self.compositor(device, queue)?
-            .composite_planar(&frame, meta)
-    }
 }
 
-impl VideoSource for FfmpegVideoSource {
+impl VideoDecoder for FfmpegDecoder {
     fn width(&self) -> u32 {
         self.decoder.get().width()
     }
@@ -161,8 +126,143 @@ impl VideoSource for FfmpegVideoSource {
         self.decoder.get().keyframes()
     }
 
-    fn frame(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String> {
-        self.render(index, device, queue)
+    fn wait_released(&mut self) {
+        // 面は転送側がフレームを破棄するまで再利用できない。破棄は
+        // 転送完了後か、待ち行列ごと捨てられた場合に起きる。
+        if let Some(release) = self.pending_release.take() {
+            let _ = release.recv();
+        }
+    }
+
+    fn decode(&mut self, index: i64, allow_zero_copy: bool) -> Result<DecodedFrame, String> {
+        let info = self
+            .decoder
+            .pin_mut()
+            .decode(index)
+            .map_err(|e| e.to_string())?;
+        let format = if info.ten_bit {
+            VideoFormat::P010
+        } else {
+            VideoFormat::Nv12
+        };
+        let size = [info.width, info.height];
+
+        if info.shareable && allow_zero_copy && self.zero_copy {
+            match self.surface(size) {
+                Ok((handle, surface)) => {
+                    let (frame, release) = DecodedFrame::gated(DecodedPayload::Imported {
+                        format,
+                        surface,
+                        size,
+                        color_matrix: info.color_matrix,
+                        full_range: info.full_range,
+                        handle,
+                    });
+                    self.pending_release = Some(release);
+                    return Ok(frame);
+                }
+                Err(err) => {
+                    eprintln!("[ffmpeg] ゼロコピー不可、CPU 経由に切り替える: {err}");
+                    self.zero_copy = false;
+                    // 現在のコマはまだ C++ 側にあるため、そのまま画素を写す。
+                }
+            }
+        }
+
+        let row = info.width as usize * if info.ten_bit { 2 } else { 1 };
+        let luma = row * info.height as usize;
+        let mut pixels = vec![0; luma * 3 / 2];
+        self.decoder
+            .pin_mut()
+            .copy_pixels(&mut pixels)
+            .map_err(|e| e.to_string())?;
+        Ok(DecodedFrame::new(DecodedPayload::Planar {
+            format,
+            width: info.width,
+            height: info.height,
+            color_matrix: info.color_matrix,
+            full_range: info.full_range,
+            pixels,
+        }))
+    }
+}
+
+/// ブランド `'d` の内側の転送側。復号は行わない。
+struct FfmpegUploader<'d> {
+    compositor: Option<Compositor<'d>>,
+}
+
+impl<'d> FfmpegUploader<'d> {
+    fn compositor(
+        &mut self,
+        device: &Device<'d>,
+        queue: &Queue<'d>,
+    ) -> Result<&mut Compositor<'d>, String> {
+        Ok(match &mut self.compositor {
+            Some(compositor) => compositor,
+            empty => empty.insert(Compositor::new(device.clone(), queue)?),
+        })
+    }
+}
+
+impl<'d> FrameUploader<'d> for FfmpegUploader<'d> {
+    fn upload(
+        &mut self,
+        frame: &DecodedFrame,
+        device: &Device<'d>,
+        queue: &Queue<'d>,
+    ) -> Result<Texture<'d>, UploadError> {
+        // `frame` は呼び出し側が保持し、合成は GPU の完了を待って
+        // 返るため、戻った時点で面を解放してよい。
+        match &frame.payload {
+            DecodedPayload::Imported {
+                format,
+                surface,
+                size,
+                color_matrix,
+                full_range,
+                handle,
+            } => {
+                let meta = zexium_ephekta::video_color_meta(*color_matrix, *full_range);
+                self.compositor(device, queue)
+                    .map_err(UploadError::Failed)?
+                    .composite_imported(*format, *surface, *size, meta, handle)
+                    .map_err(UploadError::ImportFailed)
+            }
+            DecodedPayload::Planar {
+                format,
+                width,
+                height,
+                color_matrix,
+                full_range,
+                pixels,
+            } => {
+                let meta = zexium_ephekta::video_color_meta(*color_matrix, *full_range);
+                let planar = match format {
+                    VideoFormat::P010 => PlanarVideoFrame::new_p010(device, *width, *height),
+                    _ => PlanarVideoFrame::new_nv12(device, *width, *height),
+                }
+                .map_err(|e| UploadError::Failed(e.to_string()))?;
+                let row = *width as usize
+                    * if matches!(format, VideoFormat::P010) {
+                        2
+                    } else {
+                        1
+                    };
+                let luma = row * *height as usize;
+                let planes: [&[u8]; 2] = pixels
+                    .split_at_checked(luma)
+                    .ok_or_else(|| UploadError::Failed("平面画素が不足".to_owned()))?
+                    .into();
+                planar
+                    .upload_sync(queue, &planes)
+                    .map_err(|e| UploadError::Failed(e.to_string()))?;
+                self.compositor(device, queue)
+                    .map_err(UploadError::Failed)?
+                    .composite_planar(&planar, meta)
+                    .map_err(UploadError::Failed)
+            }
+        }
     }
 }
 
@@ -176,8 +276,14 @@ static META: MediaMeta = MediaMeta {
     extensions_len: EXTENSIONS.len(),
 };
 
-fn open_video(path: &Path) -> Result<Box<dyn VideoSource>, String> {
-    FfmpegVideoSource::open(path).map(|s| Box::new(s) as Box<dyn VideoSource>)
+fn open_video<'d>(
+    path: &Path,
+    _brand: std::marker::PhantomData<&'d ()>,
+) -> Result<VideoParts<'d>, String> {
+    Ok(VideoParts {
+        decoder: Box::new(FfmpegDecoder::open(path)?),
+        uploader: Box::new(FfmpegUploader { compositor: None }),
+    })
 }
 
 #[must_use]
@@ -193,11 +299,12 @@ pub fn native_vtable() -> MediaVTable {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{EncoderBackend, EncoderCodec, EncoderConfig, VideoEncoder};
 
     #[test]
     #[ignore = "HW デコーダと dma-buf を取り込める GPU を持つ実機が必要"]
     fn hardware_frames_are_imported_without_copy() {
+        use crate::{EncoderBackend, EncoderCodec, EncoderConfig, VideoEncoder};
+
         let path = std::env::temp_dir().join(format!("zexium-zerocopy-{}.mp4", std::process::id()));
         for (width, height) in [(640, 360), (1920, 1080)] {
             let config = EncoderConfig {
@@ -216,19 +323,30 @@ mod tests {
             }
             encoder.finish().expect("finish");
 
-            let instance = ngpu::api::Instance::new().expect("instance");
+            use ngpu::api::device::{AdapterRequestDesc, Instance, RuntimeDesc};
+            let instance = Instance::new().expect("instance");
             let runtime = instance
-                .request_adapter(&ngpu::api::RequestAdapterOptions::default())
+                .request_adapter(&AdapterRequestDesc::default())
                 .expect("adapter")
-                .request_runtime(&ngpu::api::RuntimeDescriptor::default())
+                .request_runtime(&RuntimeDesc::default())
                 .expect("runtime");
-            let (device, queue) = Device::new(runtime).expect("device");
-            let mut source = FfmpegVideoSource::open(&path).expect("open");
-            for index in [0, 5, 2] {
-                let texture = source.frame(index, &device, &queue).expect("frame");
-                assert_eq!((texture.width(), texture.height()), (width, height));
-            }
-            assert!(source.zero_copy, "CPU 経由に落ちた: {width}x{height}");
+            Device::with(runtime, |device, queue| {
+                let mut decoder = FfmpegDecoder::open(&path).expect("open");
+                let mut uploader = FfmpegUploader { compositor: None };
+                for index in [0, 5, 2] {
+                    decoder.wait_released();
+                    let frame = decoder.decode(index, true).expect("decode");
+                    assert!(
+                        matches!(frame.payload, DecodedPayload::Imported { .. }),
+                        "ゼロコピーでない: {width}x{height} frame={index}"
+                    );
+                    let texture = uploader.upload(&frame, &device, &queue).expect("upload");
+                    assert_eq!((texture.width(), texture.height()), (width, height));
+                    drop(frame);
+                }
+                assert!(decoder.zero_copy, "CPU 経由に落ちた: {width}x{height}");
+            })
+            .expect("device");
         }
         std::fs::remove_file(path).expect("remove");
     }

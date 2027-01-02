@@ -1,47 +1,49 @@
+//! 動画1インスタンス分の復号ワーカー。
+//!
+//! 復号はブランド無しの別スレッドで先読み計画（[`plan`]）に沿って
+//! 進め、復号済みフレームを有界の待ち行列へ送る。GPU 転送だけを
+//! ブランド `'d` の内側（呼び出し側スレッド）で
+//! [`DecodeWorker::advance`] が行い、テクスチャキャッシュへ入れる。
+//! 表示経路は用意できた分だけ転送して即座に戻るため、復号が固まって
+//! も UI は固まらない。
+//!
+//! watchdog: 復号1コマが [`DECODE_WATCHDOG_TIMEOUT`] を超えたら
+//! hung と判定し、[`DecodeWorker::advance`] が `Err` を返す。呼び出し
+//! 側はプラグインを切り替えて開き直す。固まったスレッドは回収でき
+//! ないため切り離し、復号が戻れば停止信号を見て終了する（戻らなけ
+//! ればプロセス終了まで残る）。連続失敗の上限超過も同様に `Err`。
+//!
+//! HW 面の再利用防止は [`VideoDecoder::wait_released`] が担う。転送
+//! 側がフレームを破棄するまで次の復号は始まらないため、ゼロコピー
+//! 経路では先読みは転送と直列になる。CPU 平面経路では待ち行列の
+//! 分だけ先読みできる。
+
 mod plan;
 
 use plan::Want;
-use std::collections::BTreeMap;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::mpsc::{self, RecvTimeoutError, TryRecvError};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
-use std::time::Duration;
-use zexium_media_api::{DECODE_WATCHDOG_TIMEOUT, Device, Queue, Texture, VideoSource};
-
-static NEXT_WORKER_TOKEN: AtomicU64 = AtomicU64::new(1);
-
-thread_local! {
-    static ACTIVE_WORKER_TOKEN: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
-}
-
-struct ActiveWorkerTokenGuard;
-
-impl ActiveWorkerTokenGuard {
-    fn enter(token: u64) -> Self {
-        ACTIVE_WORKER_TOKEN.with(|c| c.set(Some(token)));
-        Self
-    }
-}
-
-impl Drop for ActiveWorkerTokenGuard {
-    fn drop(&mut self) {
-        ACTIVE_WORKER_TOKEN.with(|c| c.set(None));
-    }
-}
+use std::time::{Duration, Instant};
+use zexium_media_api::{
+    DECODE_WATCHDOG_TIMEOUT, DecodedFrame, Device, FrameUploader, Queue, Texture, UploadError,
+    VideoDecoder, VideoParts,
+};
 
 const DECODE_FAIL_THRESHOLD: i64 = 30;
+/// 復号済みで転送待ちのフレーム数。平面画素は 4K P010 で約25MB
+/// あるため小さく保ち、復号側へ背圧をかける。
+const DECODED_QUEUE_CAPACITY: usize = 4;
+/// watchdog / 致命的失敗の確認間隔。フレーム到着は待ち行列で即座に
+/// 起きるため、これは失敗通知の遅延上限にすぎない。
+const WATCH_POLL: Duration = Duration::from_millis(10);
 
-const STOP_SENTINEL: i64 = i64::MIN + 1;
-const NONE_SENTINEL: i64 = i64::MIN;
+/// 転送済みのコマ。あふれたら、要求位置から遠いものを捨てる。
+struct FrameCache<'d>(BTreeMap<i64, Texture<'d>>);
 
-/// 復号済みのコマ。あふれたら、要求位置から遠いものを捨てる。
-#[derive(Default)]
-struct FrameCache(BTreeMap<i64, Texture>);
-
-impl FrameCache {
-    fn put(&mut self, index: i64, texture: Texture, target: i64) {
+impl<'d> FrameCache<'d> {
+    fn put(&mut self, index: i64, texture: Texture<'d>, target: i64) {
         self.0.insert(index, texture);
         while self.0.len() > zexium_media_api::VIDEO_TEXTURE_POOL_CAPACITY {
             let (Some((&first, _)), Some((&last, _))) =
@@ -59,7 +61,7 @@ impl FrameCache {
     }
 
     /// `index` に最も近いコマ。
-    fn nearest(&self, index: i64) -> Option<Texture> {
+    fn nearest(&self, index: i64) -> Option<Texture<'d>> {
         let before = self.0.range(..=index).next_back();
         let after = self.0.range(index..).next();
         before
@@ -70,234 +72,214 @@ impl FrameCache {
     }
 }
 
-struct DecodeThreadHandle {
-    req_tx: Option<mpsc::Sender<i64>>,
-    resp_rx: mpsc::Receiver<(i64, Result<Texture, String>)>,
-    join: Option<thread::JoinHandle<()>>,
-    hung: bool,
+/// 復号スレッドと転送側で共有する状態。ブランド資源は含まない。
+struct Shared {
+    want: Option<Want>,
+    /// 転送済み（テクスチャキャッシュにある）コマ。
+    cached: BTreeSet<i64>,
+    /// 復号済みで転送待ち、または送信中のコマ。
+    queued: BTreeSet<i64>,
+    /// 復号中のコマと開始時刻。watchdog の対象はこれだけ。
+    inflight: Option<(i64, Instant)>,
+    /// デコーダが最後に出したコマ。
+    position: Option<i64>,
+    /// import 失敗で復号し直すコマ。計画より優先する。
+    retry: Option<i64>,
+    failures: i64,
+    /// 失敗した後は、次の要求まで待つ。
+    failed: bool,
+    last_error: Option<String>,
+    /// hung または連続失敗の上限超過。`advance` が `Err` にする。
+    fatal: Option<String>,
+    /// import 失敗後はゼロコピーを切る。
+    zero_copy: bool,
+    stop: bool,
 }
 
-impl DecodeThreadHandle {
-    fn spawn(mut decoder: Box<dyn VideoSource>, device: Device, queue: Queue) -> Self {
-        let (req_tx, req_rx) = mpsc::channel::<i64>();
-        let (resp_tx, resp_rx) = mpsc::channel();
-
-        let join = thread::spawn(move || {
-            while let Ok(index) = req_rx.recv() {
-                let result = decoder.frame(index, &device, &queue);
-                if resp_tx.send((index, result)).is_err() {
-                    eprintln!(
-                        "[decode-worker] frame={} decode完了もwatchdogは既に諦めていた(遅延完了) thread={:?}",
-                        index,
-                        thread::current().id()
-                    );
-                }
-            }
-            eprintln!(
-                "[decode-worker] decode thread終了 thread={:?}",
-                thread::current().id()
-            );
-        });
-
+impl Shared {
+    fn new() -> Self {
         Self {
-            req_tx: Some(req_tx),
-            resp_rx,
-            join: Some(join),
-            hung: false,
+            want: None,
+            cached: BTreeSet::new(),
+            queued: BTreeSet::new(),
+            inflight: None,
+            position: None,
+            retry: None,
+            failures: 0,
+            failed: false,
+            last_error: None,
+            fatal: None,
+            zero_copy: true,
+            stop: false,
         }
     }
 
-    fn frame_watched(&mut self, frame_index: i64) -> Result<Texture, String> {
-        if self.hung {
-            return Err(format!(
-                "decoderは既にwatchdogタイムアウトでhung状態 (frame={frame_index})"
-            ));
+    fn has(&self, index: i64) -> bool {
+        self.cached.contains(&index) || self.queued.contains(&index)
+    }
+
+    /// まだ作るべきコマが残っているか。
+    fn more_work(&self, total_frames: i64) -> bool {
+        if self.fatal.is_some() {
+            return false;
         }
-        let Some(req_tx) = self.req_tx.as_ref() else {
-            self.hung = true;
-            return Err(format!("decode thread終了済み (frame={frame_index})"));
-        };
-        if req_tx.send(frame_index).is_err() {
-            self.hung = true;
-            return Err(format!("decode thread消失 (frame={frame_index})"));
-        }
-        match self.resp_rx.recv_timeout(DECODE_WATCHDOG_TIMEOUT) {
-            Ok((got, result)) if got == frame_index => result,
-            Ok(_) => {
-                self.hung = true;
-                Err(format!(
-                    "decode thread応答不一致 expected={frame_index} (プロトコル破壊、以後使用不可)"
-                ))
-            }
-            Err(RecvTimeoutError::Timeout) => {
-                self.hung = true;
-                Err(format!(
-                    "decode watchdog timeout (frame={frame_index}, timeout={DECODE_WATCHDOG_TIMEOUT:?})"
-                ))
-            }
-            Err(RecvTimeoutError::Disconnected) => {
-                self.hung = true;
-                Err(format!(
-                    "decode watchdogスレッドとの接続が切断されました (frame={frame_index})"
-                ))
-            }
-        }
+        self.retry.is_some()
+            || self.inflight.is_some()
+            || !self.queued.is_empty()
+            || self
+                .want
+                .is_some_and(|want| want.goal(total_frames, |index| self.has(index)).is_some())
     }
 }
 
-const HUNG_REAP_POLL_INTERVAL: Duration = Duration::from_millis(10);
-const HUNG_REAP_DEADLINE: Duration = Duration::from_millis(100);
-
-impl Drop for DecodeThreadHandle {
-    /// hung=false: `req_rx側ループはreq_tx破棄で即座にreturnするため無条件joinで安全`。
-    /// hung=true: OSスレッドはFFI呼び出し中で協調的に終了しない可能性がある。
-    /// 無条件joinはDrop呼び出し元(tokioワーカー)を無期限にブロックしうるため、
-    /// 有限時間ポーリングで完了を待ち、間に合わなければ回収を諦めJoinHandleを破棄する
-    /// (OSスレッドはdetachされプロセス終了までリークするが、呼び出し元は停止しない)。
-    fn drop(&mut self) {
-        self.req_tx = None;
-        let Some(join) = self.join.take() else {
-            return;
-        };
-        if !self.hung {
-            let _ = join.join();
-            return;
-        }
-        let mut waited = Duration::ZERO;
-        while !join.is_finished() && waited < HUNG_REAP_DEADLINE {
-            thread::sleep(HUNG_REAP_POLL_INTERVAL);
-            waited += HUNG_REAP_POLL_INTERVAL;
-        }
-        if join.is_finished() {
-            let _ = join.join();
-        } else {
-            eprintln!(
-                "[decode-worker] hungスレッド回収断念、リーク許容 thread={:?}",
-                join.thread().id()
-            );
-        }
-    }
+enum Msg {
+    Frame(i64, DecodedFrame),
+    /// 失敗・致命的失敗の通知。状態は [`Shared`] を読む。
+    Wake,
 }
 
-pub struct DecodeWorker {
-    generation: u64,
+type SharedState = Arc<(Mutex<Shared>, Condvar)>;
+
+fn lock(shared: &SharedState) -> std::sync::MutexGuard<'_, Shared> {
+    shared
+        .0
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// 復号スレッド本体。計画に沿って復号し、待ち行列へ送る。
+fn decode_loop(
+    mut decoder: Box<dyn VideoDecoder>,
     total_frames: i64,
-    requested: Arc<AtomicI64>,
-    signal: Arc<(Mutex<bool>, Condvar)>,
-    cache: Arc<Mutex<FrameCache>>,
-    last_error: Arc<Mutex<Option<String>>>,
-
-    task: Option<tokio::task::JoinHandle<()>>,
-    worker_token: u64,
-}
-
-impl DecodeWorker {
-    pub fn spawn(
-        generation: u64,
-        decoder: Box<dyn VideoSource>,
-        device: Device,
-        queue: Queue,
-        on_ready: Arc<dyn Fn() + Send + Sync>,
-        on_fail: Arc<dyn Fn(String) + Send + Sync>,
-    ) -> Self {
-        let requested = Arc::new(AtomicI64::new(NONE_SENTINEL));
-        let signal = Arc::new((Mutex::new(false), Condvar::new()));
-        let cache = Arc::new(Mutex::new(FrameCache::default()));
-        let last_error = Arc::new(Mutex::new(None));
-        let worker_token = NEXT_WORKER_TOKEN.fetch_add(1, Ordering::Relaxed);
-        let total_frames = decoder.total_frames();
-
-        let requested_t = requested.clone();
-        let signal_t = signal.clone();
-        let cache_t = cache.clone();
-        let last_error_t = last_error.clone();
-
-        let run = move || {
-            let _token_guard = ActiveWorkerTokenGuard::enter(worker_token);
-
-            let keyframes = decoder.keyframes();
-            let mut decode_thread = DecodeThreadHandle::spawn(decoder, device, queue);
-            let mut want: Option<Want> = None;
-            let mut position = None;
-            let mut failures: i64 = 0;
-            // 失敗した後は、次の要求まで待つ。
-            let mut failed = false;
-
+    keyframes: Vec<i64>,
+    shared: SharedState,
+    tx: mpsc::SyncSender<Msg>,
+    on_ready: Arc<dyn Fn() + Send + Sync>,
+) {
+    loop {
+        // 次に復号するコマを決める。無ければ要求を待つ。
+        let index = {
+            let mut state = lock(&shared);
             loop {
-                let target = requested_t.load(Ordering::Acquire);
-                if target == STOP_SENTINEL {
+                if state.stop {
                     return;
                 }
-                if target != NONE_SENTINEL {
-                    want = Some(want.map_or_else(|| Want::new(target), |w| w.moved_to(target)));
-                }
-                let goal = want.filter(|_| !failed).and_then(|want| {
-                    let cache = cache_t
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    want.goal(total_frames, |index| cache.0.contains_key(&index))
-                        .map(|goal| (want, goal))
-                });
-                let Some((want, goal)) = goal else {
-                    let (lock, cvar) = &*signal_t;
-                    let idle = lock
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    *cvar
-                        .wait_while(idle, |pending| !*pending)
-                        .unwrap_or_else(std::sync::PoisonError::into_inner) = false;
-                    failed = false;
-                    continue;
-                };
-
-                // 1 コマごとに要求を読み直し、行き先の変更にすぐ従う。
-                let key = keyframes
-                    .partition_point(|&k| k <= goal.index)
-                    .checked_sub(1)
-                    .and_then(|i| keyframes.get(i).copied())
-                    .unwrap_or(0);
-                let index = goal.step(position, key);
-                match decode_thread.frame_watched(index) {
-                    Ok(texture) => {
-                        position = Some(index);
-                        failures = 0;
-                        cache_t
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .put(index, texture, want.target);
-                        *last_error_t
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
-                        on_ready();
+                if !state.failed && state.fatal.is_none() {
+                    if let Some(retry) = state.retry.take() {
+                        break retry;
                     }
-                    Err(e) => {
-                        position = None;
-                        failed = true;
-                        failures += 1;
-                        let msg = format!("decode(frame={index}) failed: {e}");
-                        eprintln!("[decode-worker] {msg}");
-                        *last_error_t
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(msg.clone());
-                        if decode_thread.hung || failures > DECODE_FAIL_THRESHOLD {
-                            on_fail(msg);
-                            return;
-                        }
+                    if let Some(want) = state.want
+                        && let Some(goal) = want.goal(total_frames, |index| state.has(index))
+                    {
+                        let key = keyframes
+                            .partition_point(|&k| k <= goal.index)
+                            .checked_sub(1)
+                            .and_then(|i| keyframes.get(i).copied())
+                            .unwrap_or(0);
+                        break goal.step(state.position, key);
                     }
                 }
+                state = shared
+                    .1
+                    .wait(state)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
             }
         };
-        let task = super::runtime::handle().map(|handle| handle.spawn_blocking(run));
 
+        // 前フレームの面解放待ちは復号時間に数えない。
+        decoder.wait_released();
+        let zero_copy = {
+            let mut state = lock(&shared);
+            if state.stop {
+                return;
+            }
+            state.inflight = Some((index, Instant::now()));
+            state.zero_copy
+        };
+        let result = decoder.decode(index, zero_copy);
+        match result {
+            Ok(frame) => {
+                {
+                    let mut state = lock(&shared);
+                    state.inflight = None;
+                    state.position = Some(index);
+                    state.failures = 0;
+                    state.last_error = None;
+                    state.queued.insert(index);
+                }
+                // 待ち行列が満杯なら背圧で止まる。受信側が破棄され
+                // れば送信は失敗し、フレーム破棄で面も解放される。
+                if tx.send(Msg::Frame(index, frame)).is_err() {
+                    return;
+                }
+                on_ready();
+            }
+            Err(error) => {
+                let msg = format!("decode(frame={index}) failed: {error}");
+                eprintln!("[decode-worker] {msg}");
+                {
+                    let mut state = lock(&shared);
+                    state.inflight = None;
+                    state.position = None;
+                    state.failed = true;
+                    state.failures += 1;
+                    state.last_error = Some(msg.clone());
+                    if state.failures > DECODE_FAIL_THRESHOLD {
+                        state.fatal = Some(msg);
+                    }
+                }
+                let _ = tx.try_send(Msg::Wake);
+                on_ready();
+            }
+        }
+    }
+}
+
+/// 動画1インスタンス分のワーカー。転送側とテクスチャキャッシュは
+/// ブランド `'d` の内側（[`super::cache::MediaCache`]）でのみ保持し、
+/// 復号側は別スレッドが所有する。
+pub struct DecodeWorker<'d> {
+    generation: u64,
+    total_frames: i64,
+    uploader: Box<dyn FrameUploader<'d> + 'd>,
+    cache: FrameCache<'d>,
+    shared: SharedState,
+    rx: Option<mpsc::Receiver<Msg>>,
+    /// 切り離して保持するだけ。終了待ちはしない（hung 時に呼び出し
+    /// 側を止めないため）。
+    _thread: thread::JoinHandle<()>,
+}
+
+impl<'d> DecodeWorker<'d> {
+    pub fn new(
+        generation: u64,
+        parts: VideoParts<'d>,
+        on_ready: Arc<dyn Fn() + Send + Sync>,
+    ) -> Self {
+        let VideoParts { decoder, uploader } = parts;
+        let total_frames = decoder.total_frames();
+        let keyframes = decoder.keyframes();
+        let shared: SharedState = Arc::new((Mutex::new(Shared::new()), Condvar::new()));
+        let (tx, rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
+        let thread_shared = shared.clone();
+        let thread = thread::spawn(move || {
+            decode_loop(
+                decoder,
+                total_frames,
+                keyframes,
+                thread_shared,
+                tx,
+                on_ready,
+            );
+        });
         Self {
             generation,
             total_frames,
-            requested,
-            signal,
-            cache,
-            last_error,
-            task,
-            worker_token,
+            uploader,
+            cache: FrameCache(BTreeMap::new()),
+            shared,
+            rx: Some(rx),
+            _thread: thread,
         }
     }
 
@@ -306,34 +288,157 @@ impl DecodeWorker {
     }
 
     pub fn request(&self, frame_index: i64) {
-        self.requested
-            .store(self.clamp(frame_index), Ordering::Release);
-        let (lock, cvar) = &*self.signal;
-        *lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
-        cvar.notify_one();
+        let target = self.clamp(frame_index);
+        {
+            let mut state = lock(&self.shared);
+            state.want = Some(
+                state
+                    .want
+                    .map_or_else(|| Want::new(target), |w| w.moved_to(target)),
+            );
+            state.failed = false;
+        }
+        self.shared.1.notify_one();
+    }
+
+    /// 用意できたフレームを転送してキャッシュへ入れる。復号は待た
+    /// ない。`exact` があれば、そのコマが用意できるまで `deadline`
+    /// の範囲で到着を待つ（書き出し経路）。無ければ到着済みの分
+    /// だけ転送して即座に戻る（表示経路）。
+    ///
+    /// まだ作るべきコマが残れば `Ok(true)`。
+    ///
+    /// # Errors
+    ///
+    /// watchdog 超過（hung）、連続失敗の上限超過、復号スレッドの
+    /// 消失。呼び出し側はプラグインを切り替えて開き直す。
+    pub fn advance(
+        &mut self,
+        device: &Device<'d>,
+        queue: &Queue<'d>,
+        deadline: Instant,
+        exact: Option<i64>,
+    ) -> Result<bool, String> {
+        let exact = exact.map(|index| self.clamp(index));
+        loop {
+            self.check_fatal()?;
+            if exact.is_some_and(|index| self.cache.0.contains_key(&index)) {
+                return Ok(self.more_work());
+            }
+            let Some(rx) = &self.rx else {
+                return Ok(false);
+            };
+            let msg = if exact.is_some() {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    return Ok(self.more_work());
+                }
+                match rx.recv_timeout(remaining.min(WATCH_POLL)) {
+                    Ok(msg) => msg,
+                    Err(RecvTimeoutError::Timeout) => continue,
+                    Err(RecvTimeoutError::Disconnected) => {
+                        return Err("復号スレッドが終了した".to_owned());
+                    }
+                }
+            } else {
+                match rx.try_recv() {
+                    Ok(msg) => msg,
+                    Err(TryRecvError::Empty) => return Ok(self.more_work()),
+                    Err(TryRecvError::Disconnected) => {
+                        return Err("復号スレッドが終了した".to_owned());
+                    }
+                }
+            };
+            match msg {
+                Msg::Wake => {
+                    // 失敗状態は check_fatal / take_last_error で拾う。
+                    // exact 待ちでも期限まで粘らず、呼び出し側へ返す。
+                    return Ok(self.more_work());
+                }
+                Msg::Frame(index, frame) => {
+                    self.upload(index, &frame, device, queue);
+                    // 転送完了後に破棄し、面を解放して次の復号を促す。
+                    drop(frame);
+                    // 表示経路では期限を過ぎたら残りを次回に回す。
+                    // ただし最低1コマは転送する。
+                    if exact.is_none() && Instant::now() >= deadline {
+                        return Ok(self.more_work());
+                    }
+                }
+            }
+        }
+    }
+
+    fn upload(&mut self, index: i64, frame: &DecodedFrame, device: &Device<'d>, queue: &Queue<'d>) {
+        let target = lock(&self.shared).want.map_or(index, |want| want.target);
+        match self.uploader.upload(frame, device, queue) {
+            Ok(texture) => {
+                self.cache.put(index, texture, target);
+                let mut state = lock(&self.shared);
+                state.queued.remove(&index);
+                state.cached = self.cache.0.keys().copied().collect();
+                drop(state);
+                self.shared.1.notify_one();
+            }
+            Err(UploadError::ImportFailed(error)) => {
+                // ゼロコピーを切り、同じコマを平面画素で復号し直す。
+                eprintln!(
+                    "[decode-worker] import失敗 frame={index}、ゼロコピーを切って復号し直す: {error}"
+                );
+                let mut state = lock(&self.shared);
+                state.queued.remove(&index);
+                state.zero_copy = false;
+                state.retry = Some(index);
+                state.failed = false;
+                drop(state);
+                self.shared.1.notify_one();
+            }
+            Err(UploadError::Failed(error)) => {
+                let msg = format!("upload(frame={index}) failed: {error}");
+                eprintln!("[decode-worker] {msg}");
+                let mut state = lock(&self.shared);
+                state.queued.remove(&index);
+                // デコーダ位置はこのコマにある。次回要求で直接読み直す。
+                state.position = Some(index);
+                state.failed = true;
+                state.failures += 1;
+                state.last_error = Some(msg.clone());
+                if state.failures > DECODE_FAIL_THRESHOLD {
+                    state.fatal = Some(msg);
+                }
+            }
+        }
+    }
+
+    fn check_fatal(&self) -> Result<(), String> {
+        let mut state = lock(&self.shared);
+        if state.fatal.is_none()
+            && let Some((index, since)) = state.inflight
+            && since.elapsed() > DECODE_WATCHDOG_TIMEOUT
+        {
+            let msg = format!(
+                "decode watchdog timeout (frame={index}, timeout={DECODE_WATCHDOG_TIMEOUT:?})"
+            );
+            eprintln!("[decode-worker] {msg}");
+            state.fatal = Some(msg);
+        }
+        state.fatal.clone().map_or(Ok(()), Err)
+    }
+
+    fn more_work(&self) -> bool {
+        lock(&self.shared).more_work(self.total_frames)
     }
 
     /// `frame_index` そのもののコマ。
     #[must_use]
-    pub fn exact_frame(&self, frame_index: i64) -> Option<Texture> {
-        let index = self.clamp(frame_index);
-        self.cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .0
-            .get(&index)
-            .cloned()
+    pub fn exact_frame(&self, frame_index: i64) -> Option<Texture<'d>> {
+        self.cache.0.get(&self.clamp(frame_index)).cloned()
     }
 
     /// 用意できた中で `frame_index` に最も近いコマ。
     #[must_use]
-    pub fn nearest_frame(&self, frame_index: i64) -> Option<Texture> {
-        self.cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .nearest(self.clamp(frame_index))
+    pub fn nearest_frame(&self, frame_index: i64) -> Option<Texture<'d>> {
+        self.cache.nearest(self.clamp(frame_index))
     }
 
     #[must_use]
@@ -343,60 +448,129 @@ impl DecodeWorker {
 
     #[must_use]
     pub fn take_last_error(&self) -> Option<String> {
-        self.last_error
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take()
-    }
-
-    pub fn stop_and_join(mut self) {
-        self.requested.store(STOP_SENTINEL, Ordering::Release);
-        let (lock, cvar) = &*self.signal;
-        *lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
-        cvar.notify_one();
-
-        if let Some(task) = self.task.take() {
-            let is_self = ACTIVE_WORKER_TOKEN.with(std::cell::Cell::get) == Some(self.worker_token);
-            if is_self {
-                eprintln!(
-                    "[decode-worker] stop_and_join自スレッドから呼び出し、同期待機不可のためabortへ縮退"
-                );
-                task.abort();
-                return;
-            }
-            if let Some(handle) = super::runtime::handle() {
-                handle.block_on(async move {
-                    let _ = task.await;
-                });
-            }
-        }
+        lock(&self.shared).last_error.take()
     }
 }
 
-impl Drop for DecodeWorker {
+impl Drop for DecodeWorker<'_> {
     fn drop(&mut self) {
-        self.requested.store(STOP_SENTINEL, Ordering::Release);
-        let (lock, cvar) = &*self.signal;
-        *lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
-        cvar.notify_one();
-
-        if let Some(task) = self.task.take() {
-            let is_self = ACTIVE_WORKER_TOKEN.with(std::cell::Cell::get) == Some(self.worker_token);
-
-            if is_self {
-                task.abort();
-                return;
-            }
-
-            if let Some(handle) = super::runtime::handle() {
-                handle.spawn(async move {
-                    let _ = task.await;
-                });
-            }
+        {
+            let mut state = lock(&self.shared);
+            state.stop = true;
         }
+        self.shared.1.notify_one();
+        // 受信側を捨てると、送信待ちの復号スレッドは失敗して終了し、
+        // 待ち行列のフレーム破棄で面解放待ちも解ける。復号自体が
+        // 固まっている場合は切り離したまま残るが、ここでは待たない。
+        self.rx = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use zexium_media_api::{DecodedPayload, UploadError, VideoFormat};
+
+    /// 転送を偽装できない（テクスチャ生成に GPU が要る）ため、復号
+    /// スレッドと watchdog の挙動だけを、転送失敗で観測する。
+    struct FakeDecoder {
+        hang: bool,
+        decoded: Arc<AtomicUsize>,
+    }
+
+    impl VideoDecoder for FakeDecoder {
+        fn width(&self) -> u32 {
+            2
+        }
+        fn height(&self) -> u32 {
+            2
+        }
+        fn fps(&self) -> f64 {
+            30.0
+        }
+        fn total_frames(&self) -> i64 {
+            100
+        }
+        fn keyframes(&self) -> Vec<i64> {
+            vec![0]
+        }
+        fn decode(&mut self, _index: i64, _allow_zero_copy: bool) -> Result<DecodedFrame, String> {
+            self.decoded.fetch_add(1, Ordering::SeqCst);
+            if self.hang {
+                std::thread::sleep(Duration::from_secs(60));
+            }
+            Ok(DecodedFrame::new(DecodedPayload::Planar {
+                format: VideoFormat::Nv12,
+                width: 2,
+                height: 2,
+                color_matrix: 1,
+                full_range: false,
+                pixels: vec![0; 6],
+            }))
+        }
+    }
+
+    struct FailUploader;
+
+    impl<'d> FrameUploader<'d> for FailUploader {
+        fn upload(
+            &mut self,
+            _frame: &DecodedFrame,
+            _device: &Device<'d>,
+            _queue: &Queue<'d>,
+        ) -> Result<Texture<'d>, UploadError> {
+            Err(UploadError::Failed("fake".to_owned()))
+        }
+    }
+
+    fn parts(hang: bool, decoded: Arc<AtomicUsize>) -> VideoParts<'static> {
+        VideoParts {
+            decoder: Box::new(FakeDecoder { hang, decoded }),
+            uploader: Box::new(FailUploader),
+        }
+    }
+
+    #[test]
+    fn decode_runs_ahead_without_advance() {
+        let decoded = Arc::new(AtomicUsize::new(0));
+        let worker = DecodeWorker::new(0, parts(false, decoded.clone()), Arc::new(|| {}));
+        worker.request(10);
+        // advance（転送）を呼ばなくても、待ち行列の分まで先読みする。
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while decoded.load(Ordering::SeqCst) < DECODED_QUEUE_CAPACITY {
+            assert!(Instant::now() < deadline, "先読みが進まない");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(worker.more_work());
+    }
+
+    #[test]
+    fn hung_decoder_is_reported_by_watchdog_without_blocking() {
+        let decoded = Arc::new(AtomicUsize::new(0));
+        let worker = DecodeWorker::new(0, parts(true, decoded), Arc::new(|| {}));
+        worker.request(0);
+        // 復号開始を待つ。
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while lock(&worker.shared).inflight.is_none() {
+            assert!(Instant::now() < deadline, "復号が始まらない");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // watchdog 期限を過ぎた状態を作り、advance が即座に Err を
+        // 返すこと（固まった復号を待たないこと）を確認する。
+        lock(&worker.shared).inflight = Some((
+            0,
+            Instant::now() - DECODE_WATCHDOG_TIMEOUT - Duration::from_millis(1),
+        ));
+        let started = Instant::now();
+        // Device / Queue は転送にしか使わないため、ここでは到達前に
+        // Err になる経路だけを見る。実物が無いので advance は呼べず、
+        // check_fatal で代替する。
+        assert!(worker.check_fatal().is_err());
+        assert!(started.elapsed() < Duration::from_secs(1));
+        // Drop が hung スレッドを待たないこと。
+        let started = Instant::now();
+        drop(worker);
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 }

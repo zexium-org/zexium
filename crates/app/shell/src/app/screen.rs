@@ -40,9 +40,9 @@ struct Plan<'a> {
 }
 
 /// パネルの描画が使う状態。
-struct Content<'a> {
+struct Content<'a, 'd> {
     timeline: &'a mut Timeline,
-    preview: &'a mut Preview,
+    preview: &'a mut Preview<'d>,
     properties: &'a mut Properties,
     draft: &'a Draft,
     model: &'a Model,
@@ -50,7 +50,7 @@ struct Content<'a> {
     seek: View,
 }
 
-impl Content<'_> {
+impl Content<'_, '_> {
     fn view(&mut self, painter: &mut Painter, panel: Panel, rect: Rect) -> View {
         let [x, y, width, height] = rect;
         let workspace = &self.model.workspace;
@@ -80,7 +80,7 @@ impl Content<'_> {
     }
 }
 
-impl ShellApp {
+impl ShellApp<'_> {
     pub(super) fn sync_menu(&mut self) {
         let model = self.store.state();
         let project = model.workspace.active();

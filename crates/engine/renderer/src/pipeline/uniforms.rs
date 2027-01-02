@@ -20,7 +20,7 @@ fn put(data: &mut [u8], at: usize, bytes: &[u8]) {
     }
 }
 
-impl RenderEngine {
+impl<'d> RenderEngine<'d> {
     pub(super) fn write_standard_uniform(&self, index: u32, obj: &ActiveObject, mvp: &[f32; 16]) {
         let mut data = [0u8; STANDARD_UNIFORM_BYTES];
         put(&mut data, 0, bytemuck::cast_slice(mvp));
@@ -37,7 +37,7 @@ impl RenderEngine {
             &real_signed(obj.span.local_frame).to_le_bytes(),
         );
         put(&mut data, 112, bytemuck::cast_slice(&shape.figure_params));
-        let _ = self.queue.write_buffer(
+        let _ = self.queue.write_buffer_sync(
             &self.uniform_buffer,
             offset(index, STANDARD_UNIFORM_SIZE),
             &data,
@@ -48,7 +48,7 @@ impl RenderEngine {
         let mut data = [0u8; MEDIA_UNIFORM_BYTES];
         put(&mut data, 0, bytemuck::cast_slice(mvp));
         put(&mut data, 64, &opacity.to_le_bytes());
-        let _ = self.queue.write_buffer(
+        let _ = self.queue.write_buffer_sync(
             &self.media_uniform_buffer,
             offset(index, MEDIA_UNIFORM_SIZE),
             &data,

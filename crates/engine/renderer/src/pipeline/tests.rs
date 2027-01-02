@@ -5,30 +5,31 @@ mod composite;
 mod effects;
 mod ray_tracing;
 
-fn headless_device() -> Option<(ngpu::api::Device, ngpu::api::Queue)> {
-    let instance = ngpu::api::Instance::new().ok()?;
-    let adapter = instance
-        .request_adapter(&ngpu::api::RequestAdapterOptions::default())
-        .ok()?;
-    let runtime = adapter
-        .request_runtime(&ngpu::api::RuntimeDescriptor::default())
-        .ok()?;
-    ngpu::api::Device::new(runtime).ok()
+/// GPUがあればブランド付きデバイスで `f` を実行する。無ければskip。
+fn with_headless_device(f: impl for<'d> FnOnce(Device<'d>, Queue<'d>)) {
+    use ngpu::api::device::{AdapterRequestDesc, Instance, RuntimeDesc};
+    let runtime = Instance::new()
+        .and_then(|instance| instance.request_adapter(&AdapterRequestDesc::default()))
+        .and_then(|adapter| adapter.request_runtime(&RuntimeDesc::default()));
+    match runtime {
+        Ok(runtime) => {
+            let _ = Device::with(runtime, f);
+        }
+        Err(_) => eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip")),
+    }
 }
 
-fn read_texture_rgba16f(engine: &RenderEngine) -> Vec<f32> {
+fn read_texture_rgba16f(engine: &RenderEngine<'_>) -> Vec<f32> {
     engine.read_texture_f32(&engine.texture, engine.render_width, engine.render_height)
 }
 
 #[test]
 fn render_engine_new_succeeds() {
-    let Some((device, queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
-        return;
-    };
-    let engine = RenderEngine::new(device, queue, 64, 64).unwrap();
-    assert_eq!(engine.render_width, 64);
-    assert_eq!(engine.render_height, 64);
+    with_headless_device(|device, queue| {
+        let engine = RenderEngine::new(device, queue, 64, 64).unwrap();
+        assert_eq!(engine.render_width, 64);
+        assert_eq!(engine.render_height, 64);
+    });
 }
 
 #[test]
@@ -51,21 +52,19 @@ fn text_is_rasterized_inside_layout() {
 
 #[test]
 fn render_empty_scene_clears_target() {
-    let Some((device, queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
-        return;
-    };
-    let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
-    let project = ProjectResource::new();
-    let world = zexium_ecs::EcsWorld::new();
-    let captured = std::collections::HashMap::new();
-    engine.render(&world, &[], &captured, &project);
+    with_headless_device(|device, queue| {
+        let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
+        let project = ProjectResource::new();
+        let world = zexium_ecs::EcsWorld::new();
+        let captured = std::collections::HashMap::new();
+        engine.render(&world, &[], &captured, &project);
 
-    let pixels = read_texture_rgba16f(&engine);
-    assert_eq!(pixels.len(), (32 * 32 * 4) as usize);
-    let alpha_values: Vec<f32> = pixels.iter().skip(3).step_by(4).copied().collect();
-    let first = alpha_values.first().expect("pixel").to_bits();
-    assert!(alpha_values.iter().all(|a| a.to_bits() == first));
+        let pixels = read_texture_rgba16f(&engine);
+        assert_eq!(pixels.len(), (32 * 32 * 4) as usize);
+        let alpha_values: Vec<f32> = pixels.iter().skip(3).step_by(4).copied().collect();
+        let first = alpha_values.first().expect("pixel").to_bits();
+        assert!(alpha_values.iter().all(|a| a.to_bits() == first));
+    });
 }
 
 fn make_active_object(
@@ -96,62 +95,56 @@ fn make_active_object(
 
 #[test]
 fn effect_chain_does_not_leak_to_adjacent_object() {
-    let Some((device, queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
-        return;
-    };
-    let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
-    let project = ProjectResource::new();
-    let world = zexium_ecs::EcsWorld::new();
+    with_headless_device(|device, queue| {
+        let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
+        let project = ProjectResource::new();
+        let world = zexium_ecs::EcsWorld::new();
 
-    let plain = make_active_object(u32::MAX, Vec::new());
-    let with_effect = make_active_object(
-        u32::MAX,
-        vec![("nonexistent-effect-id".to_string(), HashMap::new())],
-    );
-    let captured = std::collections::HashMap::new();
-    engine.render(&world, &[plain, with_effect], &captured, &project);
+        let plain = make_active_object(u32::MAX, Vec::new());
+        let with_effect = make_active_object(
+            u32::MAX,
+            vec![("nonexistent-effect-id".to_string(), HashMap::new())],
+        );
+        let captured = std::collections::HashMap::new();
+        engine.render(&world, &[plain, with_effect], &captured, &project);
 
-    let pixels = read_texture_rgba16f(&engine);
-    assert_eq!(pixels.len(), (32 * 32 * 4) as usize);
+        let pixels = read_texture_rgba16f(&engine);
+        assert_eq!(pixels.len(), (32 * 32 * 4) as usize);
+    });
 }
 
 #[test]
 fn distinct_effect_chains_render_independently() {
-    let Some((device, queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
-        return;
-    };
-    let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
-    let project = ProjectResource::new();
-    let world = zexium_ecs::EcsWorld::new();
+    with_headless_device(|device, queue| {
+        let mut engine = RenderEngine::new(device, queue, 32, 32).unwrap();
+        let project = ProjectResource::new();
+        let world = zexium_ecs::EcsWorld::new();
 
-    let obj_a = make_active_object(u32::MAX, vec![("effect-a".to_string(), HashMap::new())]);
-    let obj_b = make_active_object(u32::MAX, vec![("effect-b".to_string(), HashMap::new())]);
-    let captured = std::collections::HashMap::new();
-    engine.render(&world, &[obj_a, obj_b], &captured, &project);
+        let obj_a = make_active_object(u32::MAX, vec![("effect-a".to_string(), HashMap::new())]);
+        let obj_b = make_active_object(u32::MAX, vec![("effect-b".to_string(), HashMap::new())]);
+        let captured = std::collections::HashMap::new();
+        engine.render(&world, &[obj_a, obj_b], &captured, &project);
 
-    let pixels = read_texture_rgba16f(&engine);
-    assert_eq!(pixels.len(), (32 * 32 * 4) as usize);
+        let pixels = read_texture_rgba16f(&engine);
+        assert_eq!(pixels.len(), (32 * 32 * 4) as usize);
+    });
 }
 
 #[test]
 fn resize_render_target_updates_dimensions_and_survives_render() {
-    let Some((device, queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
-        return;
-    };
-    let mut engine = RenderEngine::new(device, queue, 64, 64).unwrap();
-    engine.resize_render_target(128, 72).unwrap();
-    assert_eq!(engine.render_width, 128);
-    assert_eq!(engine.render_height, 72);
+    with_headless_device(|device, queue| {
+        let mut engine = RenderEngine::new(device, queue, 64, 64).unwrap();
+        engine.resize_render_target(128, 72).unwrap();
+        assert_eq!(engine.render_width, 128);
+        assert_eq!(engine.render_height, 72);
 
-    let project = ProjectResource::new();
-    let world = zexium_ecs::EcsWorld::new();
-    let captured = std::collections::HashMap::new();
-    engine.render(&world, &[], &captured, &project);
-    let pixels = read_texture_rgba16f(&engine);
-    assert_eq!(pixels.len(), (128 * 72 * 4) as usize);
+        let project = ProjectResource::new();
+        let world = zexium_ecs::EcsWorld::new();
+        let captured = std::collections::HashMap::new();
+        engine.render(&world, &[], &captured, &project);
+        let pixels = read_texture_rgba16f(&engine);
+        assert_eq!(pixels.len(), (128 * 72 * 4) as usize);
+    });
 }
 
 #[test]
@@ -164,35 +157,26 @@ fn test_broadcast_setup_accelerator_to_all_plugins() {
 
 #[test]
 fn test_reconfigure_accelerator_rebinds_and_renders() {
-    let Some((device, queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
-        return;
-    };
-    let mut engine = RenderEngine::new(device, queue, 64, 64).unwrap();
-
-    let Some((new_device, new_queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] 2個目のGPUアダプタ非検出、テストskip"));
-        return;
-    };
-
-    engine
-        .reconfigure_accelerator(
-            new_device,
-            new_queue,
-            zexium_shared_abi::AcceleratorBackend::Mock,
-            0,
-        )
-        .unwrap();
-
-    assert!(!is_device_lost());
-
-    let project = ProjectResource::new();
-    let world = zexium_ecs::EcsWorld::new();
-    let captured = std::collections::HashMap::new();
-    engine.render(&world, &[], &captured, &project);
-
-    let pixels = read_texture_rgba16f(&engine);
-    assert_eq!(pixels.len(), (64 * 64 * 4) as usize);
+    with_headless_device(|device, queue| {
+        let engine = RenderEngine::new(device, queue, 64, 64).unwrap();
+        with_headless_device(|new_device, new_queue| {
+            let mut engine = engine
+                .reconfigure_accelerator(
+                    new_device,
+                    new_queue,
+                    zexium_shared_abi::AcceleratorBackend::Mock,
+                    0,
+                )
+                .unwrap();
+            assert!(!is_device_lost());
+            let project = ProjectResource::new();
+            let world = zexium_ecs::EcsWorld::new();
+            let captured = std::collections::HashMap::new();
+            engine.render(&world, &[], &captured, &project);
+            let pixels = read_texture_rgba16f(&engine);
+            assert_eq!(pixels.len(), (64 * 64 * 4) as usize);
+        });
+    });
 }
 
 #[test]
@@ -208,123 +192,123 @@ fn screen_bounds_maps_the_unit_quad_to_pixels() {
 #[test]
 fn shape_figures_draw() {
     const N: u32 = 200;
-    let Some((device, queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
-        return;
-    };
-    let objects =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug/objects");
-    if !objects.is_dir() {
-        return;
-    }
-    zexium_objects::loader::load_all(&objects);
-    let Some(shape) = zexium_objects::loader::by_stable_id(zexium_object_api::SHAPE_STABLE_ID)
-    else {
-        return;
-    };
-    let mut engine = RenderEngine::new(device, queue, N, N).unwrap();
-    let mut draw = |figure: u8, stroke_width: f32| {
-        let mut object = make_active_object(shape.kind_id, Vec::new());
-        // 集中線は直径 2000 画素のため、縮小して画面に収める。
-        let s = if figure == 11 { 0.2 } else { 2.0 };
-        object.mvp = [
-            s, 0.0, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
-        ];
-        object.shape_params = Some(zexium_foundation::components::ShapeParams {
-            figure,
-            stroke_width,
-            ..Default::default()
-        });
-        engine.render(
-            &zexium_ecs::EcsWorld::new(),
-            &[object],
-            &std::collections::HashMap::new(),
-            &ProjectResource::new(),
-        );
-        read_texture_rgba16f(&engine)
-    };
-    let clear = draw(0, 0.0);
-    // 背景色と異なる画素数。
-    let outside: Vec<f32> = clear
-        .as_chunks::<4>()
-        .0
-        .first()
-        .map_or_else(Vec::new, |pixel| pixel.to_vec());
-    let lit = |pixels: &[f32]| {
-        pixels
+    with_headless_device(|device, queue| {
+        let objects =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug/objects");
+        if !objects.is_dir() {
+            return;
+        }
+        zexium_objects::loader::load_all(&objects);
+        let Some(shape) = zexium_objects::loader::by_stable_id(zexium_object_api::SHAPE_STABLE_ID)
+        else {
+            return;
+        };
+        let mut engine = RenderEngine::new(device, queue, N, N).unwrap();
+        let mut draw = |figure: u8, stroke_width: f32| {
+            let mut object = make_active_object(shape.kind_id, Vec::new());
+            // 集中線は直径 2000 画素のため、縮小して画面に収める。
+            let s = if figure == 11 { 0.2 } else { 2.0 };
+            object.mvp = [
+                s, 0.0, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+            ];
+            object.shape_params = Some(zexium_foundation::components::ShapeParams {
+                figure,
+                stroke_width,
+                ..Default::default()
+            });
+            engine.render(
+                &zexium_ecs::EcsWorld::new(),
+                &[object],
+                &std::collections::HashMap::new(),
+                &ProjectResource::new(),
+            );
+            read_texture_rgba16f(&engine)
+        };
+        let clear = draw(0, 0.0);
+        // 背景色と異なる画素数。
+        let outside: Vec<f32> = clear
             .as_chunks::<4>()
             .0
-            .iter()
-            .filter(|rgba| rgba.first() > outside.first())
-            .count()
-    };
-    let center = (N * N / 2 + N / 2) as usize * 4;
-    for figure in 0..=13 {
-        // 線は太さを指定しないと面積が小さい。
-        let count = lit(&draw(figure, if figure == 13 { 12.0 } else { 0.0 }));
-        assert!(count > 500, "{figure}: {count}");
-    }
-    let ring = draw(1, 10.0);
-    assert_eq!(ring.get(center), outside.first());
-    assert!(lit(&ring) > 4000 && lit(&ring) < 8000, "{}", lit(&ring));
+            .first()
+            .map_or_else(Vec::new, |pixel| pixel.to_vec());
+        let lit = |pixels: &[f32]| {
+            pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|rgba| rgba.first() > outside.first())
+                .count()
+        };
+        let center = (N * N / 2 + N / 2) as usize * 4;
+        for figure in 0..=13 {
+            // 線は太さを指定しないと面積が小さい。
+            let count = lit(&draw(figure, if figure == 13 { 12.0 } else { 0.0 }));
+            assert!(count > 500, "{figure}: {count}");
+        }
+        let ring = draw(1, 10.0);
+        assert_eq!(ring.get(center), outside.first());
+        assert!(lit(&ring) > 4000 && lit(&ring) < 8000, "{}", lit(&ring));
+    });
 }
 
 /// テキストを置くと文字が描かれ、背景も失われない。
 #[test]
 fn text_object_is_drawn_over_the_background() {
-    let Some((device, queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
-        return;
-    };
-    let objects =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug/objects");
-    if !objects.is_dir() {
-        return;
-    }
-    zexium_objects::loader::load_all(&objects);
-    let Some(text) = zexium_objects::loader::by_stable_id(zexium_object_api::TEXT_STABLE_ID) else {
-        return;
-    };
-    let mut world = zexium_ecs::EcsWorld::new();
-    world.add_object(
-        0,
-        1,
-        text.kind_id,
-        0,
-        Some(zexium_foundation::components::TextContent::default()),
-    );
-    let project = world.get_project();
-    let mut engine = RenderEngine::new(device, queue, project.width, project.height).unwrap();
-    let (active, captured) = zexium_ecs::systems::get_active_objects_system(&world);
-    engine.render(&world, &active, &captured, &project);
-    let pixels = engine.read_frame_rgba8();
-    let (background, glyphs): (Vec<&[u8; 4]>, Vec<&[u8; 4]>) = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .partition(|pixel| pixel[0] < 32);
-    assert!(background.iter().all(|pixel| pixel[3] == 255));
-    assert!(!background.is_empty() && !glyphs.is_empty());
+    with_headless_device(|device, queue| {
+        let objects =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/debug/objects");
+        if !objects.is_dir() {
+            return;
+        }
+        zexium_objects::loader::load_all(&objects);
+        let Some(text) = zexium_objects::loader::by_stable_id(zexium_object_api::TEXT_STABLE_ID)
+        else {
+            return;
+        };
+        let mut world = zexium_ecs::EcsWorld::new();
+        world.add_object(
+            0,
+            1,
+            text.kind_id,
+            0,
+            Some(zexium_foundation::components::TextContent::default()),
+        );
+        let project = world.get_project();
+        let mut engine = RenderEngine::new(device, queue, project.width, project.height).unwrap();
+        let (active, captured) = zexium_ecs::systems::get_active_objects_system(&world);
+        engine.render(&world, &active, &captured, &project);
+        let pixels = engine.read_frame_rgba8();
+        let (background, glyphs): (Vec<&[u8; 4]>, Vec<&[u8; 4]>) = pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .partition(|pixel| pixel[0] < 32);
+        assert!(background.iter().all(|pixel| pixel[3] == 255));
+        assert!(!background.is_empty() && !glyphs.is_empty());
+    });
 }
 
 /// 画像の描画命令が、引数の順の不一致なく記録できる。
 #[test]
 fn media_bindings_match_the_shader() {
-    let Some((device, queue)) = headless_device() else {
-        eprintln!("{}", t!("[test] GPUアダプタ非検出、テストskip"));
-        return;
-    };
-    let engine = RenderEngine::new(device, queue, 4, 4).unwrap();
-    let texture = engine.effect_ping.clone();
-    let mut encoder = engine.device.create_command_encoder(Some("Binding Test"));
-    {
-        let mut pass = engine.begin_main_pass(&mut encoder, "Binding Test", None);
-        engine.draw_media_pass(
-            &mut pass,
-            &texture,
-            0,
-            zexium_foundation::components::BlendMode::default(),
-        );
-    }
-    assert!(encoder.finish().is_ok());
+    with_headless_device(|device, queue| {
+        let engine = RenderEngine::new(device, queue, 4, 4).unwrap();
+        let texture = engine.effect_ping.clone();
+        let mut encoder = encoder(&engine.device, "Binding Test");
+        {
+            let Some(first) = engine.media_pipeline.first() else {
+                return;
+            };
+            let pass = engine
+                .begin_main_pass(&mut encoder, "Binding Test", None)
+                .set_pipeline(first);
+            let _pass = engine.draw_media_pass(
+                pass,
+                &texture,
+                0,
+                zexium_foundation::components::BlendMode::default(),
+            );
+        }
+        assert!(encoder.finish().is_ok());
+    });
 }

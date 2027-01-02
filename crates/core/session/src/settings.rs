@@ -37,9 +37,8 @@ fn store(path: &Path, bytes: &[u8]) -> Result<(), String> {
 }
 
 pub fn load_system_settings(data_dir: &Path) -> SystemSettingsResource {
-    let settings = load(&system_settings_path(data_dir), decode_schema).unwrap_or_default();
-    apply_to_runtime(&settings);
-    settings
+    // `worker_threads` 設定は、復号が同期化されたため現在は使われない。
+    load(&system_settings_path(data_dir), decode_schema).unwrap_or_default()
 }
 
 pub fn load_keymap(data_dir: &Path) -> KeymapResource {
@@ -47,10 +46,6 @@ pub fn load_keymap(data_dir: &Path) -> KeymapResource {
         KeymapResource::decode(bytes).map_err(|e| e.to_string())
     })
     .unwrap_or_default()
-}
-
-fn apply_to_runtime(settings: &SystemSettingsResource) {
-    zexium_media_runtime::runtime::set_worker_threads(settings.worker_threads);
 }
 
 impl Workspace {
@@ -181,7 +176,6 @@ impl Workspace {
             &system_settings_path(&self.data_dir),
             &encode_schema(&settings),
         )?;
-        apply_to_runtime(&settings);
         for project in self.projects.iter_mut() {
             project.world.set_system_settings(settings.clone());
         }

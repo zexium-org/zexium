@@ -18,7 +18,7 @@ use contixion::widgets::{NumberFieldState, TextFieldState};
 use zexium_actions::{AnyAction, SessionAction, TimelineAction};
 use zexium_foundation::num;
 
-impl ShellApp {
+impl ShellApp<'_> {
     /// 編集を適用する。成功したら `true`。
     pub(super) fn act(&mut self, action: AnyAction) -> bool {
         self.send(Event::User(action));
@@ -124,7 +124,7 @@ impl ShellApp {
     }
 }
 
-impl ShellApp {
+impl ShellApp<'_> {
     pub(super) fn set(&mut self, target: &Target, setting: Setting) {
         let number = match setting {
             Setting::Number(value) => value,
@@ -225,7 +225,7 @@ impl ShellApp {
     }
 }
 
-impl ShellApp {
+impl ShellApp<'_> {
     /// 編集中の値が数を受けるか。
     fn is_numeric(&self, target: &Target) -> bool {
         match target {

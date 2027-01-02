@@ -1,6 +1,19 @@
-//! media境界。フレームは ngpu の RGBA テクスチャで受け渡す。
+//! media境界。復号と GPU 転送を分ける。
+//!
+//! - [`VideoDecoder`][]: ブランド無し。別スレッドで復号し、
+//!   [`DecodedFrame`]（CPU 平面画素または外部ハンドル）を返す。
+//! - [`FrameUploader`][]: ブランド `'d` の内側。復号済みフレームを
+//!   ngpu の RGBA テクスチャへ転送する。
+//!
+//! 復号が固まっても転送側（表示スレッド）は固まらない。逆に、
+//! HW 面のように次の復号で再利用される資源は [`DecodedFrame::gated`]
+//! の解放通知で、転送完了まで次の復号を止める。
 
-pub use ngpu::api::{Device, Queue, Texture};
+pub use ngpu::api::device::{Device, Queue, Runtime};
+pub use ngpu::api::resource::ExternalHandle;
+pub use ngpu::api::video::VideoFormat;
+/// kind消去済みテクスチャ。ブランド`'d`は消去しない。
+pub type Texture<'d> = ngpu::api::resource::Texture<'d, ngpu::api::resource::AnyTextureKind>;
 
 pub const DEFAULT_DECODE_CACHE_BYTES: i64 = 512 * 1024 * 1024;
 
@@ -10,27 +23,132 @@ pub const VIDEO_TEXTURE_POOL_CAPACITY: usize = 32;
 /// この1定数のみを参照する。値の重複定義は禁止。
 pub const DECODE_WATCHDOG_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(5_000);
 
-pub trait VideoSource: Send {
+/// 復号済みフレームの実体。ブランド資源を含まないため、復号
+/// スレッドから転送側へそのまま渡せる。
+pub enum DecodedPayload {
+    /// CPU 上の平面画素（NV12 / P010）。`pixels` は輝度平面の後に
+    /// 色差平面が続く詰めた配置。
+    Planar {
+        format: VideoFormat,
+        width: u32,
+        height: u32,
+        /// 色行列ID: 0=BT601, 1=BT709, 2=BT2020。
+        color_matrix: u32,
+        full_range: bool,
+        pixels: Vec<u8>,
+    },
+    /// HW デコード面の外部ハンドル。面全体は `surface`、出力は
+    /// 左上の `size`。ハンドル自体は所有を表すが、面の再利用は
+    /// デコーダ側が握るため、通常は [`DecodedFrame::gated`] で返す。
+    Imported {
+        format: VideoFormat,
+        surface: [u32; 2],
+        size: [u32; 2],
+        /// 色行列ID: 0=BT601, 1=BT709, 2=BT2020。
+        color_matrix: u32,
+        full_range: bool,
+        handle: ExternalHandle,
+    },
+}
+
+/// 復号済みフレーム。破棄が解放通知になる。
+pub struct DecodedFrame {
+    pub payload: DecodedPayload,
+    /// 破棄時に受信側へ通知する。転送が終わるまでフレームを
+    /// 保持すれば、デコーダは面を再利用しない。
+    _release: Option<std::sync::mpsc::Sender<()>>,
+}
+
+impl DecodedFrame {
+    #[must_use]
+    pub const fn new(payload: DecodedPayload) -> Self {
+        Self {
+            payload,
+            _release: None,
+        }
+    }
+
+    /// 解放通知付きフレームと、その受信側。受信側はフレームの
+    /// 破棄（転送完了または破棄）で通知を受け、次の復号へ進める。
+    #[must_use]
+    pub fn gated(payload: DecodedPayload) -> (Self, std::sync::mpsc::Receiver<()>) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        (
+            Self {
+                payload,
+                _release: Some(tx),
+            },
+            rx,
+        )
+    }
+}
+
+/// ブランド無しの動画デコーダ。別スレッドへ渡して復号だけを行う。
+pub trait VideoDecoder: Send {
     fn width(&self) -> u32;
     fn height(&self) -> u32;
     fn fps(&self) -> f64;
     fn total_frames(&self) -> i64;
     /// 単独で復号できるフレームの番号。昇順。
     fn keyframes(&self) -> Vec<i64>;
-    /// `index` 番目のフレームを RGBA テクスチャにする。
+    /// 前回返したフレームの解放を待つ。[`Self::decode`] の前に
+    /// 呼ぶ。待機は復号時間に数えないため、watchdog の対象外。
+    fn wait_released(&mut self) {}
+    /// `index` 番目のフレームを復号する。GPU 転送は行わない。
+    /// `allow_zero_copy` が偽なら外部ハンドルで返してはならない
+    /// （転送側で import に失敗した後の切り替え）。
     ///
     /// # Errors
     ///
-    /// デコードまたは GPU への転送に失敗した場合。
-    fn frame(&mut self, index: i64, device: &Device, queue: &Queue) -> Result<Texture, String>;
+    /// デコードに失敗した場合。
+    fn decode(&mut self, index: i64, allow_zero_copy: bool) -> Result<DecodedFrame, String>;
 }
 
-pub trait ImageSource: Send {
+/// 転送の失敗。import 失敗だけは、ゼロコピーを切って同じコマを
+/// 復号し直せば回復できるため区別する。
+#[derive(Debug)]
+pub enum UploadError {
+    ImportFailed(String),
+    Failed(String),
+}
+
+impl std::fmt::Display for UploadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ImportFailed(msg) | Self::Failed(msg) => f.write_str(msg),
+        }
+    }
+}
+
+impl std::error::Error for UploadError {}
+
+/// ブランド `'d` の内側で復号済みフレームを RGBA テクスチャへ
+/// 転送する。復号は行わない。
+pub trait FrameUploader<'d>: Send {
+    /// # Errors
+    ///
+    /// GPU への転送に失敗した場合。外部ハンドルの import 失敗は
+    /// [`UploadError::ImportFailed`]。
+    fn upload(
+        &mut self,
+        frame: &DecodedFrame,
+        device: &Device<'d>,
+        queue: &Queue<'d>,
+    ) -> Result<Texture<'d>, UploadError>;
+}
+
+/// 動画1本分の復号側と転送側。開く操作にデバイスは要らない。
+pub struct VideoParts<'d> {
+    pub decoder: Box<dyn VideoDecoder>,
+    pub uploader: Box<dyn FrameUploader<'d> + 'd>,
+}
+
+pub trait ImageSource<'d>: Send {
     fn width(&self) -> u32;
     fn height(&self) -> u32;
     /// # Errors
     /// GPU のテクスチャを作れない場合。
-    fn texture(&self, device: &Device, queue: &Queue) -> Result<Texture, String>;
+    fn texture(&self, device: &Device<'d>, queue: &Queue<'d>) -> Result<Texture<'d>, String>;
 }
 
 pub struct AudioBuffer {
@@ -77,8 +195,17 @@ pub struct MediaMeta {
 unsafe impl Send for MediaMeta {}
 unsafe impl Sync for MediaMeta {}
 
-pub type OpenVideoFn = fn(path: &std::path::Path) -> Result<Box<dyn VideoSource>, String>;
-pub type OpenImageFn = fn(path: &std::path::Path) -> Result<Box<dyn ImageSource>, String>;
+/// 復号側はブランド無し、転送側だけがブランド `'d` を持つ。
+/// 開く操作自体にデバイスは要らず、`_brand` は転送側のブランドを
+/// 固定するためだけのトークン。
+pub type OpenVideoFn = for<'d> fn(
+    path: &std::path::Path,
+    _brand: std::marker::PhantomData<&'d ()>,
+) -> Result<VideoParts<'d>, String>;
+pub type OpenImageFn = for<'d> fn(
+    path: &std::path::Path,
+    device: &Device<'d>,
+) -> Result<Box<dyn ImageSource<'d> + 'd>, String>;
 pub type DecodeAudioFn = fn(path: &std::path::Path) -> Result<AudioBuffer, String>;
 
 pub struct MediaVTable {
@@ -114,15 +241,15 @@ pub struct EncodedChunk {
     pub keyframe: bool,
 }
 
-pub trait VideoEncoder: Send {
+pub trait VideoEncoder<'d>: Send {
     /// # Errors
     ///
     /// エンコードに失敗した場合。
     fn encode_rgba(
         &mut self,
-        rgba: &Texture,
-        device: &Device,
-        queue: &Queue,
+        rgba: &Texture<'d>,
+        device: &Device<'d>,
+        queue: &Queue<'d>,
         pts: i64,
         force_keyframe: bool,
     ) -> Result<Vec<EncodedChunk>, String>;
@@ -142,7 +269,10 @@ pub struct EncoderMeta {
 unsafe impl Send for EncoderMeta {}
 unsafe impl Sync for EncoderMeta {}
 
-pub type CreateEncoderFn = fn(EncodeParameters) -> Result<Box<dyn VideoEncoder>, String>;
+pub type CreateEncoderFn = for<'d> fn(
+    EncodeParameters,
+    device: &Device<'d>,
+) -> Result<Box<dyn VideoEncoder<'d> + 'd>, String>;
 
 pub struct EncoderVTable {
     pub meta: fn() -> &'static EncoderMeta,

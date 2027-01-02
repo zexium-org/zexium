@@ -252,7 +252,7 @@ pub(super) fn panel(painter: &mut Painter, model: &Model, id: &str, width: f32) 
         .with_all(buttons)
 }
 
-impl ShellApp {
+impl ShellApp<'_> {
     pub(super) fn extension_entries(&self, location: &MenuLocation) -> Vec<Entry> {
         entries(self.store.state(), location)
     }

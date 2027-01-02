@@ -9,18 +9,18 @@ use zexium_ecs::systems::get_active_objects_system;
 use zexium_project::export::ExportHost;
 use zexium_renderer::RenderEngine;
 
-struct Session {
+struct Session<'d> {
     world: EcsWorld,
-    engine: RenderEngine,
+    engine: RenderEngine<'d>,
 }
 
-pub struct Exporter {
-    gpu: (Device, Queue),
-    session: Mutex<Option<Session>>,
+pub struct Exporter<'d> {
+    gpu: (Device<'d>, Queue<'d>),
+    session: Mutex<Option<Session<'d>>>,
 }
 
-impl Exporter {
-    pub(crate) const fn new(device: Device, queue: Queue) -> Self {
+impl<'d> Exporter<'d> {
+    pub(crate) const fn new(device: Device<'d>, queue: Queue<'d>) -> Self {
         Self {
             gpu: (device, queue),
             session: Mutex::new(None),
@@ -28,7 +28,7 @@ impl Exporter {
     }
 }
 
-impl ExportHost for Exporter {
+impl ExportHost for Exporter<'_> {
     fn activate_session(&self, dir: &Path) -> Result<(), String> {
         let world = zexium_session::load_world(dir)?;
         let format = world.get_project();

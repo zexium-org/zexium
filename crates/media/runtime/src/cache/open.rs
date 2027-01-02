@@ -1,9 +1,14 @@
 //! プラグインでメディアを開く。
+//!
+//! 動画は復号側（ブランド無し）と転送側（ブランド `'d`）の組で開き、
+//! デバイスは要らない。画像はブランド `'d` のデバイスを要るため、
+//! メタ取得だけの場合は [`probe_image`] が使い捨てブランドの中で
+//! 開き、ブランド無しのメタだけを持ち出す。
 
 use super::super::loader;
 use std::collections::HashSet;
 use std::path::Path;
-use zexium_media_api::{AudioBuffer, ImageSource, VideoSource};
+use zexium_media_api::{AudioBuffer, Device, ImageSource, Runtime, VideoParts};
 
 fn ext_of(path: &Path) -> Result<String, String> {
     path.extension()
@@ -12,10 +17,10 @@ fn ext_of(path: &Path) -> Result<String, String> {
         .ok_or_else(|| t!("拡張子なし: %{arg0}", arg0 = format!("{}", path.display())))
 }
 
-pub(super) fn open_video_excluding(
+pub(super) fn open_video_excluding<'d>(
     path: &Path,
     excluded_plugins: &HashSet<String>,
-) -> Result<(Box<dyn VideoSource>, String), String> {
+) -> Result<(VideoParts<'d>, String), String> {
     eprintln!(
         "{}",
         t!(
@@ -48,7 +53,7 @@ pub(super) fn open_video_excluding(
         let Some(open_fn) = plugin.vtable.open_video else {
             continue;
         };
-        match open_fn(path) {
+        match open_fn(path, std::marker::PhantomData) {
             Ok(decoder) => {
                 eprintln!(
                     "{}",
@@ -81,11 +86,14 @@ pub(super) fn open_video_excluding(
     ))
 }
 
-pub(super) fn open_video(path: &Path) -> Result<(Box<dyn VideoSource>, String), String> {
+pub(super) fn open_video<'d>(path: &Path) -> Result<(VideoParts<'d>, String), String> {
     open_video_excluding(path, &HashSet::new())
 }
 
-pub(super) fn open_image(path: &Path) -> Result<Box<dyn ImageSource>, String> {
+pub(super) fn open_image<'d>(
+    path: &Path,
+    device: &Device<'d>,
+) -> Result<Box<dyn ImageSource<'d> + 'd>, String> {
     let ext = ext_of(path)?;
     let plugin = loader::find_by_extension(&ext).ok_or_else(|| {
         t!(
@@ -99,7 +107,36 @@ pub(super) fn open_image(path: &Path) -> Result<Box<dyn ImageSource>, String> {
             arg0 = plugin.id.clone()
         )
     })?;
-    open_fn(path)
+    open_fn(path, device)
+}
+
+/// ブランド無しの動画メタ。共有キャッシュに置ける。
+#[derive(Clone, Copy)]
+pub(super) struct VideoMeta {
+    pub(super) width: u32,
+    pub(super) height: u32,
+    pub(super) fps: f64,
+    pub(super) total_frames: i64,
+}
+
+/// 開いてメタだけを持ち出す。復号側はブランド無しのため、
+/// デバイスも使い捨てブランドも要らない。
+pub(super) fn probe_video(path: &Path) -> Result<VideoMeta, String> {
+    let (parts, _plugin_id): (VideoParts<'static>, String) = open_video(path)?;
+    Ok(VideoMeta {
+        width: parts.decoder.width(),
+        height: parts.decoder.height(),
+        fps: parts.decoder.fps(),
+        total_frames: parts.decoder.total_frames(),
+    })
+}
+
+/// 使い捨てブランドの中で開き、寸法だけを持ち出す。
+pub(super) fn probe_image(path: &Path, runtime: &Runtime) -> Result<(u32, u32), String> {
+    Device::with(runtime.clone(), |device, _queue| {
+        open_image(path, &device).map(|decoder| (decoder.width(), decoder.height()))
+    })
+    .map_err(|error| format!("{error}"))?
 }
 
 pub(super) fn decode_audio(path: &Path) -> Result<AudioBuffer, String> {

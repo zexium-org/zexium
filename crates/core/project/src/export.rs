@@ -235,40 +235,45 @@ impl RenderQueue {
             q.state = QueueState::CancelRequested;
         }
     }
-    pub fn start(&self, host: Arc<dyn ExportHost>) {
+    /// キューが空になるまで現在のスレッドで書き出す。実行中なら何もしない。
+    ///
+    /// ホスト実装はブランド資源を持つため `Arc<dyn ExportHost>`
+    /// （暗黙に `'static`）では受けられない。別スレッドで回す場合は
+    /// 呼び出し側がスレッドを生成し、その内側でブランドを開いて
+    /// ホストを作り、ここへ渡す。
+    pub fn drain(&self, host: &dyn ExportHost) {
         {
-            let q = lock(&self.inner);
+            let mut q = lock(&self.inner);
             if q.state == QueueState::Running || q.state == QueueState::CancelRequested {
                 return;
             }
+            // 最初のジョブを取り出す前に実行中へ倒し、二重の drain を防ぐ。
+            q.state = QueueState::Running;
         }
-        let inner = self.inner.clone();
-        std::thread::spawn(move || {
-            loop {
-                let next = {
-                    let mut q = lock(&inner);
-                    let Some(mut item) = q.jobs.pop_front() else {
-                        q.state = QueueState::Completed;
-                        q.current = None;
-                        break;
-                    };
-                    let cancel = item.job.cancel.get_or_insert_default().clone();
-                    q.current = Some(JobHandle {
-                        id: item.id,
-                        cancel,
-                    });
-                    q.state = QueueState::Running;
-                    item
+        loop {
+            let next = {
+                let mut q = lock(&self.inner);
+                let Some(mut item) = q.jobs.pop_front() else {
+                    q.state = QueueState::Completed;
+                    q.current = None;
+                    break;
                 };
-                if let Err(error) = host.activate_session(&next.project_dir) {
-                    eprintln!("[Zexium][export] キュージョブをスキップ: {error}");
-                    lock(&inner).current = None;
-                    continue;
-                }
-                let _ = run(host.as_ref(), next.job);
-                lock(&inner).current = None;
+                let cancel = item.job.cancel.get_or_insert_default().clone();
+                q.current = Some(JobHandle {
+                    id: item.id,
+                    cancel,
+                });
+                q.state = QueueState::Running;
+                item
+            };
+            if let Err(error) = host.activate_session(&next.project_dir) {
+                eprintln!("[Zexium][export] キュージョブをスキップ: {error}");
+                lock(&self.inner).current = None;
+                continue;
             }
-        });
+            let _ = run(host, next.job);
+            lock(&self.inner).current = None;
+        }
     }
 }
 

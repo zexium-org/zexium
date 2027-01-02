@@ -51,8 +51,8 @@ pub fn cubic([black, shadow, highlight, white]: [f32; 4]) -> [f32; 4] {
     [a, b, c, black]
 }
 
-impl Compositor {
-    pub(crate) fn effects(&mut self, request: &Request) -> Result<Vec<Effect>, String> {
+impl<'d> Compositor<'d> {
+    pub(crate) fn effects(&mut self, request: &Request) -> Result<Vec<Effect<'d>>, String> {
         let get = |key: &str, default: f32| request.value(key, default);
         Ok(match request.id.as_str() {
             "lens_blur" => vec![Effect::GaussianBlur {

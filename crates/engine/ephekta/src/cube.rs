@@ -39,7 +39,7 @@ pub fn parse(text: &str) -> Result<Lut, String> {
     Ok(Lut { size, data })
 }
 
-impl Compositor {
+impl Compositor<'_> {
     pub(crate) fn lut(&mut self, path: &Path) -> Result<&Lut, String> {
         if !self.luts.contains_key(path) {
             let text =

@@ -11,7 +11,7 @@ use super::prepare::Prepared;
 use super::shaders::EffectObjectDrawKind;
 use super::{
     ActiveObject, CapturedObjects, Color, ProjectResource, RenderEngine, Texture, UNIT_SIZE_PX,
-    by_kind_id, is_device_lost,
+    by_kind_id, encoder, is_device_lost,
 };
 use zexium_foundation::num::real_u32;
 
@@ -44,7 +44,7 @@ impl Scope<'_> {
     }
 }
 
-impl RenderEngine {
+impl<'d> RenderEngine<'d> {
     pub fn render(
         &mut self,
         world: &zexium_ecs::EcsWorld,
@@ -108,28 +108,33 @@ impl RenderEngine {
         self.sync_texture();
     }
 
-    fn draw_segment(&self, items: &[Prepared<'_>], clear: Option<Color>) {
-        let mut encoder = self
-            .device
-            .create_command_encoder(Some("Render Segment Encoder"));
+    fn draw_segment(&self, items: &[Prepared<'d, '_>], clear: Option<Color>) {
+        let mut encoder = encoder(&self.device, "Render Segment Encoder");
         {
-            let mut pass = self.begin_main_pass(&mut encoder, "Render Pass Segment", clear);
+            // 最初のパイプライン設定で typestate を進める。描画ごとに張り替える。
+            let Some(first) = self.media_pipeline.first() else {
+                return;
+            };
+            let mut pass = self
+                .begin_main_pass(&mut encoder, "Render Pass Segment", clear)
+                .set_pipeline(first);
             for item in items {
                 if let Some(index) = item.standard {
-                    self.draw_standard_pass(&mut pass, item.obj, index);
+                    pass = self.draw_standard_pass(pass, item.obj, index);
                 }
                 if let (Some(texture), Some(index)) = (&item.frame, item.media) {
-                    self.draw_media_pass(&mut pass, texture, index, item.obj.blend_mode);
+                    pass = self.draw_media_pass(pass, texture, index, item.obj.blend_mode);
                 }
                 if let Some(draw) = &item.raster {
-                    self.draw_text_pass(
-                        &mut pass,
+                    pass = self.draw_text_pass(
+                        pass,
                         draw.clip_instance,
                         draw.index,
                         item.obj.blend_mode,
                     );
                 }
             }
+            drop(pass);
         }
         self.submit(encoder);
     }
@@ -137,7 +142,7 @@ impl RenderEngine {
     /// 1 つを専用の描き先へ描き、エフェクトを掛けて合成する。描く内容がなければ false。
     fn draw_effect_object(
         &mut self,
-        item: &Prepared<'_>,
+        item: &Prepared<'d, '_>,
         pool: usize,
         fps: u32,
         clear: Option<Color>,
@@ -186,9 +191,9 @@ impl RenderEngine {
     /// エフェクトを掛け、合成する面の行列と、画素ごとの深度の有無を返す。
     fn apply_object_effects(
         &mut self,
-        item: &Prepared<'_>,
+        item: &Prepared<'d, '_>,
         pool: usize,
-        pool_tex: &Texture,
+        pool_tex: &Texture<'d>,
         fps: u32,
     ) -> ([f32; 16], bool) {
         let obj = item.obj;
@@ -261,7 +266,7 @@ impl RenderEngine {
 }
 
 /// 画像の画素数。画像を持たない図形はオブジェクトの 1 単位。
-pub(super) fn frame_size(frame: Option<&Texture>) -> [f32; 2] {
+pub(super) fn frame_size(frame: Option<&Texture<'_>>) -> [f32; 2] {
     frame.map_or([UNIT_SIZE_PX; 2], |texture| {
         [texture.width(), texture.height()].map(real_u32)
     })

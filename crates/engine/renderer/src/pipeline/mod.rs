@@ -39,11 +39,67 @@ use bind_layouts::{
     NGPU_CLIP_COMPOSITE_BINDINGS, NGPU_COMPOSITE_BINDINGS, NGPU_MEDIA_BINDINGS,
     NGPU_STANDARD_BINDINGS,
 };
-use ngpu::api::{
-    Access, AddressMode, Buffer, BufferDesc, BufferFlags, BufferKind, Color, ColorAttachment,
-    ComputePipeline, FilterMode, LoadOp, RenderPass, RenderPassDesc, RenderPipeline, RenderTarget,
-    ResourceAccess, ResourceUse, Sampler, SamplerDesc, StoreOp, Texture,
+use ngpu::api::device::{CommandEncoderDesc, Device, Queue, SlotPolicy};
+use ngpu::api::encoder::{
+    BoundDraw, BufferUse, Color, ColorAttachment, CommandEncoder, LoadOp, NoPipeline, PushWords,
+    Raster, RenderPass, RenderPassDesc, ResourceUse, StoreOp, TextureUse,
 };
+use ngpu::api::pipeline::{AnySignature, RenderTarget};
+use ngpu::api::resource::{
+    AddressMode, AnyBufferKind, AnyTextureKind, BufferDesc, BufferUsage, FilterMode,
+    MemoryPlacement, ResourceAccess, Sampler, SamplerDesc, ScatteredKind,
+};
+
+/// kind消去済みテクスチャ。ブランド`'d`は消去しない。
+pub(super) type Texture<'d> = ngpu::api::resource::Texture<'d, AnyTextureKind>;
+/// kind消去済みバッファ。
+pub(super) type Buffer<'d> = ngpu::api::resource::Buffer<'d, AnyBufferKind>;
+/// 色1枚・署名消去済みレンダーパイプライン。
+pub(super) type RenderPipeline<'d> = ngpu::api::pipeline::RenderPipeline<'d, 1, AnySignature>;
+/// 色2枚版（押し出し）。
+pub(super) type RenderPipeline2<'d> = ngpu::api::pipeline::RenderPipeline<'d, 2, AnySignature>;
+/// 署名消去済みcomputeパイプライン。
+pub(super) type ComputePipeline<'d> = ngpu::api::pipeline::ComputePipeline<'d, AnySignature>;
+/// 色1枚の描き先。
+pub(super) type Target<'d> = RenderTarget<'d, 1>;
+/// 色2枚の描き先（押し出し）。
+pub(super) type Target2<'d> = RenderTarget<'d, 2>;
+/// パイプライン未設定のレンダーパス（色`N`枚）。
+pub(super) type Pass<'d, 'a, const N: usize> = RenderPass<'d, 'a, NoPipeline, N>;
+/// ラスタパイプライン設定済みのレンダーパス（色`N`枚）。
+pub(super) type BoundPass<'d, 'a, const N: usize> =
+    RenderPass<'d, 'a, BoundDraw<Raster, AnySignature>, N>;
+
+/// `label` のコマンドエンコーダを開始する。
+pub(super) fn encoder<'d>(device: &Device<'d>, label: &'static str) -> CommandEncoder<'d> {
+    device.create_command_encoder(&CommandEncoderDesc { label: Some(label) })
+}
+
+/// 散らばった読み取りバッファ（`BufRO`）を作り、kindを消去して保持する。
+pub(super) fn create_scattered_buffer<'d>(
+    device: &Device<'d>,
+    label: &'static str,
+    size: u64,
+    element_stride: u32,
+) -> Result<Buffer<'d>, String> {
+    let size = std::num::NonZeroU64::new(size).ok_or_else(|| "バッファ寸法が0です".to_owned())?;
+    device
+        .create_buffer(
+            SlotPolicy::Wait,
+            &BufferDesc {
+                label: Some(label),
+                size,
+                kind: ScatteredKind {
+                    element_stride: std::num::NonZeroU32::new(element_stride),
+                    placement: MemoryPlacement::DeviceLocal,
+                },
+                usage: BufferUsage::COPY_DST,
+            },
+        )
+        .map(ngpu::api::resource::Buffer::erase_kind)
+        .map_err(|error| format!("{}: {error}", t!("バッファ生成失敗")))
+}
+
 use shaders::{
     BLEND_VARIANT_COUNT, build_clip_composite_pipelines, build_composite_pipelines,
     build_media_pipelines, build_readback_pipeline, build_standard_pipelines,
@@ -81,81 +137,83 @@ fn to_byte(value: f32) -> u8 {
     u8::try_from(level).unwrap_or(0)
 }
 
-fn create_uniform_buffer(
-    device: &ngpu::api::Device,
+fn create_uniform_buffer<'d>(
+    device: &Device<'d>,
     label: &'static str,
     stride: u64,
-) -> Result<Buffer, String> {
-    device
-        .create_buffer(&BufferDesc {
-            label: Some(label),
-            size: stride.saturating_mul(MAX_OBJECTS),
-            kind: BufferKind::Scattered,
-            element_stride: u32::try_from(stride).ok(),
-            flags: BufferFlags::COPY_DST,
-        })
-        .map_err(|error| format!("{}: {error}", t!("uniformバッファ生成失敗")))
+) -> Result<Buffer<'d>, String> {
+    create_scattered_buffer(
+        device,
+        label,
+        stride.saturating_mul(MAX_OBJECTS),
+        u32::try_from(stride).unwrap_or(0),
+    )
 }
 
-fn create_sampler(device: &ngpu::api::Device) -> Result<Sampler, String> {
+fn create_sampler<'d>(device: &Device<'d>) -> Result<Sampler<'d>, String> {
     device
-        .create_sampler(&SamplerDesc {
-            address_mode_u: AddressMode::ClampToEdge,
-            address_mode_v: AddressMode::ClampToEdge,
-            address_mode_w: AddressMode::ClampToEdge,
-            mag_filter: FilterMode::Linear,
-            min_filter: FilterMode::Linear,
-            ..Default::default()
-        })
+        .create_sampler(
+            SlotPolicy::Wait,
+            &SamplerDesc {
+                address_mode_u: AddressMode::ClampToEdge,
+                address_mode_v: AddressMode::ClampToEdge,
+                address_mode_w: AddressMode::ClampToEdge,
+                mag_filter: FilterMode::Linear,
+                min_filter: FilterMode::Linear,
+                ..Default::default()
+            },
+        )
         .map_err(|error| format!("{}: {error}", t!("サンプラ生成失敗")))
 }
 
-pub struct RenderEngine {
-    pub device: ngpu::api::Device,
-    pub queue: ngpu::api::Queue,
+pub struct RenderEngine<'d> {
+    pub device: Device<'d>,
+    pub queue: Queue<'d>,
     /// メイン描画先（色＋深度）。
-    pub target: RenderTarget,
+    pub target: Target<'d>,
     /// `target` 色のサンプル／読み戻し用コピー。
-    pub texture: Texture,
-    uniform_buffer: Buffer,
-    media_uniform_buffer: Buffer,
+    pub texture: Texture<'d>,
+    uniform_buffer: Buffer<'d>,
+    media_uniform_buffer: Buffer<'d>,
     font_source: FontSource,
     fonts: HashMap<(String, bool, bool), FontArc>,
-    raster_targets: HashMap<u64, RasterTarget>,
+    raster_targets: HashMap<u64, RasterTarget<'d>>,
     pub render_width: u32,
     pub render_height: u32,
     /// 描く画像の使い道。
     pub usage: Usage,
-    pipelines: HashMap<u32, ([RenderPipeline; BLEND_VARIANT_COUNT], u32)>,
-    sampler: Sampler,
-    effect_ping: Texture,
-    effect_pong: Texture,
-    effect_object_pool: Vec<composite::ObjectTarget>,
-    composite_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
-    clip_composite_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
-    media_pipeline: [RenderPipeline; BLEND_VARIANT_COUNT],
-    readback_pipeline: ComputePipeline,
-    scene_texture_cache: HashMap<ComposeCacheKey, Texture>,
-    dummy_map_texture: Texture,
+    pipelines: HashMap<u32, ([RenderPipeline<'d>; BLEND_VARIANT_COUNT], u32)>,
+    sampler: Sampler<'d>,
+    effect_ping: Texture<'d>,
+    effect_pong: Texture<'d>,
+    effect_object_pool: Vec<composite::ObjectTarget<'d>>,
+    composite_pipeline: [RenderPipeline<'d>; BLEND_VARIANT_COUNT],
+    clip_composite_pipeline: [RenderPipeline<'d>; BLEND_VARIANT_COUNT],
+    media_pipeline: [RenderPipeline<'d>; BLEND_VARIANT_COUNT],
+    readback_pipeline: ComputePipeline<'d>,
+    scene_texture_cache: HashMap<ComposeCacheKey, Texture<'d>>,
+    dummy_map_texture: Texture<'d>,
     hot_reload_rx: Option<std::sync::mpsc::Receiver<ReloadEvent>>,
     /// 映像は指定フレームの復号を待って描く。書き出しと解析で使う。
     pub wait_for_media: bool,
-    compositor: Option<zexium_ephekta::Compositor>,
-    extrude_pipeline: Option<RenderPipeline>,
+    compositor: Option<zexium_ephekta::Compositor<'d>>,
+    extrude_pipeline: Option<RenderPipeline2<'d>>,
     /// 押し出した立体。クリップごと。
-    solids: HashMap<u64, extrude::Solid>,
+    solids: HashMap<u64, extrude::Solid<'d>>,
     /// 立体を描く間だけ使う、色と深度テストの描き先。
-    extrude_target: Option<ngpu::api::RenderTarget>,
-    plugin_pipelines: HashMap<String, RenderPipeline>,
-    plugin_compute_pipelines: HashMap<String, ngpu::api::ComputePipeline>,
+    extrude_target: Option<Target2<'d>>,
+    plugin_pipelines: HashMap<String, RenderPipeline<'d>>,
+    plugin_compute_pipelines: HashMap<String, ComputePipeline<'d>>,
+    /// ブランド内所有のメディアキャッシュ。描画器ごとに別。
+    media: zexium_media_runtime::cache::MediaCache<'d>,
 }
 
-impl RenderEngine {
+impl<'d> RenderEngine<'d> {
     /// # Errors
     /// GPU の資源を作れない場合。
     pub fn new(
-        device: ngpu::api::Device,
-        queue: ngpu::api::Queue,
+        device: Device<'d>,
+        queue: Queue<'d>,
         width: u32,
         height: u32,
     ) -> Result<Self, String> {
@@ -206,74 +264,39 @@ impl RenderEngine {
             extrude_target: None,
             plugin_pipelines: HashMap::new(),
             plugin_compute_pipelines: HashMap::new(),
+            media: zexium_media_runtime::cache::MediaCache::new(device.clone(), queue.clone()),
             device,
             queue,
         })
     }
 
     /// 新しいngpuデバイス／キューで全リソースを作り直す。
+    /// ブランドが変わるため消費して新しいエンジンを返し、
+    /// GPU以外の状態（寸法・用途・フォント・ホットリロード）は引き継ぐ。
     ///
     /// # Errors
-    /// GPU の資源を作れない場合。元の状態を保つ。
-    pub fn reconfigure_accelerator(
-        &mut self,
-        new_device: ngpu::api::Device,
-        new_queue: ngpu::api::Queue,
+    /// GPU の資源を作れない場合。
+    pub fn reconfigure_accelerator<'e>(
+        self,
+        new_device: Device<'e>,
+        new_queue: Queue<'e>,
         backend_kind: zexium_shared_abi::AcceleratorBackend,
         host_table_id: u64,
-    ) -> Result<(), String> {
-        install_device_lost_watcher(&new_device);
+    ) -> Result<RenderEngine<'e>, String> {
         reset_device_lost();
-        let (width, height) = (self.render_width, self.render_height);
-        let target = create_render_target(&new_device, width, height)?;
-        let texture = create_texture(&new_device, "Main Texture", width, height)?;
-        let uniform_buffer = create_uniform_buffer(
-            &new_device,
-            "Standard Object Uniform Buffer",
-            STANDARD_UNIFORM_SIZE,
-        )?;
-        let media_uniform_buffer =
-            create_uniform_buffer(&new_device, "Media Uniform Buffer", MEDIA_UNIFORM_SIZE)?;
-        let pipelines = build_standard_pipelines(&new_device)?;
-        let sampler = create_sampler(&new_device)?;
-        let effects = [
-            create_effect_texture(&new_device, width, height)?,
-            create_effect_texture(&new_device, width, height)?,
-        ];
-        let composite_pipeline = build_composite_pipelines(&new_device)?;
-        let clip_composite_pipeline = build_clip_composite_pipelines(&new_device)?;
-        let media_pipeline = build_media_pipelines(&new_device)?;
-        let readback_pipeline = build_readback_pipeline(&new_device)?;
-        let dummy_map_texture = create_dummy_map_texture(&new_device, &new_queue)?;
-
-        self.target = target;
-        self.texture = texture;
-        self.uniform_buffer = uniform_buffer;
-        self.media_uniform_buffer = media_uniform_buffer;
-        self.pipelines = pipelines;
-        self.sampler = sampler;
-        [self.effect_ping, self.effect_pong] = effects;
-        self.effect_object_pool.clear();
-        self.composite_pipeline = composite_pipeline;
-        self.clip_composite_pipeline = clip_composite_pipeline;
-        self.media_pipeline = media_pipeline;
-        self.readback_pipeline = readback_pipeline;
-        self.dummy_map_texture = dummy_map_texture;
-        self.scene_texture_cache.clear();
-        self.raster_targets.clear();
-        self.solids.clear();
-        self.extrude_target = None;
-        self.compositor = None;
-        self.plugin_pipelines.clear();
-        self.plugin_compute_pipelines.clear();
-        self.device = new_device;
-        self.queue = new_queue;
+        let mut engine =
+            RenderEngine::new(new_device, new_queue, self.render_width, self.render_height)?;
+        engine.usage = self.usage;
+        engine.wait_for_media = self.wait_for_media;
+        engine.font_source = self.font_source;
+        engine.fonts = self.fonts;
+        engine.hot_reload_rx = self.hot_reload_rx;
         let handle = zexium_shared_abi::AcceleratorHandleV2::new(backend_kind, host_table_id);
         zexium_infra::gpu_shared::broadcast_accelerator_v2(&handle);
-        Ok(())
+        Ok(engine)
     }
 
-    pub(super) fn submit(&self, encoder: ngpu::api::CommandEncoder) {
+    pub(super) fn submit(&self, encoder: CommandEncoder<'d>) {
         match encoder.finish() {
             Ok(buffer) => {
                 if let Err(err) = self.queue.submit([buffer]) {
@@ -300,7 +323,7 @@ impl RenderEngine {
         label: &'static str,
         width: u32,
         height: u32,
-    ) -> Result<(RenderTarget, Texture, [Texture; 2]), String> {
+    ) -> Result<(Target<'d>, Texture<'d>, [Texture<'d>; 2]), String> {
         Ok((
             create_render_target(&self.device, width, height)?,
             create_texture(&self.device, label, width, height)?,
@@ -332,7 +355,7 @@ impl RenderEngine {
         Ok(())
     }
 
-    fn ensure_effect_object_target(&mut self, index: usize) -> Result<Texture, String> {
+    fn ensure_effect_object_target(&mut self, index: usize) -> Result<Texture<'d>, String> {
         while self.effect_object_pool.len() <= index {
             self.effect_object_pool.push(composite::ObjectTarget::new(
                 &self.device,
@@ -349,10 +372,10 @@ impl RenderEngine {
     /// メインターゲットへのレンダーパスを開始する。
     pub(super) fn begin_main_pass<'a>(
         &'a self,
-        encoder: &'a mut ngpu::api::CommandEncoder,
+        encoder: &'a mut CommandEncoder<'d>,
         label: &'static str,
         clear: Option<Color>,
-    ) -> RenderPass<'a> {
+    ) -> Pass<'d, 'a, 1> {
         encoder.begin_render_pass(&RenderPassDesc {
             label: Some(label),
             colors: &[ColorAttachment {
@@ -362,6 +385,7 @@ impl RenderEngine {
                 store: StoreOp::Store,
             }],
             depth_clear: clear.map(|_| 1.0),
+            proof: None,
         })
     }
 }

@@ -49,9 +49,14 @@ pub(super) fn homography(from: &[f32; 16], to: &[f32; 16]) -> Option<[[f32; 3]; 
     Some(source.map(|row| inverse.map(|column| dot(row, column) / determinant)))
 }
 
-impl RenderEngine {
+impl<'d> RenderEngine<'d> {
     /// `from` の配置で描いた `texture` を、`to` の配置へ写す。
-    pub(super) fn warp_placement(&mut self, texture: &Texture, from: &[f32; 16], to: &[f32; 16]) {
+    pub(super) fn warp_placement(
+        &mut self,
+        texture: &Texture<'d>,
+        from: &[f32; 16],
+        to: &[f32; 16],
+    ) {
         if from.map(f32::to_bits) == to.map(f32::to_bits) {
             return;
         }

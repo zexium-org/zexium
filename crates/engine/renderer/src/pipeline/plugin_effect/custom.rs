@@ -8,11 +8,11 @@ use std::collections::HashMap;
 use zexium_effect_api::{CacheHandle, CacheImageRef};
 use zexium_shared_abi::{ComputeDispatch, ResourceKind, ResourceRef, StrRef};
 
-pub(super) struct CustomState {
-    pub(super) engine: *mut RenderEngine,
-    pub(super) src: Texture,
-    pub(super) dst: Texture,
-    pub(super) resources: HashMap<String, Texture>,
+pub(super) struct CustomState<'d> {
+    pub(super) engine: *mut RenderEngine<'d>,
+    pub(super) src: Texture<'d>,
+    pub(super) dst: Texture<'d>,
+    pub(super) resources: HashMap<String, Texture<'d>>,
     pub(super) context: EffectContext,
 }
 
@@ -24,13 +24,23 @@ fn source_key(prefix: &str, source: &str) -> String {
 }
 
 thread_local! {
-    pub(super) static CUSTOM_STATE: RefCell<Option<Box<CustomState>>> = const { RefCell::new(None) };
+    /// ブランドは消去して保持する。格納は `run_custom_render` の
+    /// 同期呼び出し中だけであり、コールバックもその中でしか呼ばれない
+    /// （ABI契約）。呼び出し終了時に必ず取り除く。
+    pub(super) static CUSTOM_STATE: RefCell<Option<Box<CustomState<'static>>>> =
+        const { RefCell::new(None) };
 }
 
-fn with_custom<R>(f: impl FnOnce(&mut CustomState, &mut RenderEngine) -> R) -> Option<R> {
+fn with_custom<'d, R>(
+    f: impl FnOnce(&mut CustomState<'d>, &mut RenderEngine<'d>) -> R,
+) -> Option<R> {
     CUSTOM_STATE.with(|cell| {
         let mut guard = cell.borrow_mut();
         let state = guard.as_mut()?;
+        // Safety: 格納中の状態は現在の `run_custom_render` のブランド
+        // `'d` のもので、コールバックはその同期呼び出し中だけに来る。
+        let state: &mut CustomState<'d> =
+            unsafe { &mut *std::ptr::from_mut::<CustomState<'static>>(state) };
         let engine = unsafe { &mut *state.engine };
         Some(f(state, engine))
     })
@@ -42,7 +52,7 @@ fn resource_key(resource: ResourceRef) -> String {
 }
 
 /// リソースの画素寸法。名前の末尾 `/N` は縦横を 1/2^N にした一時バッファを表す。
-fn resource_size(engine: &RenderEngine, resource: ResourceRef) -> (u32, u32) {
+fn resource_size(engine: &RenderEngine<'_>, resource: ResourceRef) -> (u32, u32) {
     // Safety: 名前はプラグインの静的領域を指し、呼び出し中有効。
     let name = unsafe { resource.name.try_as_str() }.unwrap_or("");
     let level = name
@@ -54,11 +64,11 @@ fn resource_size(engine: &RenderEngine, resource: ResourceRef) -> (u32, u32) {
     (scaled(engine.render_width), scaled(engine.render_height))
 }
 
-fn resolve_resource(
-    state: &mut CustomState,
-    engine: &RenderEngine,
+fn resolve_resource<'d>(
+    state: &mut CustomState<'d>,
+    engine: &RenderEngine<'d>,
     resource: ResourceRef,
-) -> Option<Texture> {
+) -> Option<Texture<'d>> {
     match resource.kind {
         ResourceKind::Object => Some(state.src.clone()),
         ResourceKind::Framebuffer => Some(state.dst.clone()),
@@ -229,10 +239,10 @@ pub(super) unsafe extern "C" fn custom_set_resource_data(
             .collect();
         engine
             .queue
-            .write_texture(
+            .write_texture_sync(
                 &tex,
                 &bytes,
-                &ngpu::api::TextureDataLayout {
+                &ngpu::api::resource::TextureDataLayout {
                     mip_level: 0,
                     x: 0,
                     y: 0,

@@ -10,12 +10,12 @@ use zexium_foundation::components::TextContent;
 use zexium_foundation::num::real_u32;
 
 /// 描画に使う値を揃えたオブジェクト。
-pub(super) struct Prepared<'a> {
+pub(super) struct Prepared<'d, 'a> {
     pub obj: &'a ActiveObject,
     /// 動画・画像・合成結果。
-    pub frame: Option<Texture>,
+    pub frame: Option<Texture<'d>>,
     /// 型抜きに使う画像。
-    pub mold: Option<Texture>,
+    pub mold: Option<Texture<'d>>,
     /// 基準点を反映した行列。
     pub mvp: [f32; 16],
     pub media: Option<u32>,
@@ -50,19 +50,19 @@ impl Slots {
     }
 }
 
-impl RenderEngine {
+impl<'d> RenderEngine<'d> {
     /// 入れ子の合成を済ませてから、uniform を書き込む。
     pub(super) fn prepare<'a>(
         &mut self,
         scope: Scope<'_>,
         objects: &'a [ActiveObject],
         project: &ProjectResource,
-    ) -> Vec<Prepared<'a>> {
-        let frames: Vec<Option<Texture>> = objects
+    ) -> Vec<Prepared<'d, 'a>> {
+        let frames: Vec<Option<Texture<'d>>> = objects
             .iter()
             .map(|obj| self.source_frame(scope, obj))
             .collect();
-        let molds: Vec<Option<Texture>> = objects
+        let molds: Vec<Option<Texture<'d>>> = objects
             .iter()
             .map(|obj| self.mold_frame(scope, obj))
             .collect();
@@ -70,7 +70,7 @@ impl RenderEngine {
         let mut media_slots = Slots::default();
         let mut standard_slots = Slots::default();
         let mut pools = 0..config::MAX_EFFECT_OBJECTS;
-        let mut prepared: Vec<Prepared<'a>> = objects
+        let mut prepared: Vec<Prepared<'d, 'a>> = objects
             .iter()
             .zip(frames)
             .zip(molds)
@@ -159,7 +159,7 @@ impl RenderEngine {
     }
 
     /// オブジェクトが画像として持つ内容。
-    fn source_frame(&mut self, scope: Scope<'_>, obj: &ActiveObject) -> Option<Texture> {
+    fn source_frame(&mut self, scope: Scope<'_>, obj: &ActiveObject) -> Option<Texture<'d>> {
         let stable_id = stable_id_of(obj.kind_id);
         if matches!(stable_id, Some(VIDEO_STABLE_ID | IMAGE_STABLE_ID)) {
             return self.media_frame(obj);
@@ -208,16 +208,13 @@ impl RenderEngine {
         }
     }
 
-    fn media_frame(&self, obj: &ActiveObject) -> Option<Texture> {
+    fn media_frame(&self, obj: &ActiveObject) -> Option<Texture<'d>> {
         let src = obj.media_source.as_ref()?;
-        let cache = zexium_media_runtime::cache::global();
         let (path, key, index) = (&src.path, obj.clip_instance, obj.source_frame);
         let frame = if self.wait_for_media {
-            cache
-                .wait_frame_at(path, key, index, &self.device, &self.queue)
-                .map(Some)
+            self.media.wait_frame_at(path, key, index).map(Some)
         } else {
-            cache.frame_at(path, key, index, &self.device, &self.queue)
+            self.media.frame_at(path, key, index)
         };
         frame
             .inspect_err(|err| {
@@ -237,7 +234,7 @@ impl RenderEngine {
             .flatten()
     }
 
-    fn mold_frame(&mut self, scope: Scope<'_>, obj: &ActiveObject) -> Option<Texture> {
+    fn mold_frame(&mut self, scope: Scope<'_>, obj: &ActiveObject) -> Option<Texture<'d>> {
         let info = obj.clip_target?;
         let objects = scope
             .captured

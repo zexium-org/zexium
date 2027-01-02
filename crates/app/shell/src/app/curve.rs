@@ -19,7 +19,7 @@ const ZOOM_STEP: f32 = 1.15;
 /// 矢印キーの移動量。`Shift` は 10 倍。
 const NUDGE: f32 = 0.01;
 
-impl ShellApp {
+impl ShellApp<'_> {
     pub(super) fn open_curve(&mut self, target: TrackRef) {
         let project = self.workspace().active();
         self.curve = CurveEditor::open(project.world(), project.id(), target);

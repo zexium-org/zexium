@@ -1,5 +1,9 @@
 use image::GenericImageView;
-use ngpu::api::{TextureDataLayout, TextureDesc, TextureFlags, TextureFormat, TextureKind};
+use ngpu::api::device::SlotPolicy;
+use ngpu::api::resource::{
+    Extent2D, InterpolatedKind, MipLevels, SampledFormat, TextureDataLayout, TextureDesc,
+    TextureFlags,
+};
 use std::path::Path;
 use zexium_media_api::{Device, ImageSource, Queue, Texture};
 
@@ -70,7 +74,7 @@ impl StaticImageDecoder {
     }
 }
 
-impl ImageSource for StaticImageDecoder {
+impl<'d> ImageSource<'d> for StaticImageDecoder {
     fn width(&self) -> u32 {
         self.width
     }
@@ -78,20 +82,27 @@ impl ImageSource for StaticImageDecoder {
         self.height
     }
 
-    fn texture(&self, device: &Device, queue: &Queue) -> Result<Texture, String> {
+    fn texture(&self, device: &Device<'d>, queue: &Queue<'d>) -> Result<Texture<'d>, String> {
+        let side = |value: u32| {
+            std::num::NonZeroU32::new(value.max(1)).unwrap_or(std::num::NonZeroU32::MIN)
+        };
         let texture = device
-            .create_texture(&TextureDesc {
-                label: Some("static-image"),
-                width: self.width.max(1),
-                height: self.height.max(1),
-                format: TextureFormat::Rgba16Float,
-                kind: TextureKind::Interpolated,
-                flags: TextureFlags::COPY_DST,
-                mip_levels: 1,
-            })
-            .map_err(|error| format!("static-image texture: {error}"))?;
+            .create_texture(
+                SlotPolicy::Wait,
+                &TextureDesc {
+                    label: Some("static-image"),
+                    extent: Extent2D::new(side(self.width), side(self.height)),
+                    kind: InterpolatedKind {
+                        format: SampledFormat::Rgba16Float,
+                    },
+                    flags: TextureFlags::COPY_DST,
+                    mip_levels: MipLevels::ONE,
+                },
+            )
+            .map_err(|error| format!("static-image texture: {error}"))?
+            .erase_kind();
         let float_data = zexium_color::u8_to_rgba16f(&self.rgba);
-        let _ = queue.write_texture(
+        let _ = queue.write_texture_sync(
             &texture,
             bytemuck::cast_slice(&float_data),
             &TextureDataLayout {
@@ -123,8 +134,11 @@ fn meta() -> &'static MediaMeta {
     &META
 }
 
-fn open_image(path: &Path) -> Result<Box<dyn ImageSource>, String> {
-    StaticImageDecoder::open(path).map(|d| Box::new(d) as Box<dyn ImageSource>)
+fn open_image<'d>(
+    path: &Path,
+    _device: &Device<'d>,
+) -> Result<Box<dyn ImageSource<'d> + 'd>, String> {
+    StaticImageDecoder::open(path).map(|d| Box::new(d) as Box<dyn ImageSource<'d> + 'd>)
 }
 
 /// # Safety

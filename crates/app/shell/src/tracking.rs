@@ -15,8 +15,8 @@ use crate::timeline::Placement;
 /// クリップの全フレームを描いて追跡し、結果をキーフレームにする編集を返す。
 ///
 /// 追跡対象は、下のレイヤーの画面かオブジェクト自身。描き終わるまで戻らない。
-pub fn analyze(
-    (device, queue): (Device, Queue),
+pub fn analyze<'d>(
+    (device, queue): (Device<'d>, Queue<'d>),
     world: &EcsWorld,
     id: usize,
     index: usize,

@@ -39,7 +39,7 @@ pub(super) fn shell_of(key: WindowKey) -> Option<u32> {
     u32::try_from(key.0.checked_sub(SHELLS)?).ok()
 }
 
-impl ShellApp {
+impl ShellApp<'_> {
     pub(super) fn shell_id(&self) -> Option<u32> {
         shell_of(self.window)
     }

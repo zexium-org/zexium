@@ -7,11 +7,21 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use zexium_shared_abi::num;
 
-use ephekta::ngpu::api::{Texture, TextureDesc, TextureFlags, TextureFormat, TextureKind};
-use ephekta::{ColorMeta, CropRect, Ephekta, FrameDesc, LayerSource, Output, ToneMap, Transform};
+use ephekta::ngpu::api::device::SlotPolicy;
+use ephekta::ngpu::api::resource::{
+    AnyTextureKind, DirectInterpolatedKind, Extent2D, MipLevels, StorageFormat, TextureDesc,
+    TextureFlags,
+};
+use ephekta::{
+    ColorMeta, CropRect, Ephekta, FrameDesc, LayerSource, Output, PlanarVideoFrame, ToneMap,
+    Transform,
+};
 
 pub use effect::{Request, is_host_effect, is_passthrough};
-pub use ephekta::ngpu::api::{Device, ExternalHandle, Queue};
+pub use ephekta::ngpu::api::device::{Device, Queue};
+pub use ephekta::ngpu::api::resource::ExternalHandle;
+/// kind消去済みテクスチャ。ブランド`'d`は消去しない。
+pub type Texture<'d> = ephekta::ngpu::api::resource::Texture<'d, AnyTextureKind>;
 pub use ephekta::{
     Blend, Effect, Extrusion, Light, MAX_PLANES, Mesh, Plane, PlaneLighting, Surface, VideoFormat,
 };
@@ -33,8 +43,8 @@ pub struct MotionBlur {
 }
 
 /// 深度平面の場面。
-pub struct Scene {
-    pub planes: Vec<Plane>,
+pub struct Scene<'d> {
+    pub planes: Vec<Plane<'d>>,
     /// `None` は照明なしの合成。
     pub lighting: Option<PlaneLighting>,
     pub depth_of_field: Option<DepthOfField>,
@@ -42,9 +52,9 @@ pub struct Scene {
 }
 
 /// ephekta実行器。ホストの ngpu デバイス／キューを共有する。
-pub struct Compositor {
-    device: Device,
-    fx: Ephekta,
+pub struct Compositor<'d> {
+    device: Device<'d>,
+    fx: Ephekta<'d>,
     luts: HashMap<PathBuf, cube::Lut>,
 }
 
@@ -57,10 +67,10 @@ const fn passthrough(size: [u32; 2]) -> FrameDesc {
         .with_tone_map(ToneMap::None)
 }
 
-impl Compositor {
+impl<'d> Compositor<'d> {
     /// # Errors
     /// ephekta初期化の失敗。
-    pub fn new(device: Device, queue: &Queue) -> Result<Self, String> {
+    pub fn new(device: Device<'d>, queue: &Queue<'d>) -> Result<Self, String> {
         let fx = Ephekta::new(&device, queue).map_err(|e| e.to_string())?;
         Ok(Self {
             device,
@@ -75,9 +85,9 @@ impl Compositor {
     /// LUTファイルの読込、ephekta実行の失敗。
     pub fn apply(
         &mut self,
-        source: &Texture,
+        source: &Texture<'d>,
         requests: &[Request],
-        target: &Texture,
+        target: &Texture<'d>,
     ) -> Result<(), String> {
         let mut effects = Vec::new();
         for request in requests {
@@ -102,7 +112,11 @@ impl Compositor {
     ///
     /// # Errors
     /// ephekta実行の失敗。
-    pub fn extrude(&self, spec: &Extrusion, reuse: Option<Mesh>) -> Result<Mesh, String> {
+    pub fn extrude(
+        &self,
+        spec: &Extrusion<'d>,
+        reuse: Option<Mesh<'d>>,
+    ) -> Result<Mesh<'d>, String> {
         self.fx.extrude(spec, reuse).map_err(|e| e.to_string())
     }
 
@@ -110,7 +124,7 @@ impl Compositor {
     ///
     /// # Errors
     /// ephekta実行の失敗。
-    pub fn render(&mut self, scene: Scene, target: &Texture) -> Result<(), String> {
+    pub fn render(&mut self, scene: Scene<'d>, target: &Texture<'d>) -> Result<(), String> {
         let size = [target.width(), target.height()];
         let mut frame = self
             .fx
@@ -145,7 +159,7 @@ impl Compositor {
 }
 
 /// HWデコード面／平面フレームのephekta受け渡し（段6）。
-impl Compositor {
+impl<'d> Compositor<'d> {
     /// 外部ハンドル（dma-buf / `Win32Shared` / IOSurface）のHWデコード面を
     /// ephekta `ImportedFrame` でゼロコピーimportし、sRGB RGBA16F
     /// テクスチャへ合成して返す。CPUコピーは行わない。
@@ -162,11 +176,11 @@ impl Compositor {
         size: [u32; 2],
         meta: ColorMeta,
         handle: &ExternalHandle,
-    ) -> Result<Texture, String> {
+    ) -> Result<Texture<'d>, String> {
         let imported =
             ephekta::ImportedFrame::new(&self.device, format, surface, meta, handle, None)
                 .map_err(|e| format!("{e}"))?;
-        self.composite_cropped(imported.frame(), size, imported.meta())
+        self.composite_cropped(imported.source(), imported.size(), size, imported.meta())
     }
 
     /// 平面フレーム（NV12/YUV420P/P010）をephektaで合成し、
@@ -177,46 +191,63 @@ impl Compositor {
     /// テクスチャ生成、ephekta実行の失敗。
     pub fn composite_planar(
         &mut self,
-        frame: &ephekta::PlanarVideoFrame,
+        frame: &PlanarVideoFrame<'d, 2>,
         meta: ColorMeta,
-    ) -> Result<Texture, String> {
-        self.composite_cropped(frame, [frame.width(), frame.height()], meta)
+    ) -> Result<Texture<'d>, String> {
+        let size = [frame.width(), frame.height()];
+        self.composite_cropped(LayerSource::Video2(frame), size, size, meta)
+    }
+
+    /// 3平面（YUV420P）版の [`Self::composite_planar`]。
+    ///
+    /// # Errors
+    /// テクスチャ生成、ephekta実行の失敗。
+    pub fn composite_planar3(
+        &mut self,
+        frame: &PlanarVideoFrame<'d, 3>,
+        meta: ColorMeta,
+    ) -> Result<Texture<'d>, String> {
+        let size = [frame.width(), frame.height()];
+        self.composite_cropped(LayerSource::Video3(frame), size, size, meta)
     }
 
     fn composite_cropped(
         &self,
-        frame: &ephekta::PlanarVideoFrame,
+        source: LayerSource<'d, '_>,
+        frame_size: [u32; 2],
         size: [u32; 2],
         meta: ColorMeta,
-    ) -> Result<Texture, String> {
+    ) -> Result<Texture<'d>, String> {
         let mut transform = Transform::identity();
-        if size != [frame.width(), frame.height()] {
+        if size != frame_size {
             transform = transform.with_crop(CropRect::new([0.0; 2], size.map(num::real_u32)));
         }
+        let extent = Extent2D::new(
+            std::num::NonZeroU32::new(size[0].max(1)).unwrap_or(std::num::NonZeroU32::MIN),
+            std::num::NonZeroU32::new(size[1].max(1)).unwrap_or(std::num::NonZeroU32::MIN),
+        );
         let target = self
             .device
-            .create_texture(&TextureDesc {
-                label: Some("zexium-ephekta-media"),
-                width: size[0].max(1),
-                height: size[1].max(1),
-                format: TextureFormat::Rgba16Float,
-                kind: TextureKind::DirectInterpolated,
-                flags: TextureFlags::COPY_SRC,
-                mip_levels: 1,
-            })
-            .map_err(|e| format!("{e}"))?;
+            .create_texture(
+                SlotPolicy::Wait,
+                &TextureDesc {
+                    label: Some("zexium-ephekta-media"),
+                    extent,
+                    kind: DirectInterpolatedKind {
+                        format: StorageFormat::Rgba16Float,
+                    },
+                    flags: TextureFlags::COPY_SRC,
+                    mip_levels: MipLevels::ONE,
+                },
+            )
+            .map_err(|e| format!("{e}"))?
+            .erase_kind();
         let desc = FrameDesc::new(size)
             .with_output(Output::SdrSrgb)
             .with_tone_map(ToneMap::None);
         let mut fx_frame = self.fx.begin(desc).map_err(|e| format!("{e}"))?;
         fx_frame
-            .layer(
-                LayerSource::Video(frame),
-                meta,
-                transform,
-                Blend::Normal,
-                1.0,
-            )
+            .layer(source, meta, transform, Blend::Normal, 1.0)
             .map_err(|e| format!("{e}"))?;
         // 取り込んだ面は呼び出し後に再利用されるため、GPU の完了を待つ。
         fx_frame

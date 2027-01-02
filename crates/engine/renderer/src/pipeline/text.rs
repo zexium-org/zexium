@@ -6,15 +6,19 @@ use fontique::{
     Attributes, Collection, CollectionOptions, FontStyle, FontWeight, FontWidth, GenericFamily,
     QueryFamily, QueryFont, QueryStatus, SourceCache,
 };
-use ngpu::api::{TextureDataLayout, TextureDesc, TextureFlags, TextureFormat, TextureKind};
+use ngpu::api::device::SlotPolicy;
+use ngpu::api::resource::{
+    Extent2D, InterpolatedKind, MipLevels, SampledFormat, TextureDataLayout, TextureDesc,
+    TextureFlags,
+};
 use zexium_foundation::components::{TextAlign, TextContent};
 use zexium_foundation::num::{floor, real};
 use zexium_media_runtime::text::{HAlign, TextLayout, layout, rasterize};
 
-pub(super) struct RasterTarget {
+pub(super) struct RasterTarget<'d> {
     /// 再描画を省く鍵。毎フレーム描き直す画像は `None`。
     pub(super) content: Option<TextContent>,
-    pub(super) texture: Texture,
+    pub(super) texture: Texture<'d>,
 }
 
 pub(super) struct FontSource {
@@ -82,7 +86,7 @@ const fn h_align(align: TextAlign) -> HAlign {
     }
 }
 
-impl RenderEngine {
+impl<'d> RenderEngine<'d> {
     fn resolve_font(&mut self, family: &str, bold: bool, italic: bool) -> Option<FontArc> {
         let key = (family.to_owned(), bold, italic);
         if let Some(font) = self.fonts.get(&key) {
@@ -162,26 +166,33 @@ impl RenderEngine {
         pixels: &[[f32; 4]],
         width: u32,
         height: u32,
-    ) -> Option<Texture> {
+    ) -> Option<Texture<'d>> {
         let bytes: Vec<u8> = pixels
             .as_flattened()
             .iter()
             .flat_map(|value| half::f16::from_f32(*value).to_le_bytes())
             .collect();
+        let side = |value: u32| {
+            std::num::NonZeroU32::new(value.max(1)).unwrap_or(std::num::NonZeroU32::MIN)
+        };
         let texture = self
             .device
-            .create_texture(&TextureDesc {
-                label: Some("Text Target"),
-                width,
-                height,
-                format: TextureFormat::Rgba16Float,
-                kind: TextureKind::Interpolated,
-                flags: TextureFlags::COPY_DST,
-                mip_levels: 1,
-            })
-            .ok()?;
+            .create_texture(
+                SlotPolicy::Wait,
+                &TextureDesc {
+                    label: Some("Text Target"),
+                    extent: Extent2D::new(side(width), side(height)),
+                    kind: InterpolatedKind {
+                        format: SampledFormat::Rgba16Float,
+                    },
+                    flags: TextureFlags::COPY_DST,
+                    mip_levels: MipLevels::ONE,
+                },
+            )
+            .ok()?
+            .erase_kind();
         self.queue
-            .write_texture(
+            .write_texture_sync(
                 &texture,
                 &bytes,
                 &TextureDataLayout {

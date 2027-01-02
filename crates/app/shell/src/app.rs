@@ -9,6 +9,7 @@ use std::time::Instant;
 
 use contixion::core::{Effect, EffectRunner, Reducer, Store};
 use contixion::editing::Editing;
+use contixion::gpu::{Device, Queue};
 use contixion::host::Ui;
 use contixion::platform::{Waker, WindowKey};
 use contixion::shell::Chrome;
@@ -172,9 +173,11 @@ enum Drag {
     },
 }
 
-pub struct ShellApp {
+pub struct ShellApp<'d> {
     scale: Scale,
     chrome: Chrome,
+    /// 描画面の GPU。書き出しと追跡が使う。`configure_gfx` で受け取る。
+    gpu: Option<(Device<'d>, Queue<'d>)>,
     ui: Ui<Slot>,
     editing: Editing,
     store: Store<Apply>,
@@ -207,7 +210,7 @@ pub struct ShellApp {
     dialog: Option<Dialog>,
     dialog_list: ListViewState,
     timeline: Timeline,
-    preview: Preview,
+    preview: Preview<'d>,
     properties: Properties,
     layout: Layout,
     /// 選んでいるウィンドウに表示中のパネルと、その内容の矩形。
@@ -224,9 +227,9 @@ pub struct ShellApp {
     quit: bool,
 }
 
-contixion::editor_fields!(ShellApp, editing, chrome, scale);
+contixion::editor_fields!(ShellApp<'_>, editing, chrome, scale);
 
-contixion::widget_slots!(ShellApp, ui, pub enum Slot {
+contixion::widget_slots!(ShellApp<'_>, ui, pub enum Slot {
     Surface [Canvas],
     Buttons => widgets.buttons.pool,
     Actions => widgets.actions.pool,
@@ -256,7 +259,7 @@ scrolls [
     ScrollHost::window(Slot::DialogList),
 ]);
 
-impl ShellApp {
+impl<'d> ShellApp<'d> {
     #[must_use]
     pub fn new(
         fonts: FontSystem,
@@ -297,6 +300,7 @@ impl ShellApp {
         Self {
             scale: Scale::Desktop,
             chrome,
+            gpu: None,
             ui,
             editing,
             window: WindowKey::MAIN,

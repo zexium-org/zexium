@@ -85,7 +85,7 @@ impl Pane {
     }
 }
 
-impl ShellApp {
+impl ShellApp<'_> {
     pub(super) fn switch_window(&mut self, key: WindowKey) {
         if key == self.window {
             return;

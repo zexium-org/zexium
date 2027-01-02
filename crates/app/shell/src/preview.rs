@@ -1,8 +1,8 @@
 //! 実描画の表示と、画面上での直接操作。
 
+use contixion::app::Gfx;
 use contixion::icons::IconName;
 use contixion::platform::WindowKey;
-use contixion::shell::Chrome;
 use contixion::widgets::FloatingActionButtonState;
 use contixion::widgets::view::View;
 use zexium_ecs::EcsWorld;
@@ -71,8 +71,8 @@ struct Shown {
 }
 
 #[derive(Default)]
-pub struct Preview {
-    engine: Option<RenderEngine>,
+pub struct Preview<'d> {
+    engine: Option<RenderEngine<'d>>,
     shown: Option<Shown>,
     /// 画像を表示している矩形。
     pub(crate) image: Rect,
@@ -84,7 +84,7 @@ pub struct Preview {
     window: Option<WindowKey>,
 }
 
-impl Preview {
+impl<'d> Preview<'d> {
     /// 描画面を手放したウィンドウの資源を使わない。
     pub(crate) fn forget(&mut self, window: WindowKey) {
         if self.window == Some(window) {
@@ -95,12 +95,7 @@ impl Preview {
     }
 
     /// 状態が変わっていれば描き直す。
-    pub(crate) fn refresh(
-        &mut self,
-        chrome: &mut Chrome,
-        workspace: &Workspace,
-        window: WindowKey,
-    ) {
+    pub(crate) fn refresh(&mut self, gfx: &mut Gfx<'d>, workspace: &Workspace, window: WindowKey) {
         if let Some(previous) = self.window
             && previous != window
         {
@@ -128,9 +123,7 @@ impl Preview {
         let engine = match &mut self.engine {
             Some(engine) => engine,
             slot => {
-                let Some((device, queue)) = chrome.gpu() else {
-                    return;
-                };
+                let (device, queue) = gfx.gpu();
                 match RenderEngine::new(device.clone(), queue.clone(), format.width, format.height)
                 {
                     Ok(engine) => slot.insert(engine),
@@ -150,7 +143,10 @@ impl Preview {
         let (active, captured) = get_active_objects_system(world);
         engine.usage = usage;
         engine.render(world, &active, &captured, &format);
-        chrome.set_image(Some(&engine.texture));
+        if let Err(error) = gfx.set_image(Some(&engine.texture)) {
+            eprintln!("[Zexium] {error}");
+            return;
+        }
         self.shown = Some(shown);
     }
 

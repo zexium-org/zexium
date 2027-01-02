@@ -4,12 +4,16 @@
 
 use super::warp::homography;
 use super::{
-    Access, Color, ColorAttachment, LoadOp, RenderEngine, RenderPassDesc, RenderPipeline,
-    ResourceAccess, ResourceUse, StoreOp, Texture, create_texture, shaders,
+    Buffer, BufferUse, Color, ColorAttachment, LoadOp, PushWords, RenderEngine, RenderPassDesc,
+    RenderPipeline2, ResourceAccess, ResourceUse, StoreOp, Target2, Texture, TextureUse,
+    create_scattered_buffer, create_texture, encoder, shaders,
 };
-use ngpu::api::{
-    Buffer, BufferDesc, BufferFlags, BufferKind, DepthFormat, RenderTarget, RenderTargetDesc,
-    SampleCount, TextureDesc, TextureFlags, TextureFormat, TextureKind,
+use ngpu::api::device::SlotPolicy;
+use ngpu::api::encoder::DrawRange;
+use ngpu::api::pipeline::{RenderTargetDesc, SampleCount};
+use ngpu::api::resource::{
+    BufferSlice, DepthFormat, DirectInterpolatedKind, Extent2D, MipLevels, RenderFormat,
+    StorageFormat, TextureDesc, TextureFlags,
 };
 use zexium_ephekta::{Extrusion as Spec, Mesh, Surface};
 use zexium_foundation::num::real;
@@ -28,18 +32,18 @@ pub(super) struct Extrusion {
 
 /// クリップごとの立体。毎フレーム作り直し、バッファは使い回す。
 /// 描く間しか使わない色と深度テストは、`RenderEngine::extrude_target` を共有する。
-pub(super) struct Solid {
+pub(super) struct Solid<'d> {
     /// 押し出す前の画像。
-    source: Texture,
+    source: Texture<'d>,
     /// 見えている面の奥行き。
-    depth: Texture,
-    mesh: Option<Mesh>,
+    depth: Texture<'d>,
+    mesh: Option<Mesh<'d>>,
     /// このフレームで描いたか。
     pub(super) drawn: bool,
 }
 
-impl RenderEngine {
-    fn extrude_pipeline(&mut self) -> Result<RenderPipeline, String> {
+impl<'d> RenderEngine<'d> {
+    fn extrude_pipeline(&mut self) -> Result<RenderPipeline2<'d>, String> {
         if let Some(pipeline) = &self.extrude_pipeline {
             return Ok(pipeline.clone());
         }
@@ -48,7 +52,7 @@ impl RenderEngine {
     }
 
     /// このフレームで描いた `clip_instance` の立体。
-    pub(super) fn surface(&self, clip_instance: u64) -> Option<Surface> {
+    pub(super) fn surface(&self, clip_instance: u64) -> Option<Surface<'d>> {
         let solid = self
             .solids
             .get(&clip_instance)
@@ -65,7 +69,7 @@ impl RenderEngine {
         &mut self,
         clip_instance: u64,
         pool: usize,
-        texture: &Texture,
+        texture: &Texture<'d>,
         from: &[f32; 16],
         to: &[f32; 16],
         extrusion: &Extrusion,
@@ -81,7 +85,7 @@ impl RenderEngine {
         &mut self,
         clip_instance: u64,
         pool: usize,
-        texture: &Texture,
+        texture: &Texture<'d>,
         from: &[f32; 16],
         to: &[f32; 16],
         extrusion: &Extrusion,
@@ -96,15 +100,24 @@ impl RenderEngine {
                 source: create_texture(&self.device, "Extrude Source", width, height)?,
                 depth: self
                     .device
-                    .create_texture(&TextureDesc {
-                        label: Some("Extrude Depth"),
-                        width: width.max(1),
-                        height: height.max(1),
-                        format: TextureFormat::R32Float,
-                        kind: TextureKind::DirectInterpolated,
-                        flags: TextureFlags::COPY_DST,
-                        mip_levels: 1,
-                    })
+                    .create_texture(
+                        SlotPolicy::Wait,
+                        &TextureDesc {
+                            label: Some("Extrude Depth"),
+                            extent: Extent2D::new(
+                                std::num::NonZeroU32::new(width.max(1))
+                                    .unwrap_or(std::num::NonZeroU32::MIN),
+                                std::num::NonZeroU32::new(height.max(1))
+                                    .unwrap_or(std::num::NonZeroU32::MIN),
+                            ),
+                            kind: DirectInterpolatedKind {
+                                format: StorageFormat::R32Float,
+                            },
+                            flags: TextureFlags::COPY_DST,
+                            mip_levels: MipLevels::ONE,
+                        },
+                    )
+                    .map(ngpu::api::resource::Texture::erase_kind)
                     .map_err(|e| e.to_string())?,
                 mesh: None,
                 drawn: false,
@@ -138,7 +151,7 @@ impl RenderEngine {
     }
 
     /// 描き先。寸法が同じ間は使い回す。
-    fn extrude_target(&mut self, width: u32, height: u32) -> Result<RenderTarget, String> {
+    fn extrude_target(&mut self, width: u32, height: u32) -> Result<Target2<'d>, String> {
         let size = [width, height].map(|side| side.max(1));
         if let Some(target) = self
             .extrude_target
@@ -147,15 +160,20 @@ impl RenderEngine {
         {
             return Ok(target.clone());
         }
+        let side =
+            |value: u32| std::num::NonZeroU32::new(value).unwrap_or(std::num::NonZeroU32::MIN);
         let target = self
             .device
-            .create_render_target(&RenderTargetDesc {
-                width: size[0],
-                height: size[1],
-                color_formats: vec![TextureFormat::Rgba16Float, TextureFormat::R32Float],
-                depth: Some(DepthFormat::Depth32Float),
-                sample_count: SampleCount::X1,
-            })
+            .create_render_target(
+                SlotPolicy::Wait,
+                &RenderTargetDesc {
+                    label: Some("Extrude Target"),
+                    extent: Extent2D::new(side(size[0]), side(size[1])),
+                    color_formats: [RenderFormat::Rgba16Float, RenderFormat::R32Float],
+                    depth: Some(DepthFormat::Depth32Float),
+                    sample_count: SampleCount::X1,
+                },
+            )
             .map_err(|e| e.to_string())?;
         Ok(self.extrude_target.insert(target).clone())
     }
@@ -163,14 +181,14 @@ impl RenderEngine {
     /// `mesh` を描き、色を `color` へ、奥行きを `depth` へ、画面の深度を `pixels` へ写す。
     fn draw_mesh(
         &mut self,
-        mesh: &Mesh,
+        mesh: &Mesh<'d>,
         mvp: &[f32; 16],
-        color: &Texture,
-        depth: &Texture,
-        pixels: &Buffer,
+        color: &Texture<'d>,
+        depth: &Texture<'d>,
+        pixels: &Buffer<'d>,
     ) -> Result<(), String> {
         let target = self.extrude_target(color.width(), color.height())?;
-        let drawn_depth = target.texture(1).map_err(|e| e.to_string())?;
+        let drawn_depth = target.texture(1).map_err(|e| e.to_string())?.erase_kind();
         let size = [color.width(), color.height()]
             .map(|side| real(usize::try_from(side).unwrap_or(usize::MAX)));
         let [scale, offset] = clip_depth(mvp);
@@ -179,18 +197,9 @@ impl RenderEngine {
             .flat_map(|v| v.to_le_bytes())
             .collect();
         let pipeline = self.extrude_pipeline()?;
-        let buffer = self
-            .device
-            .create_buffer(&BufferDesc {
-                label: Some("Extrude Uniforms"),
-                size: 16,
-                kind: BufferKind::Scattered,
-                element_stride: Some(16),
-                flags: BufferFlags::COPY_DST,
-            })
-            .map_err(|e| e.to_string())?;
+        let buffer = create_scattered_buffer(&self.device, "Extrude Uniforms", 16, 16)?;
         self.queue
-            .write_buffer(&buffer, 0, &uniforms)
+            .write_buffer_sync(&buffer, 0, &uniforms)
             .map_err(|e| e.to_string())?;
         let missing = || "bindless ID がありません".to_owned();
         let ids = [
@@ -215,23 +224,26 @@ impl RenderEngine {
             }),
             store: StoreOp::Store,
         };
-        let mut encoder = self.device.create_command_encoder(Some("Extrude Encoder"));
+        let mut encoder = encoder(&self.device, "Extrude Encoder");
         {
-            let mut pass = encoder.begin_render_pass(&RenderPassDesc {
-                label: Some("Extrude Pass"),
-                colors: &[clear(0), clear(1)],
-                depth_clear: Some(1.0),
-            });
+            let mut pass = encoder
+                .begin_render_pass(&RenderPassDesc {
+                    label: Some("Extrude Pass"),
+                    colors: &[clear(0), clear(1)],
+                    depth_clear: Some(1.0),
+                    proof: None,
+                })
+                .set_pipeline(&pipeline);
             pass.declare_uses(&[
-                ResourceUse::texture(mesh.image(), Access::READ | Access::SAMPLED),
-                ResourceUse::buffer(mesh.geometry(), Access::READ),
+                ResourceUse::texture(mesh.image(), TextureUse::FRAGMENT_SAMPLED_READ),
+                ResourceUse::buffer(mesh.geometry(), BufferUse::VERTEX_STORAGE_READ),
+                ResourceUse::buffer(&buffer, BufferUse::FRAGMENT_UNIFORM_READ),
             ]);
-            pass.set_pipeline(&pipeline);
-            pass.set_bindings(&ids, &[0]);
-            pass.draw(0..Mesh::VERTEX_COUNT, 0..1);
+            pass.set_bindings(&ids, PushWords::new([0]));
+            pass.draw(DrawRange::count(Mesh::VERTEX_COUNT), DrawRange::ONE);
         }
         encoder.copy_render_target_to_texture(&target, color);
-        encoder.copy_render_target_depth_to_buffer(&target, pixels);
+        encoder.copy_render_target_depth_to_buffer(&target, &BufferSlice::whole(pixels));
         self.submit(encoder);
         self.copy_texture(&drawn_depth, depth, color.width(), color.height());
         Ok(())

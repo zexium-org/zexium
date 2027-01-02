@@ -5,8 +5,7 @@
 
 use super::frame::Scope;
 use super::host_effect::request;
-use super::{ActiveObject, ComposeCacheKey, RenderEngine, create_texture};
-use ngpu::api::Texture;
+use super::{ActiveObject, ComposeCacheKey, RenderEngine, Texture, create_texture};
 use zexium_ephekta::{
     Blend, DepthOfField, Light, MAX_PLANES, MotionBlur, Plane, PlaneLighting, Request, Scene,
     Surface,
@@ -71,9 +70,9 @@ const fn blend(mode: BlendMode) -> Blend {
     }
 }
 
-impl RenderEngine {
+impl<'d> RenderEngine<'d> {
     /// 単独の立体のメッシュと奥行き。画像化した後とまとめて描く分は平面になる。
-    fn solid_surface(&self, group: &[ActiveObject]) -> Option<Surface> {
+    fn solid_surface(&self, group: &[ActiveObject]) -> Option<Surface<'d>> {
         let [obj] = group else {
             return None;
         };
@@ -91,7 +90,7 @@ impl RenderEngine {
         scope: Scope<'_>,
         controller: &ActiveObject,
         objects: &[ActiveObject],
-    ) -> Option<Texture> {
+    ) -> Option<Texture<'d>> {
         let settings = settings(controller);
         // 動きは 1 フレーム前の行列との差。
         let previous = settings.motion_blur.as_ref().map(|_| {

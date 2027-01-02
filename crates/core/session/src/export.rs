@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};
 
-use zexium_project::export::{ExportHost, QueueState};
+use zexium_project::export::{QueueState, RenderQueue};
 
 use crate::Workspace;
 
@@ -27,9 +27,12 @@ impl ExportProgress {
 }
 
 impl Workspace {
-    /// キューの書き出しを別スレッドで始める。実行中なら何もしない。
-    pub fn start_exports(&self, host: Arc<dyn ExportHost>) {
-        self.exports.start(host);
+    /// 書き出しキュー。実行は呼び出し側がブランドの内側で
+    /// [`RenderQueue::drain`] を回す（別スレッドなら、そのスレッドの
+    /// 内側でブランドを開いてホストを作る）。
+    #[must_use]
+    pub fn export_queue(&self) -> RenderQueue {
+        self.exports.clone()
     }
 
     /// 実行中の書き出しの（処理済み, 総数）。

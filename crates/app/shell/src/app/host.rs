@@ -11,7 +11,7 @@ use crate::preview::{self, Tool};
 use crate::properties::Param;
 use crate::shortcuts;
 use crate::surface::Part;
-use contixion::app::Lap;
+use contixion::app::{Gfx, Lap};
 use contixion::canvas::{CanvasEvent, CanvasInput};
 use contixion::input::{Input, Key, PointerButton};
 use contixion::platform::{ChildWindow, Cursor, Window, WindowKey};
@@ -23,8 +23,15 @@ use std::time::Instant;
 use zexium_actions::{AnyAction, CommandId, SessionAction, SettingsAction, TimelineAction};
 use zexium_foundation::num;
 
-impl Shell for ShellApp {
+impl<'d> Shell<'d> for ShellApp<'d> {
     const LABEL: &'static str = "Zexium";
+
+    fn configure_gfx(&mut self, gfx: &mut Gfx<'d>) {
+        let (device, queue) = gfx.gpu();
+        // デバイスを持たない層のメタ取得に使う。
+        zexium_media_runtime::cache::global().install_runtime(device.runtime().clone());
+        self.gpu = Some((device.clone(), queue.clone()));
+    }
 
     fn parts(&mut self, size: [f32; 2]) -> Parts {
         if let Some((target, index)) = self.widgets.sync_choices() {
@@ -32,13 +39,6 @@ impl Shell for ShellApp {
         }
         if self.shell_id().is_some() {
             self.sync_menu();
-            if self.panel_rect(Panel::Preview).is_some() {
-                self.preview
-                    .refresh(&mut self.chrome, &self.store.state().workspace, self.window);
-                if self.ui.hot != Some(Slot::Surface) {
-                    self.preview.hover = None;
-                }
-            }
         }
         let content = self.screen(size);
         let style = self.style();
@@ -54,7 +54,7 @@ impl Shell for ShellApp {
         }
     }
 
-    fn tick(&mut self, lap: Lap) {
+    fn tick(&mut self, lap: Lap, gfx: Option<&mut Gfx<'d>>) {
         self.widgets.tick(lap.elapsed);
         self.project_tabs.tick(lap.elapsed);
         self.scene_tabs.tick(lap.elapsed);
@@ -64,6 +64,15 @@ impl Shell for ShellApp {
         }
         self.sync_area();
         self.load_waves();
+        if self.panel_rect(Panel::Preview).is_some() {
+            if self.ui.hot != Some(Slot::Surface) {
+                self.preview.hover = None;
+            }
+            if let Some(gfx) = gfx {
+                self.preview
+                    .refresh(gfx, &self.store.state().workspace, self.window);
+            }
+        }
         let world = self.workspace().active().world();
         let (scale, frame) = (world.zoom(), world.current_frame());
         if self.panel_rect(Panel::Timeline).is_none() {
@@ -463,7 +472,7 @@ const fn divider_cursor(direction: Direction) -> Cursor {
     }
 }
 
-impl ShellApp {
+impl ShellApp<'_> {
     /// 割当を変えられないキー。
     fn fixed_key(&mut self, window: &Window, key: &zexium_actions::KeyBinding) -> bool {
         let layer = self.workspace().active().selected_layer();

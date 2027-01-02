@@ -1,7 +1,6 @@
 //! ephekta が実行するエフェクト。
 
-use super::RenderEngine;
-use ngpu::api::Texture;
+use super::{RenderEngine, Texture};
 use std::collections::HashMap;
 use zexium_ephekta::{Compositor, Request};
 use zexium_foundation::types::Value;
@@ -18,9 +17,9 @@ pub(super) fn request(id: &str, params: &HashMap<String, Value>) -> Request {
     }
 }
 
-impl RenderEngine {
+impl<'d> RenderEngine<'d> {
     /// ephekta実行器。初回に生成する。
-    pub(super) fn compositor(&mut self) -> Result<&mut Compositor, String> {
+    pub(super) fn compositor(&mut self) -> Result<&mut Compositor<'d>, String> {
         if self.compositor.is_none() {
             self.compositor = Some(Compositor::new(self.device.clone(), &self.queue)?);
         }
@@ -34,8 +33,8 @@ impl RenderEngine {
         &mut self,
         id: &str,
         params: &HashMap<String, Value>,
-        source: &Texture,
-        target: &Texture,
+        source: &Texture<'d>,
+        target: &Texture<'d>,
     ) -> bool {
         let request = request(id, params);
         let result = self

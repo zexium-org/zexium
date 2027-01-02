@@ -12,22 +12,22 @@
 //! 外部メモリ／外部セマフォの有効化は ngpu バックエンド側の責務で、
 //! ホストは通常のデバイス生成だけを行う。
 
-use ngpu::api::{Adapter, BackendType, Device, Instance, Queue};
+use ngpu::api::device::{Adapter, BackendType, Device, Instance, Queue};
 
 /// ホスト所有の共有GPU。`Device`/`Queue` は Clone で同一ランタイムを
 /// 共有するため、`Arc` で包まずそのまま保持・複製する。
-pub struct SharedGpu {
+pub struct SharedGpu<'d> {
     pub instance: Instance,
     pub adapter: Adapter,
-    pub device: Device,
-    pub queue: Queue,
+    pub device: Device<'d>,
+    pub queue: Queue<'d>,
     /// `AcceleratorHandleV2::host_table_id` に載せるID（0は無効値のため
     /// 1から採番）。import/export テーブル本体は後続スライスで
     /// このIDに紐付ける。
     host_table_id: u64,
 }
 
-impl SharedGpu {
+impl SharedGpu<'_> {
     #[must_use]
     pub fn backend_kind(&self) -> zexium_shared_abi::AcceleratorBackend {
         match self.adapter.get_info().backend {
